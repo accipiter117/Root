@@ -66,3 +66,10 @@ export function play(id) {
 }
 export function isMuted() { return muted; }
 export function setMuted(m) { muted = m; try { localStorage.setItem('woodland-mute', m ? '1' : '0'); } catch (_) { /* ignore */ } }
+
+const DICE = [1, 2, 3, 4].map((n) => `audio/dice-roll-${n}.mp3`);
+/** One of Matthew's dice recordings (shared with Grognards), at random. */
+export function playDice() {
+  if (muted || !unlocked) return;
+  try { const a = new Audio(DICE[Math.floor(Math.random() * DICE.length)]); a.volume = 0.8; a.play().catch(() => {}); } catch (_) { /* no sound */ }
+}

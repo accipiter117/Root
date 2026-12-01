@@ -402,7 +402,7 @@ export async function battle(s, att, def, cid) {
   let aExtra = 0; let dExtra = 0;
   if (strength(def) === 0) aExtra++;
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
-  await fx(s, { k: 'battle', cid, att, def, hi, lo });
+  await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
   // Optional cards
   if (crafted(s, def, 'sappers')) {

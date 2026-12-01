@@ -4,7 +4,8 @@ import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees } from './trees.js';
-import { play, isMuted, setMuted } from './audio.js';
+import { play, playDice, isMuted, setMuted } from './audio.js';
+import { SPRITE_SYMBOLS, hasSprite } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -20,7 +21,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit === 'any' ? 'bird' : suit], size);
 
-document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS;
+document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS + SPRITE_SYMBOLS;
 
 // ---------------- Static map layers ----------------
 const R = 330;
@@ -63,6 +64,29 @@ function hotSets() {
 function meeple(x, y, f, n, size = 190) {
   return `<g class="pc">${useIcon('meeple', x, y, size + 26, '#fff')}${useIcon('meeple', x, y, size, FACTIONS[f].color)}${n > 1 ? `<text x="${x}" y="${y + 40}" class="cnt">${n}</text>` : ''}</g>`;
 }
+// A group of walking warrior sprites. Up to 6 figures are drawn; bigger stacks get a count badge.
+const FIG_W = 165; const FIG_H = 198; const MAX_FIGS = 6; const GAP = 96;
+function figSpots(n) {
+  const k = Math.min(n, MAX_FIGS);
+  const back = k > 3 ? k - 3 : 0; const front = k - back;
+  const spots = [];
+  for (let i = 0; i < back; i++) spots.push([(i - (back - 1) / 2) * GAP + GAP / 2, -62]);
+  for (let i = 0; i < front; i++) spots.push([(i - (front - 1) / 2) * GAP, 0]);
+  return spots;
+}
+function squadWidth(n) { return (Math.min(n, 3) - 1) * GAP + FIG_W * 0.8 + 20; }
+function squad(x, y, f, n, opts = {}) {
+  if (!hasSprite(f)) return meeple(x, y, f, n);
+  const frame = opts.frame || 'a'; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
+  let h = `<g class="pc" transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
+  figSpots(n).forEach(([dx, dy], i) => {
+    const idle = opts.walking ? '' : ` class="idle" style="animation-delay:${((x * 7 + i * 263) % 1600) / 1000}s"`;
+    h += `<use href="#s-${f}-${opts.walking ? (i % 2 ? (frame === 'a' ? 'b' : 'a') : frame) : (i % 2 ? 'b' : 'a')}" x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"${idle}/>`;
+  });
+  h += '</g>';
+  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
+  return h;
+}
 function vbPawn(x, y) {
   return `<g class="pc"><circle cx="${x}" cy="${y}" r="100" fill="${FACTIONS.vagabond.color}" stroke="#fff" stroke-width="14"/>${useIcon('vagabond', x, y, 140, '#f3ead7')}</g>`;
 }
@@ -97,8 +121,13 @@ function renderMap() {
     const units = ORDER.filter((f) => (st.w[f] || 0) > 0).map((f) => ({ f, n: st.w[f] }));
     const vbHere = vl && vl.k === 'c' && vl.id === c.id;
     const count = units.length + (vbHere ? 1 : 0);
-    units.forEach((u, i) => { const x = c.x - ((count - 1) * 200) / 2 + i * 200; h += meeple(x, c.y + 50, u.f, u.n); });
-    if (vbHere) h += vbPawn(c.x - ((count - 1) * 200) / 2 + units.length * 200, c.y + 50);
+    const widths = units.map((u) => squadWidth(u.n));
+    if (vbHere) widths.push(220);
+    const total = widths.reduce((a, b) => a + b, 0);
+    const scale = Math.min(1, 620 / total);
+    let cx = c.x - (total * scale) / 2;
+    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, c.y + 110, u.f, u.n, { scale }); cx += w; });
+    if (vbHere) h += vbPawn(cx + (220 * scale) / 2, c.y + 50);
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
@@ -217,7 +246,7 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 function tween(ms, fn) {
   return new Promise((res) => {
     const t0 = performance.now();
-    const tick = (now) => { const t = Math.min(1, (now - t0) / ms); fn(t); if (t < 1) requestAnimationFrame(tick); else res(); };
+    const tick = (now) => { const t = Math.min(1, (now - t0) / ms); fn(t, now); if (t < 1) requestAnimationFrame(tick); else res(); };
     requestAnimationFrame(tick);
   });
 }
@@ -232,6 +261,19 @@ async function flyPiece(html, [x1, y1], [x2, y2], ms) {
   });
   g.remove();
 }
+// Warriors walk the path: two walk frames alternate, facing the way they go.
+async function walkSquad(f, n, [x1, y1], [x2, y2], ms) {
+  if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
+  const g = fxEl('');
+  const flip = x2 < x1;
+  let frame = 'a'; let last = 0;
+  await tween(ms, (t, now) => {
+    if (now - last > 110) { frame = frame === 'a' ? 'b' : 'a'; last = now; }
+    const e = t; const bob = Math.abs(Math.sin(t * Math.PI * 6)) * 14;
+    g.innerHTML = squad(x1 + (x2 - x1) * e, y1 + (y2 - y1) * e - bob, f, Math.min(n, 3), { walking: true, frame, flip, badge: n > 3 ? true : undefined });
+  });
+  g.remove();
+}
 async function ring(cid, color, ms, width = 40) {
   const c = CLEARINGS[cid];
   const g = fxEl(`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="none" stroke="${color}" stroke-width="${width}"/>`);
@@ -239,17 +281,62 @@ async function ring(cid, color, ms, width = 40) {
   await tween(ms, (t) => { circle.setAttribute('r', R + t * 220); circle.setAttribute('opacity', 1 - t); });
   g.remove();
 }
+// Root's battle dice show 0 to 3. Pips are laid out like a normal die.
+const PIPS = { 0: [], 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]] };
+function dieSVG(v, edge, size = 185) {
+  const r = size / 2; const p = size * 0.26;
+  let h = `<rect x="${-r}" y="${-r}" width="${size}" height="${size}" rx="${size * 0.22}" fill="#fffaf0" stroke="${edge}" stroke-width="14"/>`;
+  if (v === 0) h += `<path d="M${-r * 0.35} 0 H${r * 0.35}" stroke="#b8ab8f" stroke-width="12" stroke-linecap="round"/>`;
+  for (const [dx, dy] of PIPS[v]) h += `<circle cx="${dx * p}" cy="${dy * p}" r="${size * 0.1}" fill="#2e2618"/>`;
+  return h;
+}
+// Grognards-style roll: both dice tumble across the clearing, cycling faces with a little
+// turn and nudge, land one after the other with a settle, then each slides to the side
+// that keeps it and the hits appear.
 async function battleFx(e, ms) {
   const c = CLEARINGS[e.cid];
   const attC = FACTIONS[e.att].color; const defC = FACTIONS[e.def].color;
-  const die = (x, v, col) => `<g><rect x="${x - 95}" y="${c.y - 95}" width="190" height="190" rx="36" fill="#fffaf0" stroke="${col}" stroke-width="18"/><text x="${x}" y="${c.y + 8}" class="die" fill="${col}">${v}</text></g>`;
-  const g = fxEl(`<circle cx="${c.x}" cy="${c.y}" r="${R - 20}" fill="rgba(30,20,10,.45)"/>${useIcon('battle', c.x, c.y - 150, 220, '#fff')}${die(c.x - 120, e.hi, attC)}${die(c.x + 120, e.lo, defC)}`);
-  g.style.transformOrigin = `${c.x}px ${c.y}px`;
-  play('dice');
-  await tween(ms * 0.35, (t) => g.setAttribute('transform', `translate(${c.x * (1 - t)},${c.y * (1 - t)}) scale(${t})`));
-  g.removeAttribute('transform');
+  const g = fxEl('');
+  const shade = `<circle cx="${c.x}" cy="${c.y}" r="${R - 16}" fill="rgba(30,20,10,.42)"/>`;
+  const swords = useIcon('battle', c.x, c.y - 180, 170, '#fff');
+  const vals = [e.hi, e.lo];
+  const land = [ms * 0.48, ms * 0.56];
+  const startX = [c.x - 420, c.x + 420];
+  const restX = [c.x - 115, c.x + 115];
+  const face = [0, 1];
+  let lastSwap = 0;
+  const pos = [[0, 0, 0], [0, 0, 0]];
+  playDice();
+  const tumbleEnd = ms * 0.62;
+  await tween(tumbleEnd, (t, now) => {
+    const el = t * tumbleEnd;
+    if (now - lastSwap > 70) {
+      lastSwap = now;
+      for (let k = 0; k < 2; k++) if (el < land[k]) { face[k] = Math.floor(Math.random() * 4); pos[k] = [(Math.random() * 2 - 1) * 14, (Math.random() * 2 - 1) * 14, (Math.random() * 2 - 1) * 25]; }
+    }
+    let h = shade + swords;
+    for (let k = 0; k < 2; k++) {
+      const u = Math.min(1, el / land[k]);
+      const x = startX[k] + (restX[k] - startX[k]) * (1 - (1 - u) ** 2);
+      const y = c.y - Math.sin(u * Math.PI) * 90 * (1 - u);
+      const landed = el >= land[k];
+      const settle = landed ? 1 + 0.08 * Math.max(0, 1 - (el - land[k]) / 120) : 1;
+      const [dx, dy, rot] = landed ? [0, 0, 0] : pos[k];
+      h += `<g transform="translate(${x + dx},${y + dy}) rotate(${rot + (landed ? 0 : (1 - u) * 300 * (k ? -1 : 1))}) scale(${settle})">${dieSVG(landed ? vals[k] : face[k], '#8a7a58')}</g>`;
+    }
+    g.innerHTML = h;
+  });
   play('clash');
-  await sleep(ms * 0.65);
+  // The attacker keeps the higher die (the Alliance defend with the higher one).
+  const attDie = e.attHigh ? 0 : 1;
+  const label = (x, f, hits, col) => `<g><rect x="${x - 135}" y="${c.y + 115}" width="270" height="88" rx="44" fill="${col}" stroke="#fff" stroke-width="8"/><text x="${x}" y="${c.y + 161}" class="cnt" font-size="56">${hits} hit${hits === 1 ? '' : 's'}</text></g>`;
+  await tween(ms * 0.22, (t) => {
+    const k1 = attDie; const k2 = 1 - attDie;
+    const ax = restX[k1] + (c.x - 165 - restX[k1]) * t; const dx = restX[k2] + (c.x + 165 - restX[k2]) * t;
+    g.innerHTML = shade + swords + `<g transform="translate(${ax},${c.y})">${dieSVG(vals[k1], attC)}</g><g transform="translate(${dx},${c.y})">${dieSVG(vals[k2], defC)}</g>`
+      + (t > 0.6 ? label(c.x - 165, e.att, e.aHits, attC) + label(c.x + 165, e.def, e.dHits, defC) : '');
+  });
+  await sleep(ms * 0.5);
   g.remove();
 }
 
@@ -267,7 +354,7 @@ ctl.fx = async (s, e) => {
     case 'move': {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
-      await flyPiece(meeple(a.x, a.y, e.f, e.n), [a.x, a.y], [b.x, b.y], ms(480));
+      await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(750));
       break;
     }
     case 'vbmove': {
@@ -277,7 +364,7 @@ ctl.fx = async (s, e) => {
       await flyPiece(vbPawn(p1[0], p1[1]), p1, p2, ms(450));
       break;
     }
-    case 'battle': await battleFx(e, ms(1000)); break;
+    case 'battle': await battleFx(e, ms(1500)); break;
     case 'ambush': play('ambush'); await ring(e.cid, '#e0482f', ms(450), 70); break;
     case 'hit': play('hit'); await ring(e.cid, '#c0392b', ms(350)); break;
     case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
@@ -399,3 +486,4 @@ try {
 } catch (_) { /* ignore */ }
 drawSetup();
 fitWoods();
+window.__woodland = { ctl, get S() { return S; } };

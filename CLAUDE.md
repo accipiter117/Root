@@ -15,6 +15,8 @@ Matthew's fast browser version of the Root base game (Autumn map, 4 base faction
 - `js/aiutil.js`: shared bot heuristics (battle value, move scoring, card value, default prompt answers).
 - `js/game.js`: setup order, the turn loop, and snapshot/restore.
 - `js/main.js`: UI (SVG map, prompt panel, hand, faction boards, log), AI speed, Restart turn, autosave to localStorage, and the animations.
+- `js/sprites.js`: upright walking warrior sprites (cats, birds, squat Alliance woodlanders), two walk frames each. Map stacks show up to 6 figures plus a count badge.
+- Battle dice follow Grognards: tumble, staggered landing with a settle, then each die slides to the side that keeps it. `audio/dice-roll-*.mp3` are Matthew's own dice recordings, shared with Grognards.
 - `js/icons.js`: vector icon symbols (suits, buildings, tokens, meeple, items). Use `useIcon()` on the map and `ic()` in HTML; no emoji.
 - `js/trees.js`: pixel-art woodland with gusts, ported from Atlas `src/render/art/terrainProps.js`. Drawn on a canvas kept under the SVG by `fitWoods()`.
 - `js/audio.js`: synthesised WebAudio sound effects (recipes adapted from Atlas), with a mute toggle.

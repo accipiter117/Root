@@ -41,6 +41,9 @@ button:disabled { opacity: .45; cursor: default; }
 .lbl { font-weight: 800; font-size: 120px; fill: #4b3c22; }
 .cnt { font-weight: 800; font-size: 100px; fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 10px; }
 .die { font-weight: 900; font-size: 140px; text-anchor: middle; dominant-baseline: central; }
+.idle { animation: idle 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes idle { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3%) scaleY(1.02); } }
+@media (prefers-reduced-motion: reduce) { .idle { animation: none; } }
 .pc { filter: drop-shadow(0 12px 10px rgba(30,20,5,.35)); }
 .ic { vertical-align: -3px; display: inline-block; }
 .vp { position: relative; }
