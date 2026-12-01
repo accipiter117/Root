@@ -14,6 +14,8 @@ const PAL = {
   O: '#e0782f', o: '#b9531a', L: '#f8d2a8', p: '#f2a6a0', N: '#d9607a',
   // bird
   U: '#3b6fc4', u: '#2c5599', C: '#cfe0f6', X: '#f3efe4', F: '#e9a23b', A: '#f2b33d',
+  // vagabond (raccoon)
+  Z: '#8e8a84', z: '#5e5a55', V: '#ddd6ca', H: '#7a5230', h: '#5a3a20',
   // alliance
   G: '#3fa34d', g: '#2e7d3a', T: '#d9b98c', n: '#a8835a', J: '#8a5a33', j: '#5a3a20', D: '#9a6a3a', r: '#e4b9a0',
 };
@@ -137,6 +139,64 @@ const SPRITES = {
     },
     shadow: L(21, ['....ssssssssss......']),
   },
+  vagabond: {
+    lid: 'K', eye: 'W',
+    back: L(7, [
+      '...KKKK.............',
+      '..KDDDDK............',
+      '..KDYDDK............',
+      '..KDDDDK............',
+      '..KDDDDK............',
+      '...KKKK.............',
+    ]),
+    tail: L(13, [
+      'KKK.................',
+      'KZZK................',
+      '.KKKK...............',
+      '.KZZZK..............',
+      '..KKKKK.............',
+    ]),
+    body: L(0, [
+      '.......K.....K......',
+      '......KzK...KzK.....',
+      '......KZZKKKZZK.....',
+      '.....KZZZZZZZZZK....',
+      '.....KVVZZZZZVVK....',
+      '.....KKKKKZKKKKKK...',
+      '.....KKEKKZKKEKVVK..',
+      '.....KVVVVZVVVVVVKK.',
+      '......KVVVVVVVVVK...',
+      '.......KKKKKKKKK....',
+      '......KHHHHHHHHK....',
+      '.....KHHhHHHHHhHK...',
+      '.....KHHhHHHHHhHK...',
+      '.....KHHhHHHHHhHK...',
+      '.....KBBBBBYBBBBK...',
+      '.....KHHHHHHHHhHK...',
+      '......KHHHHHHHhK....',
+      '.......KKKKKKKK.....',
+    ]),
+    weapon: L(2, [
+      '..................K.',
+      '.................KWK',
+      '.................KMK',
+      '.................KMK',
+      '.................KMK',
+      '.................KMK',
+      '.................KMK',
+      '.................KMK',
+      '.................KMK',
+      '................KYYY',
+      '...............KZZK.',
+      '..............KZZK..',
+    ]),
+    legs: {
+      stand: L(18, ['......KZK.KZK.......', '......KZK.KZK.......', '.....KhhK.KhhK......', '.....KKKK.KKKK......']),
+      a: L(18, ['......KZKKZK........', '.....KZK..KZK.......', '....KhhK...KhhK.....', '....KKKK...KKKK.....']),
+      b: L(18, ['.......KZKZK........', '.......KZKZK........', '......KhhKhhK.......', '......KKKKKKK.......']),
+    },
+    shadow: L(22, ['....ssssssssss......']),
+  },
   alliance: {
     lid: 'g',
     body: L(4, [
@@ -199,13 +259,13 @@ const SPRITES = {
   },
 };
 
-function paint(ctx, layer, dx = 0, dy = 0, lid = null) {
+function paint(ctx, layer, dx = 0, dy = 0, lid = null, eye = 'K') {
   if (!layer) return;
   layer.rows.forEach((row, k) => {
     for (let x = 0; x < row.length; x++) {
       let ch = row[x];
       if (ch === '.') continue;
-      if (ch === 'E') ch = lid || 'K';
+      if (ch === 'E') ch = lid || eye;
       ctx.fillStyle = PAL[ch] || '#f0f';
       ctx.fillRect(x + dx, layer.y + k + dy, 1, 1);
     }
@@ -221,11 +281,12 @@ function draw(f, pose) {
   const bob = pose.bob || 0;
   const lg = sp.legs[pose.legs];
   paint(ctx, sp.shadow);
+  paint(ctx, sp.back, 0, bob);
   paint(ctx, sp.tail, pose.tail || 0, bob);
   paint(ctx, lg);
   // Bobbing up stretches the legs by repeating their top row, so there's no gap.
   if (bob) paint(ctx, { y: lg.y - 1, rows: [lg.rows[0]] });
-  paint(ctx, sp.body, 0, bob, pose.blink ? sp.lid : null);
+  paint(ctx, sp.body, 0, bob, pose.blink ? sp.lid : null, sp.eye || 'K');
   paint(ctx, sp.shield, 0, bob + (pose.shield || 0));
   paint(ctx, sp.weapon, 0, bob + (pose.weapon || 0));
   return c.toDataURL();

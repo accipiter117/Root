@@ -11,7 +11,7 @@
   <svg id="iconDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
   <header id="topbar">
     <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
-    <div id="status"></div>
+    <div id="opps"></div>
     <div class="controls">
       <label>AI speed
         <select id="speed">
@@ -30,12 +30,15 @@
   <main id="app">
     <section id="mapWrap"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 4600 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></section>
     <aside id="side">
+      <div id="phasebar"></div>
+      <div id="ticker"></div>
       <div id="prompt"></div>
+      <div id="me"></div>
       <div id="hand"></div>
-      <div id="boards"></div>
     </aside>
   </main>
   <div id="logPanel" class="hidden"><div id="log"></div></div>
+  <div id="oppPop" class="hidden"></div>
 
   <div id="setup" class="overlay">
     <div class="dialog">
