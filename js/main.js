@@ -387,6 +387,7 @@ async function battleFx(e, ms) {
 }
 
 ctl.fx = async (s, e) => {
+  await drainCards();
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
     if (p.human) play('yourTurn'); else if (animScale() > 0) play('turn');
@@ -422,6 +423,123 @@ ctl.fx = async (s, e) => {
   render();
 };
 
+// ---------------- Card shows ----------------
+// Every card drawn or played flies in from where it came from, turns face up in the
+// middle of the screen with its name, suit colours and effect, then goes where it belongs.
+// Opponents' draws stay secret: their card backs fly from the deck to their chip.
+const ART = {
+  ambush: 'battle', dominance: 'crown', armorers: 'base', sappers: 'hammer', brutal_tactics: 'battle', royal_claim: 'crown',
+  stand_and_deliver: 'bag', tax_collector: 'coin', command_warren: 'battle', better_burrow_bank: 'coin', cobbler: 'boot',
+  scouting_party: 'torch', codebreakers: 'question',
+};
+const SUITNAME = { fox: 'Fox', rabbit: 'Rabbit', mouse: 'Mouse', bird: 'Bird' };
+function artFor(c) {
+  const info = CARD_INFO[c.key];
+  if (info.kind === 'item') return info.item;
+  if (info.kind === 'favor') return info.suit;
+  return ART[c.key] || c.suit;
+}
+function bigCardHTML(c) {
+  const info = CARD_INFO[c.key]; const d = cardInfo(c);
+  const cost = c.cost ? c.cost.map((x) => suitIc(x, 20)).join('') : '';
+  return `<div class="bc" style="--suit:${SUITC[c.suit]}">
+    <div class="bc-head">${ic(c.suit, '#fff', 22)}<span>${esc(info.name)}</span></div>
+    <div class="bc-art"><div class="bc-pix"></div>${ic(artFor(c), '#fffaf0', 96)}<span class="bc-suitname">${SUITNAME[c.suit]}</span></div>
+    <div class="bc-type"><span class="tag ${d.cls}">${d.tag}</span>${info.kind === 'item' ? `<b>${info.vp} VP</b>` : ''}</div>
+    <div class="bc-text">${esc(d.text)}</div>
+    <div class="bc-foot">${cost ? `Craft ${cost}` : c.suit === 'bird' ? 'Bird: wild when spent' : `Spend as ${SUITNAME[c.suit].toLowerCase()}`}</div>
+  </div>`;
+}
+const backHTML = () => `<div class="bc back">${ic('tree', '#9cc58a', 70)}<span>Woodland</span></div>`;
+
+const cardQueue = [];
+let draining = null;
+let skipHold = null;
+ctl.note = (s, e) => { cardQueue.push(e); };
+function center() { const r = $('mapWrap').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+function rectCentre(el) { if (!el) return center(); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+const oppEl = (f) => document.querySelector(`#opps .opp[data-f="${f}"]`);
+const isHumanF = (f) => S.players.some((p) => p.f === f && p.human);
+const ownerEl = (f) => (isHumanF(f) ? $('hand') : oppEl(f));
+
+function makeCard(inner, [x, y]) {
+  const el = document.createElement('div');
+  el.className = 'card3d';
+  el.innerHTML = inner;
+  el.style.left = `${x - 120}px`; el.style.top = `${y - 170}px`;
+  $('cardStage').appendChild(el);
+  return el;
+}
+const VERB = { craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
+async function showCards(e, sc) {
+  const stage = $('cardStage');
+  const human = isHumanF(e.f);
+  const who = human ? 'You' : FACTIONS[e.f].short;
+  if (e.k === 'draw' && !human) {
+    // Secret: backs fly from the deck to the player's chip.
+    const from = rectCentre(document.querySelector('#opps .deck')); const to = rectCentre(oppEl(e.f));
+    await Promise.all(e.cards.map((_, i) => new Promise((res) => {
+      const el = makeCard(`<div class="face front">${backHTML()}</div>`, from);
+      el.animate([{ transform: 'scale(.18) rotate(-12deg)', opacity: 0 }, { transform: 'scale(.3) rotate(4deg)', opacity: 1, offset: 0.3 }, { transform: `translate(${to[0] - from[0]}px, ${to[1] - from[1]}px) scale(.12)`, opacity: 0.2 }],
+        { duration: 520 * sc, delay: i * 90 * sc, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => { el.remove(); res(); });
+    })));
+    return;
+  }
+  const cards = e.k === 'draw' ? e.cards : [e.card];
+  const from = e.k === 'draw' ? rectCentre(document.querySelector('#opps .deck')) : rectCentre(ownerEl(e.f));
+  const to = e.k === 'draw' ? rectCentre($('hand')) : e.verb === 'decree' ? rectCentre(oppEl(e.f) || $('me')) : rectCentre(document.querySelector('#opps .deck'));
+  const [cx, cy] = center();
+  const cap = document.createElement('div');
+  cap.className = 'stage-cap';
+  cap.style.borderColor = FACTIONS[e.f].color;
+  cap.textContent = e.k === 'draw' ? `${who} draw${human ? '' : 's'} ${cards.length === 1 ? 'a card' : `${cards.length} cards`}` : `${who} ${VERB[e.verb] || 'play'}${e.verb === 'decree' ? ` (${e.col})` : ''}`;
+  stage.appendChild(cap);
+  stage.classList.add('on');
+  play('card');
+  const n = cards.length; const gap = Math.min(260, 900 / n);
+  const els = cards.map((c, i) => {
+    const el = makeCard(`<div class="face front">${bigCardHTML(c)}</div><div class="face backface">${backHTML()}</div>`, from);
+    const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
+    el.animate([{ transform: 'scale(.2) rotateY(180deg) rotate(-25deg)' }, { transform: `translate(${tx}px, ${ty}px) scale(1) rotateY(0deg) rotate(${tilt}deg)` }],
+      { duration: 520 * sc, delay: i * 110 * sc, easing: 'cubic-bezier(.2,.8,.25,1.1)', fill: 'forwards' });
+    el.dataset.tx = tx; el.dataset.ty = ty; el.dataset.tilt = tilt;
+    return el;
+  });
+  await sleep((520 + (n - 1) * 110) * sc);
+  if (e.verb === 'ambush' || e.verb === 'counter') play('ambush');
+  await new Promise((res) => { skipHold = res; setTimeout(res, (human && e.k === 'draw' ? 1100 : 1300) * sc + n * 250); });
+  skipHold = null;
+  cap.remove();
+  await Promise.all(els.map((el, i) => el.animate([{ transform: `translate(${el.dataset.tx}px, ${el.dataset.ty}px) scale(1) rotate(${el.dataset.tilt}deg)`, opacity: 1 },
+    { transform: `translate(${to[0] - from[0]}px, ${to[1] - from[1]}px) scale(.15)`, opacity: 0 }], { duration: 380 * sc, delay: i * 60 * sc, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove())));
+  stage.classList.remove('on');
+}
+async function drainCards() {
+  if (draining) return draining;
+  draining = (async () => {
+    while (cardQueue.length) {
+      const e = cardQueue.shift();
+      const human = isHumanF(e.f);
+      const sc = human ? 1 : animScale();
+      if (!sc || !S || S.phase !== 'play') continue;
+      render();
+      await showCards(e, sc);
+    }
+  })();
+  try { await draining; } finally { draining = null; }
+}
+$('cardStage').addEventListener('click', () => { if (skipHold) skipHold(); });
+// Click any card in your hand (when it isn't a choice) to see it full size.
+async function previewCard(c) {
+  const stage = $('cardStage');
+  const [cx, cy] = center();
+  const el = makeCard(`<div class="face front">${bigCardHTML(c)}</div>`, [cx, cy]);
+  stage.classList.add('on', 'peek');
+  el.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1 }], { duration: 180, fill: 'forwards' });
+  await new Promise((res) => { skipHold = res; });
+  skipHold = null; el.remove(); stage.classList.remove('on', 'peek');
+}
+
 // ---------------- Interaction ----------------
 function answer(id) {
   if (!pending) return;
@@ -443,11 +561,13 @@ $('map').addEventListener('click', (e) => {
   else if (g.dataset.forest !== undefined && hf.has(+g.dataset.forest)) answer(hf.get(+g.dataset.forest));
 });
 $('hand').addEventListener('click', (e) => {
-  if (!pending) return;
   const c = e.target.closest('[data-card]');
   if (!c) return;
   const { hk } = hotSets();
-  if (hk.has(+c.dataset.card)) answer(hk.get(+c.dataset.card));
+  if (hk.has(+c.dataset.card)) { answer(hk.get(+c.dataset.card)); return; }
+  const me = S.players.find((p) => p.human);
+  const card = me && me.hand.find((k) => k.id === +c.dataset.card);
+  if (card) previewCard(card);
 });
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
@@ -462,11 +582,15 @@ $('btnRestart').addEventListener('click', () => {
 });
 $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and start a new one?')) { try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ } location.reload(); } });
 
-ctl.askHuman = (s, f, prompt) => new Promise((resolve, reject) => {
-  pending = { prompt, f, resolve, reject };
-  render();
-});
+ctl.askHuman = async (s, f, prompt) => {
+  await drainCards();
+  return new Promise((resolve, reject) => {
+    pending = { prompt, f, resolve, reject };
+    render();
+  });
+};
 ctl.onStep = async (s) => {
+  await drainCards();
   const p = s.players[s.cur];
   if (p && p.human) { render(); return; }
   if (delay > 0) { render(); await sleep(delay); }
@@ -499,7 +623,7 @@ async function host(fresh) {
       });
       break;
     } catch (e) {
-      if (e instanceof Restart) { restore(S, turnSnap); S.log.push('Turn restarted.'); lastVP = {}; continue; }
+      if (e instanceof Restart) { cardQueue.length = 0; restore(S, turnSnap); S.log.push('Turn restarted.'); lastVP = {}; continue; }
       console.error(e);
       alert('Something went wrong: ' + e.message + '\nThe game has been saved at the start of this turn.');
       return;

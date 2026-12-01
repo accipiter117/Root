@@ -45,6 +45,9 @@ export function log(s, msg) {
   if (ctl.onLog) ctl.onLog(msg);
 }
 
+// Card shows (draws and plays) are queued by the UI and played at the next pause.
+export function note(s, e) { if (ctl.note) ctl.note(s, e); }
+const cardCopy = (c) => ({ id: c.id, key: c.key, suit: c.suit, cost: c.cost });
 export async function fx(s, e) { if (ctl.fx) await ctl.fx(s, e); }
 export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
 
@@ -112,13 +115,14 @@ export function newState(opts) {
 // ---------- Cards ----------
 export function draw(s, f, n = 1) {
   const p = P(s, f);
-  let got = 0;
+  const got = [];
   for (let i = 0; i < n; i++) {
     const c = drawTop(s);
     if (!c) break;
-    p.hand.push(c); got++;
+    p.hand.push(c); got.push(cardCopy(c));
   }
-  return got;
+  if (got.length) note(s, { k: 'draw', f, cards: got });
+  return got.length;
 }
 export function drawTop(s) {
   if (!s.deck.length) {
@@ -373,6 +377,7 @@ export async function battle(s, att, def, cid) {
     if (amb.length) {
       const id = await ask(s, def, { type: 'ambush', cid, att, text: `${fname(att)} attack you in ${cname(cid)}. Play an ambush?`, options: [...amb.map((c) => ({ id: c.id, label: `Ambush (${c.suit})`, card: c.id })), { id: 'no', label: 'No ambush' }] });
       if (id !== 'no') {
+        note(s, { k: 'play', f: def, card: cardCopy(D.hand.find((c) => c.id === id)), verb: 'ambush' });
         spend(s, def, id);
         log(s, `${fname(def)} spring an ambush!`);
         await fx(s, { k: 'ambush', cid, f: def });
@@ -380,7 +385,7 @@ export async function battle(s, att, def, cid) {
         let cancelled = false;
         if (counter.length) {
           const cid2 = await ask(s, att, { type: 'counterAmbush', text: 'You are ambushed! Counter with your own ambush?', options: [...counter.map((c) => ({ id: c.id, label: `Counter-ambush (${c.suit})`, card: c.id })), { id: 'no', label: 'No' }] });
-          if (cid2 !== 'no') { spend(s, att, cid2); cancelled = true; log(s, `${fname(att)} cancel the ambush.`); }
+          if (cid2 !== 'no') { note(s, { k: 'play', f: att, card: cardCopy(A.hand.find((c) => c.id === cid2)), verb: 'counter' }); spend(s, att, cid2); cancelled = true; log(s, `${fname(att)} cancel the ambush.`); }
         }
         if (!cancelled) {
           await applyHits(s, att, cid, 2, def, ctxDef);
@@ -486,6 +491,7 @@ export async function doCraft(s, f, cardId) {
     for (const it of ready(s, 'hammer')) { if (n-- <= 0) break; it.x = true; }
   }
   takeFromHand(s, f, cardId);
+  note(s, { k: 'play', f, card: cardCopy(card), verb: 'craft' });
   log(s, `${fname(f)} craft ${info.name}.`);
   await fx(s, { k: 'craft', f });
   if (info.kind === 'item') {
@@ -542,6 +548,7 @@ export async function applyCommon(s, f, a) {
   const p = P(s, f);
   if (a.type === 'domPlay') {
     const c = takeFromHand(s, f, a.card);
+    note(s, { k: 'play', f, card: cardCopy(c), verb: 'dominance' });
     p.dominance = c.suit; p.domCard = c;
     log(s, `${fname(f)} activate ${c.suit} dominance! They no longer score points.`);
     return true;

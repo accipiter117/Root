@@ -153,3 +153,24 @@ button.big { margin-top: 18px; width: 100%; padding: 11px; font-size: 16px; }
   #topbar .brand { display: none; }
   #topbar .controls label { display: none; }
 }
+
+/* Card shows */
+#cardStage { position: fixed; inset: 0; z-index: 8; pointer-events: none; perspective: 1200px; }
+#cardStage.on { pointer-events: auto; cursor: pointer; background: radial-gradient(ellipse at center, rgba(20,16,8,.35), rgba(20,16,8,.05) 70%); }
+.stage-cap { position: fixed; left: 50%; top: 11%; transform: translateX(-50%); font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; background: rgba(43,59,47,.94); color: #f3ead7; padding: 8px 18px; border-radius: 999px; border: 3px solid currentColor; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.stage-cap b { color: #fff; }
+.card3d { position: fixed; width: 240px; height: 340px; transform-style: preserve-3d; will-change: transform; }
+.card3d .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card3d .backface { transform: rotateY(180deg); }
+.bc { width: 100%; height: 100%; border-radius: 16px; background: #fffaf0; border: 4px solid #2e2618; box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 0 0 4px var(--suit); display: flex; flex-direction: column; overflow: hidden; font-size: 13px; color: #2e2618; }
+.bc-head { background: var(--suit); color: #fff; font-weight: 800; font-size: 17px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; text-shadow: 0 1px 0 rgba(0,0,0,.35); border-bottom: 3px solid #2e2618; }
+.bc-art { position: relative; height: 128px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--suit) 55%, #2e2618 10%); border-bottom: 3px solid #2e2618; overflow: hidden; }
+.bc-pix { position: absolute; inset: 0; background-image: linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%), linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; image-rendering: pixelated; }
+.bc-art .ic { position: relative; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); vertical-align: 0; }
+.bc-suitname { position: absolute; right: 8px; bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
+.bc-type { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 0; }
+.bc-type b { font-size: 13px; }
+.bc-text { padding: 6px 10px; line-height: 1.35; flex: 1; font-size: 13.5px; }
+.bc-foot { border-top: 2px dashed #d9ccb0; padding: 6px 10px; display: flex; align-items: center; gap: 3px; color: #6b5a33; font-weight: 700; font-size: 12px; }
+.bc.back { background: #2b3b2f; box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 0 0 6px #4e6352, inset 0 0 0 10px #2b3b2f, inset 0 0 0 12px #9cc58a; align-items: center; justify-content: center; gap: 8px; color: #cfe3c0; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.hc { cursor: pointer; }

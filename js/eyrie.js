@@ -2,7 +2,7 @@ import { EYRIE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
-  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx,
+  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx, note,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -95,6 +95,7 @@ export async function turn(s) {
     const card = p.hand.find((c) => c.id === cid);
     const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add ${cardLabel(card)} to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
     takeFromHand(s, 'eyrie', cid);
+    note(s, { k: 'play', f: 'eyrie', card: { id: card.id, key: card.key, suit: card.suit, cost: card.cost }, verb: 'decree', col });
     e.decree[col].push(card);
     if (card.suit === 'bird') birdAdded = true;
     added++;
