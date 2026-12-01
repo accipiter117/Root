@@ -5,7 +5,7 @@ import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees } from './trees.js';
 import { play, playDice, isMuted, setMuted } from './audio.js';
-import { SPRITE_SYMBOLS, hasSprite } from './sprites.js';
+import { buildSprites, hasSprite, walkHref, idleHref, IDLE_MS, IDLE_LEN, SPRITE_W, SPRITE_H } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -21,7 +21,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit === 'any' ? 'bird' : suit], size);
 
-document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS + SPRITE_SYMBOLS;
+document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS;
+buildSprites();
+// Idle animation: every figure steps through the idle timeline from its own offset.
+let idleTick = 0;
+setInterval(() => {
+  if (document.hidden) return;
+  idleTick++;
+  for (const im of document.querySelectorAll('#dyn image.spr')) im.setAttribute('href', idleHref(im.dataset.f, idleTick + +im.dataset.o));
+}, IDLE_MS);
 
 // ---------------- Static map layers ----------------
 const R = 330;
@@ -65,7 +73,7 @@ function meeple(x, y, f, n, size = 190) {
   return `<g class="pc">${useIcon('meeple', x, y, size + 26, '#fff')}${useIcon('meeple', x, y, size, FACTIONS[f].color)}${n > 1 ? `<text x="${x}" y="${y + 40}" class="cnt">${n}</text>` : ''}</g>`;
 }
 // A group of walking warrior sprites. Up to 6 figures are drawn; bigger stacks get a count badge.
-const FIG_W = 165; const FIG_H = 198; const MAX_FIGS = 6; const GAP = 96;
+const FIG_W = SPRITE_W; const FIG_H = SPRITE_H; const MAX_FIGS = 6; const GAP = 96;
 function figSpots(n) {
   const k = Math.min(n, MAX_FIGS);
   const back = k > 3 ? k - 3 : 0; const front = k - back;
@@ -78,10 +86,11 @@ function squadWidth(n) { return (Math.min(n, 3) - 1) * GAP + FIG_W * 0.8 + 20; }
 function squad(x, y, f, n, opts = {}) {
   if (!hasSprite(f)) return meeple(x, y, f, n);
   const frame = opts.frame || 'a'; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
-  let h = `<g class="pc" transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
+  let h = `<g transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
   figSpots(n).forEach(([dx, dy], i) => {
-    const sym = opts.walking ? (i % 2 ? (frame === 'a' ? 'b' : 'a') : frame) : `i${(i + Math.round(x / 37)) % 3}`;
-    h += `<use href="#s-${f}-${sym}" x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"/>`;
+    const pos = `x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"`;
+    if (opts.walking) h += `<image href="${walkHref(f, i % 2 ? (frame === 'a' ? 'b' : 'a') : frame)}" ${pos} class="px"/>`;
+    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-o="${o}" href="${idleHref(f, idleTick + o)}" ${pos}/>`; }
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
