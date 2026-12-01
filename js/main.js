@@ -33,13 +33,8 @@ setInterval(() => {
 
 // ---------------- Static map layers ----------------
 const R = 330;
-function drawGround() {
-  let h = '';
-  for (const [a, b] of RIVERS) h += `<line class="river" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
-  for (const [a, b] of PATHS) h += `<line class="path-edge" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
-  for (const [a, b] of PATHS) h += `<line class="path" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
-  $('ground').innerHTML = h;
-}
+// Paths and the river are drawn in pixels with the woods (trees.js).
+function drawGround() { $('ground').innerHTML = ''; }
 drawGround();
 mountTrees($('woods'));
 
