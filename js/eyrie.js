@@ -1,0 +1,281 @@
+import { EYRIE, ADJ, CLEARINGS } from './data.js';
+import {
+  P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
+  craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
+  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks,
+} from './engine.js';
+import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
+
+const COLS = EYRIE.columns;
+const supply = (s) => EYRIE.warriors - countOnMap(s, 'eyrie', 'warrior');
+const roosts = (s) => countOnMap(s, 'eyrie', 'roost');
+const hasRoost = (s, cid) => buildingsOf(s, cid, 'eyrie').some((b) => b.t === 'roost');
+
+function placeViziers(s) {
+  const e = P(s, 'eyrie').ey;
+  for (const col of EYRIE.leaders[e.leader].viziers) e.decree[col].push({ vizier: true, suit: 'bird' });
+}
+
+async function chooseLeader(s) {
+  const e = P(s, 'eyrie').ey;
+  let avail = Object.keys(EYRIE.leaders).filter((l) => !e.usedLeaders.includes(l));
+  if (!avail.length) { e.usedLeaders = e.leader ? [e.leader] : []; avail = Object.keys(EYRIE.leaders).filter((l) => !e.usedLeaders.includes(l)); }
+  const l = await ask(s, 'eyrie', { type: 'leader', text: 'Eyrie: choose a new leader.', options: avail.map((k) => ({ id: k, label: `${EYRIE.leaders[k].name}: ${EYRIE.leaders[k].text}` })) });
+  e.leader = l; e.usedLeaders.push(l);
+  placeViziers(s);
+  log(s, `Eyrie crown the ${EYRIE.leaders[l].name}.`);
+}
+
+export async function setup(s) {
+  const p = P(s, 'eyrie');
+  p.ey = { leader: null, usedLeaders: [], decree: { recruit: [], move: [], battle: [], build: [] } };
+  let corner;
+  const keep = s.board.findIndex((c) => c.tok.some((t) => t.t === 'keep'));
+  if (keep >= 0) corner = CLEARINGS[keep].opposite;
+  else corner = await ask(s, 'eyrie', { type: 'eyrieCorner', text: 'Eyrie: choose a corner to start.', options: [0, 1, 2, 3].map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  const c = C(s, corner);
+  c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
+  c.w.eyrie = 6;
+  log(s, `Eyrie take roost in ${cname(corner)}.`);
+  await chooseLeader(s);
+}
+
+export function decreeCards(s) { const d = P(s, 'eyrie').ey.decree; return COLS.flatMap((k) => d[k]); }
+
+// ---- options for resolving a decree card ----
+function optionsFor(s, col, suit) {
+  const ok = (cid) => suit === 'bird' || suitOf(cid) === suit;
+  const out = [];
+  if (col === 'recruit') {
+    if (supply(s) <= 0) return out;
+    for (const c of s.board) if (ok(c.id) && hasRoost(s, c.id)) out.push({ type: 'recruit', cid: c.id, path: [{ v: 'c' + c.id, label: `Recruit in ${cname(c.id)}`, clearing: c.id }] });
+  } else if (col === 'move') {
+    for (const c of s.board) {
+      if (!ok(c.id) || !warriors(s, c.id, 'eyrie')) continue;
+      for (const to of ADJ[c.id]) {
+        if (!canMoveWarriors(s, 'eyrie', c.id, to)) continue;
+        for (let n = warriors(s, c.id, 'eyrie'); n >= 1; n--) out.push({ type: 'move', from: c.id, to, n, path: [{ v: 'f' + c.id, label: `From ${cname(c.id)}`, clearing: c.id }, { v: 't' + to, label: `To ${cname(to)}`, clearing: to }, { v: 'n' + n, label: `${n} warrior${n > 1 ? 's' : ''}` }] });
+      }
+    }
+  } else if (col === 'battle') {
+    for (const c of s.board) {
+      if (!ok(c.id) || !warriors(s, c.id, 'eyrie')) continue;
+      for (const d of enemiesIn(s, c.id, 'eyrie')) out.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+    }
+  } else if (col === 'build') {
+    if (roosts(s) >= EYRIE.roosts) return out;
+    for (const c of s.board) if (ok(c.id) && rules(s, c.id, 'eyrie') && !hasRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie')) out.push({ type: 'build', cid: c.id, path: [{ v: 'c' + c.id, label: `Build roost in ${cname(c.id)}`, clearing: c.id }] });
+  }
+  return out;
+}
+
+async function turmoil(s) {
+  const p = P(s, 'eyrie'); const e = p.ey;
+  const birds = decreeCards(s).filter((c) => c.suit === 'bird').length;
+  log(s, '🌪️ The Eyrie fall into Turmoil!');
+  if (birds) addVP(s, 'eyrie', -birds, 'Turmoil');
+  for (const k of COLS) { for (const c of e.decree[k]) if (!c.vizier) discard(s, c); e.decree[k] = []; }
+  await chooseLeader(s);
+}
+
+export async function turn(s) {
+  const p = P(s, 'eyrie'); const e = p.ey;
+  s.ts.phase = 'Birdsong';
+  await birdsongCommon(s, 'eyrie');
+  if (!p.hand.length) { draw(s, 'eyrie', 1); log(s, 'Eyrie issue emergency orders (draw a card).'); }
+  // Add to decree
+  let added = 0; let birdAdded = false;
+  while (added < 2 && p.hand.length) {
+    const cards = p.hand.filter((c) => !(birdAdded && c.suit === 'bird'));
+    if (!cards.length) break;
+    const opts = cards.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id }));
+    if (added === 1) opts.push({ id: 'done', label: 'Done adding' });
+    const cid = await ask(s, 'eyrie', { type: 'decreeCard', n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to 2).`, options: opts });
+    if (cid === 'done') break;
+    const card = p.hand.find((c) => c.id === cid);
+    const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add ${cardLabel(card)} to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
+    takeFromHand(s, 'eyrie', cid);
+    e.decree[col].push(card);
+    if (card.suit === 'bird') birdAdded = true;
+    added++;
+    log(s, `Eyrie add a ${card.suit} card to ${col}.`);
+  }
+  if (!roosts(s)) {
+    let min = Infinity; let cands = [];
+    for (const c of s.board) {
+      if (openSlots(s, c.id) <= 0 || keepBlocks(s, c.id, 'eyrie')) continue;
+      const n = s.players.reduce((t, q) => t + warriors(s, c.id, q.f), 0);
+      if (n < min) { min = n; cands = [c.id]; } else if (n === min) cands.push(c.id);
+    }
+    if (cands.length) {
+      const cid = await ask(s, 'eyrie', { type: 'newRoost', text: 'Eyrie: place a new roost and 3 warriors.', options: cands.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+      const c = C(s, cid); c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
+      c.w.eyrie = (c.w.eyrie || 0) + Math.min(3, supply(s));
+      log(s, `Eyrie found a new roost in ${cname(cid)}.`);
+    }
+  }
+  await step(s);
+  s.ts.phase = 'Daylight';
+  await commandWarren(s, 'eyrie');
+  // Craft phase
+  for (let g = 0; g < 20; g++) {
+    const acts = [...craftActions(s, 'eyrie'), ...commonDaylightActions(s, 'eyrie'), endAction('Resolve the Decree')];
+    const a = await chooseAction(s, 'eyrie', acts, 'Eyrie Daylight: craft, then resolve the Decree', { craftPhase: true });
+    if (!a || a.type === 'end') break;
+    if (await applyCommon(s, 'eyrie', a)) continue;
+    if (a.type === 'craft') await doCraft(s, 'eyrie', a.card);
+  }
+  // Resolve decree
+  let failed = false;
+  outer: for (const col of COLS) {
+    const pending = e.decree[col].slice();
+    while (pending.length) {
+      // choose which card next (suit order matters little; resolve specific suits before birds)
+      pending.sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
+      const card = pending.shift();
+      const opts = optionsFor(s, col, card.suit);
+      if (!opts.length) { failed = true; log(s, `Eyrie cannot ${col} in a ${card.suit === 'bird' ? 'any' : card.suit} clearing.`); break outer; }
+      const a = await chooseAction(s, 'eyrie', opts, `Decree: ${col} (${card.suit})`, { decree: col });
+      if (a.type === 'recruit') {
+        const n = Math.min(e.leader === 'charismatic' ? 2 : 1, supply(s));
+        C(s, a.cid).w.eyrie = (C(s, a.cid).w.eyrie || 0) + n;
+        log(s, `Eyrie recruit ${n} in ${cname(a.cid)}.`);
+      } else if (a.type === 'move') await moveWarriors(s, 'eyrie', a.from, a.to, a.n);
+      else if (a.type === 'battle') await battle(s, 'eyrie', a.def, a.cid);
+      else if (a.type === 'build') {
+        const c = C(s, a.cid); c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
+        log(s, `Eyrie build a roost in ${cname(a.cid)}.`);
+      }
+      await step(s);
+    }
+  }
+  if (failed) await turmoil(s);
+  s.ts.phase = 'Evening';
+  await cobbler(s, 'eyrie');
+  const r = roosts(s);
+  if (EYRIE.roostVP[r]) addVP(s, 'eyrie', EYRIE.roostVP[r], 'roosts');
+  const n = 1 + (r >= 3 ? 1 : 0) + (r >= 6 ? 1 : 0);
+  draw(s, 'eyrie', n);
+  await discardDown(s, 'eyrie');
+}
+
+// ---------------- AI ----------------
+// Conservative feasibility test for a decree on the current board.
+function feasible(s, decree) {
+  const need = {};
+  for (const col of COLS) for (const c of decree[col]) { const k = col + ':' + c.suit; need[k] = (need[k] || 0) + 1; }
+  const sup = supply(s);
+  let recruits = 0;
+  for (const [k, n] of Object.entries(need)) {
+    const [col, suit] = k.split(':');
+    const ok = (cid) => suit === 'bird' || suitOf(cid) === suit;
+    if (col === 'recruit') { recruits += n; if (!s.board.some((c) => ok(c.id) && hasRoost(s, c.id))) return false; }
+    if (col === 'move') {
+      const w = s.board.filter((c) => ok(c.id)).reduce((t, c) => t + (ADJ[c.id].some((to) => canMoveWarriors(s, 'eyrie', c.id, to)) ? warriors(s, c.id, 'eyrie') : 0), 0);
+      if (w < n) return false;
+    }
+    if (col === 'battle') {
+      const spots = s.board.filter((c) => ok(c.id) && warriors(s, c.id, 'eyrie') >= 1 && enemiesIn(s, c.id, 'eyrie').length);
+      const tot = spots.reduce((t, c) => t + warriors(s, c.id, 'eyrie'), 0);
+      if (!spots.length || tot < n + 1) return false;
+    }
+    if (col === 'build') {
+      const canMove = decree.move.length > 0;
+      const spots = s.board.filter((c) => ok(c.id) && !hasRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie') && (rules(s, c.id, 'eyrie')
+        || (canMove && enemyWar(s, c.id) <= 1 && ADJ[c.id].some((a) => warriors(s, a, 'eyrie') >= 3 + enemyWar(s, c.id)))));
+      if (spots.length < n || roosts(s) + n > EYRIE.roosts) return false;
+    }
+  }
+  if (recruits > sup) return false;
+  return true;
+}
+
+function enemyWar(s, cid) { return s.players.reduce((t, q) => (q.f === 'eyrie' || q.f === 'vagabond' ? t : t + warriors(s, cid, q.f) + C(s, cid).b.filter((b) => b && b.f === q.f).length), 0); }
+
+function cloneDecree(d) { return Object.fromEntries(COLS.map((k) => [k, d[k].slice()])); }
+
+function planDecree(s) {
+  const p = P(s, 'eyrie'); const e = p.ey;
+  let best = null; let bv = -Infinity;
+  const r = roosts(s);
+  const colWant = { recruit: r <= 4 ? 1.6 : 0.8, move: 1.3, battle: 1.0, build: r < 7 ? 2.0 : -5 };
+  for (const card of p.hand) {
+    for (const col of COLS) {
+      const d = cloneDecree(e.decree); d[col].push(card);
+      if (!feasible(s, d)) continue;
+      let v = colWant[col] + (d[col].length > 3 ? -0.6 * (d[col].length - 3) : 0);
+      v -= cardValue(s, 'eyrie', card) * 0.4;
+      if (card.suit === 'bird') v += col === 'build' || col === 'battle' ? 0.8 : 0.2;
+      if (card.key === 'ambush') v -= 1;
+      if (v > bv) { bv = v; best = { card: card.id, col }; }
+    }
+  }
+  return best;
+}
+
+export const ai = {
+  plan: null,
+  answer(s, prompt) {
+    const p = P(s, 'eyrie');
+    if (prompt.type === 'eyrieCorner') return prompt.options[rint(s, 4)].id;
+    if (prompt.type === 'leader') {
+      const pref = ['charismatic', 'builder', 'despot', 'commander'];
+      const ids = prompt.options.map((o) => o.id);
+      return pref.find((x) => ids.includes(x));
+    }
+    if (prompt.type === 'decreeCard') {
+      const plan = planDecree(s);
+      if (!plan) {
+        if (prompt.n === 0) {
+          // must add: pick bird if any else lowest risk card into move
+          const bird = p.hand.find((c) => c.suit === 'bird');
+          this.plan = { card: (bird || p.hand[0]).id, col: 'move' };
+          return this.plan.card;
+        }
+        return 'done';
+      }
+      if (prompt.n === 1 && p.hand.length <= 1) return 'done';
+      if (prompt.n === 1 && !prompt.options.some((o) => o.id === plan.card)) return 'done';
+      this.plan = plan;
+      return plan.card;
+    }
+    if (prompt.type === 'decreeCol') return this.plan && this.plan.card === prompt.card.id ? this.plan.col : 'move';
+    if (prompt.type === 'newRoost') return prompt.options[0].id;
+    return genericAnswer(s, 'eyrie', prompt);
+  },
+  pickAction(s, actions, ctx) {
+    const p = P(s, 'eyrie');
+    if (ctx.craftPhase) {
+      const crafts = actions.filter((a) => a.type === 'craft');
+      if (crafts.length) {
+        // Prefer crafting cards not otherwise needed
+        const c = crafts.map((a) => [a, p.hand.find((k) => k.id === a.card)]).sort((x, y) => cardValue(s, 'eyrie', y[1]) - cardValue(s, 'eyrie', x[1]))[0];
+        const info = c[1].key;
+        if (!['ambush'].includes(info) && (c[1].key.startsWith('favor') || cardValue(s, 'eyrie', c[1]) >= 1.5)) return c[0];
+      }
+      return actions.find((a) => a.end);
+    }
+    if (ctx.cobbler) {
+      const moves = actions.filter((a) => a.type === 'move');
+      let best = null; let bv = 0.4;
+      for (const m of moves) { const v = scoreMove(s, 'eyrie', m); if (v > bv) { bv = v; best = m; } }
+      return best || actions.find((a) => a.end);
+    }
+    let best = actions[0]; let bv = -Infinity;
+    for (const a of actions) {
+      let v = 0;
+      if (a.type === 'recruit') v = threatNear(s, a.cid, 'eyrie') - warriors(s, a.cid, 'eyrie') * 0.3;
+      else if (a.type === 'move') {
+        v = scoreMove(s, 'eyrie', a);
+        const e = P(s, 'eyrie').ey;
+        const wantBuild = e.decree.build.some((c) => c.suit === 'bird' || c.suit === suitOf(a.to));
+        if (wantBuild && !hasRoost(s, a.to) && openSlots(s, a.to) > 0 && warriors(s, a.to, 'eyrie') + a.n > enemyWar(s, a.to)) v += 3;
+      }
+      else if (a.type === 'battle') v = battleValue(s, 'eyrie', a.def, a.cid);
+      else if (a.type === 'build') v = 5 - threatNear(s, a.cid, 'eyrie') + warriors(s, a.cid, 'eyrie');
+      if (v > bv) { bv = v; best = a; }
+    }
+    return best;
+  },
+};
+void has; void matches;

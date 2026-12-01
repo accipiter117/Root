@@ -1,0 +1,211 @@
+import { MARQUISE, ADJ, CLEARINGS } from './data.js';
+import {
+  P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
+  moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
+  discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf,
+} from './engine.js';
+import { genericAnswer, bestBattle, bestMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
+
+const TYPES = ['sawmill', 'workshop', 'recruiter'];
+const supply = (s) => MARQUISE.warriors - countOnMap(s, 'marquise', 'warrior');
+const woodSupply = (s) => MARQUISE.wood - countOnMap(s, 'marquise', 'wood');
+export const keepClearing = (s) => s.board.findIndex((c) => c.tok.some((t) => t.t === 'keep'));
+
+export async function setup(s) {
+  const corners = [0, 1, 2, 3];
+  const k = await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  C(s, k).tok.push({ t: 'keep', f: 'marquise' });
+  const opp = CLEARINGS[k].opposite;
+  for (const c of s.board) if (c.id !== opp) c.w.marquise = 1;
+  for (const t of TYPES) {
+    const opts = [k, ...ADJ[k]].filter((c) => openSlots(s, c) > 0);
+    const cid = await ask(s, 'marquise', { type: 'setupBuilding', bt: t, text: `Marquise: place your starting ${t}.`, options: opts.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+    placeBuilding(s, cid, t);
+  }
+  log(s, `Marquise set up the Keep in ${cname(k)}.`);
+}
+
+function placeBuilding(s, cid, t) {
+  const c = C(s, cid);
+  const i = c.b.indexOf(null);
+  c.b[i] = { t, f: 'marquise' };
+}
+
+function woodGroup(s, cid) {
+  // ruled clearings connected to cid through ruled clearings
+  const seen = new Set([cid]); const q = [cid];
+  while (q.length) { const x = q.shift(); for (const n of ADJ[x]) if (!seen.has(n) && rules(s, n, 'marquise')) { seen.add(n); q.push(n); } }
+  return [...seen];
+}
+function woodIn(s, cids) { return cids.reduce((n, c) => n + tokensOf(s, c, 'marquise', 'wood').length, 0); }
+
+function buildOptions(s) {
+  const out = [];
+  for (const t of TYPES) {
+    const n = countOnMap(s, 'marquise', t);
+    if (n >= 6) continue;
+    const cost = MARQUISE.cost[n];
+    for (const c of s.board) {
+      if (!rules(s, c.id, 'marquise') || openSlots(s, c.id) <= 0) continue;
+      if (woodIn(s, woodGroup(s, c.id)) < cost) continue;
+      out.push({ t, cid: c.id, cost, vp: MARQUISE.vp[t][n] });
+    }
+  }
+  return out;
+}
+
+function payWood(s, cid, cost) {
+  const group = woodGroup(s, cid);
+  // nearest first (BFS order)
+  for (const c of group) {
+    if (cost <= 0) break;
+    const cl = C(s, c);
+    for (let i = cl.tok.length - 1; i >= 0 && cost > 0; i--) if (cl.tok[i].t === 'wood') { cl.tok.splice(i, 1); cost--; }
+  }
+}
+
+function daylightActions(s, st) {
+  const p = P(s, 'marquise');
+  const acts = [];
+  if (!st.acted) acts.push(...craftActions(s, 'marquise'));
+  if (st.left > 0) {
+    for (const c of s.board) {
+      if (!warriors(s, c.id, 'marquise')) continue;
+      for (const d of enemiesIn(s, c.id, 'marquise')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+    }
+    if (moveActions(s, 'marquise').length) acts.push({ type: 'march', path: [{ v: 'March', label: 'March (2 moves)' }] });
+    if (!st.recruited && countOnMap(s, 'marquise', 'recruiter') && supply(s) > 0) acts.push({ type: 'recruit', path: [{ v: 'Recruit', label: 'Recruit' }] });
+    for (const b of buildOptions(s)) acts.push({ type: 'build', bt: b.t, cid: b.cid, cost: b.cost, vp: b.vp, path: [{ v: 'Build', label: 'Build' }, { v: b.t, label: `${b.t} (${b.cost} wood, ${b.vp} VP)` }, { v: 'c' + b.cid, label: cname(b.cid), clearing: b.cid }] });
+    if (woodSupply(s) > 0) {
+      for (const c of s.board) {
+        if (!buildingsOf(s, c.id, 'marquise').some((b) => b.t === 'sawmill')) continue;
+        for (const card of p.hand.filter((k) => matches(k, suitOf(c.id)))) acts.push({ type: 'overwork', cid: c.id, card: card.id, path: [{ v: 'Overwork', label: 'Overwork' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + card.id, label: `Spend ${cardLabel(card)}`, card: card.id }] });
+      }
+    }
+  }
+  for (const card of p.hand.filter((k) => k.suit === 'bird')) acts.push({ type: 'extra', card: card.id, path: [{ v: 'Extra', label: 'Spend a bird for +1 action' }, { v: 'k' + card.id, label: cardLabel(card), card: card.id }] });
+  acts.push(...commonDaylightActions(s, 'marquise'));
+  acts.push(endAction('End Daylight'));
+  return acts;
+}
+
+export async function turn(s) {
+  const p = P(s, 'marquise');
+  s.ts.phase = 'Birdsong';
+  await birdsongCommon(s, 'marquise');
+  let placed = 0;
+  for (const c of s.board) for (const b of c.b) if (b && b.f === 'marquise' && b.t === 'sawmill' && woodSupply(s) > 0) { c.tok.push({ t: 'wood', f: 'marquise' }); placed++; }
+  if (placed) log(s, `Marquise produce ${placed} wood.`);
+  await step(s);
+  s.ts.phase = 'Daylight';
+  await commandWarren(s, 'marquise');
+  const st = { left: 3, acted: false, recruited: false };
+  s.ts.mq = st;
+  for (let guard = 0; guard < 60; guard++) {
+    const acts = daylightActions(s, st);
+    const a = await chooseAction(s, 'marquise', acts, `Marquise Daylight: ${st.left} action${st.left === 1 ? '' : 's'} left`, { st });
+    if (!a || a.type === 'end') break;
+    if (await applyCommon(s, 'marquise', a)) { await step(s); continue; }
+    if (a.type === 'craft') { await doCraft(s, 'marquise', a.card); continue; }
+    if (a.type === 'extra') { spend(s, 'marquise', a.card); st.left++; log(s, 'Marquise spend a bird for an extra action.'); continue; }
+    st.acted = true; st.left--;
+    if (a.type === 'battle') await battle(s, 'marquise', a.def, a.cid);
+    else if (a.type === 'recruit') {
+      st.recruited = true;
+      let n = 0;
+      for (const c of s.board) for (const b of c.b) if (b && b.f === 'marquise' && b.t === 'recruiter' && supply(s) > 0) { c.w.marquise = (c.w.marquise || 0) + 1; n++; }
+      log(s, `Marquise recruit ${n} warrior${n === 1 ? '' : 's'}.`);
+    } else if (a.type === 'build') {
+      payWood(s, a.cid, a.cost);
+      placeBuilding(s, a.cid, a.bt);
+      log(s, `Marquise build a ${a.bt} in ${cname(a.cid)}.`);
+      addVP(s, 'marquise', a.vp, a.bt);
+    } else if (a.type === 'overwork') {
+      spend(s, 'marquise', a.card);
+      C(s, a.cid).tok.push({ t: 'wood', f: 'marquise' });
+      log(s, `Marquise overwork the sawmill in ${cname(a.cid)}.`);
+    } else if (a.type === 'march') {
+      for (let m = 0; m < 2; m++) {
+        const ma = moveActions(s, 'marquise', `Move ${m + 1} of 2`);
+        if (!ma.length) break;
+        ma.push(endAction('Stop marching'));
+        const mv = await chooseAction(s, 'marquise', ma, `March: move ${m + 1} of 2`, { march: true });
+        if (!mv || mv.type === 'end') break;
+        await moveWarriors(s, 'marquise', mv.from, mv.to, mv.n);
+        await step(s);
+      }
+    }
+    await step(s);
+  }
+  s.ts.phase = 'Evening';
+  await cobbler(s, 'marquise');
+  const rec = countOnMap(s, 'marquise', 'recruiter');
+  const n = 1 + (rec >= 3 ? 1 : 0) + (rec >= 5 ? 1 : 0);
+  draw(s, 'marquise', n);
+  log(s, `Marquise draw ${n}.`);
+  await discardDown(s, 'marquise');
+  void p;
+}
+
+// ---------------- AI ----------------
+function buildScore(s, a) {
+  const threat = threatNear(s, a.cid, 'marquise');
+  const own = warriors(s, a.cid, 'marquise');
+  let v = a.vp + 1.5;
+  if (a.bt === 'sawmill') v += countOnMap(s, 'marquise', 'sawmill') < 3 ? 1.5 : 0.3;
+  if (a.bt === 'recruiter') v += countOnMap(s, 'marquise', 'recruiter') < 3 ? 1 : 0;
+  if (a.bt === 'workshop') v += 0.3;
+  if (threat >= own + 2) v -= 1.5;
+  v -= a.cost * 0.3;
+  return v;
+}
+
+export const ai = {
+  answer(s, prompt) {
+    if (prompt.type === 'keepCorner') {
+      const o = prompt.options;
+      return o[rint(s, o.length)].id;
+    }
+    if (prompt.type === 'setupBuilding') {
+      const k = keepClearing(s);
+      const o = prompt.options;
+      const pref = prompt.bt === 'sawmill' ? o.filter((x) => x.id !== k) : o;
+      const pick = (pref.length ? pref : o).sort((a, b) => openSlots(s, b.id) - openSlots(s, a.id));
+      return pick[0].id;
+    }
+    return genericAnswer(s, 'marquise', prompt);
+  },
+  pickAction(s, actions, ctx) {
+    const p = P(s, 'marquise');
+    if (ctx.march || ctx.cobbler) {
+      const moves = actions.filter((a) => a.type === 'move');
+      const { best, value } = bestMove(s, 'marquise', moves);
+      return value > 0.3 ? best : actions.find((a) => a.end);
+    }
+    const scored = [];
+    for (const a of actions) {
+      let v = 0;
+      switch (a.type) {
+        case 'craft': { const c = p.hand.find((k) => k.id === a.card); v = c.key.startsWith('favor') ? 2 : 1 + (cardValue(s, 'marquise', c) - 1) * 0.8; break; }
+        case 'build': v = buildScore(s, a); break;
+        case 'recruit': v = Math.min(countOnMap(s, 'marquise', 'recruiter'), (MARQUISE.warriors - countOnMap(s, 'marquise', 'warrior'))) * 0.9; break;
+        case 'battle': v = battleValue(s, 'marquise', a.def, a.cid) + (a.def === 'vagabond' ? -0.5 : 0); break;
+        case 'march': { const { value } = bestMove(s, 'marquise', moveActions(s, 'marquise')); v = value > 0.5 ? 1 + value * 0.4 : 0.2; break; }
+        case 'overwork': { const c = p.hand.find((k) => k.id === a.card); v = 1.6 - cardValue(s, 'marquise', c) * 0.5; break; }
+        case 'extra': {
+          const c = p.hand.find((k) => k.id === a.card);
+          v = ctx.st.left === 0 && buildOptions(s).length ? 1.2 - cardValue(s, 'marquise', c) * 0.25 : -1;
+          break;
+        }
+        case 'domPlay': v = -1; break;
+        case 'end': v = 0.15; break;
+        default: v = -1;
+      }
+      scored.push([v, a]);
+    }
+    scored.sort((x, y) => y[0] - x[0]);
+    // Avoid overworking cards needed: only pick overwork if no better use
+    return scored[0][1];
+  },
+};
+void lowestCard; void bestBattle; void rint;

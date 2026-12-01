@@ -1,0 +1,627 @@
+// Core rules engine shared by all factions.
+import {
+  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE,
+} from './data.js';
+
+export class GameOver extends Error { constructor(w) { super('game over'); this.winner = w; } }
+export class Restart extends Error { constructor() { super('restart'); } }
+
+// Controller: set by the host (browser UI or headless runner).
+export const ctl = {
+  askHuman: null, // async (s, f, prompt) => optionId
+  ai: {}, // faction -> { pickAction(s, actions, ctx), answer(s, prompt) }
+  onStep: null, // async (s) => void, called after visible steps
+  onLog: null,
+};
+
+// ---------- RNG ----------
+export function rand(s) {
+  s.rng = (s.rng + 0x6d2b79f5) | 0;
+  let t = s.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export function rint(s, n) { return Math.floor(rand(s) * n); }
+export function shuffle(s, a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = rint(s, i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------- Basics ----------
+export const P = (s, f) => s.players.find((p) => p.f === f);
+export const has = (s, f) => s.players.some((p) => p.f === f);
+export const C = (s, id) => s.board[id];
+export const suitOf = (id) => CLEARINGS[id].suit;
+export const fname = (f) => FACTIONS[f].short;
+export const cname = (id) => `${CLEARINGS[id].suit[0].toUpperCase()}${CLEARINGS[id].suit.slice(1)} ${id + 1}`;
+export const cardName = (c) => CARD_INFO[c.key].name;
+export const cardLabel = (c) => `${cardName(c)} (${c.suit})`;
+export const matches = (card, suit) => card.suit === 'bird' || card.suit === suit || suit === 'any';
+
+export function log(s, msg) {
+  s.log.push(msg);
+  if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
+  if (ctl.onLog) ctl.onLog(msg);
+}
+
+export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
+
+export async function ask(s, f, prompt) {
+  if (!prompt.options || prompt.options.length === 0) return null;
+  const p = P(s, f);
+  if (p.human) {
+    if (prompt.options.length === 1 && prompt.autoSingle) return prompt.options[0].id;
+    return ctl.askHuman(s, f, prompt);
+  }
+  const ai = ctl.ai[f];
+  let ans = ai && ai.answer ? ai.answer(s, prompt) : undefined;
+  if (ans === undefined || !prompt.options.some((o) => o.id === ans)) ans = prompt.options[0].id;
+  return ans;
+}
+
+// Stepwise action picker. Each action: { path: [{v,label,clearing?,card?,forest?}], ... }
+export async function chooseAction(s, f, actions, title, ctx = {}) {
+  if (!actions.length) return null;
+  const p = P(s, f);
+  if (!p.human) {
+    const a = ctl.ai[f].pickAction(s, actions, ctx);
+    return a || actions.find((x) => x.end) || actions[0];
+  }
+  let pool = actions;
+  let depth = 0;
+  for (;;) {
+    const finished = pool.find((a) => a.path.length <= depth);
+    if (finished) return finished;
+    const vals = [];
+    for (const a of pool) {
+      const node = a.path[depth];
+      if (!vals.some((v) => v.id === node.v)) vals.push({ id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone });
+    }
+    let pick;
+    if (vals.length === 1 && depth > 0) pick = vals[0].id;
+    else {
+      const opts = vals.slice();
+      if (depth > 0) opts.push({ id: '__back', label: '← Back', tone: 'back' });
+      pick = await ctl.askHuman(s, f, { type: 'action', text: depth === 0 ? title : pool[0].path.slice(0, depth).map((n) => n.label).join(' › '), options: opts });
+      if (pick === '__back') { pool = actions; depth = 0; continue; }
+    }
+    pool = pool.filter((a) => a.path[depth].v === pick);
+    depth++;
+  }
+}
+
+// ---------- Setup ----------
+export function newState(opts) {
+  const s = {
+    rng: opts.seed | 0,
+    seed: opts.seed | 0,
+    players: [],
+    board: CLEARINGS.map((c) => ({ id: c.id, w: {}, b: Array.from({ length: c.slots }, (_, i) => (i >= c.slots - c.ruins ? { t: 'ruin' } : null)), tok: [] })),
+    deck: [], discard: [], domAvail: [], items: { ...ITEM_SUPPLY },
+    ruinItems: {}, turn: 0, round: 1, cur: 0, phase: 'setup', log: [], winner: null, ts: {},
+    speed: opts.speed ?? 1,
+  };
+  let id = 0;
+  for (const [suit, key, cost] of DECK_LIST) s.deck.push({ id: id++, suit, key, cost });
+  shuffle(s, s.deck);
+  return s;
+}
+
+// ---------- Cards ----------
+export function draw(s, f, n = 1) {
+  const p = P(s, f);
+  let got = 0;
+  for (let i = 0; i < n; i++) {
+    const c = drawTop(s);
+    if (!c) break;
+    p.hand.push(c); got++;
+  }
+  return got;
+}
+export function drawTop(s) {
+  if (!s.deck.length) {
+    if (!s.discard.length) return null;
+    s.deck = shuffle(s, s.discard); s.discard = [];
+    log(s, 'The discard pile is shuffled into a new deck.');
+  }
+  return s.deck.pop();
+}
+export function discard(s, card) {
+  if (card.key === 'dominance') s.domAvail.push(card); else s.discard.push(card);
+}
+export function takeFromHand(s, f, cardId) {
+  const p = P(s, f);
+  const i = p.hand.findIndex((c) => c.id === cardId);
+  if (i < 0) return null;
+  return p.hand.splice(i, 1)[0];
+}
+export function spend(s, f, cardId) { const c = takeFromHand(s, f, cardId); if (c) discard(s, c); return c; }
+export function crafted(s, f, key) { return P(s, f).crafted.includes(key); }
+
+export async function discardDown(s, f, limit = 5) {
+  const p = P(s, f);
+  while (p.hand.length > limit) {
+    const id = await ask(s, f, { type: 'discard', text: `Discard down to ${limit} cards (${p.hand.length - limit} more).`, options: p.hand.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
+    const c = spend(s, f, id);
+    log(s, `${fname(f)} discards ${cardLabel(c)}.`);
+  }
+}
+
+// ---------- Board queries ----------
+export function buildingsOf(s, cid, f) { return C(s, cid).b.filter((b) => b && b.f === f); }
+export function openSlots(s, cid) { return C(s, cid).b.filter((b) => b === null).length; }
+export function warriors(s, cid, f) { return C(s, cid).w[f] || 0; }
+export function tokensOf(s, cid, f, t) { return C(s, cid).tok.filter((k) => k.f === f && (!t || k.t === t)); }
+export function vbAt(s, cid) { const v = P(s, 'vagabond'); return !!v && v.vb.loc.k === 'c' && v.vb.loc.id === cid; }
+export function hasPieces(s, cid, f) {
+  if (f === 'vagabond') return vbAt(s, cid);
+  const c = C(s, cid);
+  return (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((k) => k.f === f);
+}
+export function ruler(s, cid) {
+  const c = C(s, cid);
+  let best = 0; let tied = [];
+  for (const p of s.players) {
+    if (p.f === 'vagabond') continue;
+    const n = (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length;
+    if (n > best) { best = n; tied = [p.f]; } else if (n === best && n > 0) tied.push(p.f);
+  }
+  if (best === 0) return null;
+  if (tied.length === 1) return tied[0];
+  if (tied.includes('eyrie')) return 'eyrie';
+  return null;
+}
+export function keepBlocks(s, cid, f) { return f !== 'marquise' && C(s, cid).tok.some((t) => t.t === 'keep'); }
+export function rules(s, cid, f) { return ruler(s, cid) === f; }
+export function countOnMap(s, f, t) {
+  let n = 0;
+  for (const c of s.board) {
+    if (t === 'warrior') n += c.w[f] || 0;
+    else { n += c.b.filter((b) => b && b.f === f && b.t === t).length; n += c.tok.filter((k) => k.f === f && k.t === t).length; }
+  }
+  return n;
+}
+export function clearingsWith(s, pred) { return s.board.filter((c) => pred(c)).map((c) => c.id); }
+export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && hasPieces(s, cid, g)); }
+
+// ---------- Scoring ----------
+export function addVP(s, f, n, why) {
+  const p = P(s, f);
+  if (n > 0 && p.dominance) return;
+  p.vp = Math.max(0, p.vp + n);
+  if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
+  if (p.vp >= 30 && !s.winner) { s.winner = f; s.winReason = '30 victory points'; throw new GameOver(f); }
+}
+
+// ---------- Movement ----------
+export function canMoveWarriors(s, f, from, to) {
+  if (warriors(s, from, f) <= 0) return false;
+  return rules(s, from, f) || rules(s, to, f);
+}
+export function moveOptions(s, f, filterFrom) {
+  const out = [];
+  for (const c of s.board) {
+    if (filterFrom && !filterFrom(c.id)) continue;
+    const n = warriors(s, c.id, f);
+    if (!n) continue;
+    for (const to of ADJ[c.id]) if (canMoveWarriors(s, f, c.id, to)) out.push({ from: c.id, to, max: n });
+  }
+  return out;
+}
+export function moveActions(s, f, group = 'Move', extra = {}, filterFrom) {
+  const acts = [];
+  for (const m of moveOptions(s, f, filterFrom)) {
+    for (let n = m.max; n >= 1; n--) {
+      acts.push({ type: 'move', from: m.from, to: m.to, n, ...extra, path: [
+        { v: group, label: group },
+        { v: 'f' + m.from, label: `From ${cname(m.from)}`, clearing: m.from },
+        { v: 't' + m.to, label: `To ${cname(m.to)}`, clearing: m.to },
+        { v: 'n' + n, label: `${n} warrior${n > 1 ? 's' : ''}` },
+      ] });
+    }
+  }
+  return acts;
+}
+export async function moveWarriors(s, f, from, to, n) {
+  const c = C(s, from);
+  c.w[f] -= n;
+  C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
+  log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
+  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) await outrage(s, f, to);
+}
+
+// ---------- Alliance outrage ----------
+export async function outrage(s, f, cid) {
+  if (!has(s, 'alliance') || f === 'alliance') return;
+  const p = P(s, f);
+  const suit = suitOf(cid);
+  const opts = p.hand.filter((c) => matches(c, suit));
+  const al = P(s, 'alliance');
+  if (opts.length) {
+    const id = await ask(s, f, { type: 'outrage', text: `Outrage! Give a ${suit} card to the Alliance's supporters.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
+    const card = takeFromHand(s, f, id);
+    addSupporter(s, card);
+    log(s, `Outrage: ${fname(f)} gives a card to the Alliance supporters.`);
+  } else {
+    const card = drawTop(s);
+    if (card) addSupporter(s, card);
+    log(s, `Outrage: ${fname(f)} has no matching card; the Alliance draws a supporter.`);
+  }
+  void al;
+}
+export function addSupporter(s, card) {
+  const al = P(s, 'alliance');
+  if (!al) { discard(s, card); return; }
+  const limit = countOnMap(s, 'alliance', 'base') ? 99 : 5;
+  if (al.al.supporters.length >= limit) { discard(s, card); return; }
+  al.al.supporters.push(card);
+}
+
+// ---------- Removal ----------
+// Returns list of removed building/token descriptors.
+export async function removePieceAt(s, cid, kind, idx, by) {
+  const c = C(s, cid);
+  if (kind === 'b') {
+    const b = c.b[idx];
+    c.b[idx] = null;
+    log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
+    if (b.f === 'alliance' && b.t === 'base') await baseRemoved(s, b.suit);
+    return b;
+  }
+  const t = c.tok.splice(idx, 1)[0];
+  log(s, `${fname(t.f)} ${t.t === 'symp' ? 'sympathy' : t.t} in ${cname(cid)} is removed.`);
+  if (t.t === 'symp' && by && by !== 'alliance') await outrage(s, by, cid);
+  return t;
+}
+async function baseRemoved(s, suit) {
+  const al = P(s, 'alliance');
+  const keep = [];
+  for (const c of al.al.supporters) { if (c.suit === suit || c.suit === 'bird') discard(s, c); else keep.push(c); }
+  al.al.supporters = keep;
+  const lose = Math.ceil(al.al.officers / 2);
+  al.al.officers -= lose;
+  log(s, `Alliance base lost: supporters of that suit discarded and ${lose} officer${lose === 1 ? '' : 's'} removed.`);
+  if (!countOnMap(s, 'alliance', 'base')) while (al.al.supporters.length > 5) discard(s, al.al.supporters.pop());
+}
+
+// Apply n hits to faction f in clearing cid, dealt by `by` (may be null).
+export async function applyHits(s, f, cid, n, by, ctx = {}) {
+  if (n <= 0) return { w: 0, other: 0 };
+  if (f === 'vagabond') { await damageItems(s, n); return { w: 0, other: 0 }; }
+  const c = C(s, cid);
+  const w = Math.min(n, c.w[f] || 0);
+  c.w[f] = (c.w[f] || 0) - w;
+  let left = n - w; let other = 0;
+  if (w) log(s, `${fname(f)} lose ${w} warrior${w > 1 ? 's' : ''} in ${cname(cid)}.`);
+  while (left > 0) {
+    const opts = [];
+    c.b.forEach((b, i) => { if (b && b.f === f) opts.push({ id: 'b' + i, label: b.t === 'base' ? `${b.suit} base` : b.t }); });
+    c.tok.forEach((t, i) => { if (t.f === f) opts.push({ id: 't' + i, label: t.t === 'symp' ? 'sympathy' : t.t }); });
+    if (!opts.length) break;
+    let pick = opts[0].id;
+    if (new Set(opts.map((o) => o.label)).size > 1) pick = await ask(s, f, { type: 'hitChoice', text: `Choose a piece to lose in ${cname(cid)}.`, options: opts, cid });
+    await removePieceAt(s, cid, pick[0], +pick.slice(1), by);
+    left--; other++;
+  }
+  await afterRemoval(s, f, cid, w, other, by, ctx);
+  return { w, other };
+}
+
+export async function afterRemoval(s, f, cid, w, other, by, ctx = {}) {
+  if (by === 'vagabond') {
+    const v = P(s, 'vagabond');
+    const wasHostile = ctx.hostileBefore ?? v.vb.rel[f] === 'hostile';
+    if (wasHostile) { if (w + other) addVP(s, 'vagabond', w + other, 'infamy'); } else if (other) addVP(s, 'vagabond', other, 'removed pieces');
+    if (w && v.vb.rel[f] !== 'hostile') { v.vb.rel[f] = 'hostile'; log(s, `The ${fname(f)} are now hostile to the Vagabond.`); }
+  } else if (by && other) {
+    let pts = other;
+    if (by === 'eyrie' && P(s, 'eyrie').ey.leader === 'despot' && ctx.battle) pts += other;
+    addVP(s, by, pts, 'removed pieces');
+  }
+  if (f === 'marquise' && w > 0) await fieldHospitals(s, cid, w);
+}
+
+async function fieldHospitals(s, cid, n) {
+  const keep = s.board.find((c) => c.tok.some((t) => t.t === 'keep'));
+  if (!keep) return;
+  const p = P(s, 'marquise');
+  const suit = suitOf(cid);
+  const opts = p.hand.filter((c) => matches(c, suit));
+  if (!opts.length) return;
+  const id = await ask(s, 'marquise', { type: 'fieldHospital', n, text: `Field Hospitals: spend a ${suit} card to return ${n} warrior${n > 1 ? 's' : ''} to the Keep?`, options: [...opts.map((c) => ({ id: c.id, label: `Spend ${cardLabel(c)}`, card: c.id })), { id: 'no', label: 'No' }] });
+  if (id === 'no') return;
+  spend(s, 'marquise', id);
+  keep.w.marquise = (keep.w.marquise || 0) + n;
+  log(s, `Field Hospitals: ${n} Marquise warrior${n > 1 ? 's' : ''} return to the Keep.`);
+}
+
+// ---------- Vagabond items ----------
+export function vbItems(s) { return P(s, 'vagabond').vb.items; }
+export function undamaged(s, t) { return vbItems(s).filter((i) => !i.d && (!t || i.t === t)); }
+export function ready(s, t) { return vbItems(s).filter((i) => !i.d && !i.x && (!t || i.t === t)); }
+export async function damageItems(s, n) {
+  for (let k = 0; k < n; k++) {
+    const opts = undamaged(s);
+    if (!opts.length) return;
+    const uniq = [];
+    for (const it of opts) { const key = it.t + (it.x ? 'x' : ''); if (!uniq.some((u) => u.id === key)) uniq.push({ id: key, label: `${it.t}${it.x ? ' (exhausted)' : ''}` }); }
+    const pick = uniq.length === 1 ? uniq[0].id : await ask(s, 'vagabond', { type: 'damage', text: `Vagabond: choose an item to damage (${n - k} hit${n - k > 1 ? 's' : ''}).`, options: uniq });
+    const it = opts.find((i) => i.t + (i.x ? 'x' : '') === pick);
+    it.d = true;
+    log(s, `Vagabond's ${it.t} is damaged.`);
+  }
+}
+
+// ---------- Battle ----------
+export function canBeAttacked(s, cid, def) { return hasPieces(s, cid, def); }
+
+export async function battle(s, att, def, cid) {
+  const suit = suitOf(cid);
+  const A = P(s, att); const D = P(s, def);
+  log(s, `⚔️ ${fname(att)} attack ${fname(def)} in ${cname(cid)}.`);
+  const ctx = { battle: true };
+  if (att === 'vagabond') ctx.hostileBefore = A.vb.rel[def] === 'hostile';
+  const ctxDef = { battle: true };
+  if (def === 'vagabond') ctxDef.hostileBefore = D.vb.rel[att] === 'hostile';
+  // Ambush
+  if (!crafted(s, att, 'scouting_party')) {
+    const amb = D.hand.filter((c) => c.key === 'ambush' && matches(c, suit));
+    if (amb.length) {
+      const id = await ask(s, def, { type: 'ambush', cid, att, text: `${fname(att)} attack you in ${cname(cid)}. Play an ambush?`, options: [...amb.map((c) => ({ id: c.id, label: `Ambush (${c.suit})`, card: c.id })), { id: 'no', label: 'No ambush' }] });
+      if (id !== 'no') {
+        spend(s, def, id);
+        log(s, `${fname(def)} spring an ambush!`);
+        const counter = A.hand.filter((c) => c.key === 'ambush' && matches(c, suit));
+        let cancelled = false;
+        if (counter.length) {
+          const cid2 = await ask(s, att, { type: 'counterAmbush', text: 'You are ambushed! Counter with your own ambush?', options: [...counter.map((c) => ({ id: c.id, label: `Counter-ambush (${c.suit})`, card: c.id })), { id: 'no', label: 'No' }] });
+          if (cid2 !== 'no') { spend(s, att, cid2); cancelled = true; log(s, `${fname(att)} cancel the ambush.`); }
+        }
+        if (!cancelled) {
+          await applyHits(s, att, cid, 2, def, ctxDef);
+          await step(s);
+          if (att !== 'vagabond' && warriors(s, cid, att) === 0) { log(s, 'The attack is broken by the ambush.'); return; }
+        }
+      }
+    }
+  }
+  if (!hasPieces(s, cid, def)) return;
+  // Roll
+  const d1 = rint(s, 4); const d2 = rint(s, 4);
+  const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
+  let aRoll = hi; let dRoll = lo;
+  if (def === 'alliance') { aRoll = lo; dRoll = hi; }
+  const strength = (f) => (f === 'vagabond' ? undamaged(s, 'sword').length : warriors(s, cid, f));
+  let aRolled = Math.min(aRoll, strength(att));
+  let dRolled = Math.min(dRoll, strength(def));
+  let aExtra = 0; let dExtra = 0;
+  if (strength(def) === 0) aExtra++;
+  if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
+  log(s, `🎲 Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
+  // Optional cards
+  if (crafted(s, def, 'sappers')) {
+    const a = await ask(s, def, { type: 'sappers', text: 'Discard Sappers to deal an extra hit?', options: [{ id: 'yes', label: 'Use Sappers' }, { id: 'no', label: 'No' }] });
+    if (a === 'yes') { dropCrafted(s, def, 'sappers'); dExtra++; log(s, `${fname(def)} use Sappers.`); }
+  }
+  if (crafted(s, att, 'brutal_tactics')) {
+    const a = await ask(s, att, { type: 'brutal', text: 'Use Brutal Tactics: extra hit, defender scores 1 VP?', options: [{ id: 'yes', label: 'Use Brutal Tactics' }, { id: 'no', label: 'No' }] });
+    if (a === 'yes') { aExtra++; addVP(s, def, 1, 'Brutal Tactics'); }
+  }
+  if (dRolled > 0 && crafted(s, att, 'armorers')) {
+    const a = await ask(s, att, { type: 'armorers', incoming: dRolled, text: `Discard Armorers to ignore ${dRolled} rolled hit(s)?`, options: [{ id: 'yes', label: 'Use Armorers' }, { id: 'no', label: 'No' }] });
+    if (a === 'yes') { dropCrafted(s, att, 'armorers'); dRolled = 0; log(s, `${fname(att)} use Armorers.`); }
+  }
+  if (aRolled > 0 && crafted(s, def, 'armorers')) {
+    const a = await ask(s, def, { type: 'armorers', incoming: aRolled, text: `Discard Armorers to ignore ${aRolled} rolled hit(s)?`, options: [{ id: 'yes', label: 'Use Armorers' }, { id: 'no', label: 'No' }] });
+    if (a === 'yes') { dropCrafted(s, def, 'armorers'); aRolled = 0; log(s, `${fname(def)} use Armorers.`); }
+  }
+  await applyHits(s, def, cid, aRolled + aExtra, att, ctx);
+  await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef);
+  await step(s);
+}
+
+export function dropCrafted(s, f, key) {
+  const p = P(s, f);
+  const i = p.crafted.indexOf(key);
+  if (i >= 0) { p.crafted.splice(i, 1); const c = p.craftedCards?.find((x) => x.key === key); if (c) { p.craftedCards.splice(p.craftedCards.indexOf(c), 1); discard(s, c); } }
+}
+
+export function battleTargets(s, f, cid) { return enemiesIn(s, cid, f); }
+
+// ---------- Crafting ----------
+export function craftCapacity(s, f) {
+  const cap = { fox: 0, rabbit: 0, mouse: 0 };
+  for (const c of s.board) {
+    const suit = suitOf(c.id);
+    if (f === 'marquise') cap[suit] += c.b.filter((b) => b && b.f === f && b.t === 'workshop').length;
+    if (f === 'eyrie') cap[suit] += c.b.filter((b) => b && b.f === f && b.t === 'roost').length;
+    if (f === 'alliance') cap[suit] += c.tok.filter((t) => t.f === f && t.t === 'symp').length;
+  }
+  if (f === 'vagabond') {
+    const v = P(s, f);
+    if (v.vb.loc.k === 'c') cap[suitOf(v.vb.loc.id)] += ready(s, 'hammer').length;
+  }
+  const used = s.ts.craftUsed || {};
+  for (const k of SUITS) cap[k] -= used[k] || 0;
+  return cap;
+}
+export function costFits(cost, cap) {
+  if (!cost) return false;
+  const need = { fox: 0, rabbit: 0, mouse: 0 }; let any = 0;
+  for (const c of cost) { if (c === 'any') any++; else need[c]++; }
+  let spare = 0;
+  for (const k of SUITS) { if (cap[k] < need[k]) return false; spare += cap[k] - need[k]; }
+  return spare >= any;
+}
+export function canCraft(s, f, card, cap = craftCapacity(s, f)) {
+  const info = CARD_INFO[card.key];
+  if (!card.cost) return false;
+  if (info.kind === 'item' && s.items[info.item] <= 0) return false;
+  if (info.kind === 'persistent' && crafted(s, f, card.key)) return false;
+  return costFits(card.cost, cap);
+}
+export function craftActions(s, f, group = 'Craft') {
+  const cap = craftCapacity(s, f);
+  return P(s, f).hand.filter((c) => canCraft(s, f, c, cap)).map((c) => ({
+    type: 'craft', card: c.id, path: [{ v: group, label: group }, { v: 'c' + c.id, label: cardLabel(c), card: c.id }],
+  }));
+}
+export async function doCraft(s, f, cardId) {
+  const p = P(s, f);
+  const card = p.hand.find((c) => c.id === cardId);
+  const info = CARD_INFO[card.key];
+  const cap = craftCapacity(s, f);
+  const used = s.ts.craftUsed || (s.ts.craftUsed = {});
+  const anyN = card.cost.filter((c) => c === 'any').length;
+  for (const c of card.cost) if (c !== 'any') { used[c] = (used[c] || 0) + 1; cap[c]--; }
+  for (let i = 0; i < anyN; i++) { const k = SUITS.slice().sort((a, b) => cap[b] - cap[a])[0]; used[k] = (used[k] || 0) + 1; cap[k]--; }
+  if (f === 'vagabond') {
+    let n = card.cost.length;
+    for (const it of ready(s, 'hammer')) { if (n-- <= 0) break; it.x = true; }
+  }
+  takeFromHand(s, f, cardId);
+  log(s, `${fname(f)} craft ${info.name}.`);
+  if (info.kind === 'item') {
+    s.items[info.item]--;
+    if (f === 'vagabond') p.vb.items.push({ t: info.item, x: false, d: false }); else p.items.push(info.item);
+    discard(s, card);
+    const pts = f === 'eyrie' && p.ey.leader !== 'builder' ? 1 : info.vp;
+    addVP(s, f, pts, `crafted ${info.item}`);
+  } else if (info.kind === 'persistent') {
+    p.crafted.push(card.key);
+    (p.craftedCards || (p.craftedCards = [])).push(card);
+  } else if (info.kind === 'favor') {
+    discard(s, card);
+    await favor(s, f, info.suit);
+  }
+  await step(s);
+}
+
+async function favor(s, f, suit) {
+  log(s, `${fname(f)} call in a favor in ${suit} clearings!`);
+  for (const c of s.board) {
+    if (suitOf(c.id) !== suit) continue;
+    for (const p of s.players) {
+      const g = p.f;
+      if (g === f || g === 'vagabond') continue;
+      const w = c.w[g] || 0;
+      c.w[g] = 0;
+      let other = 0;
+      for (let i = 0; i < c.b.length; i++) if (c.b[i] && c.b[i].f === g) { await removePieceAt(s, c.id, 'b', i, f); other++; }
+      for (let i = c.tok.length - 1; i >= 0; i--) if (c.tok[i].f === g) { await removePieceAt(s, c.id, 't', i, f); other++; }
+      if (w || other) await afterRemoval(s, g, c.id, w, other, f, {});
+    }
+  }
+}
+
+// ---------- Common daylight/birdsong/evening options ----------
+export function commonDaylightActions(s, f) {
+  const p = P(s, f); const acts = [];
+  if (f !== 'vagabond' && !p.dominance && p.vp >= 10) {
+    for (const c of p.hand.filter((c) => c.key === 'dominance')) acts.push({ type: 'domPlay', card: c.id, path: [{ v: 'Dominance', label: 'Activate dominance' }, { v: 'd' + c.id, label: `Dominance (${c.suit})`, card: c.id }] });
+  }
+  for (const d of s.domAvail) {
+    for (const c of p.hand.filter((c) => c.suit === d.suit && c.key !== 'dominance')) acts.push({ type: 'domTake', dom: d.id, card: c.id, path: [{ v: 'TakeDom', label: 'Take a dominance card' }, { v: 'd' + d.id, label: `${d.suit} dominance` }, { v: 'c' + c.id, label: `Spend ${cardLabel(c)}`, card: c.id }] });
+  }
+  if (crafted(s, f, 'tax_collector') && !s.ts.taxUsed && f !== 'vagabond') {
+    for (const c of s.board) if (warriors(s, c.id, f)) acts.push({ type: 'tax', cid: c.id, path: [{ v: 'Tax', label: 'Tax Collector' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+  }
+  if (crafted(s, f, 'codebreakers') && !s.ts.codeUsed) {
+    for (const o of s.players) if (o.f !== f) acts.push({ type: 'code', target: o.f, path: [{ v: 'Code', label: 'Codebreakers' }, { v: o.f, label: fname(o.f) }] });
+  }
+  return acts;
+}
+export async function applyCommon(s, f, a) {
+  const p = P(s, f);
+  if (a.type === 'domPlay') {
+    const c = takeFromHand(s, f, a.card);
+    p.dominance = c.suit; p.domCard = c;
+    log(s, `👑 ${fname(f)} activate ${c.suit} dominance! They no longer score points.`);
+    return true;
+  }
+  if (a.type === 'domTake') {
+    spend(s, f, a.card);
+    const i = s.domAvail.findIndex((d) => d.id === a.dom);
+    p.hand.push(s.domAvail.splice(i, 1)[0]);
+    log(s, `${fname(f)} take a dominance card.`);
+    return true;
+  }
+  if (a.type === 'tax') {
+    C(s, a.cid).w[f]--; draw(s, f, 1); s.ts.taxUsed = true;
+    log(s, `${fname(f)} use Tax Collector in ${cname(a.cid)}.`);
+    return true;
+  }
+  if (a.type === 'code') {
+    s.ts.codeUsed = true;
+    const hand = P(s, a.target).hand.map(cardLabel).join(', ') || 'nothing';
+    log(s, `${fname(f)} read the ${fname(a.target)} hand${p.human ? `: ${hand}` : ''}.`);
+    return true;
+  }
+  return false;
+}
+
+export function dominanceMet(s, f) {
+  const p = P(s, f);
+  if (!p.dominance) return false;
+  if (p.dominance === 'bird') return (rules(s, 0, f) && rules(s, 2, f)) || (rules(s, 1, f) && rules(s, 3, f));
+  return s.board.filter((c) => suitOf(c.id) === p.dominance && rules(s, c.id, f)).length >= 3;
+}
+
+export async function birdsongCommon(s, f) {
+  const p = P(s, f);
+  if (dominanceMet(s, f)) { s.winner = f; s.winReason = `${p.dominance} dominance`; throw new GameOver(f); }
+  if (crafted(s, f, 'better_burrow_bank')) {
+    const others = s.players.filter((o) => o.f !== f);
+    const t = await ask(s, f, { type: 'burrowBank', text: 'Better Burrow Bank: choose another player to also draw a card.', options: others.map((o) => ({ id: o.f, label: fname(o.f) })) });
+    draw(s, f, 1); draw(s, t, 1);
+    log(s, `Better Burrow Bank: ${fname(f)} and ${fname(t)} draw a card.`);
+  }
+  if (crafted(s, f, 'royal_claim')) {
+    const n = s.board.filter((c) => rules(s, c.id, f)).length;
+    const a = await ask(s, f, { type: 'royalClaim', n, text: `Discard Royal Claim to score ${n} VP?`, options: [{ id: 'yes', label: `Score ${n} VP` }, { id: 'no', label: 'Not yet' }] });
+    if (a === 'yes') { dropCrafted(s, f, 'royal_claim'); addVP(s, f, n, 'Royal Claim'); }
+  }
+  if (crafted(s, f, 'stand_and_deliver')) {
+    const others = s.players.filter((o) => o.f !== f && o.hand.length);
+    if (others.length) {
+      const t = await ask(s, f, { type: 'standDeliver', text: 'Stand and Deliver: take a random card from…', options: [...others.map((o) => ({ id: o.f, label: `${fname(o.f)} (${o.hand.length} cards)` })), { id: 'no', label: 'Skip' }] });
+      if (t !== 'no') {
+        const o = P(s, t);
+        const c = o.hand.splice(rint(s, o.hand.length), 1)[0];
+        p.hand.push(c);
+        log(s, `Stand and Deliver: ${fname(f)} take a card from ${fname(t)}.`);
+        addVP(s, t, 1, 'Stand and Deliver');
+      }
+    }
+  }
+}
+
+export async function commandWarren(s, f) {
+  if (!crafted(s, f, 'command_warren')) return;
+  const opts = [];
+  for (const c of s.board) {
+    if (f === 'vagabond' ? !vbAt(s, c.id) || !ready(s, 'sword').length : !warriors(s, c.id, f)) continue;
+    for (const d of battleTargets(s, f, c.id)) opts.push({ id: `${c.id}:${d}`, label: `Attack ${fname(d)} in ${cname(c.id)}`, clearing: c.id });
+  }
+  if (!opts.length) return;
+  opts.push({ id: 'no', label: 'No battle' });
+  const a = await ask(s, f, { type: 'commandWarren', text: 'Command Warren: initiate a battle?', options: opts });
+  if (a === 'no') return;
+  const [cid, d] = a.split(':');
+  await battle(s, f, d, +cid);
+}
+
+export async function cobbler(s, f) {
+  if (!crafted(s, f, 'cobbler') || f === 'vagabond') return;
+  const acts = moveActions(s, f, 'Cobbler move');
+  if (!acts.length) return;
+  acts.push({ type: 'skip', end: true, path: [{ v: 'skip', label: 'Skip Cobbler' }] });
+  const a = await chooseAction(s, f, acts, 'Cobbler: take a move?', { cobbler: true });
+  if (a && a.type === 'move') await moveWarriors(s, f, a.from, a.to, a.n);
+}
+
+export function endAction(label = 'End phase') { return { type: 'end', end: true, path: [{ v: 'end', label, tone: 'end' }] }; }
+
+export function forestName(id) { return `Forest ${String.fromCharCode(65 + id)}`; }
+export { FORESTS, EYRIE };

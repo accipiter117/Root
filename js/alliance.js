@@ -1,0 +1,207 @@
+import { ALLIANCE, ADJ } from './data.js';
+import {
+  P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
+  craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
+  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
+  spend, addSupporter, has, keepBlocks,
+} from './engine.js';
+import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
+
+const symp = (s, cid) => tokensOf(s, cid, 'alliance', 'symp').length > 0;
+const sympCount = (s) => countOnMap(s, 'alliance', 'symp');
+const supply = (s) => ALLIANCE.warriors - countOnMap(s, 'alliance', 'warrior') - P(s, 'alliance').al.officers;
+const basePlaced = (s, suit) => s.board.some((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base' && b.suit === suit));
+const baseClearings = (s) => s.board.filter((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base')).map((c) => c.id);
+
+export async function setup(s) {
+  const p = P(s, 'alliance');
+  p.al = { supporters: [], officers: 0 };
+  for (let i = 0; i < 3; i++) { const c = drawTop(s); if (c) p.al.supporters.push(c); }
+  log(s, 'The Woodland Alliance gather 3 supporters.');
+}
+
+function payFrom(cards, suit, n) {
+  // choose n supporters matching suit, exact suit first, birds last
+  const exact = cards.filter((c) => c.suit === suit);
+  const birds = cards.filter((c) => c.suit === 'bird');
+  const pick = [...exact, ...birds].slice(0, n);
+  return pick.length === n ? pick : null;
+}
+
+function spreadCost(s, cid) {
+  const n = sympCount(s);
+  if (n >= 10) return null;
+  let cost = ALLIANCE.sympCost[n];
+  if (s.players.some((p) => p.f !== 'alliance' && warriors(s, cid, p.f) >= 3)) cost++;
+  return cost;
+}
+
+function spreadTargets(s) {
+  const any = sympCount(s) === 0;
+  return s.board.filter((c) => !symp(s, c.id) && !keepBlocks(s, c.id, 'alliance') && (any || ADJ[c.id].some((n) => symp(s, n)))).map((c) => c.id);
+}
+
+function birdsongActions(s) {
+  const al = P(s, 'alliance').al;
+  const acts = [];
+  for (const c of s.board) {
+    const suit = suitOf(c.id);
+    if (!symp(s, c.id) || basePlaced(s, suit)) continue;
+    const enemyB = c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length;
+    if (openSlots(s, c.id) + enemyB <= 0) continue;
+    if (!payFrom(al.supporters, suit, 2)) continue;
+    acts.push({ type: 'revolt', cid: c.id, path: [{ v: 'Revolt', label: 'Revolt' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+  }
+  for (const cid of spreadTargets(s)) {
+    const cost = spreadCost(s, cid);
+    if (cost === null || !payFrom(al.supporters, suitOf(cid), cost)) continue;
+    acts.push({ type: 'spread', cid, cost, path: [{ v: 'Spread', label: 'Spread sympathy' }, { v: 'c' + cid, label: `${cname(cid)} (${cost} supporter${cost > 1 ? 's' : ''})`, clearing: cid }] });
+  }
+  acts.push(endAction('End Birdsong'));
+  return acts;
+}
+
+function placeSymp(s, cid) {
+  const n = sympCount(s);
+  C(s, cid).tok.push({ t: 'symp', f: 'alliance' });
+  log(s, `Alliance spread sympathy to ${cname(cid)}.`);
+  addVP(s, 'alliance', ALLIANCE.sympVP[n], 'sympathy');
+}
+
+async function revolt(s, cid) {
+  const al = P(s, 'alliance').al;
+  const suit = suitOf(cid);
+  for (const c of payFrom(al.supporters, suit, 2)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
+  log(s, `✊ The Alliance revolt in ${cname(cid)}!`);
+  const cl = C(s, cid);
+  for (const p of s.players) {
+    const g = p.f;
+    if (g === 'alliance' || g === 'vagabond') continue;
+    const w = cl.w[g] || 0; cl.w[g] = 0;
+    let other = 0;
+    for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }
+    for (let i = cl.tok.length - 1; i >= 0; i--) if (cl.tok[i].f === g) { await removePieceAt(s, cid, 't', i, 'alliance'); other++; }
+    if (w || other) await afterRemoval(s, g, cid, w, other, 'alliance', {});
+  }
+  const slot = cl.b.indexOf(null);
+  if (slot >= 0) cl.b[slot] = { t: 'base', f: 'alliance', suit };
+  const n = Math.min(s.board.filter((c) => suitOf(c.id) === suit && symp(s, c.id)).length, supply(s));
+  cl.w.alliance = (cl.w.alliance || 0) + n;
+  if (supply(s) > 0) al.officers++;
+  log(s, `Alliance place a ${suit} base, ${n} warrior${n === 1 ? '' : 's'} and gain an officer.`);
+}
+
+export async function turn(s) {
+  const p = P(s, 'alliance'); const al = p.al;
+  s.ts.phase = 'Birdsong';
+  await birdsongCommon(s, 'alliance');
+  for (let g = 0; g < 30; g++) {
+    const a = await chooseAction(s, 'alliance', birdsongActions(s), 'Alliance Birdsong: revolt or spread sympathy', { birdsong: true });
+    if (!a || a.type === 'end') break;
+    if (a.type === 'revolt') await revolt(s, a.cid);
+    else if (a.type === 'spread') {
+      for (const c of payFrom(al.supporters, suitOf(a.cid), a.cost)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
+      placeSymp(s, a.cid);
+    }
+    await step(s);
+  }
+  s.ts.phase = 'Daylight';
+  await commandWarren(s, 'alliance');
+  for (let g = 0; g < 40; g++) {
+    const acts = [...craftActions(s, 'alliance')];
+    for (const c of p.hand) acts.push({ type: 'mobilize', card: c.id, path: [{ v: 'Mobilize', label: 'Mobilize (add supporter)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id }] });
+    if (supply(s) > 0) {
+      for (const c of p.hand) if (baseClearings(s).some((b) => matches(c, suitOf(b)))) acts.push({ type: 'train', card: c.id, path: [{ v: 'Train', label: 'Train (gain officer)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id }] });
+    }
+    acts.push(...commonDaylightActions(s, 'alliance'));
+    acts.push(endAction('End Daylight'));
+    const a = await chooseAction(s, 'alliance', acts, 'Alliance Daylight', { daylight: true });
+    if (!a || a.type === 'end') break;
+    if (await applyCommon(s, 'alliance', a)) continue;
+    if (a.type === 'craft') await doCraft(s, 'alliance', a.card);
+    else if (a.type === 'mobilize') { const c = takeFromHand(s, 'alliance', a.card); addSupporter(s, c); log(s, 'Alliance mobilize a supporter.'); }
+    else if (a.type === 'train') { spend(s, 'alliance', a.card); al.officers++; log(s, 'Alliance train an officer.'); }
+  }
+  s.ts.phase = 'Evening';
+  await cobbler(s, 'alliance');
+  let ops = al.officers;
+  while (ops > 0) {
+    const acts = [];
+    acts.push(...moveActions(s, 'alliance', 'Move'));
+    for (const c of s.board) {
+      if (!warriors(s, c.id, 'alliance')) continue;
+      for (const d of enemiesIn(s, c.id, 'alliance')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+      if (!symp(s, c.id) && sympCount(s) < 10 && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+    }
+    if (supply(s) > 0) for (const b of baseClearings(s)) acts.push({ type: 'recruit', cid: b, path: [{ v: 'Recruit', label: 'Recruit' }, { v: 'c' + b, label: cname(b), clearing: b }] });
+    acts.push(endAction('End operations'));
+    const a = await chooseAction(s, 'alliance', acts, `Alliance Evening: ${ops} military operation${ops > 1 ? 's' : ''}`, { ops: true });
+    if (!a || a.type === 'end') break;
+    ops--;
+    if (a.type === 'move') await moveWarriors(s, 'alliance', a.from, a.to, a.n);
+    else if (a.type === 'battle') await battle(s, 'alliance', a.def, a.cid);
+    else if (a.type === 'recruit') { C(s, a.cid).w.alliance = (C(s, a.cid).w.alliance || 0) + 1; log(s, `Alliance recruit in ${cname(a.cid)}.`); }
+    else if (a.type === 'organize') { C(s, a.cid).w.alliance--; placeSymp(s, a.cid); }
+    await step(s);
+  }
+  const n = 1 + countOnMap(s, 'alliance', 'base');
+  draw(s, 'alliance', n);
+  await discardDown(s, 'alliance');
+}
+
+// ---------------- AI ----------------
+export const ai = {
+  answer(s, prompt) { return genericAnswer(s, 'alliance', prompt); },
+  pickAction(s, actions, ctx) {
+    const p = P(s, 'alliance'); const al = p.al;
+    if (ctx.birdsong) {
+      const revolts = actions.filter((a) => a.type === 'revolt');
+      if (revolts.length) {
+        // revolt where it removes most / gives most warriors
+        const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length * 2 + s.players.reduce((t, q) => t + (q.f !== 'alliance' ? warriors(s, a.cid, q.f) : 0), 0) + s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length; };
+        const r = revolts.sort((a, b) => val(b) - val(a))[0];
+        if (val(r) >= 2 || countOnMap(s, 'alliance', 'base') === 0) return r;
+      }
+      const spreads = actions.filter((a) => a.type === 'spread');
+      if (spreads.length) {
+        const sc = (a) => -a.cost * 1.2 - threatNear(s, a.cid, 'alliance') * 0.2 + ADJ[a.cid].filter((n) => !symp(s, n)).length * 0.2;
+        const best = spreads.sort((a, b) => sc(b) - sc(a))[0];
+        // keep a pair for revolt if no base yet
+        const reserve = countOnMap(s, 'alliance', 'base') === 0 && al.supporters.length - best.cost < 2 && sympCount(s) >= 3;
+        if (!reserve) return best;
+      }
+      return actions.find((a) => a.end);
+    }
+    if (ctx.daylight) {
+      const craft = actions.find((a) => a.type === 'craft' && cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) >= 1.5);
+      if (craft) return craft;
+      const limit = countOnMap(s, 'alliance', 'base') ? 99 : 5;
+      if (al.officers < 2 + countOnMap(s, 'alliance', 'base') && p.hand.length > 1) {
+        const tr = actions.filter((a) => a.type === 'train').sort((a, b) => cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) - cardValue(s, 'alliance', p.hand.find((c) => c.id === b.card)))[0];
+        if (tr) return tr;
+      }
+      if (al.supporters.length < limit && p.hand.length > 1) {
+        const mob = actions.filter((a) => a.type === 'mobilize').map((a) => [a, p.hand.find((c) => c.id === a.card)]).filter(([, c]) => c.key !== 'ambush' && c.key !== 'dominance').sort((x, y) => cardValue(s, 'alliance', x[1]) - cardValue(s, 'alliance', y[1]))[0];
+        if (mob) return mob[0];
+      }
+      return actions.find((a) => a.end);
+    }
+    if (ctx.cobbler) {
+      let best = null; let bv = 0.5;
+      for (const m of actions.filter((a) => a.type === 'move')) { const v = scoreMove(s, 'alliance', m); if (v > bv) { bv = v; best = m; } }
+      return best || actions.find((a) => a.end);
+    }
+    // Evening ops
+    let best = actions.find((a) => a.end); let bv = 0.3;
+    for (const a of actions) {
+      let v = -1;
+      if (a.type === 'organize') v = 2 + ALLIANCE.sympVP[sympCount(s)] - (warriors(s, a.cid, 'alliance') === 1 && C(s, a.cid).b.some((b) => b && b.f === 'alliance') ? 3 : 0);
+      else if (a.type === 'recruit') v = 1.6;
+      else if (a.type === 'battle') v = battleValue(s, 'alliance', a.def, a.cid);
+      else if (a.type === 'move') v = scoreMove(s, 'alliance', a) * 0.7 + (!symp(s, a.to) && warriors(s, a.from, 'alliance') - a.n >= 1 ? 0.6 : 0);
+      if (v > bv) { bv = v; best = a; }
+    }
+    return best;
+  },
+};
+void has;

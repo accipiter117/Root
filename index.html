@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Woodland: a fast digital Root</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌲</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand">🌲 Woodland</div>
+    <div id="status"></div>
+    <div class="controls">
+      <label>AI speed
+        <select id="speed">
+          <option value="0">Instant</option>
+          <option value="120" selected>Fast</option>
+          <option value="450">Watch</option>
+        </select>
+      </label>
+      <button id="btnRestart" title="Undo everything you did this turn">↺ Restart turn</button>
+      <button id="btnLog" class="ghost">Log</button>
+      <button id="btnNew" class="ghost">New game</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="mapWrap"><svg id="map" viewBox="0 0 4600 4400" aria-label="Woodland map"></svg></section>
+    <aside id="side">
+      <div id="prompt"></div>
+      <div id="hand"></div>
+      <div id="boards"></div>
+    </aside>
+  </main>
+  <div id="logPanel" class="hidden"><div id="log"></div></div>
+
+  <div id="setup" class="overlay">
+    <div class="dialog">
+      <h1>🌲 Woodland</h1>
+      <p class="sub">The base game of Root, without the waiting.</p>
+      <div id="resumeRow" class="hidden"><button id="btnResume" class="primary">Continue saved game</button></div>
+      <h3>Play as</h3>
+      <div id="pickFaction" class="chips"></div>
+      <h3>Opponents (AI)</h3>
+      <div id="pickOpp" class="chips"></div>
+      <div id="vbRow">
+        <h3>Vagabond character</h3>
+        <div id="pickChar" class="chips"></div>
+      </div>
+      <button id="btnStart" class="primary big">Start game</button>
+      <p class="fine">Fan-made rules implementation for personal play. Root is designed by Cole Wehrle and published by Leder Games.</p>
+    </div>
+  </div>
+
+  <div id="endgame" class="overlay hidden"><div class="dialog" id="endBody"></div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

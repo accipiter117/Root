@@ -1,0 +1,317 @@
+import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
+import {
+  P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
+  applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
+  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has,
+} from './engine.js';
+import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
+
+const TRACK = VAGABOND.trackItems;
+const loc = (s) => P(s, 'vagabond').vb.loc;
+const here = (s) => (loc(s).k === 'c' ? loc(s).id : null);
+
+export async function setup(s, opts = {}) {
+  const p = P(s, 'vagabond');
+  const ch = opts.vbChar || 'thief';
+  p.vb = { char: ch, items: VAGABOND.characters[ch].items.map((t) => ({ t, x: false, d: false })), loc: null, rel: {}, aid: {}, quests: [], done: [] };
+  for (const o of s.players) if (o.f !== 'vagabond') { p.vb.rel[o.f] = 0; p.vb.aid[o.f] = 0; }
+  // ruins
+  const items = shuffle(s, VAGABOND.ruinItems.slice());
+  const ruins = s.board.filter((c) => c.b.some((b) => b && b.t === 'ruin')).map((c) => c.id);
+  ruins.forEach((cid, i) => { s.ruinItems[cid] = [items[i]]; });
+  // quests
+  s.questDeck = shuffle(s, QUESTS.map((q, i) => ({ id: i, suit: q[0], name: q[1], req: q[2] })));
+  p.vb.quests = s.questDeck.splice(0, 3);
+  const f = await ask(s, 'vagabond', { type: 'vbForest', text: 'Vagabond: choose a forest to start in.', options: FORESTS.map((x) => ({ id: x.id, label: forestName(x.id), forest: x.id })) });
+  p.vb.loc = { k: 'f', id: f };
+  log(s, `The ${VAGABOND.characters[ch].name} enters the woods in ${forestName(f)}.`);
+}
+
+const relLabel = (r) => (r === 'hostile' ? 'Hostile' : r === 'allied' ? 'Allied' : ['Indifferent', 'Friendly', 'Trusted'][r]);
+export { relLabel };
+const AIDS_NEEDED = [1, 2, 3];
+const ADV_VP = [1, 2, 2];
+
+function forestNeighbours(fid) {
+  const f = FORESTS[fid];
+  return FORESTS.filter((g) => g.id !== fid && g.clearings.filter((c) => f.clearings.includes(c)).length >= 2).map((g) => g.id);
+}
+function slipTargets(s) {
+  const l = loc(s);
+  if (l.k === 'c') return [...ADJ[l.id].map((c) => ({ k: 'c', id: c })), ...FORESTS.filter((f) => f.clearings.includes(l.id)).map((f) => ({ k: 'f', id: f.id }))];
+  return [...FORESTS[l.id].clearings.map((c) => ({ k: 'c', id: c })), ...forestNeighbours(l.id).map((f) => ({ k: 'f', id: f }))];
+}
+const locLabel = (l) => (l.k === 'c' ? cname(l.id) : forestName(l.id));
+
+function hostileWarriorsAt(s, cid) {
+  const v = P(s, 'vagabond').vb;
+  return s.players.some((o) => o.f !== 'vagabond' && v.rel[o.f] === 'hostile' && warriors(s, cid, o.f) > 0);
+}
+
+function exhaust(s, t, n = 1) {
+  for (const it of ready(s, t)) { if (n <= 0) break; it.x = true; n--; }
+}
+
+function capacity(s) { return 6 + 2 * undamaged(s, 'bag').length; }
+function satchel(s) { return vbItems(s).filter((i) => !TRACK.includes(i.t)); }
+
+function daylightActions(s) {
+  const p = P(s, 'vagabond'); const v = p.vb;
+  const acts = [];
+  const cid = here(s);
+  if (cid !== null) {
+    const suit = suitOf(cid);
+    // Move
+    const boots = ready(s, 'boot').length;
+    for (const to of ADJ[cid]) {
+      const cost = 1 + (hostileWarriorsAt(s, to) ? 1 : 0);
+      if (boots >= cost) acts.push({ type: 'move', to, cost, path: [{ v: 'Move', label: 'Move (boot)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (2 boots)' : ''}`, clearing: to }] });
+    }
+    // Battle
+    if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });
+    // Strike
+    if (ready(s, 'crossbow').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'strike', cid, def: d, path: [{ v: 'Strike', label: 'Strike (crossbow)' }, { v: d, label: `Strike ${fname(d)}` }] });
+    // Explore
+    if (ready(s, 'torch').length && s.ruinItems[cid]?.length) acts.push({ type: 'explore', cid, path: [{ v: 'Explore', label: 'Explore the ruin (torch)' }] });
+    // Aid
+    if (ready(s).length) {
+      for (const d of enemiesIn(s, cid, 'vagabond')) {
+        for (const c of p.hand.filter((k) => matches(k, suit))) acts.push({ type: 'aid', def: d, card: c.id, path: [{ v: 'Aid', label: 'Aid' }, { v: d, label: `${fname(d)} (${relLabel(v.rel[d])})` }, { v: 'k' + c.id, label: `Give ${cardLabel(c)}`, card: c.id }] });
+      }
+    }
+    // Quest
+    for (const q of v.quests) {
+      if (q.suit !== suit) continue;
+      const need = {}; for (const t of q.req) need[t] = (need[t] || 0) + 1;
+      if (Object.entries(need).every(([t, n]) => ready(s, t).length >= n)) acts.push({ type: 'quest', q: q.id, path: [{ v: 'Quest', label: 'Quest' }, { v: 'q' + q.id, label: `${q.name} (${q.req.join(' + ')})` }] });
+    }
+    // Special
+    if (ready(s, 'torch').length) {
+      if (v.char === 'thief') for (const d of enemiesIn(s, cid, 'vagabond')) if (P(s, d).hand.length) acts.push({ type: 'steal', def: d, path: [{ v: 'Special', label: 'Steal (torch)' }, { v: d, label: `From ${fname(d)}` }] });
+      if (v.char === 'tinker') for (const c of s.discard.filter((k) => matches(k, suit) && k.key !== 'dominance')) acts.push({ type: 'labor', card: c.id, path: [{ v: 'Special', label: 'Day Labor (torch)' }, { v: 'k' + c.id, label: cardLabel(c) }] });
+    }
+    acts.push(...craftActions(s, 'vagabond', 'Craft (hammer)'));
+  }
+  if (v.char === 'ranger' && ready(s, 'torch').length && vbItems(s).some((i) => i.d)) acts.push({ type: 'hideout', path: [{ v: 'Special', label: 'Hideout: repair 3, end Daylight (torch)' }] });
+  if (ready(s, 'hammer').length) {
+    const dmg = [...new Set(vbItems(s).filter((i) => i.d).map((i) => i.t))];
+    for (const t of dmg) acts.push({ type: 'repair', t, path: [{ v: 'Repair', label: 'Repair (hammer)' }, { v: t, label: t }] });
+  }
+  acts.push(...commonDaylightActions(s, 'vagabond'));
+  acts.push(endAction('End Daylight'));
+  return acts;
+}
+
+async function moveTo(s, l) {
+  P(s, 'vagabond').vb.loc = l;
+  log(s, `The Vagabond moves to ${locLabel(l)}.`);
+  if (l.k === 'c' && tokensOf(s, l.id, 'alliance', 'symp').length) await outrage(s, 'vagabond', l.id);
+}
+
+async function aid(s, a) {
+  const p = P(s, 'vagabond'); const v = p.vb;
+  const card = takeFromHand(s, 'vagabond', a.card);
+  P(s, a.def).hand.push(card);
+  // exhaust least useful ready item
+  const order = ['coin', 'tea', 'bag', 'hammer', 'crossbow', 'boot', 'sword', 'torch'];
+  const it = ready(s).sort((x, y) => order.indexOf(x.t) - order.indexOf(y.t))[0];
+  it.x = true;
+  log(s, `The Vagabond aids the ${fname(a.def)}.`);
+  const r = v.rel[a.def];
+  if (r === 'allied') addVP(s, 'vagabond', 2, 'aiding an ally');
+  else if (r !== 'hostile') {
+    v.aid[a.def]++;
+    if (v.aid[a.def] >= AIDS_NEEDED[r]) {
+      v.aid[a.def] = 0;
+      v.rel[a.def] = r === 2 ? 'allied' : r + 1;
+      log(s, `The ${fname(a.def)} are now ${relLabel(v.rel[a.def])} with the Vagabond.`);
+      addVP(s, 'vagabond', ADV_VP[r], 'relationship');
+    }
+  }
+  const items = P(s, a.def).items;
+  if (items.length) {
+    const t = await ask(s, 'vagabond', { type: 'aidItem', text: `Take an item crafted by the ${fname(a.def)}?`, options: [...[...new Set(items)].map((x) => ({ id: x, label: `Take ${x}` })), { id: 'no', label: 'No' }] });
+    if (t !== 'no') { items.splice(items.indexOf(t), 1); v.items.push({ t, x: false, d: false }); log(s, `The Vagabond takes a ${t}.`); }
+  }
+}
+
+export async function turn(s) {
+  const p = P(s, 'vagabond'); const v = p.vb;
+  s.ts.phase = 'Birdsong';
+  await birdsongCommon(s, 'vagabond');
+  // Refresh
+  let n = 3 + 2 * undamaged(s, 'tea').length;
+  const order = ['torch', 'sword', 'boot', 'crossbow', 'hammer', 'bag', 'tea', 'coin'];
+  const ex = vbItems(s).filter((i) => i.x).sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
+  for (const it of ex) { if (n-- <= 0) break; it.x = false; }
+  // Slip
+  const targets = slipTargets(s);
+  const opts = targets.map((l) => ({ id: `${l.k}${l.id}`, label: `Slip to ${locLabel(l)}`, clearing: l.k === 'c' ? l.id : undefined, forest: l.k === 'f' ? l.id : undefined }));
+  opts.push({ id: 'stay', label: 'Stay' });
+  const sl = await ask(s, 'vagabond', { type: 'slip', text: 'Vagabond Birdsong: slip to an adjacent clearing or forest?', options: opts });
+  if (sl !== 'stay') await moveTo(s, { k: sl[0], id: +sl.slice(1) });
+  await step(s);
+  s.ts.phase = 'Daylight';
+  await commandWarren(s, 'vagabond');
+  for (let g = 0; g < 40; g++) {
+    const acts = daylightActions(s);
+    const a = await chooseAction(s, 'vagabond', acts, 'Vagabond Daylight', {});
+    if (!a || a.type === 'end') break;
+    if (await applyCommon(s, 'vagabond', a)) continue;
+    const cid = here(s);
+    switch (a.type) {
+      case 'move': exhaust(s, 'boot', a.cost); await moveTo(s, { k: 'c', id: a.to }); break;
+      case 'battle': exhaust(s, 'sword'); await battle(s, 'vagabond', a.def, a.cid); break;
+      case 'strike': {
+        exhaust(s, 'crossbow');
+        log(s, `The Vagabond strikes at the ${fname(a.def)}.`);
+        const hostileBefore = v.rel[a.def] === 'hostile';
+        await applyHits(s, a.def, a.cid, 1, 'vagabond', { hostileBefore });
+        break;
+      }
+      case 'explore': {
+        exhaust(s, 'torch');
+        const it = s.ruinItems[cid].pop();
+        const c = C(s, cid); c.b[c.b.findIndex((b) => b && b.t === 'ruin')] = null;
+        v.items.push({ t: it, x: false, d: false });
+        log(s, `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
+        addVP(s, 'vagabond', 1, 'exploring');
+        break;
+      }
+      case 'aid': await aid(s, a); break;
+      case 'quest': {
+        const q = v.quests.find((x) => x.id === a.q);
+        for (const t of q.req) exhaust(s, t);
+        v.quests.splice(v.quests.indexOf(q), 1);
+        v.done.push(q);
+        if (s.questDeck.length) v.quests.push(s.questDeck.shift());
+        const pts = v.done.filter((x) => x.suit === q.suit).length;
+        log(s, `The Vagabond completes the quest ${q.name}.`);
+        const r = await ask(s, 'vagabond', { type: 'questReward', pts, text: 'Quest reward:', options: [{ id: 'draw', label: 'Draw 2 cards' }, { id: 'vp', label: `Score ${pts} VP` }] });
+        if (r === 'draw') draw(s, 'vagabond', 2); else addVP(s, 'vagabond', pts, 'quest');
+        break;
+      }
+      case 'steal': {
+        exhaust(s, 'torch');
+        const h = P(s, a.def).hand;
+        p.hand.push(h.splice(rint(s, h.length), 1)[0]);
+        log(s, `The Vagabond steals a card from the ${fname(a.def)}.`);
+        break;
+      }
+      case 'labor': {
+        exhaust(s, 'torch');
+        const i = s.discard.findIndex((k) => k.id === a.card);
+        p.hand.push(s.discard.splice(i, 1)[0]);
+        log(s, 'The Vagabond takes a card from the discard pile.');
+        break;
+      }
+      case 'hideout': {
+        exhaust(s, 'torch');
+        let k = 3; for (const it of vbItems(s)) if (it.d && k-- > 0) it.d = false;
+        log(s, 'The Ranger hides out and repairs.');
+        break;
+      }
+      case 'repair': { exhaust(s, 'hammer'); const it = vbItems(s).find((i) => i.d && i.t === a.t); it.d = false; log(s, `The Vagabond repairs a ${a.t}.`); break; }
+      case 'craft': await doCraft(s, 'vagabond', a.card); break;
+      default: break;
+    }
+    await step(s);
+    if (a.type === 'hideout') break;
+  }
+  s.ts.phase = 'Evening';
+  if (loc(s).k === 'f') { for (const it of vbItems(s)) it.d = false; log(s, 'The Vagabond rests in the forest and repairs everything.'); }
+  draw(s, 'vagabond', 1 + undamaged(s, 'coin').length);
+  await discardDown(s, 'vagabond');
+  while (satchel(s).length > capacity(s)) {
+    const items = satchel(s);
+    const t = await ask(s, 'vagabond', { type: 'dropItem', text: 'Too many items: remove one.', options: [...new Set(items.map((i) => i.t))].map((x) => ({ id: x, label: x })) });
+    const i = vbItems(s).findIndex((x) => x.t === t && !TRACK.includes(x.t));
+    vbItems(s).splice(i, 1);
+  }
+}
+
+// ---------------- AI ----------------
+function goalScore(s, cid) {
+  const v = P(s, 'vagabond').vb;
+  let g = 0;
+  if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
+  if (v.quests.some((q) => q.suit === suitOf(cid))) g += 1.2;
+  for (const o of s.players) {
+    if (o.f === 'vagabond' || !hasPieces(s, cid, o.f)) continue;
+    if (v.rel[o.f] !== 'hostile') g += 0.5;
+    if (warriors(s, cid, o.f) === 0) g += 0.8;
+  }
+  if (hostileWarriorsAt(s, cid)) g -= 1.5;
+  return g;
+}
+function distGoal(s, from) {
+  // best goal within 2 steps
+  let best = goalScore(s, from);
+  for (const n of ADJ[from]) { best = Math.max(best, goalScore(s, n) * 0.8); for (const m of ADJ[n]) best = Math.max(best, goalScore(s, m) * 0.6); }
+  return best;
+}
+
+export const ai = {
+  answer(s, prompt) {
+    const v = P(s, 'vagabond').vb;
+    switch (prompt.type) {
+      case 'vbForest': return prompt.options[rint(s, prompt.options.length)].id;
+      case 'slip': {
+        const dmg = vbItems(s).filter((i) => i.d).length;
+        const fo = prompt.options.filter((o) => o.forest !== undefined);
+        if (dmg >= 3 && loc(s).k === 'c' && fo.length) return fo[0].id;
+        if (dmg >= 3 && loc(s).k === 'f') return 'stay';
+        let best = 'stay'; let bv = loc(s).k === 'c' ? distGoal(s, loc(s).id) + 0.3 : -5;
+        for (const o of prompt.options) if (o.clearing !== undefined) { const g = distGoal(s, o.clearing); if (g > bv) { bv = g; best = o.id; } }
+        return best;
+      }
+      case 'questReward': return prompt.pts >= 2 ? 'vp' : 'draw';
+      case 'aidItem': return prompt.options[0].id;
+      case 'damage': {
+        const pref = ['coin', 'bag', 'tea', 'hammer', 'crossbow', 'boot', 'torch', 'sword'];
+        const o = prompt.options.slice().sort((a, b) => (b.id.endsWith('x') - a.id.endsWith('x')) || pref.indexOf(a.id.replace('x', '')) - pref.indexOf(b.id.replace('x', '')));
+        return o[0].id;
+      }
+      case 'dropItem': return prompt.options[0].id;
+      default: return genericAnswer(s, 'vagabond', prompt);
+    }
+    void v;
+  },
+  pickAction(s, actions) {
+    const p = P(s, 'vagabond'); const v = p.vb;
+    let best = actions.find((a) => a.end); let bv = 0.2;
+    const cid = here(s);
+    for (const a of actions) {
+      let val = -1;
+      switch (a.type) {
+        case 'explore': val = 4; break;
+        case 'quest': val = 3.2; break;
+        case 'craft': { const c = p.hand.find((k) => k.id === a.card); const info = CARD_INFO[c.key]; val = info.kind === 'item' ? 1.5 + info.vp : 1; break; }
+        case 'repair': val = ['sword', 'boot', 'torch'].includes(a.t) ? 2.2 : 1; break;
+        case 'aid': {
+          const c = p.hand.find((k) => k.id === a.card);
+          const r = v.rel[a.def];
+          if (r === 'hostile') { val = -1; break; }
+          val = (r === 'allied' ? 2.2 : 1.4 + (v.aid[a.def] + 1 >= AIDS_NEEDED[r] ? 1 : 0)) - cardValue(s, 'vagabond', c) * 0.4;
+          if (P(s, a.def).items.length) val += 0.8;
+          if (p.hand.length <= 1) val -= 0.8;
+          break;
+        }
+        case 'battle': val = battleValue(s, 'vagabond', a.def, a.cid) - 0.3; break;
+        case 'strike': {
+          const w = warriors(s, a.cid, a.def);
+          if (w === 0) val = 2.4; else if (v.rel[a.def] === 'hostile') val = 1.1; else val = -1;
+          break;
+        }
+        case 'steal': val = P(s, a.def).hand.length >= 2 ? 1.6 : 0.5; break;
+        case 'labor': { const c = s.discard.find((k) => k.id === a.card); val = cardValue(s, 'vagabond', c) - 0.2; break; }
+        case 'hideout': val = vbItems(s).filter((i) => i.d).length >= 2 ? 2.5 : 0.1; break;
+        case 'move': val = (distGoal(s, a.to) - (cid !== null ? goalScore(s, cid) : 0)) * 0.9 - 0.2 * a.cost; break;
+        default: val = -1;
+      }
+      if (val > bv) { bv = val; best = a; }
+    }
+    return best;
+  },
+};
+void lowestCard; void has;
