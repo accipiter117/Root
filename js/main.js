@@ -1,20 +1,52 @@
-import { CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, SUIT_ICON, ITEM_ICON, EYRIE, MARQUISE, VAGABOND } from './data.js';
-import { ctl, Restart, P, countOnMap, cardName, forestName } from './engine.js';
+import { CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
+import { ctl, Restart, countOnMap, cardName, forestName } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
+import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
+import { mountTrees } from './trees.js';
+import { play, isMuted, setMuted } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
-let S = null; // game state
-let pending = null; // { prompt, f, resolve, reject }
+let S = null;
+let pending = null;
 let turnSnap = null;
 let delay = +($('speed').value);
+let lastVP = {};
 
-const SUITC = { fox: 'var(--fox)', rabbit: 'var(--rabbit)', mouse: 'var(--mouse)', bird: 'var(--bird)' };
-const SUITFILL = { fox: '#f2b4a4', rabbit: '#f6e2a0', mouse: '#f6c79c' };
-const BLD = { sawmill: '🪚', workshop: '🔧', recruiter: '⛺', roost: '🪺', base: '✊', ruin: '🏚️' };
+const SUITC = { fox: '#d65a45', rabbit: '#d9a92c', mouse: '#e07f2e', bird: '#4f8fcf' };
+const SUITFILL = { fox: '#f3d2c6', rabbit: '#f5e6b8', mouse: '#f6d6b6' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit === 'any' ? 'bird' : suit], size);
+
+document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS;
+
+// ---------------- Static map layers ----------------
+const R = 330;
+function drawGround() {
+  let h = '';
+  for (const [a, b] of RIVERS) h += `<line class="river" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
+  for (const [a, b] of PATHS) h += `<line class="path-edge" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
+  for (const [a, b] of PATHS) h += `<line class="path" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
+  $('ground').innerHTML = h;
+}
+drawGround();
+mountTrees($('woods'));
+
+// Keep the tree canvas exactly under the SVG's drawing area.
+function fitWoods() {
+  const wrap = $('mapWrap').getBoundingClientRect();
+  const svg = $('map').getBoundingClientRect();
+  const sc = Math.min(svg.width / 4600, svg.height / 4400);
+  const w = 4600 * sc; const h = 4400 * sc;
+  const c = $('woods');
+  c.style.width = `${w}px`; c.style.height = `${h}px`;
+  c.style.left = `${svg.left - wrap.left + (svg.width - w) / 2}px`;
+  c.style.top = `${svg.top - wrap.top + (svg.height - h) / 2}px`;
+}
+new ResizeObserver(fitWoods).observe($('mapWrap'));
+window.addEventListener('resize', fitWoods);
 
 // ---------------- Rendering ----------------
 function hotSets() {
@@ -28,68 +60,67 @@ function hotSets() {
   return { hc, hf, hk };
 }
 
+function meeple(x, y, f, n, size = 190) {
+  return `<g class="pc">${useIcon('meeple', x, y, size + 26, '#fff')}${useIcon('meeple', x, y, size, FACTIONS[f].color)}${n > 1 ? `<text x="${x}" y="${y + 40}" class="cnt">${n}</text>` : ''}</g>`;
+}
+function vbPawn(x, y) {
+  return `<g class="pc"><circle cx="${x}" cy="${y}" r="100" fill="${FACTIONS.vagabond.color}" stroke="#fff" stroke-width="14"/>${useIcon('vagabond', x, y, 140, '#f3ead7')}</g>`;
+}
+const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
+const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
+
 function renderMap() {
   const { hc, hf } = hotSets();
-  let h = '<rect x="0" y="0" width="4600" height="4400" rx="120" fill="#e9dcbc"/>';
-  for (const f of FORESTS) h += `<g class="forest ${hf.has(f.id) ? 'hot' : ''}" data-forest="${f.id}"><circle cx="${f.x}" cy="${f.y}" r="170" fill="#9cbf86" opacity=".75"/><text x="${f.x}" y="${f.y + 40}" class="ico" font-size="120">🌲</text></g>`;
-  for (const [a, b] of RIVERS) h += `<line class="river" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
-  for (const [a, b] of PATHS) h += `<line class="path" x1="${CLEARINGS[a].x}" y1="${CLEARINGS[a].y}" x2="${CLEARINGS[b].x}" y2="${CLEARINGS[b].y}"/>`;
+  let h = '';
+  const vl = vbLoc();
+  // forests are only interactive for the Vagabond
+  for (const f of FORESTS) {
+    const hot = hf.has(f.id);
+    if (hot) h += `<g class="forest hot" data-forest="${f.id}"><circle cx="${f.x}" cy="${f.y}" r="150"/></g>`;
+  }
   for (const c of CLEARINGS) {
     const st = S.board[c.id];
-    const R = 330;
     h += `<g class="clr ${hc.has(c.id) ? 'hot' : ''}" data-clearing="${c.id}">`;
-    h += `<circle class="disc" cx="${c.x}" cy="${c.y}" r="${R}" fill="${SUITFILL[c.suit]}"/>`;
-    h += `<text x="${c.x - R + 20}" y="${c.y - R + 60}" class="ico" font-size="150">${SUIT_ICON[c.suit]}</text>`;
-    h += `<text x="${c.x + R - 40}" y="${c.y - R + 80}" class="lbl" text-anchor="middle">${c.id + 1}</text>`;
-    // slots
-    const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 20) / 2;
+    h += `<circle class="disc" cx="${c.x}" cy="${c.y}" r="${R}" fill="${SUITFILL[c.suit]}" stroke="${SUITC[c.suit]}"/>`;
+    h += `<circle cx="${c.x - R + 50}" cy="${c.y - R + 60}" r="95" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 50, c.y - R + 60, 140, SUITC[c.suit])}`;
+    h += `<text x="${c.x + R - 50}" y="${c.y - R + 95}" class="lbl" text-anchor="middle">${c.id + 1}</text>`;
+    const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     st.b.forEach((b, i) => {
-      const x = x0 + i * (sw + 20); const y = c.y - 230;
-      if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="22" fill="#fff" opacity=".85" stroke="#8a7a58" stroke-width="8"/>`;
+      const x = x0 + i * (sw + 24); const y = c.y - 235;
+      if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#fffaf0" opacity=".9" stroke="#a08f6a" stroke-width="8" stroke-dasharray="20 12"/>`;
+      else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
-        const col = b.t === 'ruin' ? '#8f8a80' : FACTIONS[b.f].color;
-        h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="22" fill="${col}" stroke="#2e2618" stroke-width="8"/>`;
-        h += `<text x="${x + sw / 2}" y="${y + sw / 2 + 6}" class="ico">${b.t === 'base' ? SUIT_ICON[b.suit] : BLD[b.t]}</text>`;
+        h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;
+        h += b.t === 'base' ? useIcon(b.suit, x + sw / 2, y + sw / 2, 125, '#fff') : useIcon(b.t, x + sw / 2, y + sw / 2, 120, '#fff');
       }
     });
-    // warriors
-    const ws = ORDER.filter((f) => (st.w[f] || 0) > 0);
-    const vbHere = S.players.some((p) => p.f === 'vagabond' && p.vb && p.vb.loc && p.vb.loc.k === 'c' && p.vb.loc.id === c.id);
-    const units = ws.map((f) => ({ f, n: st.w[f] }));
-    if (vbHere) units.push({ f: 'vagabond', n: '🧭' });
-    units.forEach((u, i) => {
-      const x = c.x - ((units.length - 1) * 190) / 2 + i * 190; const y = c.y + 60;
-      h += `<circle cx="${x}" cy="${y}" r="88" fill="${FACTIONS[u.f].color}" stroke="#fff" stroke-width="10"/>`;
-      h += `<text x="${x}" y="${y + 6}" class="${typeof u.n === 'number' ? 'cnt' : 'ico'}">${u.n}</text>`;
-    });
-    // tokens
+    const units = ORDER.filter((f) => (st.w[f] || 0) > 0).map((f) => ({ f, n: st.w[f] }));
+    const vbHere = vl && vl.k === 'c' && vl.id === c.id;
+    const count = units.length + (vbHere ? 1 : 0);
+    units.forEach((u, i) => { const x = c.x - ((count - 1) * 200) / 2 + i * 200; h += meeple(x, c.y + 50, u.f, u.n); });
+    if (vbHere) h += vbPawn(c.x - ((count - 1) * 200) / 2 + units.length * 200, c.y + 50);
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
     tl.forEach(([t, k], i) => {
-      const x = c.x - ((tl.length - 1) * 210) / 2 + i * 210; const y = c.y + 225;
-      const icon = t === 'wood' ? '🪵' : t === 'keep' ? '🏰' : '✊';
-      const col = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fff' : '#c79a5b';
-      h += `<circle cx="${x}" cy="${y}" r="80" fill="${col}" stroke="#2e2618" stroke-width="6"/><text x="${x}" y="${y + 6}" class="ico" font-size="90">${icon}</text>`;
-      if (k > 1) h += `<text x="${x + 80}" y="${y - 50}" class="lbl" font-size="95">×${k}</text>`;
+      const x = c.x - ((tl.length - 1) * 200) / 2 + i * 200; const y = c.y + 225;
+      const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : '#a8743f';
+      const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
+      h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
+      if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
-    if (S.ruinItems[c.id]?.length) h += `<text x="${c.x + R - 60}" y="${c.y + R - 40}" class="ico" font-size="100" opacity=".7">❔</text>`;
+    if (S.ruinItems[c.id]?.length) h += useIcon('question', c.x + R - 70, c.y + R - 70, 100, '#7a7466');
     h += '</g>';
   }
-  // Vagabond in forest
-  const vb = S.players.find((p) => p.f === 'vagabond');
-  if (vb && vb.vb && vb.vb.loc && vb.vb.loc.k === 'f') {
-    const f = FORESTS[vb.vb.loc.id];
-    h += `<circle cx="${f.x + 120}" cy="${f.y - 120}" r="88" fill="${FACTIONS.vagabond.color}" stroke="#fff" stroke-width="10"/><text x="${f.x + 120}" y="${f.y - 114}" class="ico">🧭</text>`;
-  }
-  $('map').innerHTML = h;
+  if (vl && vl.k === 'f') { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
+  $('dyn').innerHTML = h;
 }
 
 function cardHTML(c, hot) {
   const info = CARD_INFO[c.key];
-  const cost = c.cost ? c.cost.map((x) => (x === 'any' ? '⭐' : SUIT_ICON[x])).join('') : '';
-  const sub = info.kind === 'item' ? `${ITEM_ICON[info.item]} ${info.vp} VP` : info.kind === 'ambush' ? 'Ambush' : info.kind === 'dominance' ? 'Dominance' : info.kind === 'favor' ? 'Favor' : 'Effect';
-  return `<div class="card ${hot ? 'hot' : ''}" data-card="${c.id}" title="${esc(info.text || '')}"><div class="band" style="background:${SUITC[c.suit]}"></div><div class="nm">${SUIT_ICON[c.suit]} ${esc(info.name)}</div><div class="ct">${sub}${cost ? ' · craft ' + cost : ''}</div></div>`;
+  const cost = c.cost ? c.cost.map((x) => suitIc(x, 13)).join('') : '';
+  const sub = info.kind === 'item' ? `${ic(info.item, '#5a4a30', 14)} ${info.vp} VP` : info.kind === 'ambush' ? 'Ambush' : info.kind === 'dominance' ? 'Dominance' : info.kind === 'favor' ? 'Favor' : 'Effect';
+  return `<div class="card ${hot ? 'hot' : ''}" data-card="${c.id}" title="${esc(info.text || '')}"><div class="band" style="background:${SUITC[c.suit]}"></div><div class="nm">${suitIc(c.suit, 15)} ${esc(info.name)}</div><div class="ct">${sub}${cost ? ` · craft ${cost}` : ''}</div></div>`;
 }
 
 function renderHand() {
@@ -98,42 +129,48 @@ function renderHand() {
   let h = '';
   if (human) {
     h += `<h4>Your hand (${human.hand.length})</h4><div class="cards">${human.hand.map((c) => cardHTML(c, hk.has(c.id))).join('') || '<i>Empty</i>'}</div>`;
-    if (human.f === 'alliance' && human.al) h += `<h4>Supporters (${human.al.supporters.length})</h4><div class="cards">${human.al.supporters.map((c) => `<span class="card small" style="border-color:${SUITC[c.suit]}">${SUIT_ICON[c.suit]} ${esc(cardName(c))}</span>`).join('') || '<i>None</i>'}</div>`;
+    if (human.f === 'alliance' && human.al) h += `<h4>Supporters (${human.al.supporters.length})</h4><div class="cards">${human.al.supporters.map((c) => `<span class="card small" style="border-color:${SUITC[c.suit]}">${suitIc(c.suit, 13)} ${esc(cardName(c))}</span>`).join('') || '<i>None</i>'}</div>`;
   }
   $('hand').innerHTML = h;
 }
 
+const BLDIC = (t) => ic(t, '#5a4a30', 15);
 function boardHTML(p) {
   const F = FACTIONS[p.f];
   const active = S.players[S.cur] === p && S.phase === 'play';
-  let h = `<div class="board ${active ? 'active' : ''}"><div class="hd"><span class="sw" style="background:${F.color}"></span><span class="nm">${F.name}${p.human ? ' (you)' : ''}</span><span class="vp">${p.dominance ? '👑' + SUIT_ICON[p.dominance] : p.vp}</span></div>`;
-  h += `<div class="row">🃏 ${p.hand.length} cards${p.crafted.length ? ' · ' + p.crafted.map((k) => `<span class="pill">${esc(CARD_INFO[k].name)}</span>`).join('') : ''}${p.items.length ? ' · ' + p.items.map((i) => ITEM_ICON[i]).join('') : ''}</div>`;
+  const delta = p.vp - (lastVP[p.f] ?? p.vp);
+  let h = `<div class="board ${active ? 'active' : ''}"><div class="hd"><span class="sw" style="background:${F.color}"></span><span class="nm">${F.name}${p.human ? ' (you)' : ''}</span><span class="vp">${p.dominance ? ic('crown', '#b8860b', 18) + suitIc(p.dominance, 16) : p.vp}${delta > 0 ? `<span class="vpfloat">+${delta}</span>` : ''}</span></div>`;
+  h += `<div class="row">${ic('cards', '#5a4a30', 15)} ${p.hand.length} cards${p.crafted.length ? ' · ' + p.crafted.map((k) => `<span class="pill">${esc(CARD_INFO[k].name)}</span>`).join('') : ''}${p.items.length ? ' · ' + p.items.map((i) => ic(i, '#5a4a30', 15)).join('') : ''}</div>`;
   if (p.f === 'marquise') {
-    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLD[t]} <b>${n}</b>/6${n < 6 ? ` (next ${MARQUISE.cost[n]}🪵)` : ''}`; });
+    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/6${n < 6 ? ` (next ${MARQUISE.cost[n]} ${ic('wood', '#a8743f', 13)})` : ''}`; });
     h += `<div class="row">${parts.join(' · ')}</div><div class="row">Warriors in supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> · Wood on map <b>${countOnMap(S, 'marquise', 'wood')}</b></div>`;
   }
   if (p.f === 'eyrie' && p.ey) {
     const L = EYRIE.leaders[p.ey.leader];
     h += `<div class="row">Leader <b>${L ? L.name : '-'}</b> · Roosts <b>${countOnMap(S, 'eyrie', 'roost')}</b>/7 · Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b></div>`;
-    h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? '👑' : SUIT_ICON[c.suit])).join(' ')}</div>`).join('') + '</div>';
+    h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 15) : suitIc(c.suit, 15))).join(' ')}</div>`).join('') + '</div>';
   }
   if (p.f === 'alliance' && p.al) {
-    const bases = S.board.flatMap((c) => c.b.filter((b) => b && b.t === 'base').map((b) => SUIT_ICON[b.suit]));
-    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/10 · Bases ${bases.join('') || '—'}</div>`;
+    const bases = S.board.flatMap((c) => c.b.filter((b) => b && b.t === 'base').map((b) => suitIc(b.suit, 15)));
+    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/10 · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
     h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : 'Clearing ' + (p.vb.loc.id + 1)) : ''}</div>`;
-    h += `<div class="row">${p.vb.items.map((i) => `<span class="pill ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ITEM_ICON[i.t]}</span>`).join('')}</div>`;
+    h += `<div class="row">${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#3d3324', 16)}</span>`).join('')}</div>`;
     h += `<div class="row">${Object.entries(p.vb.rel).map(([f, r]) => `${FACTIONS[f].short}: <b>${relLabel(r)}</b>`).join(' · ')}</div>`;
-    h += `<div class="row">Quests: ${p.vb.quests.map((q) => `<span class="pill">${SUIT_ICON[q.suit]} ${q.req.map((t) => ITEM_ICON[t]).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
+    h += `<div class="row">Quests: ${p.vb.quests.map((q) => `<span class="pill">${suitIc(q.suit, 13)} ${q.req.map((t) => ic(t, '#3d3324', 13)).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
   }
   return h + '</div>';
 }
 
 function renderBoards() {
-  let h = `<h4>Factions · deck ${S.deck.length} · discard ${S.discard.length}${S.domAvail.length ? ' · dominance available ' + S.domAvail.map((d) => SUIT_ICON[d.suit]).join('') : ''}</h4>`;
+  let gained = false;
+  for (const p of S.players) if (lastVP[p.f] !== undefined && p.vp > lastVP[p.f]) gained = true;
+  let h = `<h4>Factions · deck ${S.deck.length} · discard ${S.discard.length}${S.domAvail.length ? ' · dominance available ' + S.domAvail.map((d) => suitIc(d.suit, 14)).join('') : ''}</h4>`;
   h += S.players.map(boardHTML).join('');
   $('boards').innerHTML = h;
+  if (gained && animScale() > 0) play('score');
+  for (const p of S.players) lastVP[p.f] = p.vp;
 }
 
 function renderPrompt() {
@@ -167,6 +204,91 @@ function render() {
   renderMap(); renderHand(); renderBoards(); renderPrompt(); renderLog(); renderStatus();
 }
 
+// ---------------- Animation ----------------
+// 0 = skip (bots on Instant), otherwise a time multiplier.
+function animScale() {
+  if (!S || S.phase !== 'play') return 0;
+  const p = S.players[S.cur];
+  if (p && p.human) return 1;
+  if (delay === 0) return 0;
+  return delay < 200 ? 0.65 : 1.25;
+}
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+function tween(ms, fn) {
+  return new Promise((res) => {
+    const t0 = performance.now();
+    const tick = (now) => { const t = Math.min(1, (now - t0) / ms); fn(t); if (t < 1) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+}
+const NS = 'http://www.w3.org/2000/svg';
+function fxEl(html) { const g = document.createElementNS(NS, 'g'); g.innerHTML = html; $('fxl').appendChild(g); return g; }
+
+async function flyPiece(html, [x1, y1], [x2, y2], ms) {
+  const g = fxEl(html);
+  await tween(ms, (t) => {
+    const e = ease(t); const lift = Math.sin(Math.PI * t) * 160;
+    g.setAttribute('transform', `translate(${(x2 - x1) * e},${(y2 - y1) * e - lift})`);
+  });
+  g.remove();
+}
+async function ring(cid, color, ms, width = 40) {
+  const c = CLEARINGS[cid];
+  const g = fxEl(`<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="none" stroke="${color}" stroke-width="${width}"/>`);
+  const circle = g.firstChild;
+  await tween(ms, (t) => { circle.setAttribute('r', R + t * 220); circle.setAttribute('opacity', 1 - t); });
+  g.remove();
+}
+async function battleFx(e, ms) {
+  const c = CLEARINGS[e.cid];
+  const attC = FACTIONS[e.att].color; const defC = FACTIONS[e.def].color;
+  const die = (x, v, col) => `<g><rect x="${x - 95}" y="${c.y - 95}" width="190" height="190" rx="36" fill="#fffaf0" stroke="${col}" stroke-width="18"/><text x="${x}" y="${c.y + 8}" class="die" fill="${col}">${v}</text></g>`;
+  const g = fxEl(`<circle cx="${c.x}" cy="${c.y}" r="${R - 20}" fill="rgba(30,20,10,.45)"/>${useIcon('battle', c.x, c.y - 150, 220, '#fff')}${die(c.x - 120, e.hi, attC)}${die(c.x + 120, e.lo, defC)}`);
+  g.style.transformOrigin = `${c.x}px ${c.y}px`;
+  play('dice');
+  await tween(ms * 0.35, (t) => g.setAttribute('transform', `translate(${c.x * (1 - t)},${c.y * (1 - t)}) scale(${t})`));
+  g.removeAttribute('transform');
+  play('clash');
+  await sleep(ms * 0.65);
+  g.remove();
+}
+
+ctl.fx = async (s, e) => {
+  if (e.k === 'turn') {
+    const p = s.players.find((x) => x.f === e.f);
+    if (p.human) play('yourTurn'); else if (animScale() > 0) play('turn');
+    return;
+  }
+  const sc = animScale();
+  if (!sc) return;
+  render();
+  const ms = (b) => b * sc;
+  switch (e.k) {
+    case 'move': {
+      play('move');
+      const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
+      await flyPiece(meeple(a.x, a.y, e.f, e.n), [a.x, a.y], [b.x, b.y], ms(480));
+      break;
+    }
+    case 'vbmove': {
+      if (!e.from) break;
+      play('step');
+      const p1 = locXY(e.from); const p2 = locXY(e.to);
+      await flyPiece(vbPawn(p1[0], p1[1]), p1, p2, ms(450));
+      break;
+    }
+    case 'battle': await battleFx(e, ms(1000)); break;
+    case 'ambush': play('ambush'); await ring(e.cid, '#e0482f', ms(450), 70); break;
+    case 'hit': play('hit'); await ring(e.cid, '#c0392b', ms(350)); break;
+    case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
+    case 'place': play('place'); await ring(e.cid, FACTIONS[e.f].color, ms(320)); break;
+    case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, FACTIONS[e.f].color, ms(320)))); break;
+    case 'craft': play('craft'); await sleep(ms(150)); break;
+    default: break;
+  }
+  render();
+};
+
 // ---------------- Interaction ----------------
 function answer(id) {
   if (!pending) return;
@@ -174,6 +296,7 @@ function answer(id) {
   if (!opt) return;
   const r = pending.resolve;
   pending = null;
+  play('click');
   r(opt.id);
 }
 
@@ -195,6 +318,9 @@ $('hand').addEventListener('click', (e) => {
 });
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
+function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); }
+$('btnSound').addEventListener('click', () => { setMuted(!isMuted()); drawSound(); play('click'); });
+drawSound();
 $('btnRestart').addEventListener('click', () => {
   if (!pending || !turnSnap) return;
   const rej = pending.reject; pending = null; rej(new Restart());
@@ -238,7 +364,7 @@ async function host(fresh) {
       });
       break;
     } catch (e) {
-      if (e instanceof Restart) { restore(S, turnSnap); S.log.push('↺ Turn restarted.'); continue; }
+      if (e instanceof Restart) { restore(S, turnSnap); S.log.push('Turn restarted.'); lastVP = {}; continue; }
       console.error(e);
       alert('Something went wrong: ' + e.message + '\nThe game has been saved at the start of this turn.');
       return;
@@ -247,7 +373,8 @@ async function host(fresh) {
   render();
   try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
   const w = S.players.find((p) => p.f === S.winner);
-  $('endBody').innerHTML = `<h1>${w.human ? '🏆 You win!' : `${FACTIONS[S.winner].name} win`}</h1><p class="sub">By ${esc(S.winReason)} in round ${S.round}.</p>${S.players.map((p) => `<div class="row"><b>${FACTIONS[p.f].name}</b>: ${p.vp} VP</div>`).join('')}<button class="primary big" onclick="location.reload()">New game</button>`;
+  play('win');
+  $('endBody').innerHTML = `<h1>${w.human ? 'You win!' : `${FACTIONS[S.winner].name} win`}</h1><p class="sub">By ${esc(S.winReason)} in round ${S.round}.</p>${S.players.map((p) => `<div class="row"><b>${FACTIONS[p.f].name}</b>: ${p.vp} VP</div>`).join('')}<button class="primary big" onclick="location.reload()">New game</button>`;
   $('endgame').classList.remove('hidden');
 }
 
@@ -255,13 +382,13 @@ $('btnStart').addEventListener('click', () => {
   const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char });
   $('setup').classList.add('hidden');
-  render();
+  render(); fitWoods();
   host(true);
 });
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
   $('setup').classList.add('hidden');
-  render();
+  render(); fitWoods();
   host(false);
 });
 
@@ -271,3 +398,4 @@ try {
   if (localStorage.getItem(SAVE)) $('resumeRow').classList.remove('hidden');
 } catch (_) { /* ignore */ }
 drawSetup();
+fitWoods();

@@ -1,0 +1,43 @@
+# Woodland (digital Root): notes for Claude
+
+Matthew's fast browser version of the Root base game (Autumn map, 4 base factions, solo vs AI bots). Repo: accipiter117/Root, live on GitHub Pages at https://accipiter117.github.io/Root/. The next big goal is a Witcher adaptation (see below).
+
+## Constraints
+- Vanilla JS ES modules, no build step, no npm dependencies. It must run straight from GitHub Pages.
+- Matthew builds from his phone and a locked-down work laptop, so stick to browser-only tooling.
+- Laptop browser first, touch-safe; the layout should still work on a phone.
+- Write in plain natural language with no em dashes (in UI text, README and commit messages too).
+
+## Architecture
+- `js/data.js`: map (clearings, paths, forests), deck list, card info, faction tables.
+- `js/engine.js`: rules core. Every decision goes through `ask(s, faction, prompt)`. Human prompts are answered by the UI through `ctl.askHuman`, and bot prompts by `ctl.ai[faction].answer`. Turn actions are lists of concrete actions with a `path` of steps; `chooseAction` walks humans through the path and hands bots the whole list (`ctl.ai[f].pickAction`).
+- `js/marquise.js`, `eyrie.js`, `alliance.js`, `vagabond.js`: `setup`, `turn`, and an `ai` object per faction.
+- `js/aiutil.js`: shared bot heuristics (battle value, move scoring, card value, default prompt answers).
+- `js/game.js`: setup order, the turn loop, and snapshot/restore.
+- `js/main.js`: UI (SVG map, prompt panel, hand, faction boards, log), AI speed, Restart turn, autosave to localStorage, and the animations.
+- `js/icons.js`: vector icon symbols (suits, buildings, tokens, meeple, items). Use `useIcon()` on the map and `ic()` in HTML; no emoji.
+- `js/trees.js`: pixel-art woodland with gusts, ported from Atlas `src/render/art/terrainProps.js`. Drawn on a canvas kept under the SVG by `fitWoods()`.
+- `js/audio.js`: synthesised WebAudio sound effects (recipes adapted from Atlas), with a mute toggle.
+- Animation and sound hooks: the engine calls `await fx(s, event)` (events: move, vbmove, battle, ambush, hit, build, place, recruit, craft, turn). `ctl.fx` in main.js animates them; it skips bot turns on Instant speed. Headless runs leave `ctl.fx` unset.
+- All state is one JSON-serialisable object `s`, with a seeded RNG (`s.rng`). Snapshots make Restart turn and save/resume work, so keep state serialisable: no functions or class instances in `s`.
+- `GameOver` is thrown from `addVP` at 30 VP. `Restart` is thrown from a pending human prompt.
+
+## Testing
+- `node test/headless.mjs 100` runs bot-vs-bot games across faction combos and reports crashes and win rates. Run it after any rules change; it should show 0 errors.
+- For UI checks, serve with `python3 -m http.server` and drive it with Playwright if available.
+
+## Known gaps / simplifications
+- An Allied Vagabond scores aid VP but can't move or fight alongside allied warriors. Coalitions aren't implemented.
+- The Eyrie resolve Decree cards with specific suits before birds; the player can't choose the order.
+- The Vagabond's refresh and the choice of item to exhaust when aiding are automatic.
+- Bot balance: Marquise and Alliance win most games, and the Eyrie and Vagabond bots are weak.
+- Clearing numbers on the map are just ids + 1, not Root's printed priority numbers.
+
+## Witcher adaptation (planned)
+Same engine, reskinned with a ruleset layer:
+- Nilfgaard as the Marquise (occupying empire, forts and roads).
+- Redania as the Eyrie (Radovid's royal edicts are the Decree; the Eternal Fire's witch hunts drive Turmoil).
+- The Scoia'tael as the Woodland Alliance (sympathy, revolts, Outrage).
+- Geralt as the Vagabond (quests become witcher contracts, items become potions, signs and silver swords).
+- New mechanic: a shared Chaos track. Battles, removed buildings and revolts raise Chaos, which spawns monster tokens in ruined or war-torn clearings across the map. Monsters harm whoever is there, and Geralt clears them cheaply, so factions pay him or lose troops.
+- Aim to make factions, card text, names and art swappable through data, so both rulesets (base Root and Witcher) can be picked from the setup screen.

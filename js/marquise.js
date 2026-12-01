@@ -2,7 +2,7 @@ import { MARQUISE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
   moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
-  discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf,
+  discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf, fx,
 } from './engine.js';
 import { genericAnswer, bestBattle, bestMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
 
@@ -115,15 +115,18 @@ export async function turn(s) {
       let n = 0;
       for (const c of s.board) for (const b of c.b) if (b && b.f === 'marquise' && b.t === 'recruiter' && supply(s) > 0) { c.w.marquise = (c.w.marquise || 0) + 1; n++; }
       log(s, `Marquise recruit ${n} warrior${n === 1 ? '' : 's'}.`);
+      await fx(s, { k: 'recruit', f: 'marquise', cids: s.board.filter((c) => c.b.some((b) => b && b.f === 'marquise' && b.t === 'recruiter')).map((c) => c.id) });
     } else if (a.type === 'build') {
       payWood(s, a.cid, a.cost);
       placeBuilding(s, a.cid, a.bt);
       log(s, `Marquise build a ${a.bt} in ${cname(a.cid)}.`);
+      await fx(s, { k: 'build', f: 'marquise', cid: a.cid });
       addVP(s, 'marquise', a.vp, a.bt);
     } else if (a.type === 'overwork') {
       spend(s, 'marquise', a.card);
       C(s, a.cid).tok.push({ t: 'wood', f: 'marquise' });
       log(s, `Marquise overwork the sawmill in ${cname(a.cid)}.`);
+      await fx(s, { k: 'place', f: 'marquise', cid: a.cid });
     } else if (a.type === 'march') {
       for (let m = 0; m < 2; m++) {
         const ma = moveActions(s, 'marquise', `Move ${m + 1} of 2`);

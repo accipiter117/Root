@@ -11,6 +11,7 @@ A fast, browser-based take on the base game of Root, played solo against AI bots
 - **AI speed**: Instant, Fast or Watch. On Instant, bot turns resolve immediately and you can read what happened in the log
 - **Restart turn**: undoes everything you did this turn (dice included, since the RNG is seeded)
 - Autosave at the start of every turn, so you can close the tab and continue later
+- Animated moves and battles (with dice), synthesised sound effects, clean vector icons, and swaying pixel-art woods borrowed from Atlas
 
 ## Simplifications (for now)
 

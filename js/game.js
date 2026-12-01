@@ -2,7 +2,7 @@ import * as marquise from './marquise.js';
 import * as eyrie from './eyrie.js';
 import * as alliance from './alliance.js';
 import * as vagabond from './vagabond.js';
-import { newState, ctl, draw, log, rint, GameOver, P, fname } from './engine.js';
+import { newState, ctl, draw, log, rint, GameOver, P, fname, fx } from './engine.js';
 
 export const FAC = { marquise, eyrie, alliance, vagabond };
 export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond'];
@@ -40,6 +40,7 @@ export async function playLoop(s, hooks = {}) {
       s.ts = { f: p.f, phase: 'Birdsong' };
       if (hooks.turnStart) await hooks.turnStart(s);
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
+      await fx(s, { k: 'turn', f: p.f });
       await FAC[p.f].turn(s);
       s.cur = (s.cur + 1) % s.players.length;
       s.turn++;
@@ -49,7 +50,7 @@ export async function playLoop(s, hooks = {}) {
   } catch (e) {
     if (!(e instanceof GameOver)) throw e;
   }
-  log(s, `🏆 ${fname(s.winner)} win by ${s.winReason}!`);
+  log(s, `${fname(s.winner)} win by ${s.winReason}!`);
   return s.winner;
 }
 

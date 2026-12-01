@@ -3,7 +3,7 @@ import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
-  spend, addSupporter, has, keepBlocks,
+  spend, addSupporter, has, keepBlocks, fx,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -61,10 +61,11 @@ function birdsongActions(s) {
   return acts;
 }
 
-function placeSymp(s, cid) {
+async function placeSymp(s, cid) {
   const n = sympCount(s);
   C(s, cid).tok.push({ t: 'symp', f: 'alliance' });
   log(s, `Alliance spread sympathy to ${cname(cid)}.`);
+  await fx(s, { k: 'place', f: 'alliance', cid });
   addVP(s, 'alliance', ALLIANCE.sympVP[n], 'sympathy');
 }
 
@@ -72,7 +73,8 @@ async function revolt(s, cid) {
   const al = P(s, 'alliance').al;
   const suit = suitOf(cid);
   for (const c of payFrom(al.supporters, suit, 2)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
-  log(s, `✊ The Alliance revolt in ${cname(cid)}!`);
+  log(s, `The Alliance revolt in ${cname(cid)}!`);
+  await fx(s, { k: 'ambush', cid, f: 'alliance' });
   const cl = C(s, cid);
   for (const p of s.players) {
     const g = p.f;
@@ -88,6 +90,7 @@ async function revolt(s, cid) {
   const n = Math.min(s.board.filter((c) => suitOf(c.id) === suit && symp(s, c.id)).length, supply(s));
   cl.w.alliance = (cl.w.alliance || 0) + n;
   if (supply(s) > 0) al.officers++;
+  await fx(s, { k: 'build', f: 'alliance', cid });
   log(s, `Alliance place a ${suit} base, ${n} warrior${n === 1 ? '' : 's'} and gain an officer.`);
 }
 
@@ -101,7 +104,7 @@ export async function turn(s) {
     if (a.type === 'revolt') await revolt(s, a.cid);
     else if (a.type === 'spread') {
       for (const c of payFrom(al.supporters, suitOf(a.cid), a.cost)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
-      placeSymp(s, a.cid);
+      await placeSymp(s, a.cid);
     }
     await step(s);
   }
@@ -140,8 +143,8 @@ export async function turn(s) {
     ops--;
     if (a.type === 'move') await moveWarriors(s, 'alliance', a.from, a.to, a.n);
     else if (a.type === 'battle') await battle(s, 'alliance', a.def, a.cid);
-    else if (a.type === 'recruit') { C(s, a.cid).w.alliance = (C(s, a.cid).w.alliance || 0) + 1; log(s, `Alliance recruit in ${cname(a.cid)}.`); }
-    else if (a.type === 'organize') { C(s, a.cid).w.alliance--; placeSymp(s, a.cid); }
+    else if (a.type === 'recruit') { C(s, a.cid).w.alliance = (C(s, a.cid).w.alliance || 0) + 1; log(s, `Alliance recruit in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'alliance', cids: [a.cid] }); }
+    else if (a.type === 'organize') { C(s, a.cid).w.alliance--; await placeSymp(s, a.cid); }
     await step(s);
   }
   const n = 1 + countOnMap(s, 'alliance', 'base');

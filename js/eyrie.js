@@ -2,7 +2,7 @@ import { EYRIE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
-  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks,
+  endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -72,7 +72,7 @@ function optionsFor(s, col, suit) {
 async function turmoil(s) {
   const p = P(s, 'eyrie'); const e = p.ey;
   const birds = decreeCards(s).filter((c) => c.suit === 'bird').length;
-  log(s, '🌪️ The Eyrie fall into Turmoil!');
+  log(s, 'The Eyrie fall into Turmoil!');
   if (birds) addVP(s, 'eyrie', -birds, 'Turmoil');
   for (const k of COLS) { for (const c of e.decree[k]) if (!c.vizier) discard(s, c); e.decree[k] = []; }
   await chooseLeader(s);
@@ -112,6 +112,7 @@ export async function turn(s) {
       const c = C(s, cid); c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
       c.w.eyrie = (c.w.eyrie || 0) + Math.min(3, supply(s));
       log(s, `Eyrie found a new roost in ${cname(cid)}.`);
+      await fx(s, { k: 'build', f: 'eyrie', cid });
     }
   }
   await step(s);
@@ -140,11 +141,13 @@ export async function turn(s) {
         const n = Math.min(e.leader === 'charismatic' ? 2 : 1, supply(s));
         C(s, a.cid).w.eyrie = (C(s, a.cid).w.eyrie || 0) + n;
         log(s, `Eyrie recruit ${n} in ${cname(a.cid)}.`);
+        await fx(s, { k: 'recruit', f: 'eyrie', cids: [a.cid] });
       } else if (a.type === 'move') await moveWarriors(s, 'eyrie', a.from, a.to, a.n);
       else if (a.type === 'battle') await battle(s, 'eyrie', a.def, a.cid);
       else if (a.type === 'build') {
         const c = C(s, a.cid); c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
         log(s, `Eyrie build a roost in ${cname(a.cid)}.`);
+        await fx(s, { k: 'build', f: 'eyrie', cid: a.cid });
       }
       await step(s);
     }

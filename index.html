@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Woodland: a fast digital Root</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌲</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M50 5 L80 50 H65 L88 80 H12 L35 50 H20Z%22 fill=%22%232f6b4f%22/><rect x=%2244%22 y=%2280%22 width=%2212%22 height=%2215%22 fill=%22%235a3b20%22/></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <svg id="iconDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
   <header id="topbar">
-    <div class="brand">🌲 Woodland</div>
+    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
     <div id="status"></div>
     <div class="controls">
       <label>AI speed
@@ -20,13 +21,14 @@
         </select>
       </label>
       <button id="btnRestart" title="Undo everything you did this turn">↺ Restart turn</button>
+      <button id="btnSound" class="ghost" title="Sound on or off"></button>
       <button id="btnLog" class="ghost">Log</button>
       <button id="btnNew" class="ghost">New game</button>
     </div>
   </header>
 
   <main id="app">
-    <section id="mapWrap"><svg id="map" viewBox="0 0 4600 4400" aria-label="Woodland map"></svg></section>
+    <section id="mapWrap"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 4600 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></section>
     <aside id="side">
       <div id="prompt"></div>
       <div id="hand"></div>
@@ -37,7 +39,7 @@
 
   <div id="setup" class="overlay">
     <div class="dialog">
-      <h1>🌲 Woodland</h1>
+      <h1><svg class="ic" width="34" height="34" viewBox="0 0 32 32" style="color:#2f6b4f"><use href="#i-tree"/></svg> Woodland</h1>
       <p class="sub">The base game of Root, without the waiting.</p>
       <div id="resumeRow" class="hidden"><button id="btnResume" class="primary">Continue saved game</button></div>
       <h3>Play as</h3>

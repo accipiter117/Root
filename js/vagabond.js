@@ -2,7 +2,7 @@ import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
-  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has,
+  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx,
 } from './engine.js';
 import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
 
@@ -103,7 +103,9 @@ function daylightActions(s) {
 }
 
 async function moveTo(s, l) {
+  const from = P(s, 'vagabond').vb.loc;
   P(s, 'vagabond').vb.loc = l;
+  await fx(s, { k: 'vbmove', from, to: l });
   log(s, `The Vagabond moves to ${locLabel(l)}.`);
   if (l.k === 'c' && tokensOf(s, l.id, 'alliance', 'symp').length) await outrage(s, 'vagabond', l.id);
 }
@@ -175,6 +177,7 @@ export async function turn(s) {
         const c = C(s, cid); c.b[c.b.findIndex((b) => b && b.t === 'ruin')] = null;
         v.items.push({ t: it, x: false, d: false });
         log(s, `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
+        await fx(s, { k: 'place', f: 'vagabond', cid });
         addVP(s, 'vagabond', 1, 'exploring');
         break;
       }

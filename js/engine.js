@@ -45,6 +45,7 @@ export function log(s, msg) {
   if (ctl.onLog) ctl.onLog(msg);
 }
 
+export async function fx(s, e) { if (ctl.fx) await ctl.fx(s, e); }
 export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
 
 export async function ask(s, f, prompt) {
@@ -228,6 +229,7 @@ export async function moveWarriors(s, f, from, to, n) {
   c.w[f] -= n;
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
   log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
+  await fx(s, { k: 'move', f, from, to, n });
   if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) await outrage(s, f, to);
 }
 
@@ -304,6 +306,7 @@ export async function applyHits(s, f, cid, n, by, ctx = {}) {
     await removePieceAt(s, cid, pick[0], +pick.slice(1), by);
     left--; other++;
   }
+  if (w || other) await fx(s, { k: 'hit', cid, f });
   await afterRemoval(s, f, cid, w, other, by, ctx);
   return { w, other };
 }
@@ -359,7 +362,7 @@ export function canBeAttacked(s, cid, def) { return hasPieces(s, cid, def); }
 export async function battle(s, att, def, cid) {
   const suit = suitOf(cid);
   const A = P(s, att); const D = P(s, def);
-  log(s, `⚔️ ${fname(att)} attack ${fname(def)} in ${cname(cid)}.`);
+  log(s, `${fname(att)} attack ${fname(def)} in ${cname(cid)}.`);
   const ctx = { battle: true };
   if (att === 'vagabond') ctx.hostileBefore = A.vb.rel[def] === 'hostile';
   const ctxDef = { battle: true };
@@ -372,6 +375,7 @@ export async function battle(s, att, def, cid) {
       if (id !== 'no') {
         spend(s, def, id);
         log(s, `${fname(def)} spring an ambush!`);
+        await fx(s, { k: 'ambush', cid, f: def });
         const counter = A.hand.filter((c) => c.key === 'ambush' && matches(c, suit));
         let cancelled = false;
         if (counter.length) {
@@ -398,7 +402,8 @@ export async function battle(s, att, def, cid) {
   let aExtra = 0; let dExtra = 0;
   if (strength(def) === 0) aExtra++;
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
-  log(s, `🎲 Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
+  await fx(s, { k: 'battle', cid, att, def, hi, lo });
+  log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
   // Optional cards
   if (crafted(s, def, 'sappers')) {
     const a = await ask(s, def, { type: 'sappers', text: 'Discard Sappers to deal an extra hit?', options: [{ id: 'yes', label: 'Use Sappers' }, { id: 'no', label: 'No' }] });
@@ -482,6 +487,7 @@ export async function doCraft(s, f, cardId) {
   }
   takeFromHand(s, f, cardId);
   log(s, `${fname(f)} craft ${info.name}.`);
+  await fx(s, { k: 'craft', f });
   if (info.kind === 'item') {
     s.items[info.item]--;
     if (f === 'vagabond') p.vb.items.push({ t: info.item, x: false, d: false }); else p.items.push(info.item);
@@ -537,7 +543,7 @@ export async function applyCommon(s, f, a) {
   if (a.type === 'domPlay') {
     const c = takeFromHand(s, f, a.card);
     p.dominance = c.suit; p.domCard = c;
-    log(s, `👑 ${fname(f)} activate ${c.suit} dominance! They no longer score points.`);
+    log(s, `${fname(f)} activate ${c.suit} dominance! They no longer score points.`);
     return true;
   }
   if (a.type === 'domTake') {
