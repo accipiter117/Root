@@ -1,9 +1,9 @@
-import { CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
+import { MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
-import { mountTrees } from './trees.js';
+import { mountTrees, GLADE_R } from './trees.js';
 import { play, playDice, isMuted, setMuted } from './audio.js';
 import { buildSprites, hasSprite, walkHref, idleHref, IDLE_MS, IDLE_LEN, SPRITE_W, SPRITE_H } from './sprites.js';
 
@@ -42,8 +42,8 @@ mountTrees($('woods'));
 function fitWoods() {
   const wrap = $('mapWrap').getBoundingClientRect();
   const svg = $('map').getBoundingClientRect();
-  const sc = Math.min(svg.width / 4600, svg.height / 4400);
-  const w = 4600 * sc; const h = 4400 * sc;
+  const sc = Math.min(svg.width / MAP_W, svg.height / MAP_H);
+  const w = MAP_W * sc; const h = MAP_H * sc;
   const c = $('woods');
   c.style.width = `${w}px`; c.style.height = `${h}px`;
   c.style.left = `${svg.left - wrap.left + (svg.width - w) / 2}px`;
@@ -107,13 +107,14 @@ function renderMap() {
   for (const c of CLEARINGS) {
     const st = S.board[c.id];
     h += `<g class="clr ${hc.has(c.id) ? 'hot' : ''}" data-clearing="${c.id}">`;
-    h += `<circle class="disc" cx="${c.x}" cy="${c.y}" r="${R}" fill="${SUITFILL[c.suit]}" stroke="${SUITC[c.suit]}"/>`;
-    h += `<circle cx="${c.x - R + 50}" cy="${c.y - R + 60}" r="95" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 50, c.y - R + 60, 140, SUITC[c.suit])}`;
-    h += `<text x="${c.x + R - 50}" y="${c.y - R + 95}" class="lbl" text-anchor="middle">${c.id + 1}</text>`;
+    // The glade itself is pixel art on the woods canvas; here is just its hit area, its highlight and its sign.
+    h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${GLADE_R}"/>`;
+    h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 20}"/>`;
+    h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="250" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 55, c.y - R + 30, 110, SUITC[c.suit])}<text x="${c.x - R + 175}" y="${c.y - R + 66}" class="lbl" text-anchor="middle" font-size="100">${c.id + 1}</text></g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     st.b.forEach((b, i) => {
       const x = x0 + i * (sw + 24); const y = c.y - 235;
-      if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#fffaf0" opacity=".9" stroke="#a08f6a" stroke-width="8" stroke-dasharray="20 12"/>`;
+      if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
         h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;

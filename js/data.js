@@ -3,7 +3,11 @@
 export const SUITS = ['fox', 'rabbit', 'mouse'];
 export const SUIT_ICON = { fox: '🦊', rabbit: '🐰', mouse: '🐭', bird: '🐦' };
 
-// Autumn map. Coordinates on a 4600 x 4400 canvas.
+// Autumn map, laid out landscape on a MAP_W x MAP_H canvas. The raw positions
+// below come from the square board and are stretched to fit by fitMap().
+export const MAP_W = 5800; export const MAP_H = 4400;
+const fitX = (x) => Math.round(520 + ((x - 508) / (4364 - 508)) * (MAP_W - 1040));
+const fitY = (y) => Math.round(520 + ((y - 446) / (3926 - 446)) * (MAP_H - 1040));
 export const CLEARINGS = [
   { id: 0, x: 547, y: 619, suit: 'fox', slots: 1, ruins: 0, corner: true, opposite: 2 },
   { id: 1, x: 4213, y: 1044, suit: 'mouse', slots: 2, ruins: 0, corner: true, opposite: 3 },
@@ -17,7 +21,7 @@ export const CLEARINGS = [
   { id: 9, x: 2054, y: 1250, suit: 'rabbit', slots: 2, ruins: 1 },
   { id: 10, x: 3050, y: 2160, suit: 'mouse', slots: 3, ruins: 1 },
   { id: 11, x: 1496, y: 2444, suit: 'fox', slots: 2, ruins: 1 },
-];
+].map((c) => ({ ...c, x: fitX(c.x), y: fitY(c.y) }));
 
 export const PATHS = [
   [0, 4], [0, 9], [0, 8], [1, 4], [1, 5], [1, 9], [2, 5], [2, 6], [2, 10],
@@ -35,7 +39,7 @@ export const FORESTS = [
   { id: 4, x: 1653, y: 3342, clearings: [3, 6, 7, 11] },
   { id: 5, x: 2763, y: 2862, clearings: [2, 6, 10, 11] },
   { id: 6, x: 3865, y: 2812, clearings: [2, 5, 10] },
-];
+].map((f) => ({ ...f, x: fitX(f.x), y: fitY(f.y) }));
 
 export const ADJ = CLEARINGS.map((c) =>
   PATHS.filter((p) => p.includes(c.id)).map((p) => (p[0] === c.id ? p[1] : p[0])),
