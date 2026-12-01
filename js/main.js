@@ -80,8 +80,8 @@ function squad(x, y, f, n, opts = {}) {
   const frame = opts.frame || 'a'; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
   let h = `<g class="pc" transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
   figSpots(n).forEach(([dx, dy], i) => {
-    const idle = opts.walking ? '' : ` class="idle" style="animation-delay:${((x * 7 + i * 263) % 1600) / 1000}s"`;
-    h += `<use href="#s-${f}-${opts.walking ? (i % 2 ? (frame === 'a' ? 'b' : 'a') : frame) : (i % 2 ? 'b' : 'a')}" x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"${idle}/>`;
+    const sym = opts.walking ? (i % 2 ? (frame === 'a' ? 'b' : 'a') : frame) : `i${(i + Math.round(x / 37)) % 3}`;
+    h += `<use href="#s-${f}-${sym}" x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"/>`;
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
