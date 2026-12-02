@@ -8,8 +8,8 @@
 // flapping banners, marsh mist, crows and clouds.
 // Cosmetic only: it has its own random stream and never touches the game state.
 
-import { CLEARINGS, PATHS, MAP_W, MAP_H, FORESTS } from '../js/data.js';
-import { PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
+import { PATHS, MAP_W, MAP_H, FORESTS } from '../js/data.js';
+import { WCLEARINGS as CLEARINGS, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
 const W = MAP_W / PX; const H = MAP_H / PX;
@@ -72,20 +72,23 @@ const PATH_PIX = PATHS.map(([a, b], k) => trace(wander(CP(a), CP(b), 55, 100 + k
 
 // The Pontar as several channels: the main line, both sides of Oxenfurt, both sides of Novigrad.
 const CHANNELS = (() => {
-  const ox = CLEARINGS[10]; const nv = CLEARINGS[8]; const RO = ISLANDS[10]; const RN = ISLANDS[8];
+  const mark = PONTAR.indexOf('OXENFURT');
+  const before = PONTAR.slice(0, mark); const after = PONTAR.slice(mark + 1);
+  const ox = CLEARINGS[9]; const nv = CLEARINGS[8]; const RO = ISLANDS[9]; const RN = ISLANDS[8];
   const ang = (c, p) => Math.atan2(p[1] - c.y, p[0] - c.x);
-  const [e0, e1, , w1, mouth] = PONTAR;
-  const aIn = ang(ox, e1); const aOut = ang(ox, w1);
+  const aIn = ang(ox, before[before.length - 1]); const aOut = ang(ox, after[0]);
   const pt = (c, a, r) => [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r];
   const out = [];
-  const main = (pts, seed, amp) => { let all = []; for (let i = 0; i < pts.length - 1; i++) { const s = wander(pts[i], pts[i + 1], amp, seed + i, 30); all = all.concat(i ? s.slice(1) : s); } return all; };
-  out.push({ pts: main([e0, e1, pt(ox, aIn, RO)], 700, 140), r: 5 });
-  let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2; // over the top of Oxenfurt
-  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 4 });
-  a1 = aOut; while (a1 < aIn) a1 += Math.PI * 2; // underneath
-  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 12), r: 4 });
+  const main = (pts, seed, amp) => { let all = []; for (let i = 0; i < pts.length - 1; i++) { const s2 = wander(pts[i], pts[i + 1], amp, seed + i, 30); all = all.concat(i ? s2.slice(1) : s2); } return all; };
+  out.push({ pts: main([...before, pt(ox, aIn, RO)], 700, 120), r: 5 });
+  // round Oxenfurt: a thin channel over the top, the wide main channel underneath (the border)
+  let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2;
+  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 1.5 });
+  a1 = aOut; while (a1 < aIn) a1 += Math.PI * 2;
+  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 12), r: 5 });
+  const mouth = after[after.length - 1];
   const aN = ang(nv, mouth);
-  out.push({ pts: main([pt(ox, aOut, RO), w1, mouth, pt(nv, aN, RN)], 720, 120), r: 5 });
+  out.push({ pts: main([pt(ox, aOut, RO), ...after, pt(nv, aN, RN)], 720, 110), r: 5 });
   const toSea = (pts) => { const [x, y] = pts[pts.length - 1]; return pts.concat([[x - 160, y + 10], [x - 420, y + 30]]); };
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, -Math.PI, 13)), r: 4, delta: true }); // north of Novigrad to the sea
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, Math.PI, 14)), r: 4, delta: true }); // south of Novigrad to the sea
@@ -385,6 +388,22 @@ function castle(ctx, x, y, o) {
   BANNERS.push([x + 1, y - 27, o.flag || ['#7a3226', '#d9b860']]);
   SMOKE.push([x - 3, y - 21]);
 }
+// A baron's castle: a smaller walled keep with two round towers.
+function manor(ctx, x, y, o) {
+  const st = ['#9a948a', '#7c766c', INK];
+  rect(ctx, x - 9, y + 1, 19, 2, 'rgba(14,10,6,.35)');
+  rect(ctx, x - 8, y - 6, 17, 7, st[2]); rect(ctx, x - 7, y - 5, 15, 6, st[0]); rect(ctx, x + 2, y - 5, 6, 6, st[1]);
+  for (let i = -7; i <= 7; i += 2) rect(ctx, x + i, y - 7, 1, 1, st[0]);
+  rect(ctx, x - 1, y - 3, 3, 4, '#3a2a1a');
+  const tw = (tx) => { rect(ctx, tx - 2, y - 10, 5, 11, st[2]); rect(ctx, tx - 1, y - 9, 3, 10, st[0]); px(ctx, tx + 1, y - 9, st[1]); for (let k = 0; k < 3; k++) rect(ctx, tx - 1 + k, y - 11 - k, Math.max(1, 3 - 2 * k), 1, k % 2 ? '#7a3226' : '#66291f'); };
+  tw(x - 8); tw(x + 8);
+  rect(ctx, x - 4, y - 16, 9, 11, st[2]); rect(ctx, x - 3, y - 15, 7, 10, st[0]); rect(ctx, x + 1, y - 15, 3, 10, st[1]);
+  for (let i = -3; i <= 3; i += 2) rect(ctx, x + i, y - 17, 1, 1, st[0]);
+  px(ctx, x - 1, y - 12, '#d9b860'); px(ctx, x + 2, y - 12, '#2b2520');
+  rect(ctx, x, y - 22, 1, 6, '#3a2a1a');
+  BANNERS.push([x + 1, y - 22, o.flag]);
+  SMOKE.push([x - 2, y - 17]);
+}
 // The old witcher keep: a breached wall and a tall, battered tower.
 function witcherKeep(ctx, x, y, o) {
   const st = ['#8f897f', '#6f6a62', INK];
@@ -462,11 +481,17 @@ function cluster(ctx, g, rand, list, radius, avoid, o, reserved = []) {
   out.sort((p, q) => p.by - q.by).forEach((p) => B[p.kind].draw(ctx, p.x, p.by, { ...o, ...p.opts }));
 }
 const pickRoof = (rand, set) => ROOFS[set[Math.floor(rand() * set.length)]];
-const FLAGS = { redania: ['#a3262b', '#e6e0d4'], nilfgaard: ['#1b1b1d', '#c9a43a'], kaedwen: ['#c9a43a', '#2f4f94'] };
+const FLAGS = { redania: ['#a3262b', '#e6e0d4'], nilfgaard: ['#1b1b1d', '#c9a43a'], kaedwen: ['#c9a43a', '#2f4f94'], temeria: ['#2f4f94', '#e6e0d4'] };
 function settlement(ctx, g, rand) {
   const avoid = pathAngles(g.id);
   const snow = snowAt(g.x, g.y) > 0.25;
   if (g.place.name === 'Kaer Morhen') { witcherKeep(ctx, g.x, g.y + 4, { snow: true }); return; }
+  if (g.place.name === 'La Valette') { // the baron's castle on a rise, its village gathered below
+    const list = [['well', {}], ['hut', { smoke: true }], ['hut', {}], ['cottage', { roof: ROOFS.shingle, smoke: true }], ['hut', { smoke: true }], ['long', { roof: ROOFS.thatch }], ['hay', {}], ['cart', {}]];
+    cluster(ctx, g, rand, list, g.core * 1.05, avoid, { snow }, [{ x: g.x, y: g.y - 14, w: 21, h: 26 }]);
+    manor(ctx, g.x, g.y - 4, { flag: FLAGS.temeria });
+    return;
+  }
   if (g.place.suit === 'rabbit') { // village
     const list = [['well', {}], ['hut', { smoke: true }], ['hut', {}], ['hut', { smoke: true }], ['cottage', { roof: pickRoof(rand, ['thatch', 'shingle']), smoke: true }], ['hut', {}], ['long', { roof: ROOFS.thatch }], ['hay', {}], ['hay', {}], ['cart', {}]];
     if (rand() < 0.6) list.splice(3, 0, ['windmill', {}]);

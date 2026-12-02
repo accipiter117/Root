@@ -29,7 +29,7 @@ Settlement types for clearings, and Monsters as the wild suit, because monsters 
 
 | Engine suit (internal) | Witcher suit | Clearings |
 |---|---|---|
-| rabbit | Village | Kaer Morhen, Crow's Perch, White Orchard, Rinde |
+| rabbit | Village | Kaer Morhen, Crow's Perch, White Orchard, La Valette |
 | fox | Town | Ard Carraigh, Ellander, Maribor, Gors Velen |
 | mouse | City | Tretogor, Vizima, Novigrad, Oxenfurt |
 | bird (wild) | Monsters | none (cards only) |
@@ -45,13 +45,15 @@ Settlement types for clearings, and Monsters as the wild suit, because monsters 
 | South-east | Vizima (City) | Nilfgaard's Keep |
 | South-west | Crow's Perch (Village) | in the Velen bogs |
 
-Inner clearings: Ard Carraigh, Rinde, Novigrad (on the coast at the Pontar's mouth), Oxenfurt (the Pontar runs through it), Gors Velen, Ellander, Maribor, White Orchard.
+Inner clearings: Ard Carraigh, Oxenfurt, Novigrad (an island at the Pontar's mouth), La Valette, Gors Velen, Ellander, Maribor, White Orchard.
 
-The Pontar is purely scenery in the rules (as Root's river is in the base game). It runs from the sea below Novigrad, between Novigrad and Gors Velen, between Rinde and Gors Velen, through Oxenfurt, and out east between Kaer Morhen and Ellander, with stone bridges where paths cross.
+Oxenfurt (Autumn clearing 9, moved south on the Witcher map only via `MOVED` in `witcher/map.js`) is an island city in the Pontar. Its roads run to Tretogor and Kaer Morhen (Redania and Redanian Kaedwen) and across the water to Gors Velen. A thin channel passes north of it and the wide main channel south of it, marking the real border with Temeria. Its faction building spaces sit on the north bank. La Valette (clearing 10, where Oxenfurt first stood) is a baron's castle with its village and farms on the Pontar's south bank, flying Temerian colours. It's a Village, which keeps four of each suit.
+
+The Pontar is purely scenery in the rules (as Root's river is in the base game). It comes in from the east between Kaer Morhen and Ellander, runs past La Valette's northern edge, splits round Oxenfurt, then splits again round Novigrad at its mouth, with stone bridges where paths cross.
 
 Scenery (`witcher/terrain.js`, previewed at `preview/witcher-map.html`):
 - Mood: a dark, damp palette in the spirit of Velen, with snow lying over the far north (snowy ground, roofs and treetops).
-- The Pontar splits round Oxenfurt, an island city, and again round Novigrad at its mouth, so both cities sit on islands with stone bridges where roads cross. Both spill onto the banks, mostly the north bank (in the lore both cities stand on the Pontar's north shore, and Novigrad's Temple Isle is in the delta).
+- The Pontar splits round Oxenfurt and again round Novigrad at its mouth, so both cities sit on islands with stone bridges where roads cross. Both spill onto the banks, mostly the north bank (in the lore both cities stand on the Pontar's north shore, and Novigrad's Temple Isle is in the delta).
 - Settlements are clusters in each clearing's centre: villages of thatched huts with a well, haystacks, carts, sometimes a turning windmill, and fenced farms (wheat, greens, ploughed earth, the odd scarecrow) round about; towns of mixed timber and stone houses round a temple; cities of tall houses packed round a central castle (curtain wall, corner towers, keep with a flapping banner: Redanian colours, Nilfgaard's in Vizima) inside a low wall. Kaer Morhen is a breached, battered keep.
 - Faction building spaces go on each clearing's outskirts, away from the roads (shown as dashed squares in the preview).
 - Water: the Great Sea west of Novigrad, Lake Vizima south of the city, and ponds scattered through the woods.

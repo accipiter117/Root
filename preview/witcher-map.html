@@ -40,8 +40,7 @@
   </aside>
 </div>
 <script type="module">
-import { CLEARINGS } from '../js/data.js';
-import { PLACES, SUIT_NAMES, coreOf, slotSpots, ISLANDS } from '../witcher/map.js';
+import { WCLEARINGS as CLEARINGS, PLACES, SUIT_NAMES, coreOf, slotSpots, ISLANDS } from '../witcher/map.js';
 import { WITCHER_ICON_SYMBOLS, SUIT_COLOURS } from '../witcher/icons.js';
 import { mountWitcherMap } from '../witcher/terrain.js';
 mountWitcherMap(document.getElementById('woods'));
@@ -55,8 +54,9 @@ for (const c of CLEARINGS) {
   h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/>`;
   h += `<text class="name"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${p.name}</textPath></text>`;
   // the suit badge, low on the left of the settlement
-  let bx = c.x - (R + 60) * 0.78; const by = c.y + (R + 60) * 0.45;
-  if (bx < 320) bx = c.x + (R + 60) * 0.78; // keep it on the map
+  const off = ISLANDS[c.id] ? R - 170 : R + 60; // on an island the badge sits on the island itself
+  let bx = c.x - off * 0.78; const by = c.y + off * 0.45;
+  if (bx < 320) bx = c.x + off * 0.78; // keep it on the map
   h += `<circle cx="${bx}" cy="${by}" r="92" fill="${SUIT_COLOURS[p.suit]}" stroke="#1a140d" stroke-width="16"/><circle cx="${bx}" cy="${by}" r="80" fill="none" stroke="rgba(239,228,198,.35)" stroke-width="5"/>` + sym(p.suit, 116, bx, by);
   // faction building spaces round the outskirts
   for (const o of slotSpots(c.id)) h += `<rect x="${o.x - 70}" y="${o.y - 70}" width="140" height="140" rx="12" fill="rgba(30,22,14,.35)" stroke="#d6c9a4" stroke-width="9" stroke-dasharray="22 14"/>`;

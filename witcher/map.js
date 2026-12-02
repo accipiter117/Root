@@ -7,7 +7,7 @@ import { CLEARINGS, PATHS } from '../js/data.js';
 // Suits: internally the engine keeps fox / rabbit / mouse / bird. The Witcher ruleset shows them as:
 export const SUIT_NAMES = { fox: 'Town', rabbit: 'Village', mouse: 'City', bird: 'Monsters' };
 
-// One entry per Autumn clearing id (positions come from data.js). Four of each suit.
+// One entry per Autumn clearing id (positions come from data.js unless moved below). Four of each suit.
 export const PLACES = [
   { id: 0, name: 'Tretogor', region: 'Redania', suit: 'mouse' }, // NW corner, Redania's capital (Eyrie start)
   { id: 1, name: 'Kaer Morhen', region: 'Kaedwen', suit: 'rabbit' }, // NE corner, in the Blue Mountains
@@ -18,17 +18,22 @@ export const PLACES = [
   { id: 6, name: 'Maribor', region: 'Temeria', suit: 'fox' },
   { id: 7, name: 'White Orchard', region: 'Temeria', suit: 'rabbit' },
   { id: 8, name: 'Novigrad', region: 'Redania', suit: 'mouse' }, // on the coast at the Pontar's mouth
-  { id: 9, name: 'Rinde', region: 'Redania', suit: 'rabbit' },
-  { id: 10, name: 'Oxenfurt', region: 'Redania', suit: 'mouse' }, // the Pontar runs through it
+  { id: 9, name: 'Oxenfurt', region: 'Redania', suit: 'mouse' }, // an island in the Pontar, moved south (see MOVED)
+  { id: 10, name: 'La Valette', region: 'Temeria', suit: 'rabbit' }, // a baron's castle and estate on the Pontar's south bank
   { id: 11, name: 'Gors Velen', region: 'Temeria', suit: 'fox' },
 ];
 
-// The Pontar. It comes in from the east, splits around Oxenfurt (an island city), runs west, and
-// splits again round Novigrad at its mouth (the city's heart on an island in the delta, as in the lore,
-// where Novigrad sits on the north shore with its Temple Isle) before both channels reach the sea.
-// Main line, east to the delta, in map units:
-export const PONTAR = [[5900, 1480], [5187, 1721], 'OXENFURT', [2084, 1872], [1260, 1990]];
-export const ISLANDS = { 10: 330, 8: 330 }; // clearing id: channel radius around it (map units)
+// Clearings moved on the Witcher map only (base Root keeps the Autumn layout). Oxenfurt sits in the
+// Pontar between its Redanian neighbours (Tretogor, Kaer Morhen) and Temeria across the water.
+export const MOVED = { 9: [2230, 1640] };
+export const WCLEARINGS = CLEARINGS.map((c) => (MOVED[c.id] ? { ...c, x: MOVED[c.id][0], y: MOVED[c.id][1] } : c));
+
+// The Pontar. It comes in from the east between Kaer Morhen and Ellander, runs past La Valette's
+// northern edge, splits round Oxenfurt (a thin channel to the north, the wide main channel to the
+// south, which is the real border with Temeria), then splits again round Novigrad at its mouth.
+// East to west in map units; 'OXENFURT' marks where the island sits.
+export const PONTAR = [[5900, 1480], [5187, 1721], [3658, 1800], 'OXENFURT', [1260, 1990]];
+export const ISLANDS = { 9: 330, 8: 330 }; // clearing id: channel radius around it (map units)
 
 // How much of each clearing the settlement itself covers (art pixels at 8 map units each).
 // Villages are smallest, cities largest; outside this the countryside runs right in.
@@ -38,13 +43,15 @@ export const coreOf = (id) => (PLACES[id].name === 'Kaer Morhen' ? 24 : CORE[PLA
 /** Where faction buildings go: round each settlement's outskirts, away from the roads.
  * Returns map-unit centres, one per building slot. Island cities put them across the water. */
 export function slotSpots(id) {
-  const c = CLEARINGS[id];
-  const roads = PATHS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])).map((o) => Math.atan2(CLEARINGS[o].y - c.y, CLEARINGS[o].x - c.x));
+  const c = WCLEARINGS[id];
+  const roads = PATHS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])).map((o) => Math.atan2(WCLEARINGS[o].y - c.y, WCLEARINGS[o].x - c.x));
   const gap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
   const r = ISLANDS[id] ? ISLANDS[id] + 140 : coreOf(id) * 8 + 120;
   const out = [];
   for (let k = 0; k < 36 && out.length < c.slots; k++) {
-    const a = Math.PI * 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18) + 0.6;
+    // islands put theirs on the north bank (Oxenfurt and Novigrad are Redanian); others start low on the clearing
+    const start = ISLANDS[id] ? -Math.PI / 2 : Math.PI * 0.5 + 0.6;
+    const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
     if (roads.some((v) => gap(a, v) < 0.42) || out.some((o) => gap(a, o.a) < 0.75)) continue;
     const x = c.x + Math.cos(a) * r; const y = c.y + Math.sin(a) * r * 0.92;
     if (x < 330 || y < 200 || x > 5800 - 200 || y > 4400 - 200) continue; // not off the map or out to sea
