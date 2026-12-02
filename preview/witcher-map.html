@@ -5,87 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Witcher map draft</title>
 <style>
-  body { margin: 0; background: #2b2418; font: 14px/1.4 system-ui, sans-serif; color: #2e2618; }
-  .wrap { display: flex; gap: 0; height: 100vh; }
-  svg { flex: 1; display: block; background: #e9dcc0; }
-  aside { width: 300px; overflow-y: auto; background: #f6eedb; padding: 14px 16px; border-left: 2px solid #8b6a3e; }
+  html, body { margin: 0; height: 100%; background: #1f1a12; font: 14px/1.4 system-ui, sans-serif; color: #2e2618; }
+  .wrap { display: flex; height: 100%; }
+  .stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 10px; }
+  .box { position: relative; aspect-ratio: 5800 / 4400; max-width: 100%; max-height: 100%; width: 100%; }
+  canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  canvas { image-rendering: pixelated; border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  .name { font: 700 100px Georgia, serif; fill: #f6eedb; paint-order: stroke; stroke: #2a2219; stroke-width: 22px; }
+  aside { width: 280px; overflow-y: auto; background: #f6eedb; padding: 14px 16px; border-left: 2px solid #8b6a3e; }
   h1 { font: 700 20px Georgia, serif; margin: 0 0 4px; }
-  h2 { font: 700 14px Georgia, serif; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: #6b5330; }
-  .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-  .sw { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #2e2618; flex: none; }
-  .ring { width: 14px; height: 14px; border-radius: 50%; border: 4px solid; background: #f6eedb; flex: none; }
-  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-  td { padding: 2px 4px; border-bottom: 1px solid #e0d2b2; }
+  h2 { font: 700 13px Georgia, serif; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: #6b5330; }
   .muted { color: #7a6a50; font-size: 12.5px; }
-  .lbl { font: 700 74px Georgia, serif; fill: #2e2618; paint-order: stroke; stroke: #f3e8cf; stroke-width: 16px; }
-  .reg { font: italic 700 150px Georgia, serif; fill: rgba(80,55,25,.32); letter-spacing: 12px; }
-  .river { font: italic 90px Georgia, serif; fill: #3d6f8f; }
-  @media (max-width: 800px) { .wrap { flex-direction: column; height: auto; } aside { width: auto; } svg { height: 70vh; } }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  td { padding: 3px 4px; border-bottom: 1px solid #e0d2b2; }
+  .chip { display: inline-block; padding: 0 6px; border-radius: 8px; color: #fff; font-size: 11px; font-weight: 700; }
+  @media (max-width: 800px) { .wrap { flex-direction: column; } aside { width: auto; } .stage { min-height: 60vh; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div class="stage"><div class="box"><canvas id="woods"></canvas><svg id="labels" viewBox="0 0 5800 4400"></svg></div></div>
   <aside>
     <h1>Witcher map draft</h1>
-    <div class="muted">Temeria and the north. 20 clearings, 33 paths, the Pontar as the river. Positions follow the world map.</div>
+    <div class="muted">Temeria and the north on Root's 12-clearing layout, so every rule, path, forest and ruin works as it does now. Living scenery: the Pontar and the sea flow, chimneys smoke, crows fly over and clouds drift past.</div>
     <h2>Suits</h2>
     <div id="suits"></div>
-    <div class="muted">Royal Court is the wild suit on cards (replacing birds); no clearing has it.</div>
-    <h2>Who holds what at the start</h2>
-    <div id="owners"></div>
+    <div class="muted">Monsters is the wild suit on cards (replacing birds).</div>
     <h2>Clearings</h2>
     <table id="list"></table>
+    <h2>Scenery</h2>
+    <div class="muted">The Velen bogs in the south-west, the Blue Mountains around Kaer Morhen, the Kestrel range by Ard Carraigh, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest wherever Root has a forest.</div>
   </aside>
 </div>
 <script type="module">
-import { WITCHER_MAP as M } from '../witcher/map.js';
-const SUIT = { countryside: ['Countryside', '#7c9a4a'], village: ['Village', '#c58b3a'], town: ['Town', '#8d5a8f'] };
-// Draft starting control: Nilfgaard occupies Temeria, Redania holds Redania and annexed Kaedwen, the rest are independent.
-const OWNER = { Temeria: 'nilfgaard', 'Temeria (Velen)': 'nilfgaard', Redania: 'redania', Kaedwen: 'redania' };
-const FAC = { nilfgaard: ['Nilfgaard (occupying Temeria)', '#1d1d1f'], redania: ['Redania (with Kaedwen)', '#b3262c'], none: ['Independent (Kovir, Hengfors, Mahakam)', '#a89b80'] };
-const own = (c) => OWNER[c.region] || 'none';
-const C = M.clearings; const R = 260;
-const svg = document.getElementById('map');
-svg.setAttribute('viewBox', `0 0 ${M.W} ${M.H}`);
-let h = '';
-// soft region washes
-const regionCol = { Kovir: '#d8b98a', 'Hengfors League': '#d9b4a0', Redania: '#e0a37f', Kaedwen: '#d2cf8e', Temeria: '#c9bca2', 'Temeria (Velen)': '#c9bca2', Mahakam: '#bfae94' };
-for (const c of C) h += `<circle cx="${c.x}" cy="${c.y}" r="880" fill="${regionCol[c.region]}" opacity=".55"/>`;
-// the Pontar
-const smooth = (pts) => { let d = `M${pts[0][0]},${pts[0][1]}`; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1]; const [x1, y1] = pts[i]; d += ` Q${x0},${y0} ${(x0 + x1) / 2},${(y0 + y1) / 2}`; } const l = pts[pts.length - 1]; return d + ` T${l[0]},${l[1]}`; };
-h += `<path d="${smooth(M.pontar)}" fill="none" stroke="#4f86a8" stroke-width="90" stroke-linecap="round"/><path d="${smooth(M.pontar)}" fill="none" stroke="#7fb0cc" stroke-width="40" stroke-linecap="round"/>`;
-{ const [x, y] = M.pontar[M.pontar.length - 1]; h += `<text class="river" x="${x + 160}" y="${y + 160}">Pontar</text>`; }
-// paths (dashed where they cross the Pontar by ferry or bridge)
-const crossing = new Set(M.crossings.map(([a, b]) => `${a}-${b}`));
-for (const [a, b] of M.paths) {
-  const A = C[a]; const B = C[b]; const x = crossing.has(`${a}-${b}`) || crossing.has(`${b}-${a}`);
-  h += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#7d5f35" stroke-width="${x ? 34 : 46}" ${x ? 'stroke-dasharray="70 40"' : ''} stroke-linecap="round"/>`;
-  h += `<line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="#d4b98a" stroke-width="${x ? 14 : 24}" ${x ? 'stroke-dasharray="70 40"' : ''} stroke-linecap="round"/>`;
-}
-// region names
-const groups = {};
-for (const c of C) { const r = c.region.replace(' (Velen)', '').replace(' League', ''); (groups[r] ||= []).push(c); }
-for (const [r, cs] of Object.entries(groups)) {
-  const x = cs.reduce((a, c) => a + c.x, 0) / cs.length;
-  const below = r === 'Temeria' || r === 'Mahakam';
-  let y = below ? Math.max(...cs.map((c) => c.y)) + 560 : Math.min(...cs.map((c) => c.y)) - 420;
-  let lx = x; let anchor = 'middle';
-  if (r === 'Redania') { const b = cs.find((c) => c.name === 'Blaviken'); const n = cs.find((c) => c.name === 'Novigrad'); lx = 120; y = (b.y + n.y) / 2 + 40; anchor = 'start'; }
-  h += `<text class="reg" x="${lx}" y="${Math.max(170, y)}" text-anchor="${anchor}">${r.toUpperCase()}</text>`;
-}
-// clearings
-for (const c of C) {
-  const [, col] = SUIT[c.suit]; const o = FAC[own(c)][1];
-  h += `<circle cx="${c.x}" cy="${c.y}" r="${R + 40}" fill="none" stroke="${o}" stroke-width="44"/>`;
-  h += `<circle cx="${c.x}" cy="${c.y}" r="${R}" fill="${col}" stroke="#2e2618" stroke-width="14"/>`;
-  h += `<text class="lbl" x="${c.x}" y="${c.y + R + 120}" text-anchor="middle">${c.name}</text>`;
-  if (c.name === 'Vizima') h += `<text x="${c.x}" y="${c.y + 30}" text-anchor="middle" font-size="90" font-weight="800" fill="#fff">KEEP</text>`;
-}
-svg.innerHTML = h;
-document.getElementById('suits').innerHTML = Object.entries(SUIT).map(([k, [n, c]]) => `<div class="row"><span class="sw" style="background:${c}"></span>${n} <span class="muted">(${C.filter((x) => x.suit === k).length})</span></div>`).join('');
-document.getElementById('owners').innerHTML = Object.entries(FAC).map(([k, [n, c]]) => `<div class="row"><span class="ring" style="border-color:${c}"></span>${n} <span class="muted">(${C.filter((x) => own(x) === k).length})</span></div>`).join('');
-document.getElementById('list').innerHTML = C.map((c) => `<tr><td><b>${c.name}</b></td><td>${c.region}</td><td>${SUIT[c.suit][0]}</td></tr>`).join('');
+import { CLEARINGS } from '../js/data.js';
+import { PLACES, SUIT_NAMES } from '../witcher/map.js';
+import { mountWitcherMap } from '../witcher/terrain.js';
+mountWitcherMap(document.getElementById('woods'));
+const COL = { mouse: '#7a4a8c', fox: '#b0732e', rabbit: '#6f8d3c' };
+document.getElementById('labels').innerHTML = CLEARINGS.map((c) => `<text class="name" x="${c.x}" y="${c.y + 640}" text-anchor="middle">${PLACES[c.id].name}</text>`).join('');
+document.getElementById('suits').innerHTML = ['rabbit', 'fox', 'mouse'].map((k) => `<div><span class="chip" style="background:${COL[k]}">${SUIT_NAMES[k]}</span> ${PLACES.filter((p) => p.suit === k).map((p) => p.name).join(', ')}</div>`).join('');
+document.getElementById('list').innerHTML = PLACES.map((p) => `<tr><td><b>${p.name}</b></td><td>${p.region}</td><td><span class="chip" style="background:${COL[p.suit]}">${SUIT_NAMES[p.suit]}</span></td></tr>`).join('');
 </script>
 </body>
 </html>

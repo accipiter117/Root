@@ -25,23 +25,41 @@ Possible extra factions later, one at a time, each about as big a job as a base 
 
 ## Suits (decided 2 Dec 2026)
 
-Settlement types, mixed across every region so Root's crafting and ruling rules still work:
+Settlement types for clearings, and Monsters as the wild suit, because monsters turn up everywhere.
 
-| Root suit | Witcher suit |
-|---|---|
-| Fox, rabbit, mouse | Countryside, Village, Town (which old suit maps to which is still open) |
-| Bird (wild) | Royal Court |
+| Engine suit (internal) | Witcher suit | Clearings |
+|---|---|---|
+| rabbit | Village | Kaer Morhen, Crow's Perch, White Orchard, Rinde |
+| fox | Town | Ard Carraigh, Ellander, Maribor, Gors Velen |
+| mouse | City | Tretogor, Vizima, Novigrad, Oxenfurt |
+| bird (wild) | Monsters | none (cards only) |
 
-## Map (draft, 2 Dec 2026)
+## Map (first build, 2 Dec 2026)
 
-`witcher/map.js`, previewed at `preview/witcher-map.html`. Temeria and everything north of it, plotted from the world map, then spread a little so clearings don't touch.
+12 clearings on the Autumn map's layout (`witcher/map.js`), so paths, corners, forests, ruins, building slots, setup and bots all work unchanged. Only names, suits, the river's route and the scenery change.
 
-- 20 clearings (7 Countryside, 7 Village, 6 Town) and 33 paths, with no paths crossing.
-- The Pontar is the river. Four paths cross it: Novigrad to Gors Velen, Oxenfurt to Vizima, Oxenfurt to Ellander, Daevon to Ellander.
-- Draft starting control: Nilfgaard holds Temeria (6, with its Keep in Vizima), Redania holds Redania and Kaedwen (9), and Kovir, Hengfors and Mahakam are independent (5). Kaer Morhen sits in Kaedwen's far corner, a natural start for Geralt.
-- Forests (the spaces between paths, where the Vagabond and Scoia'tael hide) still need working out and naming.
-- Engine work needed: the map is bigger and has more clearings than the Autumn map, so the glade art, setup rules (corners), ruins, forests and clearing names all have to come from map data instead of being fixed to 12 clearings.
+| Corner | Clearing | Role |
+|---|---|---|
+| North-west | Tretogor (City) | Redania's capital, the Eyrie start (opposite the Keep) |
+| North-east | Kaer Morhen (Village) | the old witcher keep in the Blue Mountains |
+| South-east | Vizima (City) | Nilfgaard's Keep |
+| South-west | Crow's Perch (Village) | in the Velen bogs |
 
-## Victory (direction, 2 Dec 2026)
+Inner clearings: Ard Carraigh, Rinde, Novigrad (on the coast at the Pontar's mouth), Oxenfurt (the Pontar runs through it), Gors Velen, Ellander, Maribor, White Orchard.
 
-The VP track becomes a measure of Chaos across the map rather than progress to victory. Each faction gets its own victory condition, plus total conquest. Everything in the game that currently scores VP (buildings, roosts, sympathy, crafting, battles, quests) has to be re-pointed, either to Chaos or to that faction's own goal. This is the biggest rules change in the adaptation, so it gets designed after the map and before the bots are retuned.
+The Pontar is purely scenery in the rules (as Root's river is in the base game). It runs from the sea below Novigrad, between Novigrad and Gors Velen, between Rinde and Gors Velen, through Oxenfurt, and out east between Kaer Morhen and Ellander, with stone bridges where paths cross.
+
+Scenery (`witcher/terrain.js`, previewed at `preview/witcher-map.html`):
+- Settlements grow with the suit: villages are thatched huts with fields, towns are timber houses, cities have stone walls with towers (broken where roads come in). Kaer Morhen is a ruined keep with a breached wall.
+- The Velen bogs (standing water, reeds, dead trees), the Blue Mountains and the Kestrel range in the north-east, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest around Root's forests.
+- Animated: the river and sea flow, chimneys smoke, flocks of crows cross the map, and clouds drift over with shadows on the ground.
+
+### Later: the bigger map
+
+A 20-clearing version was drafted first and is kept here for when the map grows: Narok, Pont Vanis (Kovir), Hengfors, Caingorn (Hengfors League), Blaviken, Tretogor, Gelibol, Novigrad, Oxenfurt (Redania), Ban Ard, Ard Carraigh, Kaer Morhen, Daevon (Kaedwen), Gors Velen, Crow's Perch, Vizima, White Orchard, Maribor, Ellander (Temeria), Mahakam. It needs the engine to take any map from data (glade art, setup corners, ruins, forests, names).
+
+## Victory (2 Dec 2026)
+
+For the first build, victory stays as in Root: first to 30 VP.
+
+Later idea, parked for now: turn the VP track into a measure of Chaos across the map, give each faction its own victory condition plus total conquest, and add the Chaos track with monster spawns. Everything that scores VP today (buildings, roosts, sympathy, crafting, battles, quests) would have to be re-pointed, so it's the biggest rules change on the list.
