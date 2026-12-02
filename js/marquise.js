@@ -13,7 +13,8 @@ export const keepClearing = (s) => s.board.findIndex((c) => c.tok.some((t) => t.
 
 export async function setup(s) {
   const corners = [0, 1, 2, 3];
-  const k = await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  // The Witcher: Nilfgaard always holds Vizima.
+  const k = s.opts && s.opts.ruleset === 'witcher' ? 2 : await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
   C(s, k).tok.push({ t: 'keep', f: 'marquise' });
   const opp = CLEARINGS[k].opposite;
   for (const c of s.board) if (c.id !== opp) c.w.marquise = 1;

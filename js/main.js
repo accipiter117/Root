@@ -4,9 +4,10 @@ import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
-import { mountWitcherMap, witcherPathBetween } from '../witcher/terrain.js';
-import { coreOf, slotSpots, ISLANDS } from '../witcher/map.js';
-import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS } from '../witcher/icons.js';
+import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js';
+import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
+import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
+import { witcherScene } from '../witcher/cardart.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
@@ -31,13 +32,19 @@ const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit
 // Suit symbols swap with the theme: the Witcher ruleset has its own Village, Town, City and Monsters.
 function drawIconDefs() {
   const w = THEME.id === 'witcher';
-  document.querySelector('#iconDefs defs').innerHTML = w ? ICON_SYMBOLS.replace(/<symbol id="i-(fox|rabbit|mouse|bird)"[^>]*>.*?<\/symbol>/g, (m, k) => `<symbol id="i-${k}" viewBox="0 0 32 32">${W_SUIT_ICONS[k]}</symbol>`) : ICON_SYMBOLS;
+  const swap = { ...W_SUIT_ICONS, ...W_ITEM_ICONS };
+  document.querySelector('#iconDefs defs').innerHTML = w ? ICON_SYMBOLS.replace(/<symbol id="i-([a-z]+)"[^>]*>.*?<\/symbol>/g, (m, k) => (swap[k] ? `<symbol id="i-${k}" viewBox="0 0 32 32">${swap[k]}</symbol>` : m)) : ICON_SYMBOLS;
+  document.querySelectorAll('.brand, #setup h1').forEach((el) => { const t = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = ` ${THEME.title}`; });
+  document.title = w ? THEME.title : 'Woodland: a fast digital Root';
   Object.assign(SUITC, w ? W_SUIT_COLOURS : ROOT_SUITC);
   for (const k of Object.keys(SUITNAME)) SUITNAME[k] = THEME.suitNames[k];
   for (const k of Object.keys(SUITD)) SUITD[k] = w ? shadeHex(SUITC[k], -0.22) : ROOT_SUITD[k];
 }
 function shadeHex(hex, a) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v + 255 * a))); return `#${((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1)}`; }
 const escT = (t) => esc(tx(t)); // engine text, in the theme's words
+const sceneFor = (suit) => (THEME.id === 'witcher' ? witcherScene(suit) : cardScene(suit));
+// The same for a whole piece of HTML: only its text and titles change, never tags, classes or icon ids.
+const txH = (h) => (THEME.id !== 'witcher' ? h : String(h).replace(/(^|>)([^<>]+)(?=<|$)/g, (m, a, t) => a + tx(t)).replace(/title="([^"]*)"/g, (m, t) => `title="${tx(t)}"`));
 setCardNames(Object.values(CARD_INFO).map((c) => c.name));
 buildSprites();
 // Figure animation: every figure steps through the idle timeline from its own offset,
@@ -72,14 +79,13 @@ const R = 330;
 // Paths and the river are drawn in pixels with the woods (trees.js).
 // On the Witcher map the clearing names are drawn here too, curving over each settlement.
 function drawGround() {
-  if (THEME.id !== 'witcher') { $('ground').innerHTML = ''; return; }
+  if (THEME.id !== 'witcher') { $('names').innerHTML = ''; return; }
   let h = '';
   for (const c of CLEARINGS) {
-    const Rr = ISLANDS[c.id] ? ISLANDS[c.id] + 40 : coreOf(c.id) * 8;
-    const rr = Math.max(260, Math.min(Rr + 120, c.y - 150));
+    const rr = nameRadius(c.id);
     h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/><text class="wname"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${esc(THEME.names[c.id])}</textPath></text>`;
   }
-  $('ground').innerHTML = h;
+  $('names').innerHTML = h; // above the pieces, so nothing hides a name
 }
 let stopScenery = null; let sceneryFor = null;
 function mountScenery() {
@@ -90,7 +96,7 @@ function mountScenery() {
   sceneryFor = THEME.id;
   drawGround(); fitWoods();
 }
-function useTheme(id) { applyTheme(id); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); }
+function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); }
 const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
@@ -103,8 +109,10 @@ function mapBox() {
 function fitWoods() {
   const { sc, ox, oy } = mapBox();
   const c = $('woods');
-  c.style.width = `${MAP_W * sc}px`; c.style.height = `${MAP_H * sc}px`;
-  c.style.left = `${ox}px`; c.style.top = `${oy}px`;
+  // The Witcher scenery runs on past the board, so it fills the screen whatever its shape.
+  const px = THEME.id === 'witcher' ? WPAD.x : 0; const py = THEME.id === 'witcher' ? WPAD.y : 0;
+  c.style.width = `${(MAP_W + 2 * px) * sc}px`; c.style.height = `${(MAP_H + 2 * py) * sc}px`;
+  c.style.left = `${ox - px * sc}px`; c.style.top = `${oy - py * sc}px`;
   camApply(false);
 }
 new ResizeObserver(fitWoods).observe($('mapWrap'));
@@ -291,13 +299,9 @@ function renderMap() {
     h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${hitR - 20}"/><circle class="fring" cx="${c.x}" cy="${c.y}" r="${hitR - 50}"/>`;
     if (W2) {
-      // the badge goes where there's no road or building space, preferring the left
+      // the suit badge sits at the same spot on every clearing (building spaces keep clear of it)
       const off = ISLANDS[c.id] ? core - 170 : core + 60;
-      const roads = PATHS.flatMap(([a, b]) => (a === c.id ? [b] : b === c.id ? [a] : [])).map((o) => Math.atan2(CLEARINGS[o].y - c.y, CLEARINGS[o].x - c.x));
-      const taken = roads.concat(slotSpots(c.id).map((o) => o.a));
-      const gap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
-      const ang = [Math.PI * 0.8, Math.PI, Math.PI * 1.15, Math.PI * 0.62, Math.PI * 0.2, 0, Math.PI * 1.75, Math.PI * 0.4].find((a) => taken.every((t) => gap(a, t) > 0.55) && c.x + Math.cos(a) * off > 320) ?? Math.PI;
-      const bx = c.x + Math.cos(ang) * off; const by = c.y + Math.sin(ang) * off * 0.9;
+      const bx = c.x + Math.cos(BADGE_ANGLE) * off; const by = c.y + Math.sin(BADGE_ANGLE) * off * 0.9;
       h += `<g class="sign"><circle cx="${bx}" cy="${by}" r="92" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="16"/>${useIcon(c.suit, bx, by, 116, '#efe4c6')}</g>`;
     } else h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="140" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 60, c.y - R + 30, 110, SUITC[c.suit])}</g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
@@ -373,7 +377,7 @@ function renderHand() {
     h += `<h4 title="Any card can be spent as its suit. Birds are wild.">Your hand · ${human.hand.length}</h4><div class="hcs">${human.hand.map((c) => cardHTML(c, hk.has(c.id), human)).join('') || '<i class="muted">Empty</i>'}</div>`;
     if (human.f === 'alliance' && human.al) h += `<h4>Supporters · ${human.al.supporters.length}</h4><div class="chips">${human.al.supporters.map((c) => `<span class="mini" style="border-color:${SUITC[c.suit]}">${suitIc(c.suit, 13)} ${esc(cardName(c))}</span>`).join('') || '<i class="muted">None</i>'}</div>`;
   }
-  $('hand').innerHTML = h;
+  $('hand').innerHTML = txH(h);
 }
 
 const BLDIC = (t) => ic(t, '#5a4a30', 15);
@@ -416,7 +420,7 @@ function renderOpps() {
   const pop = $('oppPop');
   if (popFor) {
     const p = S.players.find((x) => x.f === popFor);
-    pop.innerHTML = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b> ${vpHTML(p)} VP · ${p.hand.length} cards</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`;
+    pop.innerHTML = txH(`<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b> ${vpHTML(p)} VP · ${p.hand.length} cards</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`);
     pop.classList.remove('hidden');
   } else pop.classList.add('hidden');
 }
@@ -444,7 +448,7 @@ function renderMe() {
   if (p.items.length) h += `<div class="row">Items ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
   if (p.f === 'eyrie' && p.ey) h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
   if (p.f === 'vagabond' && p.vb) h += detailHTML(p).replace(/<div class="row">Stones:.*?<\/div>/, '');
-  $('me').innerHTML = h + '</div>';
+  $('me').innerHTML = txH(h + '</div>');
   // Tell you when a building bonus kicks in (or is lost).
   if (S.phase === 'play' && !replaying) {
     if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[p.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
@@ -456,7 +460,7 @@ let pendingTuck = null;
 let toastT = null;
 function toast(html, good = true) {
   const t = $('toast');
-  t.innerHTML = html; t.className = good ? 'good' : 'bad';
+  t.innerHTML = txH(html); t.className = good ? 'good' : 'bad';
   play(good ? 'score' : 'click');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4500);
 }
@@ -509,7 +513,7 @@ function renderPhase() {
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = `<div class="ph-who">${S.phase === 'setup' ? 'Setting up' : ''}</div>`; return; }
   const cur = PHASES.indexOf(S.ts.phase);
   const steps = PHASES.map((ph, i) => `<div class="ph ${i === cur ? 'now' : i < cur ? 'done' : ''}" style="--fc:${FACTIONS[p.f].color}"><span>${i + 1}</span>${ph}</div>`).join('');
-  $('phasebar').innerHTML = `<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur])}</div>` : ''}`;
+  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur])}</div>` : ''}`);
 }
 
 function renderPrompt() {
@@ -532,7 +536,7 @@ function renderPrompt() {
   const battles = prompt.options.flatMap((o) => o.battle || []);
   if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
   if (prompt.mapHint && prompt.options.some((o) => o.hidden)) h += '<div class="maphint">Or tap a glowing clearing on the map to see what you can do there.</div>';
-  el.innerHTML = h;
+  el.innerHTML = txH(h);
 }
 
 function renderLog() {
@@ -602,7 +606,7 @@ $('map').addEventListener('mousemove', (e) => {
   const g = e.target.closest('[data-clearing]');
   const tip = $('tip');
   if (!g || !S) { tip.classList.add('hidden'); return; }
-  tip.innerHTML = clearingTip(+g.dataset.clearing);
+  tip.innerHTML = txH(clearingTip(+g.dataset.clearing));
   tip.classList.remove('hidden');
   const x = Math.min(window.innerWidth - tip.offsetWidth - 10, e.clientX + 16); const y = Math.min(window.innerHeight - tip.offsetHeight - 10, e.clientY + 16);
   tip.style.left = `${x}px`; tip.style.top = `${y}px`;
@@ -621,10 +625,10 @@ function renderRecap() {
   const lines = recap.lines.filter((l) => !l.startsWith('—'));
   const key = lines.filter((l) => KEY.test(l));
   const shown = recapOpen ? lines : key.slice(-8);
-  el.innerHTML = `<div class="rc"><div class="rc-h"><b>Since your last turn</b><button class="rc-x" title="Hide">×</button></div>
+  el.innerHTML = txH(`<div class="rc"><div class="rc-h"><b>Since your last turn</b><button class="rc-x" title="Hide">×</button></div>
     <div class="rc-vp">${gains.map(({ p, d }) => `<span style="--fc:${FACTIONS[p.f].color}"><i></i>${FACTIONS[p.f].short} <b>${d > 0 ? '+' : ''}${d}</b> VP</span>`).join('')}</div>
     <div class="rc-l">${shown.map((l) => { const f = FAC_OF(l); return `<div style="--fc:${f ? FACTIONS[f].color : '#b0a387'}">${escT(l)}</div>`; }).join('') || '<div class="muted">Nothing much happened.</div>'}</div>
-    ${lines.length > shown.length || recapOpen ? `<button class="rc-more">${recapOpen ? 'Show highlights' : `Show all ${lines.length} events`}</button>` : ''}</div>`;
+    ${lines.length > shown.length || recapOpen ? `<button class="rc-more">${recapOpen ? 'Show highlights' : `Show all ${lines.length} events`}</button>` : ''}</div>`);
 }
 $('recap').addEventListener('click', (e) => {
   if (e.target.closest('.rc-x')) { recap = null; render(); }
@@ -840,7 +844,7 @@ function bigCardHTML(c) {
   const cost = c.cost ? c.cost.map(pip).join('') : '';
   return `<div class="bc" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
     <div class="bc-head"><span class="bc-emb">${ic(c.suit, '#fff', 20)}</span><span class="bc-name">${esc(info.name)}</span></div>
-    <div class="bc-art" style="background-image:url(${cardScene(c.suit)})">
+    <div class="bc-art" style="background-image:url(${sceneFor(c.suit)})">
       <div class="bc-medal">${ic(artFor(c), SUITD[c.suit], 58)}</div>
       ${info.kind === 'item' ? `<div class="bc-vp"><b>${info.vp}</b><small>VP</small></div>` : ''}
       ${cost ? `<div class="bc-cost" title="Crafting cost">${cost}</div>` : ''}
@@ -851,7 +855,7 @@ function bigCardHTML(c) {
     <div class="bc-shine"></div>
   </div>`;
 }
-const backHTML = () => `<div class="bc back"><div class="bk-in">${ic('tree', '#9cc58a', 64)}<span>Woodland</span><div class="bk-suits">${ic('fox', '#d65a45', 16)}${ic('rabbit', '#d9a92c', 16)}${ic('mouse', '#e07f2e', 16)}${ic('bird', '#4f8fcf', 16)}</div></div></div>`;
+const backHTML = () => `<div class="bc back"><div class="bk-in">${ic(THEME.id === 'witcher' ? 'battle' : 'tree', '#9cc58a', 64)}<span>${THEME.title}</span><div class="bk-suits">${['fox', 'rabbit', 'mouse', 'bird'].map((k) => ic(k, SUITC[k], 16)).join('')}</div></div></div>`;
 
 const cardQueue = [];
 let draining = null;
@@ -868,7 +872,7 @@ const cardK = () => (isPhone() ? 0.62 : 1);
 function makeCard(inner, [x, y]) {
   const el = document.createElement('div');
   el.className = 'card3d';
-  el.innerHTML = inner;
+  el.innerHTML = txH(inner);
   el.style.left = `${x - 125 * cardK()}px`; el.style.top = `${y - 182 * cardK()}px`;
   $('cardStage').appendChild(el);
   return el;
@@ -895,7 +899,7 @@ async function showCards(e, sc) {
   const cap = document.createElement('div');
   cap.className = 'stage-cap';
   cap.style.borderColor = FACTIONS[e.f].color;
-  cap.textContent = e.k === 'draw' ? `${who} draw${human ? '' : 's'} ${cards.length === 1 ? 'a card' : `${cards.length} cards`}` : `${who} ${VERB[e.verb] || 'play'}${e.verb === 'decree' ? ` (${e.col})` : ''}`;
+  cap.textContent = tx(e.k === 'draw' ? `${who} draw${human ? '' : 's'} ${cards.length === 1 ? 'a card' : `${cards.length} cards`}` : `${who} ${VERB[e.verb] || 'play'}${e.verb === 'decree' ? ` (${e.col})` : ''}`);
   stage.appendChild(cap);
   stage.classList.add('on');
   play('card');
@@ -1120,8 +1124,8 @@ async function host(fresh) {
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}</div></div>`;
   }).join('');
-  $('endBody').innerHTML = `<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
-    <div class="eg-btns"><button class="primary big" id="btnAgain">Play again with the same factions</button><button class="big" onclick="location.reload()">New setup</button></div>`;
+  $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
+    <div class="eg-btns"><button class="primary big" id="btnAgain">Play again with the same factions</button><button class="big" onclick="location.reload()">New setup</button></div>`);
   $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
@@ -1192,7 +1196,7 @@ function renderMobile() {
   $('railHand').classList.toggle('glow', hk.size > 0);
   if (human) $('railHand').style.borderColor = FACTIONS[human.f].color;
   const tab = $('sideTab');
-  tab.textContent = pending ? `« ${pending.prompt.text || 'Your move'}` : `« ${S.players[S.cur] ? (S.players[S.cur].human ? 'Your turn' : FACTIONS[S.players[S.cur].f].short + ' playing') : 'Turn panel'}`;
+  tab.textContent = tx(pending ? `« ${pending.prompt.text || 'Your move'}` : `« ${S.players[S.cur] ? (S.players[S.cur].human ? 'Your turn' : FACTIONS[S.players[S.cur].f].short + ' playing') : 'Turn panel'}`);
   tab.classList.toggle('go', !!pending);
 }
 $('railMenu').addEventListener('click', () => openDrawer('mDrawer'));
@@ -1231,7 +1235,7 @@ if (new URLSearchParams(location.search).has('cards')) {
   for (const [suit, key, cost] of DECK_LIST) { const k = suit + key; if (!seen.has(k)) { seen.add(k); cards.push({ id: cards.length, suit, key, cost }); } }
   const g = document.createElement('div');
   g.id = 'gallery';
-  g.innerHTML = cards.map((c) => `<div class="gcard">${bigCardHTML(c)}</div>`).join('') + `<div class="gcard">${backHTML()}</div>`;
+  g.innerHTML = txH(cards.map((c) => `<div class="gcard">${bigCardHTML(c)}</div>`).join('') + `<div class="gcard">${backHTML()}</div>`);
   document.body.appendChild(g);
   $('setup').classList.add('hidden');
 }

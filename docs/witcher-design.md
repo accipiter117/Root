@@ -80,3 +80,9 @@ Later idea, parked for now: turn the VP track into a measure of Chaos across the
 - Live as a toggle on the setup screen of the same game (or open the site with `?witcher`). Same engine and bots as Root.
 - Witcher already: map, clearing names, suits and icons, faction names and colours, unit sprites (Matthew's own set, three unit types per army), and wording in prompts and the log.
 - Still Root for now: card names, effects and art, faction abilities, and the Woodland title. These are the next pieces to rework, then Chaos and the larger map.
+
+## Second pass (2 Dec 2026)
+- Cards, items, leaders, Geralt's styles, contracts, pieces and phases now have Witcher names and wording (see `witcher/text.js`). Effects and abilities are unchanged, so balance stays as in Root.
+- Fixed starts: Nilfgaard in Vizima, Redania in Tretogor, Geralt in Kaer Morhen.
+- The map fills any screen: the scenery carries on past the board. Names sit above everything, suit badges are all due west of their settlement.
+- Card art: dark northern scenes per suit (cottage, townhouses, walled city, a moonlit wood with something watching).

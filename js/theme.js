@@ -4,11 +4,12 @@
 // factions' names and colours. applyTheme() edits the shared data tables in place and can
 // switch back, so it must run before a game is created or restored.
 
-import { CLEARINGS, FORESTS, FACTIONS } from './data.js';
+import { CLEARINGS, FORESTS, FACTIONS, CARD_INFO, EYRIE, VAGABOND, QUESTS } from './data.js';
 import { PLACES, MOVED, SUIT_NAMES } from '../witcher/map.js';
+import { CARD_NAMES, CARD_TEXT, LEADERS, CHARACTERS, CONTRACTS, TERMS, KINDS, TITLE } from '../witcher/text.js';
 
 const ROOT_SUITS = { fox: 'Fox', rabbit: 'Rabbit', mouse: 'Mouse', bird: 'Bird' };
-export const THEME = { id: 'root', names: null, suitNames: ROOT_SUITS };
+export const THEME = { id: 'root', names: null, suitNames: ROOT_SUITS, kinds: { Stone: 'Stone', Paper: 'Paper' }, title: 'Woodland' };
 
 export const WITCHER_FACTIONS = {
   marquise: { name: 'Nilfgaard', short: 'Nilfgaard', color: '#2e2d35' },
@@ -22,6 +23,10 @@ const ORIG = {
   clearings: CLEARINGS.map((c) => ({ x: c.x, y: c.y, suit: c.suit })),
   forests: FORESTS.map((f) => ({ x: f.x, y: f.y })),
   factions: JSON.parse(JSON.stringify(FACTIONS)),
+  cards: Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, { name: c.name, text: c.text }])),
+  leaders: Object.fromEntries(Object.entries(EYRIE.leaders).map(([k, l]) => [k, l.name])),
+  chars: Object.fromEntries(Object.entries(VAGABOND.characters).map(([k, c]) => [k, { name: c.name, special: c.special }])),
+  quests: QUESTS.map((q) => q[1]),
 };
 
 export function applyTheme(id = 'root') {
@@ -29,8 +34,19 @@ export function applyTheme(id = 'root') {
   CLEARINGS.forEach((c, i) => Object.assign(c, ORIG.clearings[i]));
   FORESTS.forEach((f, i) => Object.assign(f, ORIG.forests[i]));
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], ORIG.factions[k]);
-  THEME.names = null; THEME.suitNames = ROOT_SUITS;
+  for (const [k, c] of Object.entries(ORIG.cards)) { CARD_INFO[k].name = c.name; if (c.text !== undefined) CARD_INFO[k].text = c.text; }
+  for (const [k, n] of Object.entries(ORIG.leaders)) EYRIE.leaders[k].name = n;
+  for (const [k, c] of Object.entries(ORIG.chars)) Object.assign(VAGABOND.characters[k], c);
+  QUESTS.forEach((q, i) => { q[1] = ORIG.quests[i]; });
+  THEME.names = null; THEME.suitNames = ROOT_SUITS; THEME.kinds = { Stone: 'Stone', Paper: 'Paper' }; THEME.title = 'Woodland';
   if (THEME.id !== 'witcher') return;
+  // names and wording for cards, leaders, Geralt's styles and contracts (effects are unchanged)
+  for (const [k, n] of Object.entries(CARD_NAMES)) if (CARD_INFO[k]) CARD_INFO[k].name = n;
+  for (const [k, t] of Object.entries(CARD_TEXT)) if (CARD_INFO[k]) CARD_INFO[k].text = t;
+  for (const [k, n] of Object.entries(LEADERS)) EYRIE.leaders[k].name = n;
+  for (const [k, c] of Object.entries(CHARACTERS)) Object.assign(VAGABOND.characters[k], c);
+  QUESTS.forEach((q) => { q[1] = CONTRACTS[q[1]] || q[1]; });
+  THEME.kinds = KINDS; THEME.title = TITLE;
   for (const p of PLACES) CLEARINGS[p.id].suit = p.suit;
   for (const [id2, [x, y]] of Object.entries(MOVED)) Object.assign(CLEARINGS[id2], { x, y });
   // a forest next to a moved clearing re-centres on its clearings
@@ -45,7 +61,7 @@ export function applyTheme(id = 'root') {
 }
 
 // Words in the engine's log and prompts that belong to Root, and their Witcher versions.
-// Card names are left alone (cards keep their Root names for now).
+// Card names are kept as they are (they're protected while the words are swapped).
 const SWAPS = [
   [/\bMarquise de Cat\b/g, 'Nilfgaard'], [/\bThe Marquise\b/g, 'Nilfgaard'], [/\bthe Marquise\b/g, 'Nilfgaard'], [/\bMarquise\b/g, 'Nilfgaard'], [/\bCats\b/g, 'Nilfgaard'],
   [/\bEyrie Dynasties\b/g, 'Redania'], [/\bThe Eyrie\b/g, 'Redania'], [/\bthe Eyrie\b/g, 'Redania'], [/\bEyrie\b/g, 'Redania'],
@@ -63,5 +79,6 @@ export function tx(t) {
   const kept = [];
   for (const n of cardNames) if (s.includes(n)) s = s.split(n).join(`\u0001${kept.push(n) - 1}\u0002`);
   for (const [re, w] of SWAPS) s = s.replace(re, w);
+  for (const [re, w] of TERMS) s = s.replace(re, w);
   return s.replace(/\u0001(\d+)\u0002/g, (_, i) => kept[+i]);
 }

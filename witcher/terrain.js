@@ -13,6 +13,14 @@ import { WCLEARINGS as CLEARINGS, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAI
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
 const W = MAP_W / PX; const H = MAP_H / PX;
+// The scenery runs on past the board's edge, so the map can fill a screen of any shape:
+// more sea to the west, mountains east, snow north, woods south. Art pixels each side.
+const PADX = 120; const PADY = 60;
+const X0 = -PADX; const X1 = W + PADX; const Y0 = -PADY; const Y1 = H + PADY;
+const inBoard = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+export const WPAD = { x: PADX * PX, y: PADY * PX }; // in map units
+// The extra land beyond the board uses its own random numbers, so the board itself looks exactly as before.
+let padRand = null;
 const GR = 500 / PX; // glade radius in art pixels
 const INK = '#231d16';
 
@@ -81,6 +89,7 @@ const CHANNELS = (() => {
   const out = [];
   const main = (pts, seed, amp) => { let all = []; for (let i = 0; i < pts.length - 1; i++) { const s2 = wander(pts[i], pts[i + 1], amp, seed + i, 30); all = all.concat(i ? s2.slice(1) : s2); } return all; };
   out.push({ pts: main([...before, pt(ox, aIn, RO)], 700, 120), r: 5 });
+  out.push({ pts: wander([MAP_W + PADX * PX + 80, 1420], before[0], 90, 690, 30), r: 5 }); // from beyond the board's east edge
   // round Oxenfurt: a thin channel over the top, the wide main channel underneath (the border)
   let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2;
   out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 1.5 });
@@ -109,14 +118,15 @@ const COAST_X = (() => {
   }
   return xs;
 })();
-const seaDepth = (x, y) => (y < 0 || y >= H ? -99 : COAST_X[Math.floor(y)] + fbm(x * 2, y * 2, 9) * 2.5 - x); // > 0 is sea
+const seaDepth = (x, y) => COAST_X[Math.max(0, Math.min(H - 1, Math.floor(y)))] + fbm(x * 2, y * 2, 9) * 2.5 - x; // > 0 is sea
 const inSea = (x, y) => seaDepth(x, y) > 0;
 const lakeDepth = (x, y) => { let q = -9; for (let i = 0; i < LAKES.length; i++) { const l = LAKES[i]; const o = ((x * PX - l.x) / l.rx) ** 2 + ((y * PX - l.y) / l.ry) ** 2; q = Math.max(q, 1 + fbm(x * 1.5, y * 1.5, 30 + i) * 0.55 - o); } return q; }; // > 0 is water
 const inLake = (x, y) => lakeDepth(x, y) > 0;
 const wetLand = (x, y) => inSea(x, y) || inLake(x, y);
 const bogAt = (x, y) => { let v = 0; for (const b of BOGS) { const d = Math.hypot(x * PX - b.x, y * PX - b.y) / (b.r * (1 + fbm(x, y, 5) * 0.45)); if (d < 1) v = Math.max(v, 1 - d); } return v; };
 const battleAt = (x, y) => BOGS.some((b) => b.battle && Math.hypot(x * PX - b.x, y * PX - b.y) < b.r * 0.95);
-const inMountains = (x, y) => MOUNTAINS.some((m) => x * PX > m.x1 && x * PX < m.x2 && y * PX > m.y1 && y * PX < m.y2);
+let MTN_ALL = null;
+const inMountains = (x, y) => (MTN_ALL ||= MOUNTAINS.concat(PAD_MOUNTAINS)).some((m) => x * PX > m.x1 && x * PX < m.x2 && y * PX > m.y1 && y * PX < m.y2);
 // Farms are planned up front so the woods and marshes can leave room for them.
 const FARMS = [];
 // Keep the settlements, their building spaces and farms clear; pad (in pixels) softens the edge.
@@ -141,8 +151,9 @@ function lineMask(r) {
 
 // ---------------- Ground ----------------
 const GRASS = ['#5b6941', '#53613b', '#626f46', '#4d5a37'];
-function ground(ctx, rand) {
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+function ground(ctx, rand0) {
+  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+    const rand = inBoard(x, y) ? rand0 : padRand;
     const n = noise(x, y) + noise(x * 2.3, y * 2.1, 4) * 0.4;
     let c = n > 0.55 ? GRASS[3] : n > 0.15 ? GRASS[1] : n < -0.55 ? GRASS[2] : GRASS[0];
     if (rand() < 0.08) c = rand() < 0.5 ? '#66734a' : '#48553a';
@@ -151,8 +162,10 @@ function ground(ctx, rand) {
     px(ctx, x, y, c);
   }
 }
-function waters(ctx, rand) {
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+function waters(ctx, rand0) {
+  let rand = rand0;
+  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+    rand = inBoard(x, y) ? rand0 : padRand;
     const sd = seaDepth(x, y); const ld = sd > 0 ? -9 : lakeDepth(x, y);
     if (sd > 0) {
       const d = sd + (rand() - 0.5) * 1.6; // dithered bands: surf, shallows, deep
@@ -163,6 +176,7 @@ function waters(ctx, rand) {
     } else if (sd > -2.5 && rand() < 0.6) px(ctx, x, y, rand() < 0.5 ? '#8a7f5e' : '#776d50'); // a strip of beach
     else if (ld > -0.12 && rand() < 0.55) px(ctx, x, y, rand() < 0.5 ? '#4d5235' : '#5a5a3c'); // muddy lake shore
   }
+  rand = rand0;
   for (let i = 0; i < 700; i++) { // reeds round the lake and the odd rock in the shallows
     const x = Math.round(rand() * W); const y = Math.round(rand() * H); const ld = lakeDepth(x, y);
     if (ld > -0.1 && ld < 0.06) { px(ctx, x, y, '#7c7a40'); px(ctx, x, y - 1, '#99944d'); if (rand() < 0.4) px(ctx, x + 1, y - 2, '#5a3b22'); }
@@ -173,14 +187,17 @@ function waters(ctx, rand) {
 // ---------------- Bogs ----------------
 const BANNERS = []; // [x, y, colours] flags that flap in the overlay
 const BOG_MIST = [];
-function bogs(ctx, rand) {
+function bogs(ctx, rand0) {
+  let rand = rand0;
   const pool = (x, y) => { const v = bogAt(x, y); return v > 0.15 && noise(x * 1.7, y * 1.9, 2) + v * 0.9 > 0.95; };
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
+    rand = inBoard(x, y) ? rand0 : padRand;
     const v = bogAt(x, y);
     if (v <= 0 || wetLand(x, y) || keepClear(x, y, 2 + rand() * 7)) continue;
     if (pool(x, y)) { px(ctx, x, y, noise(x * 1.7, y * 1.9, 2) + v > 1.25 ? '#26392f' : '#304538'); continue; }
     if (v > 0.05) { const k = rand(); px(ctx, x, y, k < 0.35 ? '#4b4f33' : k < 0.6 ? '#55553a' : k < 0.8 ? '#45482f' : '#5d5c3e'); }
   }
+  rand = rand0;
   for (let i = 0; i < 2600; i++) {
     const x = Math.round(rand() * W); const y = Math.round(rand() * H);
     const v = bogAt(x, y);
@@ -264,6 +281,14 @@ function mountain(ctx, x, y, h, rand, hill) {
 }
 function mountains(ctx, rand) {
   const peaks = [];
+  for (const m of PAD_MOUNTAINS) { // the ranges carry on past the board's edge
+    for (let y = m.y1 / PX; y < m.y2 / PX; y += 6) for (let x = m.x1 / PX; x < m.x2 / PX; x += 8) {
+      const jx = x + (padRand() - 0.5) * 8; const jy = y + (padRand() - 0.5) * 5;
+      if (inBoard(jx, jy) || padRand() < 0.15) continue;
+      const hill = padRand() < 0.2;
+      peaks.push([jx, jy, hill ? 4 + Math.round(padRand() * 4) : Math.round(8 + padRand() * 12), hill, padRand]);
+    }
+  }
   for (const m of MOUNTAINS) {
     for (let y = m.y1 / PX; y < m.y2 / PX; y += 6) for (let x = m.x1 / PX; x < m.x2 / PX; x += 8) {
       const jx = x + (rand() - 0.5) * 8; const jy = y + (rand() - 0.5) * 5;
@@ -283,15 +308,23 @@ function mountains(ctx, rand) {
       peaks.push([x, y, h, hill]); HILL_SPOTS.push([x, y, h * (hill ? 1.2 : 0.8)]);
     }
   }
-  peaks.sort((a, b) => a[1] - b[1]).forEach(([x, y, h, hill]) => mountain(ctx, Math.round(x * HI), Math.round(y * HI), h * HI, rand, hill));
+  peaks.sort((a, b) => a[1] - b[1]).forEach(([x, y, h, hill, rr]) => mountain(ctx, Math.round(x * HI), Math.round(y * HI), h * HI, rr || rand, hill));
 }
 const HILL_SPOTS = [];
+const PAD_MOUNTAINS = [
+  { x1: 3900, y1: -PADY * PX - 60, x2: MAP_W + PADX * PX + 60, y2: 0 }, // the Blue Mountains, north
+  { x1: MAP_W, y1: -60, x2: MAP_W + PADX * PX + 60, y2: 1300 }, // and east
+  { x1: MAP_W, y1: 2950, x2: MAP_W + PADX * PX + 60, y2: MAP_H + PADY * PX + 60 }, // Mahakam
+  { x1: 5450, y1: MAP_H, x2: MAP_W, y2: MAP_H + PADY * PX + 60 },
+  { x1: MAP_W + 260, y1: 1300, x2: MAP_W + PADX * PX + 60, y2: 1420 }, // foothills down to the river
+  { x1: MAP_W + 260, y1: 1620, x2: MAP_W + PADX * PX + 60, y2: 2950 },
+];
 
 // ---------------- Paths, river, bridges ----------------
 function paths(ctx) { for (const p of PATH_PIX) brush(ctx, p, 2.6, '#4e3e28'); for (const p of PATH_PIX) brush(ctx, p, 1.8, '#8c7650'); }
 const widthAt = (c, x) => c.r + (c.delta ? Math.max(0, Math.min(4, (34 - x) / 4)) : 0); // the delta opens out to sea
 function river(ctx) {
-  const pass = (k, extra, colour) => { ctx.fillStyle = colour; for (const c of CHANNELS) for (const [x, y] of c.pix) disc(ctx, x, y, widthAt(c, x) * k + extra); };
+  const pass = (k, extra, colour) => { ctx.fillStyle = colour; for (const c of CHANNELS) for (const [x, y] of c.pix) if (!inSea(x, y)) disc(ctx, x, y, widthAt(c, x) * k + extra); }; // the river ends at the shore
   pass(1, 1, '#3d4d32'); pass(1, 0, '#2d5a73'); pass(0.45, 0, '#3a6e8a');
 }
 const BRIDGES = (() => {
@@ -552,12 +585,16 @@ function tree(ctx, x, y, kind, tint, lean, snow) {
 function treeSpots(rand) {
   const lines = lineMask(4);
   const spots = [];
-  for (let gy = 4; gy < H; gy += 3.6) for (let gx = 2; gx < W; gx += 4) {
+  const rand0 = rand;
+  for (let iy = -18; 4 + 3.6 * iy < Y1 + 2; iy++) for (let ix = -31; 2 + 4 * ix < X1; ix++) {
+    const gy = 4 + 3.6 * iy; const gx = 2 + 4 * ix;
+    const board = iy >= 0 && gy < H && ix >= 0 && gx < W;
+    rand = board ? rand0 : padRand;
     const x = gx + (rand() - 0.5) * 3; const y = gy + (rand() - 0.5) * 2;
-    if (x < 1 || y < 8 || x > W - 2 || y > H - 1) continue;
+    if (board && (x < 1 || y < 8 || x > W - 2 || y > H - 1)) continue;
     if (keepClear(x, y + 2, 3 + rand() * 7) || wetLand(x, y) || wetLand(x, y - 4) || inMountains(x, y) || bogAt(x, y) > 0.05 + rand() * 0.12) continue;
     if (HILL_SPOTS.some(([hx, hy, r]) => Math.abs(x - hx) < r && y < hy + 3 && y > hy - r * 1.6)) continue;
-    if (lines[Math.round(y) * W + Math.round(x)]) continue;
+    if (inBoard(Math.round(x), Math.round(y)) && lines[Math.round(y) * W + Math.round(x)]) continue;
     if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
@@ -571,7 +608,7 @@ function drawTrees(ctx, spots, f) {
 }
 
 // ---------------- Moving things ----------------
-const CENTRES = CHANNELS.map((c) => c.pix.filter((_, i) => i % 2 === 0).map(([x, y]) => [Math.round(x), Math.round(y)]));
+const CENTRES = CHANNELS.map((c) => c.pix.filter((_, i) => i % 2 === 0).map(([x, y]) => [Math.round(x), Math.round(y)]).filter(([x, y]) => !inSea(x, y)));
 const UNDER = CENTRES.map((cs) => cs.map(([x, y]) => BRIDGES.some((b) => Math.hypot(b.x - x, b.y - y) < b.half + 2)));
 function water(ctx, tick, rand) {
   CENTRES.forEach((cs, ci) => {
@@ -633,10 +670,10 @@ function cloudSprite(seed) {
   const sg = s.getContext('2d'); sg.fillStyle = '#10140c'; for (const [x, y, rr] of blobs) disc(sg, x, y, rr);
   return { c, s, w, h };
 }
-function makeClouds() { const r = rng(77); return [0, 1, 2, 3, 4].map((i) => ({ ...cloudSprite(300 + i), x: r() * W, y: 10 + r() * (H - 80), v: 0.18 + r() * 0.14 })); }
+function makeClouds() { const r = rng(77); return [0, 1, 2, 3, 4, 5].map((i) => ({ ...cloudSprite(300 + i), x: X0 + r() * (X1 - X0), y: Y0 + 10 + r() * (Y1 - Y0 - 80), v: 0.18 + r() * 0.14 })); }
 function drawClouds(ctx, clouds) {
   for (const cl of clouds) {
-    cl.x += cl.v; if (cl.x > W + 10) { cl.x = -cl.w - 10; cl.y = 10 + Math.random() * (H - 80); }
+    cl.x += cl.v; if (cl.x > X1 + 10) { cl.x = X0 - cl.w - 10; cl.y = Y0 + 10 + Math.random() * (Y1 - Y0 - 80); }
     ctx.globalAlpha = 0.2; ctx.drawImage(cl.s, Math.round(cl.x + 22), Math.round(cl.y + 46));
     ctx.globalAlpha = 0.58; ctx.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
   }
@@ -644,13 +681,13 @@ function drawClouds(ctx, clouds) {
 }
 function makeFlock(r) {
   const fromLeft = r() < 0.5; const n = 3 + Math.floor(r() * 4);
-  return { x: fromLeft ? -20 : W + 20, y: 30 + r() * (H - 60), vx: (fromLeft ? 1 : -1) * (0.9 + r() * 0.5), vy: (r() - 0.5) * 0.3, birds: Array.from({ length: n }, (_, i) => ({ dx: -i * 5 * (fromLeft ? 1 : -1) + (r() - 0.5) * 3, dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3 + (r() - 0.5) * 2, ph: r() * 4 })) };
+  return { x: fromLeft ? X0 - 20 : X1 + 20, y: 30 + r() * (H - 60), vx: (fromLeft ? 1 : -1) * (0.9 + r() * 0.5), vy: (r() - 0.5) * 0.3, birds: Array.from({ length: n }, (_, i) => ({ dx: -i * 5 * (fromLeft ? 1 : -1) + (r() - 0.5) * 3, dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3 + (r() - 0.5) * 2, ph: r() * 4 })) };
 }
 function drawBirds(ctx, flocks, tick, r) {
   for (let f = 0; f < flocks.length; f++) {
     const fl = flocks[f];
     fl.x += fl.vx; fl.y += fl.vy + Math.sin(tick / 9 + f) * 0.15;
-    if (fl.x < -60 || fl.x > W + 60) { flocks[f] = makeFlock(r); continue; }
+    if (fl.x < X0 - 60 || fl.x > X1 + 60) { flocks[f] = makeFlock(r); continue; }
     for (const b of fl.birds) {
       const x = Math.round(fl.x + b.dx); const y = Math.round(fl.y + b.dy); const up = Math.floor(tick / 2 + b.ph) % 2 === 0;
       px(ctx, x, y + 4, 'rgba(10,12,8,.25)');
@@ -664,11 +701,12 @@ function drawBirds(ctx, flocks, tick, r) {
 
 /** Draw the Witcher map into a canvas covering the whole map, and keep it moving. */
 export function mountWitcherMap(canvas) {
-  canvas.width = W * HI; canvas.height = H * HI;
+  const FW = X1 - X0; const FH = Y1 - Y0; // the whole drawn area, in art pixels
+  canvas.width = FW * HI; canvas.height = FH * HI;
   const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
-  const base = document.createElement('canvas'); base.width = W; base.height = H;
-  const b = base.getContext('2d');
-  const rand = rng(1234);
+  const base = document.createElement('canvas'); base.width = FW; base.height = FH;
+  const b = base.getContext('2d'); b.translate(PADX, PADY);
+  const rand = rng(1234); padRand = rng(4321);
   SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0;
   FARMS.length = 0; HILL_SPOTS.length = 0;
   G.forEach((g) => { if (!ISLANDS[g.id] && g.place.name !== 'Kaer Morhen') planFarms(g, rand, g.place.suit === 'rabbit' ? 5 : g.place.suit === 'fox' ? 3 : 1); });
@@ -679,14 +717,16 @@ export function mountWitcherMap(canvas) {
   river(b); bridges(b);
   G.forEach((g) => suburbs(b, g, rand));
   G.forEach((g) => settlement(b, g, rand));
-  const hills = document.createElement('canvas'); hills.width = W * HI; hills.height = H * HI;
-  mountains(hills.getContext('2d'), rand);
+  const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
+  const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
+  mountains(hctx, rand);
   const spots = treeSpots(rand);
   const frameFor = (f) => {
-    const t = document.createElement('canvas'); t.width = W; t.height = H; drawTrees(t.getContext('2d'), spots, f);
-    const c = document.createElement('canvas'); c.width = W * HI; c.height = H * HI;
+    const t = document.createElement('canvas'); t.width = FW; t.height = FH;
+    const tc = t.getContext('2d'); tc.translate(PADX, PADY); drawTrees(tc, spots, f);
+    const c = document.createElement('canvas'); c.width = FW * HI; c.height = FH * HI;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.drawImage(base, 0, 0, W * HI, H * HI); g.drawImage(hills, 0, 0); g.drawImage(t, 0, 0, W * HI, H * HI);
+    g.drawImage(base, 0, 0, FW * HI, FH * HI); g.drawImage(hills, 0, 0); g.drawImage(t, 0, 0, FW * HI, FH * HI);
     return c;
   };
   const still = frameFor(null);
@@ -701,10 +741,10 @@ export function mountWitcherMap(canvas) {
     ctx.drawImage(still, 0, 0);
     if (gust) {
       swayTick++;
-      ctx.save(); ctx.beginPath(); ctx.ellipse(gust.x * HI, gust.y * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.ellipse((gust.x + PADX) * HI, (gust.y + PADY) * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
       ctx.drawImage(sway[swayTick % 4], 0, 0); ctx.restore();
     }
-    ctx.setTransform(HI, 0, 0, HI, 0, 0);
+    ctx.setTransform(HI, 0, 0, HI, PADX * HI, PADY * HI);
     water(ctx, tick, r); mist(ctx, tick); smoke(ctx, tick); windmills(ctx, tick); banners(ctx, tick); drawBirds(ctx, flocks, tick, r); drawClouds(ctx, clouds);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
@@ -714,8 +754,8 @@ export function mountWitcherMap(canvas) {
     if (document.hidden) return;
     const now = performance.now();
     tick++;
-    if (!gust && now > next) gust = { x: -60, y: 40 + r() * (H - 80), r: 70 + r() * 60, speed: 9 + r() * 6 };
-    if (gust) { gust.x += gust.speed; if (gust.x - gust.r > W) { gust = null; next = now + 1500 + r() * 3000; } }
+    if (!gust && now > next) gust = { x: X0 - 60, y: Y0 + 40 + r() * (Y1 - Y0 - 80), r: 70 + r() * 60, speed: 9 + r() * 6 };
+    if (gust) { gust.x += gust.speed; if (gust.x - gust.r > X1) { gust = null; next = now + 1500 + r() * 3000; } }
     frame();
   }, 130);
   return () => clearInterval(timer);

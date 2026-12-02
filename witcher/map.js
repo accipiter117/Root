@@ -40,6 +40,17 @@ export const ISLANDS = { 9: 330, 8: 330 }; // clearing id: channel radius around
 export const CORE = { rabbit: 22, fox: 26, mouse: 31 };
 export const coreOf = (id) => (PLACES[id].name === 'Kaer Morhen' ? 24 : CORE[PLACES[id].suit]);
 
+// Every clearing's suit badge sits at the same angle: due west of the settlement.
+export const BADGE_ANGLE = Math.PI;
+/** The radius (map units) of the arc each clearing's name curves along, over the top. */
+export function nameRadius(id) {
+  const c = WCLEARINGS[id];
+  const Rr = ISLANDS[id] ? ISLANDS[id] + 40 : coreOf(id) * 8;
+  return Math.max(260, Math.min(Rr + 120, c.y - 150));
+}
+/** How much of that arc (radians) the name takes up, roughly: about 72 map units a letter. */
+export const nameSpan = (id) => Math.min(Math.PI * 0.95, (PLACES[id].name.length * 72) / (nameRadius(id) + 50));
+
 /** Where faction buildings go: round each settlement's outskirts, away from the roads.
  * Returns map-unit centres, one per building slot. Island cities put them across the water. */
 export function slotSpots(id) {
@@ -47,15 +58,21 @@ export function slotSpots(id) {
   const roads = PATHS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])).map((o) => Math.atan2(WCLEARINGS[o].y - c.y, WCLEARINGS[o].x - c.x));
   const gap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
   const r = ISLANDS[id] ? ISLANDS[id] + 140 : coreOf(id) * 8 + 120;
+  // keep the name's arc over the top and the suit badge on the left clear
+  const half = nameSpan(id) / 2 + 0.3;
+  const blocked = (a) => gap(a, -Math.PI / 2) < half || gap(a, BADGE_ANGLE) < 0.55;
   const out = [];
-  for (let k = 0; k < 36 && out.length < c.slots; k++) {
-    // islands put theirs on the north bank (Oxenfurt and Novigrad are Redanian); others start low on the clearing
-    const start = ISLANDS[id] ? -Math.PI / 2 : Math.PI * 0.5 + 0.6;
-    const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
-    if (roads.some((v) => gap(a, v) < 0.42) || out.some((o) => gap(a, o.a) < 0.75)) continue;
-    const x = c.x + Math.cos(a) * r; const y = c.y + Math.sin(a) * r * 0.92;
-    if (x < 330 || y < 200 || x > 5800 - 200 || y > 4400 - 200) continue; // not off the map or out to sea
-    out.push({ a, x, y });
+  // if the name and badge leave too little room, squeeze closer to the roads, then give up on them
+  for (const [strict, rg, sg] of [[true, 0.42, 0.75], [true, 0.3, 0.62], [false, 0.42, 0.75]]) {
+    for (let k = 0; k < 36 && out.length < c.slots; k++) {
+      // islands put theirs on the north bank (Oxenfurt and Novigrad are Redanian); others start low on the clearing
+      const start = ISLANDS[id] ? -Math.PI / 2 : Math.PI * 0.5 + 0.6;
+      const a = start + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18);
+      if (roads.some((v) => gap(a, v) < rg) || out.some((o) => gap(a, o.a) < sg) || (strict && blocked(a))) continue;
+      const x = c.x + Math.cos(a) * r; const y = c.y + Math.sin(a) * r * 0.92;
+      if (x < 330 || y < 200 || x > 5800 - 200 || y > 4400 - 200) continue; // not off the map or out to sea
+      out.push({ a, x, y });
+    }
   }
   return out;
 }

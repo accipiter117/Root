@@ -339,3 +339,9 @@ body.m.side-min #stones { display: none; }
 /* Witcher theme: clearing names in an old printed-map face */
 @font-face { font-family: 'Fell SC'; src: url('../fonts/IMFeENsc28P.ttf') format('truetype'); font-display: swap; }
 .wname { font: 104px 'Fell SC', Georgia, serif; fill: #d6c9a4; paint-order: stroke; stroke: #1a140d; stroke-width: 14px; stroke-linejoin: round; letter-spacing: 6px; pointer-events: none; }
+
+/* Witcher: the scenery runs past the board's edge and fills the whole map area */
+body.witcher #mapWrap { padding: 0; background: #1b2116; }
+body.witcher #cam, body.m.witcher #cam { inset: 0; }
+body.witcher #woods { border-radius: 0; box-shadow: none; }
+body.witcher #mapWrap::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; box-shadow: inset 0 0 70px rgba(8,10,6,.5); }
