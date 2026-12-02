@@ -6,7 +6,7 @@ import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R } from './trees.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
-import { buildSprites, hasSprite, walkHref, idleHref, IDLE_MS, IDLE_LEN, SPRITE_W, SPRITE_H } from './sprites.js';
+import { buildSprites, hasSprite, walkHref, idleHref, attackHref, hurtHref, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, SPRITE_W, SPRITE_H, OX, OY, PX } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -24,13 +24,32 @@ const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit
 
 document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS;
 buildSprites();
-// Idle animation: every figure steps through the idle timeline from its own offset.
+// Figure animation: every figure steps through the idle timeline from its own offset,
+// unless a battle has it attacking or flinching (`acting`, keyed by clearing and faction).
 let idleTick = 0;
-setInterval(() => {
-  if (document.hidden) return;
-  idleTick++;
-  for (const im of document.querySelectorAll('#dyn image.spr')) im.setAttribute('href', idleHref(im.dataset.f, idleTick + +im.dataset.o));
-}, IDLE_MS);
+const acting = {}; // `${cid}:${f}` -> { kind: 'attack' | 'hurt', t0 }
+function frameFor(f, cid, o, now) {
+  const a = acting[`${cid}:${f}`];
+  if (a) {
+    const el = now - a.t0;
+    if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return attackHref(f, Math.max(0, i)); }
+    else { const i = Math.floor(el / HURT_MS); if (i < 5) return hurtHref(f, Math.max(0, i)); }
+    delete acting[`${cid}:${f}`];
+  }
+  return idleHref(f, idleTick + o);
+}
+function animateFigures(now) {
+  idleTick = Math.floor(now / IDLE_MS);
+  if (!document.hidden) {
+    for (const im of document.querySelectorAll('#dyn image.spr')) {
+      const href = frameFor(im.dataset.f, +im.dataset.c, +im.dataset.o, now);
+      if (im.getAttribute('href') !== href) im.setAttribute('href', href);
+    }
+  }
+  requestAnimationFrame(animateFigures);
+}
+requestAnimationFrame(animateFigures);
+function act(cid, f, kind, delay = 0) { acting[`${cid}:${f}`] = { kind, t0: performance.now() + delay }; }
 
 // ---------------- Static map layers ----------------
 const R = 330;
@@ -69,7 +88,7 @@ function meeple(x, y, f, n, size = 190) {
   return `<g class="pc">${useIcon('meeple', x, y, size + 26, '#fff')}${useIcon('meeple', x, y, size, FACTIONS[f].color)}${n > 1 ? `<text x="${x}" y="${y + 40}" class="cnt">${n}</text>` : ''}</g>`;
 }
 // A group of walking warrior sprites. Up to 6 figures are drawn; bigger stacks get a count badge.
-const FIG_W = SPRITE_W; const FIG_H = SPRITE_H; const MAX_FIGS = 6; const GAP = 96;
+const FIG_W = SPRITE_W; const FIG_H = SPRITE_H; const BODY_W = 20 * PX; const BODY_H = 24 * PX; const MAX_FIGS = 6; const GAP = 96;
 function figSpots(n) {
   const k = Math.min(n, MAX_FIGS);
   const back = k > 3 ? k - 3 : 0; const front = k - back;
@@ -78,15 +97,16 @@ function figSpots(n) {
   for (let i = 0; i < front; i++) spots.push([(i - (front - 1) / 2) * GAP, 0]);
   return spots;
 }
-function squadWidth(n) { return (Math.min(n, 3) - 1) * GAP + FIG_W * 0.8 + 20; }
+function squadWidth(n) { return (Math.min(n, 3) - 1) * GAP + BODY_W * 0.8 + 20; }
 function squad(x, y, f, n, opts = {}) {
   if (!hasSprite(f)) return meeple(x, y, f, n);
-  const frame = opts.frame || 'a'; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
+  const frame = opts.frame || 0; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
   let h = `<g transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
   figSpots(n).forEach(([dx, dy], i) => {
-    const pos = `x="${dx - FIG_W / 2}" y="${dy - FIG_H + 70}" width="${FIG_W}" height="${FIG_H}"`;
-    if (opts.walking) h += `<image href="${walkHref(f, i % 2 ? (frame === 'a' ? 'b' : 'a') : frame)}" ${pos} class="px"/>`;
-    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-o="${o}" href="${idleHref(f, idleTick + o)}" ${pos}/>`; }
+    // The art canvas has room round the body for swings and jabs; line the body up where it always stood.
+    const pos = `x="${dx - BODY_W / 2 - OX * PX}" y="${dy - BODY_H + 70 - OY * PX}" width="${FIG_W}" height="${FIG_H}"`;
+    if (opts.walking) h += `<image href="${walkHref(f, frame + (i % 2) * 2)}" ${pos} class="px"/>`;
+    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" href="${frameFor(f, opts.cid ?? -1, o, performance.now())}" ${pos}/>`; }
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
@@ -132,8 +152,8 @@ function renderMap() {
     const total = widths.reduce((a, b) => a + b, 0);
     const scale = Math.min(1, 620 / total);
     let cx = c.x - (total * scale) / 2;
-    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, c.y + 110, u.f, u.n, { scale }); cx += w; });
-    if (vbHere) h += squad(cx + (squadWidth(1) * scale) / 2, c.y + 110, 'vagabond', 1, { scale });
+    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, c.y + 110, u.f, u.n, { scale, cid: c.id }); cx += w; });
+    if (vbHere) h += squad(cx + (squadWidth(1) * scale) / 2, c.y + 110, 'vagabond', 1, { scale, cid: c.id });
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
@@ -377,10 +397,10 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms) {
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
   const g = fxEl('');
   const flip = x2 < x1;
-  let frame = 'a'; let last = 0;
+  let frame = 0; let last = 0;
   await tween(ms, (t, now) => {
-    if (now - last > 110) { frame = frame === 'a' ? 'b' : 'a'; last = now; }
-    const e = t; const bob = Math.abs(Math.sin(t * Math.PI * 6)) * 14;
+    if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
+    const e = t; const bob = 0;
     g.innerHTML = squad(x1 + (x2 - x1) * e, y1 + (y2 - y1) * e - bob, f, Math.min(n, 3), { walking: true, frame, flip, badge: n > 3 ? true : undefined });
   });
   g.remove();
@@ -476,9 +496,14 @@ ctl.fx = async (s, e) => {
       await walkSquad('vagabond', 1, [p1[0], p1[1] + 110], [p2[0], p2[1] + 110], ms(650));
       break;
     }
-    case 'battle': await battleFx(e, ms(1500)); break;
-    case 'ambush': play('ambush'); await ring(e.cid, '#e0482f', ms(450), 70); break;
-    case 'hit': play('hit'); await ring(e.cid, '#c0392b', ms(350)); break;
+    case 'battle':
+      // Both sides swing first (the defender a beat later), then the dice roll.
+      act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
+      play('clash');
+      await sleep(Math.max(ATTACK_MS * 8, 260 * sc + ATTACK_MS * 5));
+      await battleFx(e, ms(1500)); break;
+    case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
+    case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
     case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
     case 'place': play('place'); await ring(e.cid, FACTIONS[e.f].color, ms(320)); break;
     case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, FACTIONS[e.f].color, ms(320)))); break;

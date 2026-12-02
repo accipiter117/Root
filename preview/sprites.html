@@ -11,15 +11,13 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 6px;c
 </style></head><body>
 <div id="o"></div>
 <script type="module">
-import * as v1 from '../js/sprites.js';
-import * as v2 from '../js/sprites2.js';
-v1.buildSprites(); const F = v2.buildSprites();
+import * as v2 from '../js/sprites.js';
+const F = v2.buildSprites();
 const names = { marquise: 'Cat', eyrie: 'Bird', alliance: 'Woodlander', vagabond: 'Raccoon' };
 let h = '';
 for (const f of ['marquise','eyrie','alliance','vagabond']) {
   h += `<h2>${names[f]}</h2><div class="row">`;
-  h += `<div class="cell"><div class="stage"><img class="v1" data-v1="${f}"></div><span class="lbl">Now (idle)</span></div>`;
-  for (const k of ['idle','walk','attack','hurt']) h += `<div class="cell"><div class="stage"><img data-f="${f}" data-k="${k}"></div><span class="lbl">New ${k}</span></div>`;
+  for (const k of ['idle','walk','attack','hurt']) h += `<div class="cell"><div class="stage"><img data-f="${f}" data-k="${k}"></div><span class="lbl">${k}</span></div>`;
   h += '</div>';
 }
 h += '<h2>Attack frames, one by one</h2>';
@@ -30,7 +28,6 @@ const t0 = performance.now();
 function tick() {
   const now = performance.now() - t0;
   for (const im of document.querySelectorAll('img[data-k]')) { const fr = F[im.dataset.f][im.dataset.k]; const hold = im.dataset.k === 'attack' || im.dataset.k === 'hurt' ? 8 : 0; const i = Math.floor(now / MS[im.dataset.k]) % (fr.length + hold); im.src = fr[Math.min(i, fr.length - 1)]; }
-  for (const im of document.querySelectorAll('img[data-v1]')) im.src = v1.idleHref(im.dataset.v1, Math.floor(now / v1.IDLE_MS));
   requestAnimationFrame(tick);
 }
 tick();
