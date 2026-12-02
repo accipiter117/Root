@@ -23,6 +23,7 @@
       <button id="btnUndo" title="Undo your last action this turn">↶ Undo</button>
       <button id="btnRestart" title="Undo everything you did this turn">↺ Restart turn</button>
       <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
+      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
       <button id="btnAmb" class="ghost" title="Woodland ambience (birdsong and wind) on or off"></button>
       <button id="btnLog" class="ghost">Log</button>
       <button id="btnNew" class="ghost">New game</button>
@@ -30,7 +31,7 @@
   </header>
 
   <main id="app">
-    <section id="mapWrap"><canvas id="woods"></canvas><div id="score"></div><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></section>
+    <section id="mapWrap"><div id="score"></div><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></div></section>
     <aside id="side">
       <div id="phasebar"></div>
       <div id="recap"></div>

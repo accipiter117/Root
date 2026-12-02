@@ -58,19 +58,81 @@ function drawGround() { $('ground').innerHTML = ''; }
 drawGround();
 mountTrees($('woods'));
 
-// Keep the tree canvas exactly under the SVG's drawing area.
+// Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
+// sizes (not screen rects, which include the camera zoom) decide where the canvas goes.
+function mapBox() {
+  const cam = $('cam'); const cw = cam.clientWidth; const ch = cam.clientHeight;
+  const sc = Math.min(cw / MAP_W, ch / MAP_H);
+  return { cw, ch, sc, ox: (cw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2 };
+}
 function fitWoods() {
-  const wrap = $('mapWrap').getBoundingClientRect();
-  const svg = $('map').getBoundingClientRect();
-  const sc = Math.min(svg.width / MAP_W, svg.height / MAP_H);
-  const w = MAP_W * sc; const h = MAP_H * sc;
+  const { sc, ox, oy } = mapBox();
   const c = $('woods');
-  c.style.width = `${w}px`; c.style.height = `${h}px`;
-  c.style.left = `${svg.left - wrap.left + (svg.width - w) / 2}px`;
-  c.style.top = `${svg.top - wrap.top + (svg.height - h) / 2}px`;
+  c.style.width = `${MAP_W * sc}px`; c.style.height = `${MAP_H * sc}px`;
+  c.style.left = `${ox}px`; c.style.top = `${oy}px`;
+  camApply(false);
 }
 new ResizeObserver(fitWoods).observe($('mapWrap'));
 window.addEventListener('resize', fitWoods);
+
+// ---------------- Camera ----------------
+// On bot turns the camera glides and zooms to whatever is happening (a march, a battle,
+// a new building), then pulls back to the whole map when it's your turn. Off for Instant.
+let camOn = true;
+try { camOn = localStorage.getItem('woodland-cam') !== '0'; } catch (_) { /* ignore */ }
+let cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 }; // zoom and the map point at the centre of the view
+function camTransform(v) {
+  const { cw, ch, sc, ox, oy } = mapBox();
+  const z = v.z;
+  const fit = (view, off, len, c) => {
+    const lo = z * off; const span = z * len * sc;
+    if (span <= view) return (view - span) / 2 - lo; // smaller than the view: keep it centred
+    const t = view / 2 - z * (off + c * sc);
+    return Math.min(-lo, Math.max(view - lo - span, t)); // never show past the map's edge
+  };
+  return { tx: fit(cw, ox, MAP_W, v.cx), ty: fit(ch, oy, MAP_H, v.cy), z };
+}
+function camApply(glideMs) {
+  const el = $('cam');
+  const { tx, ty, z } = camTransform(cam);
+  if (glideMs) { el.style.setProperty('--camt', `${glideMs}ms`); el.classList.add('glide'); } else el.classList.remove('glide');
+  el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
+}
+// Frame a set of map points (clearings, forests) with room around them.
+async function camTo(pts, glide) {
+  if (!camOn || !pts.length) return;
+  const pad = 620;
+  const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
+  const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad;
+  const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
+  const { cw, ch, sc } = mapBox();
+  const z = Math.max(1, Math.min(1.9, cw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+  const next = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
+  // Already showing all of it at a similar zoom? Then hold still rather than nudge.
+  const cur = camTransform(cam); const { ox, oy } = mapBox();
+  const inView = (x, y) => { const px = cur.tx + cur.z * (ox + x * sc); const py = cur.ty + cur.z * (oy + y * sc); return px > 0 && py > 0 && px < cw && py < ch; };
+  if (cam.z > 1.05 && Math.abs(cam.z - z) < 0.45 && inView(x1, y1) && inView(x2, y2)) return;
+  cam = next;
+  camApply(glide);
+  await sleep(glide);
+}
+async function camHome(glide = 500) {
+  if (cam.z === 1) return;
+  cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
+  camApply(glide);
+  if (glide) await sleep(glide);
+}
+function drawCam() {
+  $('btnCam').innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${camOn ? '#f3ead7' : '#6f7d70'}" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 5V1.5H5M11 1.5h3.5V5M14.5 11v3.5H11M5 14.5H1.5V11"/><circle cx="8" cy="8" r="2.6"/></svg>`;
+  $('btnCam').classList.toggle('off', !camOn);
+}
+$('btnCam').addEventListener('click', () => {
+  camOn = !camOn;
+  try { localStorage.setItem('woodland-cam', camOn ? '1' : '0'); } catch (_) { /* ignore */ }
+  if (!camOn) camHome(400);
+  drawCam();
+});
+drawCam();
 
 // ---------------- Rendering ----------------
 function hotSets() {
@@ -524,6 +586,7 @@ ctl.fx = async (s, e) => {
   await drainCards();
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
+    if (p.human) await camHome();
     if (p.human) play('yourTurn'); else if (animScale() > 0) play('turn');
     return;
   }
@@ -531,6 +594,15 @@ ctl.fx = async (s, e) => {
   if (!sc) return;
   render();
   const ms = (b) => b * sc;
+  // Follow the bots: frame what's about to happen before it plays.
+  if (!s.players[s.cur].human) {
+    const glide = Math.max(260, ms(520));
+    const C = (id) => [CLEARINGS[id].x, CLEARINGS[id].y];
+    if (e.k === 'move') await camTo([C(e.from), C(e.to)], glide);
+    else if (e.k === 'vbmove' && e.from) await camTo([locXY(e.from), locXY(e.to)], glide);
+    else if (e.k === 'recruit') await camTo(e.cids.map(C), glide);
+    else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place'].includes(e.k)) await camTo([C(e.cid)], glide);
+  }
   switch (e.k) {
     case 'move': {
       play('move');
@@ -755,6 +827,7 @@ ctl.askHuman = async (s, f, prompt) => {
   if (replaying && replaying.length) { const a = replaying.shift(); turnAnswers.push(a); if (!replaying.length) replaying = null; return a.id; }
   replaying = null;
   await drainCards();
+  await camHome();
   return new Promise((resolve, reject) => {
     pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };
     render();
@@ -844,7 +917,7 @@ async function host(fresh) {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
     S = createGame(opts); recap = null; lastVP = {}; turnAnswers = [];
-    render(); host(true);
+    render(); camHome(0); host(true);
   });
   $('endgame').classList.remove('hidden');
 }
@@ -853,13 +926,13 @@ $('btnStart').addEventListener('click', () => {
   const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char });
   $('setup').classList.add('hidden');
-  render(); fitWoods();
+  render(); camHome(0); fitWoods();
   host(true);
 });
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
   $('setup').classList.add('hidden');
-  render(); fitWoods();
+  render(); camHome(0); fitWoods();
   host(false);
 });
 
