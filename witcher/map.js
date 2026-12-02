@@ -21,21 +21,38 @@ export const PLACES = [
   { id: 11, name: 'Gors Velen', region: 'Temeria', suit: 'fox' },
 ];
 
-// The Pontar, west to east, in map units: out to sea below Novigrad, between Novigrad and
-// Gors Velen, between Rinde and Gors Velen, through Oxenfurt, then between Kaer Morhen and Ellander.
-export const PONTAR = [[-80, 2330], [1130, 2120], [2084, 1872], [3658, 2175], [5187, 1721], [5900, 1480]];
+// The Pontar. It comes in from the east, splits around Oxenfurt (an island city), runs west, and
+// splits again round Novigrad at its mouth (the city's heart on an island in the delta, as in the lore,
+// where Novigrad sits on the north shore with its Temple Isle) before both channels reach the sea.
+// Main line, east to the delta, in map units:
+export const PONTAR = [[5900, 1480], [5187, 1721], 'OXENFURT', [2084, 1872], [1260, 1990]];
+export const ISLANDS = { 10: 600, 8: 610 }; // clearing id: channel radius around it (map units)
 
 // Scenery zones, in map units.
-export const SEA = [{ x: -260, y: 2420, rx: 520, ry: 560 }]; // the coast below Novigrad
+export const SEA = [{ x: -330, y: 1800, rx: 430, ry: 1000 }]; // the Great Sea, west of Novigrad
+export const LAKES = [
+  { name: 'Lake Vizima', x: 4250, y: 4270, rx: 560, ry: 250 },
+  { name: 'pond', x: 2860, y: 1480, rx: 150, ry: 90 },
+  { name: 'pond', x: 1250, y: 1300, rx: 120, ry: 80 },
+  { name: 'pond', x: 4500, y: 3150, rx: 140, ry: 90 },
+  { name: 'pond', x: 2300, y: 3250, rx: 110, ry: 70 },
+];
 export const MOUNTAINS = [
   { name: 'Blue Mountains', x1: 3900, y1: -200, x2: 5900, y2: 420 },
   { name: 'Blue Mountains', x1: 5520, y1: 200, x2: 5900, y2: 1350 },
-  { name: 'Mahakam', x1: 5400, y1: 2850, x2: 5900, y2: 4500 },
+  { name: 'Mahakam', x1: 5450, y1: 2900, x2: 5900, y2: 4500 },
   { name: 'Kestrel Mountains', x1: 3820, y1: 420, x2: 4500, y2: 900 },
 ];
+// Bogs. The Velen ones near Crow's Perch are an old battlefield: banners, bones and broken arms.
 export const BOGS = [
-  { name: 'Velen', x: 1150, y: 3050, r: 620 },
-  { name: 'Velen', x: 1300, y: 3850, r: 420 },
-  { name: 'Velen', x: 300, y: 2950, r: 300 },
-  { name: 'Temerian marsh', x: 2700, y: 3900, r: 320 },
+  { name: 'Velen', x: 1150, y: 3050, r: 640, battle: true },
+  { name: 'Velen', x: 1350, y: 3900, r: 440, battle: true },
+  { name: 'Velen', x: 300, y: 2980, r: 320, battle: true },
+  { name: 'marsh', x: 2700, y: 3950, r: 340 },
+  { name: 'marsh', x: 2500, y: 2850, r: 300 },
+  { name: 'marsh', x: 4250, y: 2650, r: 280 },
+  { name: 'marsh', x: 1750, y: 1050, r: 240 },
+  { name: 'marsh', x: 3550, y: 1250, r: 230 },
 ];
+// Snow lies over the far north (map units of y below which the ground whitens).
+export const SNOWLINE = 640;

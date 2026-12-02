@@ -50,12 +50,15 @@ Inner clearings: Ard Carraigh, Rinde, Novigrad (on the coast at the Pontar's mou
 The Pontar is purely scenery in the rules (as Root's river is in the base game). It runs from the sea below Novigrad, between Novigrad and Gors Velen, between Rinde and Gors Velen, through Oxenfurt, and out east between Kaer Morhen and Ellander, with stone bridges where paths cross.
 
 Scenery (`witcher/terrain.js`, previewed at `preview/witcher-map.html`):
-- Settlements grow with the suit: villages are thatched huts with fields, towns are timber houses, cities have stone walls with towers (broken where roads come in). Kaer Morhen is a ruined keep with a breached wall.
-- The Velen bogs (standing water, reeds, dead trees), the Blue Mountains and the Kestrel range in the north-east, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest around Root's forests.
-- Mountains each get their own skyline (one or two summits, a ragged ridge), one of four rock colours, a snowline by height, pines on the lower slopes, and green foothills at the edges of each range.
-- Stone bridges: a straight deck of flagstones with parapets and corner posts, and a shadow on the water.
-- National borders: dotted lines with a band of each nation's colour, wandering rather than straight. Redania (red) and annexed Kaedwen (gold) north of the Pontar, Temeria (blue) south of it, Mahakam (grey) in the south-east. The Pontar itself is the Redania and Temeria border.
-- Animated: gusts of wind roll across and the trees under them sway (as on the woodland map and Atlas), the river and sea flow, chimneys smoke, flocks of crows cross the map, and clouds drift over with shadows on the ground.
+- Mood: a dark, damp palette in the spirit of Velen, with snow lying over the far north (snowy ground, roofs and treetops).
+- The Pontar splits round Oxenfurt, an island city, and again round Novigrad at its mouth, so both cities sit on islands with stone bridges where roads cross. Both spill onto the banks, mostly the north bank (in the lore both cities stand on the Pontar's north shore, and Novigrad's Temple Isle is in the delta).
+- Settlements are clusters in each clearing's centre: villages of thatched huts with a well, haystacks, carts, sometimes a turning windmill, and fenced farms (wheat, greens, ploughed earth, the odd scarecrow) round about; towns of mixed timber and stone houses round a temple; cities of tall houses packed round a central castle (curtain wall, corner towers, keep with a flapping banner: Redanian colours, Nilfgaard's in Vizima) inside a low wall. Kaer Morhen is a breached, battered keep.
+- Faction building spaces go on each clearing's outskirts, away from the roads (shown as dashed squares in the preview).
+- Water: the Great Sea west of Novigrad, Lake Vizima south of the city, and ponds scattered through the woods.
+- Marshes scattered across the map with standing pools, lily pads, reed clumps with cattails, dead trees, stumps and drifting mist. The Velen bogs round Crow's Perch are an old battlefield: tattered banners of Nilfgaard, Redania and Temeria flapping on poles, fallen soldiers, skulls, bones, helmets, shields, spears in the mud and broken cart wheels.
+- Mountains are drawn at double detail: each its own skyline, rock colour, strata, snowline and pines, with green foothills at the edges of each range.
+- Names follow the northern curve of each clearing. National borders were tried and removed for now.
+- Animated: gusts sway the trees, water flows, chimneys smoke, windmills turn, banners flap, marsh mist drifts, crows fly over and clouds pass with their shadows.
 
 ### Later: the bigger map
 

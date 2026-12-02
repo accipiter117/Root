@@ -12,7 +12,7 @@
   canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { image-rendering: pixelated; border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
   .nation { font: italic 700 180px Georgia, serif; letter-spacing: 28px; opacity: .8; paint-order: stroke; stroke: rgba(31,26,18,.75); stroke-width: 16px; }
-  .name { font: 700 100px Georgia, serif; fill: #f6eedb; paint-order: stroke; stroke: #2a2219; stroke-width: 22px; }
+  .name { font: 700 110px Georgia, serif; fill: #f1e6cc; paint-order: stroke; stroke: #1d1710; stroke-width: 24px; letter-spacing: 4px; }
   aside { width: 280px; overflow-y: auto; background: #f6eedb; padding: 14px 16px; border-left: 2px solid #8b6a3e; }
   h1 { font: 700 20px Georgia, serif; margin: 0 0 4px; }
   h2 { font: 700 13px Georgia, serif; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: #6b5330; }
@@ -34,20 +34,35 @@
     <div class="muted">Monsters is the wild suit on cards (replacing birds).</div>
     <h2>Clearings</h2>
     <table id="list"></table>
-    <h2>Nations</h2>
-    <div class="muted">Dotted borders with a band of each nation's colour: Redania (red), Kaedwen (gold, annexed by Redania), Temeria (blue, occupied by Nilfgaard) and Mahakam (grey). The Pontar is the border between Redania and Temeria.</div>
     <h2>Scenery</h2>
-    <div class="muted">The Velen bogs in the south-west, the Blue Mountains around Kaer Morhen, the Kestrel range by Ard Carraigh, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest wherever Root has a forest.</div>
+    <div class="muted">Dashed squares on each clearing's outskirts show where faction buildings would go. The Velen bogs in the south-west, the Blue Mountains around Kaer Morhen, the Kestrel range by Ard Carraigh, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest wherever Root has a forest.</div>
   </aside>
 </div>
 <script type="module">
-import { CLEARINGS } from '../js/data.js';
+import { CLEARINGS, PATHS } from '../js/data.js';
 import { PLACES, SUIT_NAMES } from '../witcher/map.js';
-import { mountWitcherMap, NATIONS } from '../witcher/terrain.js';
+import { mountWitcherMap } from '../witcher/terrain.js';
 mountWitcherMap(document.getElementById('woods'));
 const COL = { mouse: '#7a4a8c', fox: '#b0732e', rabbit: '#6f8d3c' };
-const NAT_LBL = [['REDANIA', 1500, 1060], ['KAEDWEN', 4150, 1180], ['TEMERIA', 2650, 2880], ['MAHAKAM', 5300, 3330]];
-document.getElementById('labels').innerHTML = NAT_LBL.map(([t, x, y]) => `<text class="nation" x="${x}" y="${y}" text-anchor="middle" fill="${NATIONS[t[0] + t.slice(1).toLowerCase()]}">${t}</text>`).join('') + CLEARINGS.map((c) => `<text class="name" x="${c.x}" y="${c.y + 640}" text-anchor="middle">${PLACES[c.id].name}</text>`).join('');
+let h = '';
+for (const c of CLEARINGS) {
+  // the name follows the northern curve of the clearing
+  // (a tighter curve near the top edge, so the name isn't cut off)
+  const rr = Math.max(380, Math.min(560, c.y - 150));
+  h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/>`;
+  h += `<text class="name"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${PLACES[c.id].name}</textPath></text>`;
+  // faction building spaces round the outskirts, away from the roads
+  const roads = PATHS.flatMap(([a, b]) => (a === c.id ? [b] : b === c.id ? [a] : [])).map((o) => Math.atan2(CLEARINGS[o].y - c.y, CLEARINGS[o].x - c.x));
+  const gap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
+  const spots = [];
+  for (let k = 0; k < 36 && spots.length < c.slots; k++) {
+    const a = Math.PI * 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18) + 0.6; // start low on the clearing
+    if (roads.some((v) => gap(a, v) < 0.42) || spots.some((v) => gap(a, v) < 0.75)) continue;
+    spots.push(a);
+  }
+  for (const a of spots) { const x = c.x + Math.cos(a) * 360; const y = c.y + Math.sin(a) * 330; h += `<rect x="${x - 70}" y="${y - 70}" width="140" height="140" rx="12" fill="rgba(40,30,20,.35)" stroke="#e8dcc0" stroke-width="10" stroke-dasharray="22 14"/>`; }
+}
+document.getElementById('labels').innerHTML = h;
 document.getElementById('suits').innerHTML = ['rabbit', 'fox', 'mouse'].map((k) => `<div><span class="chip" style="background:${COL[k]}">${SUIT_NAMES[k]}</span> ${PLACES.filter((p) => p.suit === k).map((p) => p.name).join(', ')}</div>`).join('');
 document.getElementById('list').innerHTML = PLACES.map((p) => `<tr><td><b>${p.name}</b></td><td>${p.region}</td><td><span class="chip" style="background:${COL[p.suit]}">${SUIT_NAMES[p.suit]}</span></td></tr>`).join('');
 </script>
