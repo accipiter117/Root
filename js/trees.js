@@ -449,7 +449,7 @@ export function mountTrees(canvas) {
   if (reduce) { overlay(0, rng(1)); return; }
   const rand = rng(7);
   let gust = null; let next = performance.now() + 1500; let tick = 0; let swayTick = 0;
-  setInterval(() => {
+  const timer = setInterval(() => {
     if (document.hidden) return;
     const now = performance.now();
     tick++;
@@ -466,6 +466,7 @@ export function mountTrees(canvas) {
     }
     overlay(tick, rand);
   }, 130);
+  return () => clearInterval(timer);
 }
 
 /** The winding path between two adjacent clearings, from a to b, in map units (null if none). */

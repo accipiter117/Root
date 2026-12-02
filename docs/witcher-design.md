@@ -75,3 +75,8 @@ A 20-clearing version was drafted first and is kept here for when the map grows:
 For the first build, victory stays as in Root: first to 30 VP.
 
 Later idea, parked for now: turn the VP track into a measure of Chaos across the map, give each faction its own victory condition plus total conquest, and add the Chaos track with monster spawns. Everything that scores VP today (buildings, roosts, sympathy, crafting, battles, quests) would have to be re-pointed, so it's the biggest rules change on the list.
+
+## First playable build (2 Dec 2026)
+- Live as a toggle on the setup screen of the same game (or open the site with `?witcher`). Same engine and bots as Root.
+- Witcher already: map, clearing names, suits and icons, faction names and colours, unit sprites (Matthew's own set, three unit types per army), and wording in prompts and the log.
+- Still Root for now: card names, effects and art, faction abilities, and the Woodland title. These are the next pieces to rework, then Chaos and the larger map.

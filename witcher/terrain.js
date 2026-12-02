@@ -709,8 +709,8 @@ export function mountWitcherMap(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
   frame();
-  if (reduce) return;
-  setInterval(() => {
+  if (reduce) return () => {};
+  const timer = setInterval(() => {
     if (document.hidden) return;
     const now = performance.now();
     tick++;
@@ -718,4 +718,13 @@ export function mountWitcherMap(canvas) {
     if (gust) { gust.x += gust.speed; if (gust.x - gust.r > W) { gust = null; next = now + 1500 + r() * 3000; } }
     frame();
   }, 130);
+  return () => clearInterval(timer);
+}
+
+/** The winding road between two adjacent clearings on the Witcher map, from a to b, in map units. */
+export function witcherPathBetween(a, b) {
+  const k = PATHS.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  if (k < 0) return null;
+  const pts = wander(CP(PATHS[k][0]), CP(PATHS[k][1]), 55, 100 + k);
+  return PATHS[k][0] === a ? pts : pts.reverse();
 }

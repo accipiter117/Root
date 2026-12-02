@@ -2,6 +2,7 @@
 import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE,
 } from './data.js';
+import { THEME } from './theme.js';
 
 export class GameOver extends Error { constructor(w) { super('game over'); this.winner = w; } }
 export class Restart extends Error { constructor() { super('restart'); } }
@@ -36,7 +37,7 @@ export const suitOf = (id) => CLEARINGS[id].suit;
 export const fname = (f) => FACTIONS[f].short;
 // Clearings carry no numbers on the map, so they're named by suit and where they sit.
 const WHERE = ['top-left', 'top-right', 'bottom-right', 'bottom-left', 'top', 'right', 'bottom', 'bottom', 'left', 'central', 'central', 'central'];
-export const cname = (id) => `${WHERE[id]} ${CLEARINGS[id].suit[0].toUpperCase()}${CLEARINGS[id].suit.slice(1)}`;
+export const cname = (id) => (THEME.names ? THEME.names[id] : `${WHERE[id]} ${CLEARINGS[id].suit[0].toUpperCase()}${CLEARINGS[id].suit.slice(1)}`);
 export const cardName = (c) => CARD_INFO[c.key].name;
 export const cardLabel = (c) => `${cardName(c)} (${c.suit})`;
 export const matches = (card, suit) => card.suit === 'bird' || card.suit === suit || suit === 'any';

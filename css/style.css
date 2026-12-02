@@ -335,3 +335,7 @@ body.m.side-min #stones { display: none; }
 
 .maptap { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--accent); }
 #prompt .opts:empty { display: none; }
+
+/* Witcher theme: clearing names in an old printed-map face */
+@font-face { font-family: 'Fell SC'; src: url('../fonts/IMFeENsc28P.ttf') format('truetype'); font-display: swap; }
+.wname { font: 104px 'Fell SC', Georgia, serif; fill: #d6c9a4; paint-order: stroke; stroke: #1a140d; stroke-width: 14px; stroke-linejoin: round; letter-spacing: 6px; pointer-events: none; }

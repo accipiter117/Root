@@ -1,0 +1,8 @@
+- redania/: Redania. Units (id: name): infantry: Redanian infantry; crossbowman: Redanian crossbowman; knight: Redanian knight.
+  Credits: Redania: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Redania: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
+- nilfgaard/: Nilfgaard. Units (id: name): heavy: Nilfgaardian heavy infantry; archer: Nilfgaardian archer; officer: Nilfgaardian officer.
+  Credits: Nilfgaard: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Nilfgaard: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
+- scoiatael/: Scoia'tael. Units (id: name): archer: Scoia'tael archer; skirmisher: Scoia'tael skirmisher; swordfighter: Scoia'tael swordfighter.
+  Credits: Scoia'tael: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Scoia'tael: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
+- witchers/: Witchers. Units (id: name): veteran: Aldric, veteran witcher; young: Mira, young witcher; elder: Hollis, elder witcher.
+  Credits: Witchers: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Witchers: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
