@@ -159,18 +159,43 @@ button.big { margin-top: 18px; width: 100%; padding: 11px; font-size: 16px; }
 #cardStage.on { pointer-events: auto; cursor: pointer; background: radial-gradient(ellipse at center, rgba(20,16,8,.35), rgba(20,16,8,.05) 70%); }
 .stage-cap { position: fixed; left: 50%; top: 11%; transform: translateX(-50%); font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; background: rgba(43,59,47,.94); color: #f3ead7; padding: 8px 18px; border-radius: 999px; border: 3px solid currentColor; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .stage-cap b { color: #fff; }
-.card3d { position: fixed; width: 240px; height: 340px; transform-style: preserve-3d; will-change: transform; }
+.card3d { position: fixed; width: 250px; height: 364px; transform-style: preserve-3d; will-change: transform; }
 .card3d .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .card3d .backface { transform: rotateY(180deg); }
-.bc { width: 100%; height: 100%; border-radius: 16px; background: #fffaf0; border: 4px solid #2e2618; box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 0 0 4px var(--suit); display: flex; flex-direction: column; overflow: hidden; font-size: 13px; color: #2e2618; }
-.bc-head { background: var(--suit); color: #fff; font-weight: 800; font-size: 17px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; text-shadow: 0 1px 0 rgba(0,0,0,.35); border-bottom: 3px solid #2e2618; }
-.bc-art { position: relative; height: 128px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--suit) 55%, #2e2618 10%); border-bottom: 3px solid #2e2618; overflow: hidden; }
-.bc-pix { position: absolute; inset: 0; background-image: linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%), linear-gradient(45deg, rgba(255,255,255,.12) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.12) 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; image-rendering: pixelated; }
-.bc-art .ic { position: relative; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); vertical-align: 0; }
-.bc-suitname { position: absolute; right: 8px; bottom: 6px; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); }
-.bc-type { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px 0; }
-.bc-type b { font-size: 13px; }
-.bc-text { padding: 6px 10px; line-height: 1.35; flex: 1; font-size: 13.5px; }
-.bc-foot { border-top: 2px dashed #d9ccb0; padding: 6px 10px; display: flex; align-items: center; gap: 3px; color: #6b5a33; font-weight: 700; font-size: 12px; }
-.bc.back { background: #2b3b2f; box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 0 0 6px #4e6352, inset 0 0 0 10px #2b3b2f, inset 0 0 0 12px #9cc58a; align-items: center; justify-content: center; gap: 8px; color: #cfe3c0; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+/* The card: a dark ink frame with stepped pixel corners, a suit-coloured inner border. */
+.bc { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; color: #2e2618; font-size: 13px;
+  background: var(--suit); padding: 7px; box-sizing: border-box;
+  clip-path: polygon(0 12px, 4px 12px, 4px 8px, 8px 8px, 8px 4px, 12px 4px, 12px 0, calc(100% - 12px) 0, calc(100% - 12px) 4px, calc(100% - 8px) 4px, calc(100% - 8px) 8px, calc(100% - 4px) 8px, calc(100% - 4px) 12px, 100% 12px, 100% calc(100% - 12px), calc(100% - 4px) calc(100% - 12px), calc(100% - 4px) calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) calc(100% - 4px), calc(100% - 12px) calc(100% - 4px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 4px), 8px calc(100% - 4px), 8px calc(100% - 8px), 4px calc(100% - 8px), 4px calc(100% - 12px), 0 calc(100% - 12px));
+  box-shadow: inset 0 0 0 3px #2e2618, inset 0 0 0 5px var(--suitd); filter: drop-shadow(0 16px 24px rgba(0,0,0,.4)); }
+.bc-head { display: flex; align-items: center; gap: 7px; padding: 2px 4px 6px; color: #fff; }
+.bc-emb { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--suitd); border: 2px solid #2e2618; border-radius: 50%; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.bc-name { font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; font-weight: 700; font-size: 19px; line-height: 1.05; text-shadow: 0 2px 0 var(--suitd), 0 0 1px #2e2618; letter-spacing: .01em; }
+.bc-art { position: relative; height: 132px; flex: none; background-size: cover; image-rendering: pixelated; image-rendering: crisp-edges; border: 3px solid #2e2618; border-radius: 4px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; }
+.bc-medal { width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffdf6, #f1e6cc 70%); border: 3px solid #2e2618; box-shadow: 0 0 0 4px var(--suit), 0 0 0 6px #2e2618, 0 8px 10px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; }
+.bc-medal .ic { vertical-align: 0; }
+.bc-vp { position: absolute; right: 6px; top: 6px; width: 38px; height: 42px; background: #d9b44a; border: 2px solid #2e2618; clip-path: polygon(0 0, 100% 0, 100% 75%, 50% 100%, 0 75%); display: flex; flex-direction: column; align-items: center; padding-top: 3px; color: #2e2618; line-height: 1; }
+.bc-vp b { font-size: 17px; } .bc-vp small { font-size: 8px; font-weight: 800; letter-spacing: .06em; }
+.bc-cost { position: absolute; left: 6px; top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.bc-pip { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #2e2618; display: inline-flex; align-items: center; justify-content: center; box-shadow: inset 0 -2px 0 rgba(0,0,0,.25); }
+.bc-pip .ic { vertical-align: 0; }
+.bc-ribbon { margin: -12px 10px 0; position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 3px 10px; border: 2px solid #2e2618; border-radius: 3px; font-size: 11px; box-shadow: 0 3px 0 rgba(0,0,0,.2); }
+.bc-ribbon span { font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.bc-ribbon i { font-style: italic; font-family: Georgia, serif; font-size: 11.5px; }
+.bc-ribbon.stone { background: #6f7680; color: #fff; } .bc-ribbon.paper { background: #efe3c4; color: #5a4a26; }
+.bc-ribbon.ambush { background: #c0392b; color: #fff; } .bc-ribbon.dom { background: #b8860b; color: #fff; }
+.bc-text { flex: 1; margin-top: 6px; background: var(--paper) repeat; image-rendering: pixelated; border: 3px solid #2e2618; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.bc-text p { margin: 0; font-size: 14px; line-height: 1.35; text-align: center; }
+.bc-note { font-family: Georgia, serif; font-style: italic; font-size: 12px !important; color: #6b5a33; border-top: 1px dashed #d4c297; padding-top: 5px; }
+.bc-foot { display: flex; justify-content: space-between; align-items: center; padding: 5px 4px 0; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-shadow: 0 1px 0 var(--suitd); }
+.bc-foot .ic { background: #fff; border-radius: 50%; padding: 1px; vertical-align: -4px; }
+.bc-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.55) 48%, transparent 56%); background-size: 260% 100%; background-position: 130% 0; animation: shine 1.4s .45s ease-out 1; }
+@keyframes shine { to { background-position: -130% 0; } }
+.bc.back { background: #2b3b2f; box-shadow: inset 0 0 0 3px #2e2618, inset 0 0 0 7px #4e6352; align-items: center; justify-content: center; }
+.bk-in { width: 100%; height: 100%; border: 3px solid #9cc58a; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #cfe3c0; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+  background-image: linear-gradient(45deg, rgba(156,197,138,.09) 25%, transparent 25%, transparent 75%, rgba(156,197,138,.09) 75%), linear-gradient(45deg, rgba(156,197,138,.09) 25%, transparent 25%, transparent 75%, rgba(156,197,138,.09) 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.bk-suits { display: flex; gap: 6px; }
+.bk-suits .ic { background: #fffaf0; border-radius: 50%; padding: 2px; }
 .hc { cursor: pointer; }
+
+#gallery { position: fixed; inset: 0; z-index: 20; overflow: auto; background: #3a4d3e; display: flex; flex-wrap: wrap; gap: 18px; padding: 18px; }
+#gallery .gcard { width: 250px; height: 364px; flex: none; }

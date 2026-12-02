@@ -1,9 +1,10 @@
-import { MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
+import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R } from './trees.js';
+import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted } from './audio.js';
 import { buildSprites, hasSprite, walkHref, idleHref, IDLE_MS, IDLE_LEN, SPRITE_W, SPRITE_H } from './sprites.js';
 
@@ -152,11 +153,12 @@ function renderMap() {
 // Stone cards stay in front of you once crafted; paper cards take effect once and are discarded.
 function cardInfo(c) {
   const info = CARD_INFO[c.key];
-  if (info.kind === 'item') return { tag: 'Paper', cls: 'paper', text: `Craft to gain ${info.item === 'tea' ? 'a tea' : `a ${info.item}`} and score ${info.vp} VP, then discard it.` };
-  if (info.kind === 'persistent') return { tag: 'Stone', cls: 'stone', text: `${info.text} Stays in play once crafted.` };
-  if (info.kind === 'favor') return { tag: 'Paper', cls: 'paper', text: `${info.text} One-off, then discarded.` };
-  if (info.kind === 'ambush') return { tag: 'Ambush', cls: 'ambush', text: `Play when you're attacked in a ${c.suit === 'bird' ? 'any' : c.suit} clearing: deal 2 hits first. Another ambush cancels it.` };
-  return { tag: 'Dominance', cls: 'dom', text: info.text };
+  const where = c.suit === 'bird' ? 'any' : `a ${c.suit}`;
+  if (info.kind === 'item') return { tag: 'Paper', cls: 'paper', kindName: 'Item', text: `Gain ${info.item === 'tea' ? 'a pot of tea' : `a ${info.item}`} and score ${info.vp} VP.`, note: 'Crafted once, then the card is discarded.' };
+  if (info.kind === 'persistent') return { tag: 'Stone', cls: 'stone', kindName: 'Lasting effect', text: info.text, note: 'Stays on your board once crafted.' };
+  if (info.kind === 'favor') return { tag: 'Paper', cls: 'paper', kindName: 'Favor', text: info.text, note: 'A one-off favor, then discarded.' };
+  if (info.kind === 'ambush') return { tag: 'Ambush', cls: 'ambush', kindName: 'Battle trick', text: `When you're attacked in ${where} clearing, deal 2 hits before the dice are rolled.`, note: 'An attacker can cancel it with an ambush of their own.' };
+  return { tag: 'Dominance', cls: 'dom', kindName: 'Victory', text: info.text, note: 'Swap points for a different way to win.' };
 }
 function cardHTML(c, hot, me) {
   const info = CARD_INFO[c.key]; const d = cardInfo(c);
@@ -164,7 +166,7 @@ function cardHTML(c, hot, me) {
   const can = me && c.cost && canCraft(S, me.f, c);
   return `<div class="hc ${hot ? 'hot' : ''}" data-card="${c.id}" style="--suit:${SUITC[c.suit]}">
     <div class="hc-top">${suitIc(c.suit, 16)}<b>${esc(info.name)}</b>${info.kind === 'item' ? ic(info.item, '#5a4a30', 15) : ''}<span class="tag ${d.cls}">${d.tag}</span></div>
-    <div class="hc-txt">${esc(d.text)}</div>
+    <div class="hc-txt">${esc(d.text)} <span class="muted">${esc(d.note)}</span></div>
     ${cost ? `<div class="hc-cost">Craft ${cost}${can ? '<span class="ok">ready</span>' : ''}</div>` : ''}
   </div>`;
 }
@@ -439,18 +441,25 @@ function artFor(c) {
   if (info.kind === 'favor') return info.suit;
   return ART[c.key] || c.suit;
 }
+const SUITD = { fox: '#9e3a28', rabbit: '#9a7413', mouse: '#a3541a', bird: '#2f6299' };
 function bigCardHTML(c) {
   const info = CARD_INFO[c.key]; const d = cardInfo(c);
-  const cost = c.cost ? c.cost.map((x) => suitIc(x, 20)).join('') : '';
-  return `<div class="bc" style="--suit:${SUITC[c.suit]}">
-    <div class="bc-head">${ic(c.suit, '#fff', 22)}<span>${esc(info.name)}</span></div>
-    <div class="bc-art"><div class="bc-pix"></div>${ic(artFor(c), '#fffaf0', 96)}<span class="bc-suitname">${SUITNAME[c.suit]}</span></div>
-    <div class="bc-type"><span class="tag ${d.cls}">${d.tag}</span>${info.kind === 'item' ? `<b>${info.vp} VP</b>` : ''}</div>
-    <div class="bc-text">${esc(d.text)}</div>
-    <div class="bc-foot">${cost ? `Craft ${cost}` : c.suit === 'bird' ? 'Bird: wild when spent' : `Spend as ${SUITNAME[c.suit].toLowerCase()}`}</div>
+  const pip = (x) => `<span class="bc-pip" style="background:${x === 'any' ? '#7a6a4a' : SUITC[x]}">${ic(x === 'any' ? 'any' : x, '#fff', 15)}</span>`;
+  const cost = c.cost ? c.cost.map(pip).join('') : '';
+  return `<div class="bc" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
+    <div class="bc-head"><span class="bc-emb">${ic(c.suit, '#fff', 20)}</span><span class="bc-name">${esc(info.name)}</span></div>
+    <div class="bc-art" style="background-image:url(${cardScene(c.suit)})">
+      <div class="bc-medal">${ic(artFor(c), SUITD[c.suit], 58)}</div>
+      ${info.kind === 'item' ? `<div class="bc-vp"><b>${info.vp}</b><small>VP</small></div>` : ''}
+      ${cost ? `<div class="bc-cost" title="Crafting cost">${cost}</div>` : ''}
+    </div>
+    <div class="bc-ribbon ${d.cls}"><span>${d.tag}</span><i>${d.kindName}</i></div>
+    <div class="bc-text"><p>${esc(d.text)}</p><p class="bc-note">${esc(d.note)}</p></div>
+    <div class="bc-foot"><span>${ic(c.suit, SUITC[c.suit], 14)} ${SUITNAME[c.suit]}</span><span>${c.suit === 'bird' ? 'Wild when spent' : `Spends as ${SUITNAME[c.suit].toLowerCase()}`}</span></div>
+    <div class="bc-shine"></div>
   </div>`;
 }
-const backHTML = () => `<div class="bc back">${ic('tree', '#9cc58a', 70)}<span>Woodland</span></div>`;
+const backHTML = () => `<div class="bc back"><div class="bk-in">${ic('tree', '#9cc58a', 64)}<span>Woodland</span><div class="bk-suits">${ic('fox', '#d65a45', 16)}${ic('rabbit', '#d9a92c', 16)}${ic('mouse', '#e07f2e', 16)}${ic('bird', '#4f8fcf', 16)}</div></div></div>`;
 
 const cardQueue = [];
 let draining = null;
@@ -466,7 +475,7 @@ function makeCard(inner, [x, y]) {
   const el = document.createElement('div');
   el.className = 'card3d';
   el.innerHTML = inner;
-  el.style.left = `${x - 120}px`; el.style.top = `${y - 170}px`;
+  el.style.left = `${x - 125}px`; el.style.top = `${y - 182}px`;
   $('cardStage').appendChild(el);
   return el;
 }
@@ -659,3 +668,14 @@ try {
 drawSetup();
 fitWoods();
 window.__woodland = { ctl, get S() { return S; } };
+
+// Card gallery for design work: open the game with ?cards in the address.
+if (new URLSearchParams(location.search).has('cards')) {
+  const seen = new Set(); const cards = [];
+  for (const [suit, key, cost] of DECK_LIST) { const k = suit + key; if (!seen.has(k)) { seen.add(k); cards.push({ id: cards.length, suit, key, cost }); } }
+  const g = document.createElement('div');
+  g.id = 'gallery';
+  g.innerHTML = cards.map((c) => `<div class="gcard">${bigCardHTML(c)}</div>`).join('') + `<div class="gcard">${backHTML()}</div>`;
+  document.body.appendChild(g);
+  $('setup').classList.add('hidden');
+}
