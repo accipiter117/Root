@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#2b3b2f">
   <title>Woodland: a fast digital Root</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M50 5 L80 50 H65 L88 80 H12 L35 50 H20Z%22 fill=%22%232f6b4f%22/><rect x=%2244%22 y=%2280%22 width=%2212%22 height=%2215%22 fill=%22%235a3b20%22/></svg>">
   <link rel="stylesheet" href="css/style.css">
@@ -27,12 +31,14 @@
       <button id="btnAmb" class="ghost" title="Woodland ambience (birdsong and wind) on or off"></button>
       <button id="btnLog" class="ghost">Log</button>
       <button id="btnNew" class="ghost">New game</button>
+      <button id="btnFull" class="ghost hidden">Full screen</button>
     </div>
   </header>
 
   <main id="app">
-    <section id="mapWrap"><div id="score"></div><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></div></section>
+    <section id="mapWrap"><div id="score"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></div></section>
     <aside id="side">
+      <button id="sideMin" title="Hide this panel for a bigger map">»</button>
       <div id="phasebar"></div>
       <div id="recap"></div>
       <div id="ticker"></div>
@@ -41,6 +47,16 @@
       <div id="hand"></div>
     </aside>
   </main>
+  <nav id="rail">
+    <button id="railMenu" title="Menu">☰</button>
+    <div class="sp"></div>
+    <button id="railHand" title="Your hand and faction board"></button>
+  </nav>
+  <div id="scrim" class="hidden"></div>
+  <div id="mDrawer"><div class="dr-h"><span>Woodland</span><button data-close>✕</button></div><div class="dr-tip">Pinch to zoom the map and drag to look around. Tap a player's counter on the left for their details. Tip: add this page to your home screen to play full screen.</div></div>
+  <div id="hDrawer"><div class="dr-h"><span>Your faction</span><button data-close>✕</button></div></div>
+  <button id="sideTab"></button>
+  <div id="rotate"><div class="rot-ph"></div><div>Turn your phone sideways to play.</div></div>
   <div id="logPanel" class="hidden"><div id="log"></div></div>
   <div id="oppPop" class="hidden"></div>
   <div id="cardStage"></div>

@@ -81,6 +81,7 @@ window.addEventListener('resize', fitWoods);
 let camOn = true;
 try { camOn = localStorage.getItem('woodland-cam') !== '0'; } catch (_) { /* ignore */ }
 let cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 }; // zoom and the map point at the centre of the view
+let camAuto = false; // true when the bots moved the camera, false when you did
 function camTransform(v) {
   const { cw, ch, sc, ox, oy } = mapBox();
   const z = v.z;
@@ -96,6 +97,10 @@ function camApply(glideMs) {
   const el = $('cam');
   const { tx, ty, z } = camTransform(cam);
   if (glideMs) { el.style.setProperty('--camt', `${glideMs}ms`); el.classList.add('glide'); } else el.classList.remove('glide');
+  // Keep the centre on what's actually shown, so a drag past the edge doesn't build up slack.
+  const { cw, ch, sc, ox, oy } = mapBox();
+  if (sc > 0 && z > 1) { cam.cx = (cw / 2 - tx) / (z * sc) - ox / sc; cam.cy = (ch / 2 - ty) / (z * sc) - oy / sc; }
+  $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
 }
 // Frame a set of map points (clearings, forests) with room around them.
@@ -111,12 +116,14 @@ async function camTo(pts, glide) {
   // Already showing all of it at a similar zoom? Then hold still rather than nudge.
   const cur = camTransform(cam); const { ox, oy } = mapBox();
   const inView = (x, y) => { const px = cur.tx + cur.z * (ox + x * sc); const py = cur.ty + cur.z * (oy + y * sc); return px > 0 && py > 0 && px < cw && py < ch; };
+  camAuto = true;
   if (cam.z > 1.05 && Math.abs(cam.z - z) < 0.45 && inView(x1, y1) && inView(x2, y2)) return;
   cam = next;
   camApply(glide);
   await sleep(glide);
 }
 async function camHome(glide = 500) {
+  camAuto = false;
   if (cam.z === 1) return;
   cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
   camApply(glide);
@@ -133,6 +140,56 @@ $('btnCam').addEventListener('click', () => {
   drawCam();
 });
 drawCam();
+$('camReset').innerHTML = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#f3ead7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2H2v4M10 2h4v4M14 10v4h-4M2 10v4h4"/></svg>';
+$('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(300); });
+
+// Pinch or scroll to zoom the map yourself, drag to look around. A drag never counts as a tap.
+{
+  const wrap = $('mapWrap'); const ptrs = new Map(); let g = null; let swallow = false;
+  const local = (x, y) => { const r = wrap.getBoundingClientRect(); const c = $('cam'); return [x - r.left - c.offsetLeft, y - r.top - c.offsetTop]; };
+  const mapAt = ([px, py]) => { const { sc, ox, oy } = mapBox(); const t = camTransform(cam); return [((px - t.tx) / t.z - ox) / sc, ((py - t.ty) / t.z - oy) / sc]; };
+  const zoomAbout = (z, anchor, at) => {
+    const { cw, ch, sc } = mapBox();
+    z = Math.max(1, Math.min(3.2, z));
+    cam = { z, cx: anchor[0] - (at[0] - cw / 2) / (z * sc), cy: anchor[1] - (at[1] - ch / 2) / (z * sc) };
+    camAuto = false; camApply(0);
+  };
+  const mid = () => { const [a, b] = [...ptrs.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('#score, #camReset') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    ptrs.set(e.pointerId, local(e.clientX, e.clientY));
+    if (ptrs.size === 2) { const m = mid(); g = { k: 'pinch', d0: dist(), z0: cam.z, anchor: mapAt(m) }; }
+    else if (ptrs.size === 1) g = { k: 'pan', start: ptrs.get(e.pointerId), cx: cam.cx, cy: cam.cy, moved: false };
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId) || !g) return;
+    ptrs.set(e.pointerId, local(e.clientX, e.clientY));
+    if (g.k === 'pinch' && ptrs.size === 2) { zoomAbout(g.z0 * dist() / g.d0, g.anchor, mid()); swallow = true; return; }
+    if (g.k === 'pan') {
+      const p = ptrs.get(e.pointerId); const dx = p[0] - g.start[0]; const dy = p[1] - g.start[1];
+      if (!g.moved && Math.hypot(dx, dy) < 9) return;
+      if (cam.z <= 1) return;
+      g.moved = true; swallow = true;
+      const { sc } = mapBox();
+      cam = { z: cam.z, cx: g.cx - dx / (cam.z * sc), cy: g.cy - dy / (cam.z * sc) };
+      camAuto = false; camApply(0);
+    }
+  });
+  const up = (e) => {
+    if (!ptrs.delete(e.pointerId)) return;
+    if (ptrs.size === 1 && g && g.k === 'pinch') { const p = [...ptrs.values()][0]; g = { k: 'pan', start: p, cx: cam.cx, cy: cam.cy, moved: true }; }
+    else if (!ptrs.size) { g = null; setTimeout(() => { swallow = false; }, 0); }
+  };
+  wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up); wrap.addEventListener('pointerleave', up);
+  wrap.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+  wrap.addEventListener('wheel', (e) => {
+    if (e.target.closest('#score')) return;
+    e.preventDefault();
+    const at = local(e.clientX, e.clientY);
+    zoomAbout(cam.z * Math.exp(-e.deltaY * 0.0015), mapAt(at), at);
+  }, { passive: false });
+}
 
 // ---------------- Rendering ----------------
 function hotSets() {
@@ -302,7 +359,7 @@ function vpHTML(p) {
 let popFor = null;
 function renderOpps() {
   const active = S.players[S.cur];
-  $('opps').innerHTML = S.players.filter((p) => !p.human).map((p) => `<button class="opp ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" title="${FACTIONS[p.f].name}"><span class="sw" style="background:${FACTIONS[p.f].color}"></span>${FACTIONS[p.f].short} ${vpHTML(p)}<span class="muted">${ic('cards', '#cfc3a6', 13)}${p.hand.length}</span></button>`).join('')
+  $('opps').innerHTML = S.players.filter((p) => !p.human).map((p) => `<button class="opp ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${FACTIONS[p.f].name}"><span class="sw" style="background:${FACTIONS[p.f].color}"></span>${FACTIONS[p.f].short} ${vpHTML(p)}<span class="muted">${ic('cards', '#cfc3a6', 13)}${p.hand.length}</span></button>`).join('')
     + `<span class="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length}${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</span>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -460,7 +517,7 @@ function renderScore() {
 function render() {
   if (!S) return;
   renderScore(); renderRecap();
-  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus();
+  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile();
 }
 
 // ---------------- Animation ----------------
@@ -586,7 +643,7 @@ ctl.fx = async (s, e) => {
   await drainCards();
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
-    if (p.human) await camHome();
+    if (p.human && camAuto) await camHome();
     if (p.human) play('yourTurn'); else if (animScale() > 0) play('turn');
     return;
   }
@@ -679,13 +736,15 @@ function center() { const r = $('mapWrap').getBoundingClientRect(); return [r.le
 function rectCentre(el) { if (!el) return center(); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 const oppEl = (f) => document.querySelector(`#opps .opp[data-f="${f}"]`);
 const isHumanF = (f) => S.players.some((p) => p.f === f && p.human);
-const ownerEl = (f) => (isHumanF(f) ? $('hand') : oppEl(f));
+const handEl = () => (isPhone() ? $('railHand') : $('hand'));
+const ownerEl = (f) => (isHumanF(f) ? handEl() : oppEl(f));
+const cardK = () => (isPhone() ? 0.62 : 1);
 
 function makeCard(inner, [x, y]) {
   const el = document.createElement('div');
   el.className = 'card3d';
   el.innerHTML = inner;
-  el.style.left = `${x - 125}px`; el.style.top = `${y - 182}px`;
+  el.style.left = `${x - 125 * cardK()}px`; el.style.top = `${y - 182 * cardK()}px`;
   $('cardStage').appendChild(el);
   return el;
 }
@@ -706,7 +765,7 @@ async function showCards(e, sc) {
   }
   const cards = e.k === 'draw' ? e.cards : [e.card];
   const from = e.k === 'draw' ? rectCentre(document.querySelector('#opps .deck')) : rectCentre(ownerEl(e.f));
-  const to = e.k === 'draw' ? rectCentre($('hand')) : e.verb === 'decree' ? rectCentre(oppEl(e.f) || $('me')) : rectCentre(document.querySelector('#opps .deck'));
+  const to = e.k === 'draw' ? rectCentre(handEl()) : e.verb === 'decree' ? rectCentre(oppEl(e.f) || $('me')) : rectCentre(document.querySelector('#opps .deck'));
   const [cx, cy] = center();
   const cap = document.createElement('div');
   cap.className = 'stage-cap';
@@ -715,7 +774,7 @@ async function showCards(e, sc) {
   stage.appendChild(cap);
   stage.classList.add('on');
   play('card');
-  const n = cards.length; const gap = Math.min(260, 900 / n);
+  const n = cards.length; const gap = Math.min(260, 900 / n) * cardK();
   const els = cards.map((c, i) => {
     const el = makeCard(`<div class="face front">${bigCardHTML(c)}</div><div class="face backface">${backHTML()}</div>`, from);
     const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
@@ -782,6 +841,7 @@ function answer(id) {
   if (!opt) return;
   const r = pending.resolve;
   pending = null;
+  closeDrawers();
   play('click');
   r(opt.id);
 }
@@ -827,7 +887,7 @@ ctl.askHuman = async (s, f, prompt) => {
   if (replaying && replaying.length) { const a = replaying.shift(); turnAnswers.push(a); if (!replaying.length) replaying = null; return a.id; }
   replaying = null;
   await drainCards();
-  await camHome();
+  if (camAuto) await camHome();
   return new Promise((resolve, reject) => {
     pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };
     render();
@@ -935,6 +995,74 @@ $('btnResume').addEventListener('click', () => {
   render(); camHome(0); fitWoods();
   host(false);
 });
+
+// ---------------- Phone layout ----------------
+// A phone held sideways gets the map almost full screen: a slim rail on the left (menu,
+// opponents, your hand, undo), the turn panel on the right (which can tuck away), and
+// everything else in drawers. ?mobile or ?desktop in the address forces either layout.
+const QS = new URLSearchParams(location.search);
+function isPhone() {
+  if (QS.has('mobile')) return true;
+  if (QS.has('desktop')) return false;
+  return matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
+}
+const moved = []; // [el, parent, nextSibling] so the desktop layout can be put back
+function moveTo(el, parent, before = null) { moved.push([el, el.parentNode, el.nextSibling]); parent.insertBefore(el, before); }
+const RAIL_LABEL = { btnUndo: ['↶', 'Undo your last action'], btnRestart: ['↺', 'Restart your turn'] };
+let phoneOn = false;
+function applyLayout() {
+  const want = isPhone();
+  document.body.classList.toggle('m-port', want && innerHeight > innerWidth);
+  if (want === phoneOn) return;
+  phoneOn = want;
+  document.body.classList.toggle('m', want);
+  if (want) {
+    moveTo($('opps'), $('rail'), $('rail').querySelector('.sp'));
+    moveTo($('btnUndo'), $('rail')); moveTo($('btnRestart'), $('rail'));
+    for (const [id, [t, title]] of Object.entries(RAIL_LABEL)) { const b = $(id); b.dataset.label = b.innerHTML; b.textContent = t; b.title = title; }
+    moveTo($('topbar'), $('mDrawer'), $('mDrawer').querySelector('.dr-tip'));
+    moveTo($('me'), $('hDrawer')); moveTo($('hand'), $('hDrawer'));
+  } else {
+    closeDrawers();
+    for (const id of Object.keys(RAIL_LABEL)) { const b = $(id); if (b.dataset.label) b.innerHTML = b.dataset.label; }
+    while (moved.length) { const [el, parent, next] = moved.pop(); parent.insertBefore(el, next); }
+  }
+  if (S) render();
+  fitWoods();
+}
+function openDrawer(id) { closeDrawers(); $(id).classList.add('open'); $('scrim').classList.remove('hidden'); popFor = null; }
+function closeDrawers() { for (const id of ['mDrawer', 'hDrawer']) $(id).classList.remove('open'); $('scrim').classList.add('hidden'); }
+function renderMobile() {
+  if (!phoneOn || !S) return;
+  const human = S.players.find((p) => p.human);
+  const { hk } = hotSets();
+  $('railHand').innerHTML = `${ic('cards', '#f3ead7', 20)}${human ? `<span class="badge">${human.hand.length}</span>` : ''}`;
+  $('railHand').classList.toggle('glow', hk.size > 0);
+  if (human) $('railHand').style.borderColor = FACTIONS[human.f].color;
+  const tab = $('sideTab');
+  tab.textContent = pending ? `« ${pending.prompt.text || 'Your move'}` : `« ${S.players[S.cur] ? (S.players[S.cur].human ? 'Your turn' : FACTIONS[S.players[S.cur].f].short + ' playing') : 'Turn panel'}`;
+  tab.classList.toggle('go', !!pending);
+}
+$('railMenu').addEventListener('click', () => openDrawer('mDrawer'));
+$('railHand').addEventListener('click', () => openDrawer('hDrawer'));
+$('scrim').addEventListener('click', closeDrawers);
+for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', closeDrawers);
+$('btnLog').addEventListener('click', () => { if (phoneOn) closeDrawers(); });
+$('sideMin').addEventListener('click', () => { document.body.classList.add('side-min'); fitWoods(); });
+$('sideTab').addEventListener('click', () => { document.body.classList.remove('side-min'); fitWoods(); });
+if (document.fullscreenEnabled) {
+  $('btnFull').classList.remove('hidden');
+  $('btnFull').addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }
+    } catch (_) { /* ignore */ }
+    closeDrawers();
+  });
+}
+window.addEventListener('resize', applyLayout);
+window.addEventListener('orientationchange', () => setTimeout(applyLayout, 120));
+applyLayout();
 
 try {
   const sp = localStorage.getItem('woodland-speed');
