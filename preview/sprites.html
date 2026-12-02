@@ -3,8 +3,9 @@
 body{margin:0;background:#2b3b2f;color:#f3ead7;font:13px system-ui;padding:14px}
 .row{display:flex;gap:18px;align-items:flex-end;margin-bottom:14px}
 .cell{display:flex;flex-direction:column;align-items:center;gap:4px}
-.stage{background:#c2cf8a;border:3px solid #1d2a20;border-radius:6px;padding:4px 10px;display:flex;align-items:flex-end;justify-content:center;width:150px;height:170px}
-img{width:120px;height:144px;image-rendering:pixelated}
+.stage{background:#c2cf8a;border:3px solid #1d2a20;border-radius:6px;padding:2px;display:flex;align-items:flex-end;justify-content:center;width:230px;height:180px}
+img{width:225px;height:170px;image-rendering:pixelated}
+img.v1{width:100px;height:120px;margin-right:22px}
 h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 6px;color:#9cc58a}
 .lbl{font-size:11px;color:#cfc3a6}
 </style></head><body>
@@ -17,16 +18,18 @@ const names = { marquise: 'Cat', eyrie: 'Bird', alliance: 'Woodlander', vagabond
 let h = '';
 for (const f of ['marquise','eyrie','alliance','vagabond']) {
   h += `<h2>${names[f]}</h2><div class="row">`;
-  h += `<div class="cell"><div class="stage"><img data-v1="${f}"></div><span class="lbl">Now (idle)</span></div>`;
+  h += `<div class="cell"><div class="stage"><img class="v1" data-v1="${f}"></div><span class="lbl">Now (idle)</span></div>`;
   for (const k of ['idle','walk','attack','hurt']) h += `<div class="cell"><div class="stage"><img data-f="${f}" data-k="${k}"></div><span class="lbl">New ${k}</span></div>`;
   h += '</div>';
 }
+h += '<h2>Attack frames, one by one</h2>';
+for (const f of ['marquise','vagabond','eyrie','alliance']) h += `<div class="row strip">${F[f].attack.map((u) => `<img src="${u}" style="width:135px;height:102px;background:#c2cf8a;border:2px solid #1d2a20">`).join('')}</div>`;
 document.getElementById('o').innerHTML = h;
 const MS = { idle: v2.IDLE_MS, walk: v2.WALK_MS, attack: v2.ATTACK_MS, hurt: 120 };
 const t0 = performance.now();
 function tick() {
   const now = performance.now() - t0;
-  for (const im of document.querySelectorAll('img[data-k]')) { const fr = F[im.dataset.f][im.dataset.k]; const hold = im.dataset.k === 'attack' || im.dataset.k === 'hurt' ? 6 : 0; const i = Math.floor(now / MS[im.dataset.k]) % (fr.length + hold); im.src = fr[Math.min(i, fr.length - 1)]; }
+  for (const im of document.querySelectorAll('img[data-k]')) { const fr = F[im.dataset.f][im.dataset.k]; const hold = im.dataset.k === 'attack' || im.dataset.k === 'hurt' ? 8 : 0; const i = Math.floor(now / MS[im.dataset.k]) % (fr.length + hold); im.src = fr[Math.min(i, fr.length - 1)]; }
   for (const im of document.querySelectorAll('img[data-v1]')) im.src = v1.idleHref(im.dataset.v1, Math.floor(now / v1.IDLE_MS));
   requestAnimationFrame(tick);
 }
