@@ -51,7 +51,7 @@ Matthew's fast browser version of the Root base game (Autumn map, 4 base faction
 - A human Eyrie chooses the order of cards within each Decree column; bots resolve specific suits before birds.
 - A human Vagabond chooses which items to refresh (when there are more exhausted than the refresh allows) and which item to exhaust when aiding; bots do both automatically.
 - Bot balance (4 bots, 100 games, Dec 2026): Eyrie about 37%, Alliance 29%, Marquise 22%, Vagabond 12%; average final VP all within 21 to 23. Measure with a script like /tmp/bal.mjs before and after bot changes. The Eyrie bot dry-runs its whole Decree (`simulate()`) before committing a card and manages its warrior supply; all bots pile on a runaway leader and avoid feeding Outrage.
-- Clearings have no numbers on the map. `cname()` names them by where they sit and their suit ("top-left Fox", "central Mouse"); the UI capitalises the first letter of option labels and prompts with `cap1()`. Option buttons no longer show number badges, though keys 1 to 9 still pick them.
+- Clearings have no numbers on the map. `cname()` names them by where they sit and their suit ("top-left Fox", "central Mouse"); the UI capitalises the first letter of option labels and prompts with `cap1()`. Option buttons no longer show number badges, though keys 1 to 9 still pick them. A clearing option gets no button at all (you tap the glowing clearing, and the prompt says so) unless two options share that clearing, since a map tap only answers when one option matches it.
 - On very wide or very tall screens the map letterboxes; it doesn't reflow to other aspect ratios.
 
 ## Witcher adaptation (planned)

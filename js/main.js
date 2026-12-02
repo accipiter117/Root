@@ -466,8 +466,17 @@ function renderPrompt() {
   const { prompt, f } = pending;
   const human = S.players.find((x) => x.human);
   let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${esc(cap1(prompt.text || "Choose"))}</div><div class="opts">`;
-  for (const o of prompt.options) if (!o.hidden) { h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(cap1(o.label))}</button>`; }
+  // A clearing you can simply tap on the map needs no button (unless two options share it).
+  const perC = {};
+  for (const o of prompt.options) if (o.clearing !== undefined && o.clearing !== null) perC[o.clearing] = (perC[o.clearing] || 0) + 1;
+  let tapped = 0;
+  for (const o of prompt.options) {
+    if (o.hidden) continue;
+    if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
+    h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(cap1(o.label))}</button>`;
+  }
   h += '</div>';
+  if (tapped) h += '<div class="maptap">Tap a highlighted clearing on the map.</div>';
   const battles = prompt.options.flatMap((o) => o.battle || []);
   if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
   if (prompt.mapHint && prompt.options.some((o) => o.hidden)) h += '<div class="maphint">Or tap a glowing clearing on the map to see what you can do there.</div>';

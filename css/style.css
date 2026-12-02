@@ -332,3 +332,6 @@ body.m-port #rotate { display: flex; position: fixed; inset: 0; z-index: 40; bac
 .tuck-in .bc { width: 250px; height: 364px; }
 body.m .tuck:hover { transform: translateX(-30px); }
 body.m.side-min #stones { display: none; }
+
+.maptap { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--accent); }
+#prompt .opts:empty { display: none; }
