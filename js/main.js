@@ -13,7 +13,7 @@ import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
-import { buildSprites, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } from './spriteset.js';
+import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } from './spriteset.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -703,6 +703,7 @@ $('recap').addEventListener('click', (e) => {
 
 
 function render() {
+  { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
   renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile(); renderStones();

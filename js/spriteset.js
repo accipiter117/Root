@@ -10,14 +10,18 @@ import * as SCO from '../witcher/sprites/scoiatael.js';
 import * as WIT from '../witcher/sprites/witchers.js';
 import { THEME } from './theme.js';
 
-// Which soldier stands in each place of a squad (index into the army's list).
-const MIX = [0, 1, 0, 2, 0, 1];
+// Which soldier stands in each place of a squad (index into the army's list): all three in turn,
+// so any squad of three shows the whole army, and lone soldiers vary from place to place.
+const MIX = [0, 1, 2];
 const ARMY = {
   marquise: [NIL, ['heavy', 'archer', 'officer']],
   eyrie: [RED, ['infantry', 'crossbowman', 'knight']],
   alliance: [SCO, ['swordfighter', 'archer', 'skirmisher']],
   vagabond: [WIT, ['veteran']],
 };
+// The Witcher's figure matches the chosen witcher: Geralt the veteran, Ciri the young, Vesemir the elder.
+const WITCHER_FIG = { ranger: 'veteran', thief: 'young', tinker: 'elder' };
+export function setWitcherChar(ch) { ARMY.vagabond[1] = [WITCHER_FIG[ch] || 'veteran']; }
 const witcher = () => THEME.id === 'witcher';
 function pick(f, u = 0) {
   if (!witcher()) return [ROOT, f];
