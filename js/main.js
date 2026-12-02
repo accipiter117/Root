@@ -278,7 +278,8 @@ function renderPrompt() {
   const { prompt, f } = pending;
   const human = S.players.find((x) => x.human);
   let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${esc(prompt.text || 'Choose')}</div><div class="opts">`;
-  for (const o of prompt.options) if (!o.hidden) h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(o.label)}</button>`;
+  let k = 0;
+  for (const o of prompt.options) if (!o.hidden) { const key = o.tone === 'back' ? 'Esc' : ++k <= 9 ? String(k) : ''; h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${key ? `<kbd>${key}</kbd>` : ''}${esc(o.label)}</button>`; }
   h += '</div>';
   const battles = prompt.options.flatMap((o) => o.battle || []);
   if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
@@ -359,8 +360,43 @@ $('map').addEventListener('mousemove', (e) => {
 });
 $('map').addEventListener('mouseleave', () => $('tip').classList.add('hidden'));
 
+// ---- Since your last turn ----
+let recap = null; let recapOpen = false;
+const FAC_OF = (line) => { for (const p of S.players) { const n = FACTIONS[p.f].short; if (line.startsWith(n) || line.startsWith(`The ${n}`) || line.includes(` ${n} `) && line.startsWith('Outrage')) return p.f; } if (/^Marquise|^Cats/.test(line)) return 'marquise'; if (/^The Vagabond|^The (Thief|Tinker|Ranger)/.test(line)) return 'vagabond'; if (/^The Woodland|^The Alliance/.test(line)) return 'alliance'; if (/^The Eyrie|^Eyrie/.test(line)) return 'eyrie'; return null; };
+const KEY = /attack|revolt|build|craft|Turmoil|dominance|roost|base|explores|quest|Favor|favor|win/i;
+function renderRecap() {
+  const el = $('recap');
+  const me = S.players.find((p) => p.human);
+  if (!recap || !me || S.players[S.cur] !== me) { el.innerHTML = ''; return; }
+  const gains = S.players.filter((p) => !p.human).map((p) => ({ p, d: p.vp - (recap.vp[p.f] ?? p.vp) }));
+  const lines = recap.lines.filter((l) => !l.startsWith('—'));
+  const key = lines.filter((l) => KEY.test(l));
+  const shown = recapOpen ? lines : key.slice(-8);
+  el.innerHTML = `<div class="rc"><div class="rc-h"><b>Since your last turn</b><button class="rc-x" title="Hide">×</button></div>
+    <div class="rc-vp">${gains.map(({ p, d }) => `<span style="--fc:${FACTIONS[p.f].color}"><i></i>${FACTIONS[p.f].short} <b>${d > 0 ? '+' : ''}${d}</b> VP</span>`).join('')}</div>
+    <div class="rc-l">${shown.map((l) => { const f = FAC_OF(l); return `<div style="--fc:${f ? FACTIONS[f].color : '#b0a387'}">${esc(l)}</div>`; }).join('') || '<div class="muted">Nothing much happened.</div>'}</div>
+    ${lines.length > shown.length || recapOpen ? `<button class="rc-more">${recapOpen ? 'Show highlights' : `Show all ${lines.length} events`}</button>` : ''}</div>`;
+}
+$('recap').addEventListener('click', (e) => {
+  if (e.target.closest('.rc-x')) { recap = null; render(); }
+  else if (e.target.closest('.rc-more')) { recapOpen = !recapOpen; render(); }
+});
+
+// Score track: 0 to 30 along the top of the map, one marker per faction.
+function renderScore() {
+  if (!S || S.phase === 'setup' && !S.players.length) { $('score').innerHTML = ''; return; }
+  const byVp = {};
+  for (const p of S.players) (byVp[p.dominance ? 'dom' : Math.min(30, p.vp)] ||= []).push(p);
+  let h = '<div class="st-track">';
+  for (let v = 0; v <= 30; v++) h += `<div class="st-cell ${v % 5 === 0 ? 'five' : ''}">${v % 5 === 0 ? `<span>${v}</span>` : ''}${(byVp[v] || []).map((p, i) => `<i class="st-m" title="${FACTIONS[p.f].name}: ${p.vp} VP" style="background:${FACTIONS[p.f].color};top:${-10 - i * 9}px">${p.human ? '★' : ''}</i>`).join('')}</div>`;
+  h += '</div>';
+  if (byVp.dom) h += `<div class="st-dom">${byVp.dom.map((p) => `<span style="color:${FACTIONS[p.f].color}">${ic('crown', '#b8860b', 13)} ${FACTIONS[p.f].short}</span>`).join(' ')}</div>`;
+  $('score').innerHTML = h;
+}
+
 function render() {
   if (!S) return;
+  renderScore(); renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus();
 }
 
@@ -626,6 +662,22 @@ async function drainCards() {
   try { await draining; } finally { draining = null; }
 }
 $('cardStage').addEventListener('click', () => { if (skipHold) skipHold(); });
+// Keyboard: 1 to 9 pick an option, Enter ends the phase (or takes the only option), Escape goes back
+// or closes things, Space skips a card show.
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input, select, textarea')) return;
+  if (e.key === ' ' && skipHold) { e.preventDefault(); skipHold(); return; }
+  if (e.key === 'Escape') {
+    if (skipHold) { skipHold(); return; }
+    if (popFor) { popFor = null; render(); return; }
+    const back = document.querySelector('#prompt button.back'); if (back) back.click();
+    return;
+  }
+  if (!pending) return;
+  const btns = [...document.querySelectorAll('#prompt button[data-opt]')].filter((b) => !b.classList.contains('back'));
+  if (/^[1-9]$/.test(e.key)) { const b = btns[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; }
+  if (e.key === 'Enter') { const b = btns.find((x) => x.classList.contains('end')) || (btns.length === 1 ? btns[0] : btns.find((x) => x.classList.contains('primary'))); if (b) { e.preventDefault(); b.click(); } }
+});
 // Click any card in your hand (when it isn't a choice) to see it full size.
 async function previewCard(c) {
   const stage = $('cardStage');
@@ -715,6 +767,10 @@ async function host(fresh) {
       if (fresh) { await runSetup(S); fresh = false; }
       await playLoop(S, {
         turnStart: async (s) => {
+          // Since your last turn: mark the log when your turn ends, and gather it when your next one starts.
+          const n = s.players.length; const prev = s.players[(s.cur - 1 + n) % n];
+          if (prev.human && s.turn > 0) { s.mark = { log: s.log.length, vp: Object.fromEntries(s.players.map((p) => [p.f, p.vp])) }; }
+          if (s.players[s.cur].human && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
           try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ }
           turnSnap = s.players[s.cur].human ? snapshot(s) : null;
           render();

@@ -83,9 +83,16 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   // clearing on the map to see only the actions that involve it.
   let pool = actions; let depth = 0; let focus = []; let picked = null;
   const reset = () => { pool = actions; depth = 0; focus = []; picked = null; };
+  // A clearing tapped just before (for example to start a March) carries into the first move.
+  if (ctx.preFrom !== undefined && ctx.preFrom !== null && actions.some((a) => a.type === 'move' && a.from === ctx.preFrom)) {
+    picked = ctx.preFrom; focus = [picked]; pool = actions.filter((a) => a.type === 'move' && a.from === picked);
+  }
   for (;;) {
+    // Click to move: once you've tapped a clearing with your warriors and only moves are left,
+    // it's where they move from, so the next tap is simply where they go.
+    if (picked !== null && pool.length && pool.every((a) => a.type === 'move') && pool.some((a) => a.from === picked)) pool = pool.filter((a) => a.from === picked);
     const finished = pool.find((a) => a.path.length <= depth);
-    if (finished) return finished;
+    if (finished) { ctl.lastTap = picked; return finished; }
     const vals = [];
     for (const a of pool) {
       const node = a.path[depth];
@@ -96,7 +103,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     }
     let pick;
     const finishes = pool.every((a) => a.path.length <= depth + 1);
-    if (vals.length === 1 && depth > 0 && !(picked !== null && finishes && depth === 0)) pick = vals[0].id;
+    if (vals.length === 1 && depth > 0) pick = vals[0].id;
     else if (vals.length === 1 && picked !== null && depth === 0 && !finishes) pick = vals[0].id;
     else {
       const opts = vals.slice();
@@ -106,7 +113,13 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
         for (const c of cs) opts.push({ id: `__c${c}`, label: cname(c), clearing: c, hidden: true });
       }
       if (depth > 0 || picked !== null) opts.push({ id: '__back', label: '← Back', tone: 'back' });
-      const text = depth === 0 ? (picked !== null ? `${cname(picked)}: what will you do here?` : title) : pool[0].path.slice(0, depth).map((n) => n.label).join(' › ');
+      const moving = pool.every((a) => a.type === 'move');
+      const atTo = moving && pool[0].path[depth] && String(pool[0].path[depth].v).startsWith('t');
+      const atN = moving && pool[0].path[depth] && String(pool[0].path[depth].v).startsWith('n');
+      let text = depth === 0 ? (picked !== null ? `${cname(picked)}: what will you do here?` : title) : pool[0].path.slice(0, depth).map((n) => n.label).join(' › ');
+      if (atTo) text = `Moving from ${cname(pool[0].from)}: tap where to go.`;
+      if (atN) text = `${cname(pool[0].from)} to ${cname(pool[0].to)}: how many?`;
+      if (atN) opts.forEach((o, i) => { if (i === 0) o.tone = 'primary'; });
       pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null });
       if (pick === '__back') { reset(); continue; }
       if (typeof pick === 'string' && pick.startsWith('__c')) {
@@ -322,7 +335,7 @@ async function baseRemoved(s, suit) {
 // Apply n hits to faction f in clearing cid, dealt by `by` (may be null).
 export async function applyHits(s, f, cid, n, by, ctx = {}) {
   if (n <= 0) return { w: 0, other: 0 };
-  if (f === 'vagabond') { await damageItems(s, n); return { w: 0, other: 0 }; }
+  if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); return { w: 0, other: 0 }; }
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
   c.w[f] = (c.w[f] || 0) - w;
@@ -375,13 +388,21 @@ async function fieldHospitals(s, cid, n) {
 export function vbItems(s) { return P(s, 'vagabond').vb.items; }
 export function undamaged(s, t) { return vbItems(s).filter((i) => !i.d && (!t || i.t === t)); }
 export function ready(s, t) { return vbItems(s).filter((i) => !i.d && !i.x && (!t || i.t === t)); }
-export async function damageItems(s, n) {
+// Factions allied with the Vagabond that have warriors in a clearing (they fight and move with him).
+export function vbAllies(s, cid, except = []) {
+  const v = P(s, 'vagabond');
+  if (!v || !v.vb) return [];
+  return Object.entries(v.vb.rel).filter(([f, r]) => r === 'allied' && !except.includes(f) && warriors(s, cid, f) > 0).map(([f]) => f);
+}
+export async function damageItems(s, n, cid = null, except = []) {
   for (let k = 0; k < n; k++) {
     const opts = undamaged(s);
-    if (!opts.length) return;
-    const uniq = [];
+    const allies = cid === null ? [] : vbAllies(s, cid, except);
+    if (!opts.length && !allies.length) return;
+    const uniq = allies.map((f) => ({ id: `ally:${f}`, label: `Lose an allied ${fname(f)} warrior` }));
     for (const it of opts) { const key = it.t + (it.x ? 'x' : ''); if (!uniq.some((u) => u.id === key)) uniq.push({ id: key, label: `${it.t}${it.x ? ' (exhausted)' : ''}` }); }
-    const pick = uniq.length === 1 ? uniq[0].id : await ask(s, 'vagabond', { type: 'damage', text: `Vagabond: choose an item to damage (${n - k} hit${n - k > 1 ? 's' : ''}).`, options: uniq });
+    const pick = uniq.length === 1 ? uniq[0].id : await ask(s, 'vagabond', { type: 'damage', text: `Vagabond: take a hit on an item or an allied warrior (${n - k} hit${n - k > 1 ? 's' : ''}).`, options: uniq });
+    if (pick.startsWith('ally:')) { const f = pick.slice(5); C(s, cid).w[f]--; log(s, `An allied ${fname(f)} warrior falls fighting beside the Vagabond.`); continue; }
     const it = opts.find((i) => i.t + (i.x ? 'x' : '') === pick);
     it.d = true;
     log(s, `Vagabond's ${it.t} is damaged.`);
@@ -429,7 +450,8 @@ export async function battle(s, att, def, cid) {
   const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
   let aRoll = hi; let dRoll = lo;
   if (def === 'alliance') { aRoll = lo; dRoll = hi; }
-  const strength = (f) => (f === 'vagabond' ? undamaged(s, 'sword').length : warriors(s, cid, f));
+  // An Allied Vagabond counts allied warriors in the clearing as his own fighters.
+  const strength = (f) => (f === 'vagabond' ? undamaged(s, 'sword').length + vbAllies(s, cid, [att, def]).reduce((t, g) => t + warriors(s, cid, g), 0) : warriors(s, cid, f));
   let aRolled = Math.min(aRoll, strength(att));
   let dRolled = Math.min(dRoll, strength(def));
   let aExtra = 0; let dExtra = 0;

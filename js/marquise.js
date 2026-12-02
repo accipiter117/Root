@@ -2,7 +2,7 @@ import { MARQUISE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
   moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
-  discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf, fx,
+  discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf, fx, ctl,
 } from './engine.js';
 import { genericAnswer, bestBattle, bestMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
 
@@ -105,6 +105,7 @@ export async function turn(s) {
   for (let guard = 0; guard < 60; guard++) {
     const acts = daylightActions(s, st);
     const a = await chooseAction(s, 'marquise', acts, `Marquise Daylight: ${st.left} action${st.left === 1 ? '' : 's'} left`, { st });
+    if (a) a.tap = ctl.lastTap;
     if (!a || a.type === 'end') break;
     if (await applyCommon(s, 'marquise', a)) { await step(s); continue; }
     if (a.type === 'craft') { await doCraft(s, 'marquise', a.card); continue; }
@@ -133,7 +134,7 @@ export async function turn(s) {
         const ma = moveActions(s, 'marquise', `Move ${m + 1} of 2`);
         if (!ma.length) break;
         ma.push(endAction('Stop marching'));
-        const mv = await chooseAction(s, 'marquise', ma, `March: move ${m + 1} of 2`, { march: true });
+        const mv = await chooseAction(s, 'marquise', ma, `March: move ${m + 1} of 2. Tap your warriors, then where they go.`, { march: true, preFrom: m === 0 ? a.tap : undefined });
         if (!mv || mv.type === 'end') break;
         await moveWarriors(s, 'marquise', mv.from, mv.to, mv.n);
         await step(s);

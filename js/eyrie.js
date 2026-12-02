@@ -134,7 +134,14 @@ export async function turn(s) {
     while (pending.length) {
       // choose which card next (suit order matters little; resolve specific suits before birds)
       pending.sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
-      const card = pending.shift();
+      let card = pending[0];
+      // You choose the order within a column (bots resolve specific suits before birds).
+      if (p.human && new Set(pending.map((c) => c.suit)).size > 1) {
+        const opts = [...new Set(pending.map((c) => c.suit))].map((su) => ({ id: su, label: `${col[0].toUpperCase() + col.slice(1)} with a ${su} card${su === 'bird' ? ' (any clearing)' : ''}` }));
+        const su = await ask(s, 'eyrie', { type: 'decreeOrder', text: `Decree, ${col} column: which card next?`, options: opts });
+        card = pending.find((c) => c.suit === su);
+      }
+      pending.splice(pending.indexOf(card), 1);
       const opts = optionsFor(s, col, card.suit);
       if (!opts.length) { failed = true; log(s, `Eyrie cannot ${col} in a ${card.suit === 'bird' ? 'any' : card.suit} clearing.`); break outer; }
       const a = await chooseAction(s, 'eyrie', opts, `Decree: ${col} (${card.suit})`, { decree: col });
@@ -194,6 +201,27 @@ function feasible(s, decree) {
   return true;
 }
 
+// A dry run of the whole Decree on a copy of the board, resolving each card the way the bot
+// would and assuming battles go badly, so the bot only commits to orders it can carry out.
+function simulate(s, decree) {
+  const sim = JSON.parse(JSON.stringify(s));
+  const lead = P(sim, 'eyrie').ey.leader;
+  for (const col of COLS) {
+    const cards = decree[col].slice().sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
+    for (const card of cards) {
+      const opts = optionsFor(sim, col, card.suit);
+      if (!opts.length) return false;
+      const a = ai.pickAction(sim, opts, { decree: col });
+      const c = C(sim, a.cid ?? a.from);
+      if (a.type === 'recruit') { if (supply(sim) <= 0) return false; c.w.eyrie = (c.w.eyrie || 0) + Math.min(lead === 'charismatic' ? 2 : 1, supply(sim)); }
+      else if (a.type === 'move') { c.w.eyrie -= a.n; C(sim, a.to).w.eyrie = (C(sim, a.to).w.eyrie || 0) + a.n; }
+      else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
+      else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
+    }
+  }
+  return true;
+}
+
 function enemyWar(s, cid) { return s.players.reduce((t, q) => (q.f === 'eyrie' || q.f === 'vagabond' ? t : t + warriors(s, cid, q.f) + C(s, cid).b.filter((b) => b && b.f === q.f).length), 0); }
 
 function cloneDecree(d) { return Object.fromEntries(COLS.map((k) => [k, d[k].slice()])); }
@@ -202,11 +230,15 @@ function planDecree(s) {
   const p = P(s, 'eyrie'); const e = p.ey;
   let best = null; let bv = -Infinity;
   const r = roosts(s);
-  const colWant = { recruit: r <= 4 ? 1.6 : 0.8, move: 1.3, battle: 1.0, build: r < 7 ? 2.0 : -5 };
+  // Recruit cards fire every turn, so don't let them outrun the warrior supply.
+  const per = e.leader === 'charismatic' ? 2 : 1;
+  const recruitLoad = (e.decree.recruit.length + 1) * per;
+  const spare = supply(s) - recruitLoad;
+  const colWant = { recruit: spare < 2 ? -6 : r <= 4 ? 1.6 : 0.8, move: 1.3, battle: supply(s) < 5 ? 2.2 : 1.0, build: r < 7 ? 2.0 : -5 };
   for (const card of p.hand) {
     for (const col of COLS) {
       const d = cloneDecree(e.decree); d[col].push(card);
-      if (!feasible(s, d)) continue;
+      if (!feasible(s, d) || !simulate(s, d)) continue;
       let v = colWant[col] + (d[col].length > 3 ? -0.6 * (d[col].length - 3) : 0);
       v -= cardValue(s, 'eyrie', card) * 0.4;
       if (card.suit === 'bird') v += col === 'build' || col === 'battle' ? 0.8 : 0.2;
@@ -223,7 +255,8 @@ export const ai = {
     const p = P(s, 'eyrie');
     if (prompt.type === 'eyrieCorner') return prompt.options[rint(s, 4)].id;
     if (prompt.type === 'leader') {
-      const pref = ['charismatic', 'builder', 'despot', 'commander'];
+      // A recruit vizier fires every turn, so with few warriors left pick a leader without one.
+      const pref = supply(s) < 8 ? ['despot', 'commander', 'builder', 'charismatic'] : ['builder', 'despot', 'charismatic', 'commander'];
       const ids = prompt.options.map((o) => o.id);
       return pref.find((x) => ids.includes(x));
     }
@@ -232,8 +265,18 @@ export const ai = {
       if (!plan) {
         if (prompt.n === 0) {
           // must add: pick bird if any else lowest risk card into move
+          // Nothing is safe: pick the order least likely to fail. Recruiting at a roost almost
+          // always works, so try every card there first, then moves.
+          let pick = null;
+          for (const col of ['recruit', 'move', 'battle']) {
+            for (const c of p.hand.slice().sort((a, b) => cardValue(s, 'eyrie', a) - cardValue(s, 'eyrie', b))) {
+              const d = cloneDecree(P(s, 'eyrie').ey.decree); d[col].push(c);
+              if (simulate(s, d)) { pick = { card: c.id, col }; break; }
+            }
+            if (pick) break;
+          }
           const bird = p.hand.find((c) => c.suit === 'bird');
-          this.plan = { card: (bird || p.hand[0]).id, col: 'move' };
+          this.plan = pick || { card: (bird || p.hand[0]).id, col: 'recruit' };
           return this.plan.card;
         }
         return 'done';

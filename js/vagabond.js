@@ -2,7 +2,7 @@ import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
-  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx,
+  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies,
 } from './engine.js';
 import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
 
@@ -163,7 +163,20 @@ export async function turn(s) {
     if (await applyCommon(s, 'vagabond', a)) continue;
     const cid = here(s);
     switch (a.type) {
-      case 'move': exhaust(s, 'boot', a.cost); await moveTo(s, { k: 'c', id: a.to }); break;
+      case 'move': {
+        exhaust(s, 'boot', a.cost);
+        // Allied warriors may march with him.
+        const from = cid; const bring = [];
+        for (const g of vbAllies(s, from)) {
+          const n = warriors(s, from, g);
+          const opts = Array.from({ length: n + 1 }, (_, i) => ({ id: n - i, label: n - i ? `Bring ${n - i} allied ${fname(g)} warrior${n - i > 1 ? 's' : ''}` : 'Bring none' }));
+          const k = await ask(s, 'vagabond', { type: 'allyMove', ally: g, from, to: a.to, text: `Bring allied ${fname(g)} warriors with you?`, options: opts });
+          if (k) bring.push([g, k]);
+        }
+        await moveTo(s, { k: 'c', id: a.to });
+        for (const [g, k] of bring) { C(s, from).w[g] -= k; C(s, a.to).w[g] = (C(s, a.to).w[g] || 0) + k; log(s, `${k} allied ${fname(g)} warrior${k > 1 ? 's' : ''} march with the Vagabond.`); }
+        break;
+      }
       case 'battle': exhaust(s, 'sword'); await battle(s, 'vagabond', a.def, a.cid); break;
       case 'strike': {
         exhaust(s, 'crossbow');
@@ -270,8 +283,11 @@ export const ai = {
         return best;
       }
       case 'questReward': return prompt.pts >= 2 ? 'vp' : 'draw';
+      case 'allyMove': { const enemies = s.players.some((o) => o.f !== 'vagabond' && o.f !== prompt.ally && hasPieces(s, prompt.to, o.f)); return enemies ? prompt.options[0].id : 0; }
       case 'aidItem': return prompt.options[0].id;
       case 'damage': {
+        const ally = prompt.options.find((o) => String(o.id).startsWith('ally:'));
+        if (ally && undamaged(s).length <= 4) return ally.id;
         const pref = ['coin', 'bag', 'tea', 'hammer', 'crossbow', 'boot', 'torch', 'sword'];
         const o = prompt.options.slice().sort((a, b) => (b.id.endsWith('x') - a.id.endsWith('x')) || pref.indexOf(a.id.replace('x', '')) - pref.indexOf(b.id.replace('x', '')));
         return o[0].id;

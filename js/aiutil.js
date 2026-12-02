@@ -46,11 +46,16 @@ export function battleValue(s, att, def, cid) {
     const symp = def === 'alliance' ? c.tok.filter((t) => t.t === 'symp').length : 0;
     const hard = blds - symp;
     const hitHard = Math.min(left, hard); const hitSymp = Math.min(left - hitHard, symp);
-    gain = killW * 1.0 + hitHard * 2.8 + hitSymp * 0.9;
-    if (hitSymp && !hard && s.round <= 4) gain -= 0.8;
+    gain = killW * 1.0 + hitHard * 2.8 + hitSymp * 1.7;
+    if (hitSymp && !hard && s.round <= 2) gain -= 0.6;
   }
   const loss = att === 'vagabond' ? dHits * 1.2 : dHits * 1.0;
   let v = gain - loss;
+  // Pile on whoever is running away with the game.
+  const others = s.players.filter((p) => p.f !== def);
+  const avg = others.reduce((t, p) => t + p.vp, 0) / Math.max(1, others.length);
+  const lead = P(s, def).vp - avg;
+  if (lead > 3 && gain > 0) v += Math.min(2.5, lead * 0.15);
   if (att === 'vagabond' && P(s, 'vagabond').vb.rel[def] !== 'hostile' && d > 0) v -= 1.5;
   return v;
 }
@@ -77,7 +82,7 @@ export function scoreMove(s, f, m) {
   const tc = C(s, to);
   let v = 0;
   // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
-  if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 0.9;
+  if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 1.3;
   let enemyMax = 0; let enemyBld = 0;
   for (const p of s.players) {
     if (p.f === f || p.f === 'vagabond') continue;
