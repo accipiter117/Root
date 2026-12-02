@@ -54,6 +54,33 @@ const cardCopy = (c) => ({ id: c.id, key: c.key, suit: c.suit, cost: c.cost });
 export async function fx(s, e) { if (ctl.fx) await ctl.fx(s, e); }
 export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
 
+// ---------- Fog of war (test mode, opts.fog) ----------
+// What faction f can see: settlements where it has any piece (soldiers, buildings, tokens, or the
+// Witcher's pawn) plus every settlement one path away. A Witcher in the wilds sees the forest's settlements.
+export function visibleTo(s, f) {
+  const vis = new Set();
+  const p = P(s, f);
+  const own = (c) => (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((t) => t.f === f);
+  for (const c of s.board) if (own(c)) { vis.add(c.id); for (const n of ADJ[c.id]) vis.add(n); }
+  if (p && p.vb && p.vb.loc) {
+    if (p.vb.loc.k === 'c') { vis.add(p.vb.loc.id); for (const n of ADJ[p.vb.loc.id]) vis.add(n); }
+    else for (const n of FORESTS[p.vb.loc.id].clearings) vis.add(n);
+  }
+  return vis;
+}
+/** The board as faction f believes it to be: other factions' pieces vanish where f can't see.
+ *  Ruins and the Imperial Palace are landmarks, so everyone knows where they are. */
+export function fogView(s, f) {
+  const vis = visibleTo(s, f);
+  const board = s.board.map((c) => {
+    if (vis.has(c.id)) return c;
+    const w = {}; if (c.w[f]) w[f] = c.w[f];
+    return { ...c, w, b: c.b.map((b) => (b && (b.f === f || b.t === 'ruin') ? b : null)), tok: c.tok.filter((t) => t.f === f || t.t === 'keep') };
+  });
+  return { ...s, board, fogOf: f };
+}
+const botView = (s, f) => (s.opts && s.opts.fog ? fogView(s, f) : s);
+
 export async function ask(s, f, prompt) {
   if (!prompt.options || prompt.options.length === 0) return null;
   const p = P(s, f);
@@ -62,7 +89,7 @@ export async function ask(s, f, prompt) {
     return ctl.askHuman(s, f, prompt);
   }
   const ai = ctl.ai[f];
-  let ans = ai && ai.answer ? ai.answer(s, prompt) : undefined;
+  let ans = ai && ai.answer ? ai.answer(botView(s, f), prompt) : undefined;
   if (ans === undefined || !prompt.options.some((o) => o.id === ans)) ans = prompt.options[0].id;
   return ans;
 }
@@ -79,7 +106,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!actions.length) return null;
   const p = P(s, f);
   if (!p.human) {
-    const a = ctl.ai[f].pickAction(s, actions, ctx);
+    const a = ctl.ai[f].pickAction(botView(s, f), actions, ctx);
     return a || actions.find((x) => x.end) || actions[0];
   }
   // Humans walk the action paths step by step. At the top level they can also tap a

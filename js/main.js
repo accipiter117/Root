@@ -1,5 +1,5 @@
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
-import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname } from './engine.js';
+import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
@@ -312,7 +312,22 @@ function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
 
+// Fog of war (?fog): draw the board as your faction sees it, and shade what's out of sight.
+function fogMe() { if (!S || !S.opts || !S.opts.fog) return null; const me = S.players.find((p) => p.human); return me ? me.f : null; }
+function withFog(fn) {
+  const f = fogMe(); if (!f) return fn();
+  const real = S; S = fogView(real, f);
+  try { return fn(); } finally { S = real; }
+}
 function renderMap() {
+  withFog(renderMapSeen);
+  const f = fogMe(); if (!f) return;
+  const vis = visibleTo(S, f);
+  let h = '';
+  for (const c of CLEARINGS) if (!vis.has(c.id)) { const r = THEME.id === 'witcher' ? coreOf(c.id) * 8 + 250 : 330; h += `<circle class="fog" cx="${c.x}" cy="${c.y}" r="${r}"/>`; }
+  $('dyn').insertAdjacentHTML('beforeend', h);
+}
+function renderMapSeen() {
   const { hc, hf } = hotSets();
   const anyHot = hc.size > 0 && !(pending && pending.prompt.mapHint);
   const focus = (pending && pending.prompt.focus) || [];
@@ -619,7 +634,8 @@ function battlePreview({ att, def, cid }) {
 }
 
 // ---- Hover a clearing for its details ----
-function clearingTip(cid) {
+function clearingTip(cid) { return withFog(() => clearingTipSeen(cid)); }
+function clearingTipSeen(cid) {
   const c = CLEARINGS[cid]; const st = S.board[cid];
   const r = ruler(S, cid);
   const rows = [];
@@ -806,6 +822,15 @@ ctl.fx = async (s, e) => {
   }
   const sc = animScale();
   if (!sc) return;
+  // Fog of war: what happens out of your sight isn't shown.
+  if (S.opts && S.opts.fog && e.f) {
+    const me = S.players.find((x) => x.human);
+    if (me && e.f !== me.f) {
+      const vis = visibleTo(S, me.f);
+      const at = [e.cid, e.from, e.to].filter((x) => typeof x === 'number');
+      if (at.length && !at.some((c) => vis.has(c))) return;
+    }
+  }
   hold = e.k === 'move' ? { cid: e.to, f: e.f, n: e.n } : e.k === 'vbmove' && e.from ? { vb: true } : null;
   try { await fxBody(s, e, sc); } finally { if (hold) { hold = null; render(); } }
 }
@@ -1175,7 +1200,7 @@ async function host(fresh) {
 $('btnStart').addEventListener('click', () => {
   const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(pick.rules);
-  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id });
+  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, fog: new URLSearchParams(location.search).has('fog') });
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(true);

@@ -369,3 +369,4 @@ body.m .dialog.gd { max-height: 96dvh; }
 body.m .gd-body { padding: 10px 14px 14px; font-size: 13px; }
 body.m .gd-body h2 { font-size: 22px; }
 .linkish { border: 0; background: none; color: #2f6b4f; text-decoration: underline; font: inherit; text-transform: none; letter-spacing: 0; padding: 0 0 0 8px; cursor: pointer; font-size: 12px; }
+.fog { fill: rgba(12,14,10,.62); pointer-events: none; }
