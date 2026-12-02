@@ -243,3 +243,16 @@ button.big { margin-top: 18px; width: 100%; padding: 11px; font-size: 16px; }
 #prompt kbd { font: 700 9.5px system-ui; background: #efe6d2; color: #7d705a; border: 1px solid #d9ccb0; border-radius: 4px; padding: 0 4px; margin-right: 5px; vertical-align: 1px; }
 #prompt button.primary kbd { background: rgba(255,255,255,.25); color: #fff; border-color: transparent; }
 @media (hover: none) { #prompt kbd { display: none; } }
+
+.capnote { font-weight: 700; font-size: 38px; text-anchor: middle; dominant-baseline: central; }
+/* End of game */
+.eg-row { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; margin: 6px 0; background: #fff; }
+.eg-h { display: flex; align-items: center; gap: 7px; }
+.eg-h b { flex: 1; }
+.eg-h .sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.eg-vp { font-weight: 800; }
+.eg-bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 5px 0 4px; background: #eee; }
+.eg-parts { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: #4a402e; }
+.eg-parts i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+.eg-btns { display: flex; gap: 8px; }
+.eg-btns .big { margin-top: 12px; }

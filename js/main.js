@@ -3,7 +3,7 @@ import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafte
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
-import { mountTrees, GLADE_R } from './trees.js';
+import { mountTrees, GLADE_R, pathBetween } from './trees.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
 import { buildSprites, hasSprite, walkHref, idleHref, attackHref, hurtHref, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, SPRITE_W, SPRITE_H, OX, OY, PX } from './sprites.js';
@@ -233,7 +233,7 @@ function detailHTML(p) {
 
 function vpHTML(p) {
   const delta = p.vp - (lastVP[p.f] ?? p.vp);
-  return `<span class="vp">${p.dominance ? ic('crown', '#b8860b', 16) + suitIc(p.dominance, 14) : p.vp}${delta > 0 ? `<span class="vpfloat">+${delta}</span>` : ''}</span>`;
+  return `<span class="vp">${p.dominance ? ic('crown', '#b8860b', 16) + suitIc(p.dominance, 14) : p.coalition ? `${ic('crown', '#b8860b', 15)}<small style="color:${FACTIONS[p.coalition].color}">${FACTIONS[p.coalition].short}</small>` : p.vp}${delta > 0 ? `<span class="vpfloat">+${delta}</span>` : ''}</span>`;
 }
 
 // Opponents live in the top bar as chips; click one for its details.
@@ -298,6 +298,7 @@ function renderStatus() {
   const lines = S.log.filter((l) => !l.startsWith('—')).slice(-2);
   $('ticker').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
   $('btnRestart').disabled = !(p && p.human && turnSnap && S.phase === 'play');
+  $('btnUndo').disabled = !(p && p.human && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
   let gained = false;
   for (const q of S.players) if (lastVP[q.f] !== undefined && q.vp > lastVP[q.f]) gained = true;
   if (gained && animScale() > 0) play('score');
@@ -403,7 +404,7 @@ function render() {
 // ---------------- Animation ----------------
 // 0 = skip (bots on Instant), otherwise a time multiplier.
 function animScale() {
-  if (!S || S.phase !== 'play') return 0;
+  if (!S || S.phase !== 'play' || replaying) return 0;
   const p = S.players[S.cur];
   if (p && p.human) return 1;
   if (delay === 0) return 0;
@@ -429,15 +430,25 @@ async function flyPiece(html, [x1, y1], [x2, y2], ms) {
   g.remove();
 }
 // Warriors walk the path: two walk frames alternate, facing the way they go.
-async function walkSquad(f, n, [x1, y1], [x2, y2], ms) {
+// Warriors walk the winding path between clearings, turning to face the way the path goes.
+async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null) {
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
+  const pts = route && route.length > 1 ? route : [[x1, y1], [x2, y2]];
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = cum[cum.length - 1] || 1;
+  const at = (d) => {
+    let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+    const u = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0]];
+  };
   const g = fxEl('');
-  const flip = x2 < x1;
-  let frame = 0; let last = 0;
+  let frame = 0; let last = 0; let flip = x2 < x1;
   await tween(ms, (t, now) => {
     if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
-    const e = t; const bob = 0;
-    g.innerHTML = squad(x1 + (x2 - x1) * e, y1 + (y2 - y1) * e - bob, f, Math.min(n, 3), { walking: true, frame, flip, badge: n > 3 ? true : undefined });
+    const [x, y, dx] = at(t * total);
+    if (Math.abs(dx) > 4) flip = dx < 0;
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, badge: n > 3 ? true : undefined });
   });
   g.remove();
 }
@@ -496,12 +507,14 @@ async function battleFx(e, ms) {
   play('clash');
   // The attacker keeps the higher die (the Alliance defend with the higher one).
   const attDie = e.attHigh ? 0 : 1;
-  const label = (x, f, hits, col) => `<g><rect x="${x - 135}" y="${c.y + 115}" width="270" height="88" rx="44" fill="${col}" stroke="#fff" stroke-width="8"/><text x="${x}" y="${c.y + 161}" class="cnt" font-size="56">${hits} hit${hits === 1 ? '' : 's'}</text></g>`;
+  // Hits are capped by fighters in the clearing; say so when the die showed more, and show extras.
+  const note = (die, rolled, extra) => [die > rolled ? `rolled ${die}, capped at ${rolled}` : '', extra ? `+${extra} extra` : ''].filter(Boolean).join(' · ');
+  const label = (x, f, hits, col, sub) => `<g><rect x="${x - 135}" y="${c.y + 115}" width="270" height="88" rx="44" fill="${col}" stroke="#fff" stroke-width="8"/><text x="${x}" y="${c.y + 161}" class="cnt" font-size="56">${hits} hit${hits === 1 ? '' : 's'}</text>${sub ? `<rect x="${x - 190}" y="${c.y + 212}" width="380" height="62" rx="20" fill="#fffaf0" stroke="${col}" stroke-width="6"/><text x="${x}" y="${c.y + 244}" class="capnote" fill="#2e2618">${sub}</text>` : ''}</g>`;
   await tween(ms * 0.22, (t) => {
     const k1 = attDie; const k2 = 1 - attDie;
     const ax = restX[k1] + (c.x - 165 - restX[k1]) * t; const dx = restX[k2] + (c.x + 165 - restX[k2]) * t;
     g.innerHTML = shade + swords + `<g transform="translate(${ax},${c.y})">${dieSVG(vals[k1], attC)}</g><g transform="translate(${dx},${c.y})">${dieSVG(vals[k2], defC)}</g>`
-      + (t > 0.6 ? label(c.x - 165, e.att, e.aHits, attC) + label(c.x + 165, e.def, e.dHits, defC) : '');
+      + (t > 0.6 ? label(c.x - 165, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 165, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
   });
   await sleep(ms * 0.5);
   g.remove();
@@ -522,7 +535,8 @@ ctl.fx = async (s, e) => {
     case 'move': {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
-      await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(750));
+      const route = pathBetween(e.from, e.to);
+      await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(950), route && route.map(([x, y]) => [x, y + 110]));
       break;
     }
     case 'vbmove': {
@@ -603,7 +617,7 @@ function makeCard(inner, [x, y]) {
   $('cardStage').appendChild(el);
   return el;
 }
-const VERB = { craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
+const VERB = { coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
 async function showCards(e, sc) {
   const stage = $('cardStage');
   const human = isHumanF(e.f);
@@ -653,7 +667,7 @@ async function drainCards() {
     while (cardQueue.length) {
       const e = cardQueue.shift();
       const human = isHumanF(e.f);
-      const sc = human ? 1 : animScale();
+      const sc = replaying ? 0 : human ? 1 : animScale();
       if (!sc || !S || S.phase !== 'play') continue;
       render();
       await showCards(e, sc);
@@ -733,13 +747,31 @@ $('btnRestart').addEventListener('click', () => {
 });
 $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and start a new one?')) { try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ } location.reload(); } });
 
+// Undo: every answer you give in a turn is recorded. Undo restarts the turn and replays your
+// answers instantly up to the start of your last action (the dice and bots repeat exactly,
+// since the random seed is restored), then hands control back.
+let turnAnswers = []; let replaying = null;
 ctl.askHuman = async (s, f, prompt) => {
+  if (replaying && replaying.length) { const a = replaying.shift(); turnAnswers.push(a); if (!replaying.length) replaying = null; return a.id; }
+  replaying = null;
   await drainCards();
   return new Promise((resolve, reject) => {
-    pending = { prompt, f, resolve, reject };
+    pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };
     render();
   });
 };
+function undoPoint() {
+  for (let i = turnAnswers.length - 1; i >= 0; i--) if (turnAnswers[i].top) return i;
+  return -1;
+}
+let undoTo = null;
+$('btnUndo').addEventListener('click', () => {
+  if (!pending || !turnSnap) return;
+  const cut = undoPoint();
+  if (cut < 0) return;
+  undoTo = turnAnswers.slice(0, cut);
+  const rej = pending.reject; pending = null; rej(new Restart());
+});
 ctl.onStep = async (s) => {
   await drainCards();
   const p = s.players[s.cur];
@@ -773,12 +805,19 @@ async function host(fresh) {
           if (s.players[s.cur].human && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
           try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ }
           turnSnap = s.players[s.cur].human ? snapshot(s) : null;
+          if (!replaying) turnAnswers = [];
           render();
         },
       });
       break;
     } catch (e) {
-      if (e instanceof Restart) { cardQueue.length = 0; restore(S, turnSnap); S.log.push('Turn restarted.'); lastVP = {}; continue; }
+      if (e instanceof Restart) {
+        cardQueue.length = 0; restore(S, turnSnap); lastVP = {};
+        replaying = undoTo && undoTo.length ? undoTo : null;
+        S.log.push(undoTo ? 'Last action undone.' : 'Turn restarted.');
+        undoTo = null; turnAnswers = [];
+        continue;
+      }
       console.error(e);
       alert('Something went wrong: ' + e.message + '\nThe game has been saved at the start of this turn.');
       return;
@@ -788,7 +827,25 @@ async function host(fresh) {
   try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
   const w = S.players.find((p) => p.f === S.winner);
   play('win');
-  $('endBody').innerHTML = `<h1>${w.human ? 'You win!' : `${FACTIONS[S.winner].name} win`}</h1><p class="sub">By ${esc(S.winReason)} in round ${S.round}.</p>${S.players.map((p) => `<div class="row"><b>${FACTIONS[p.f].name}</b>: ${p.vp} VP</div>`).join('')}<button class="primary big" onclick="location.reload()">New game</button>`;
+  const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
+  const youWon = w.human || (co && co.human);
+  const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Crafting: '#b8860b', Battle: '#c0392b', 'Quests and ruins': '#8a5a33', Aid: '#7a7a7a', Turmoil: '#5e5a55', Other: '#b0a387' };
+  const rows = S.players.slice().sort((a, b) => b.vp - a.vp).map((p) => {
+    const src = (S.vpSrc && S.vpSrc[p.f]) || {};
+    const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const bar = parts.map(([k, v]) => `<span style="flex:${v};background:${SRC_C[k] || '#999'}" title="${k}: ${v} VP"></span>`).join('');
+    return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${p.human ? ' (you)' : ''}</b><span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
+      <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
+      <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}</div></div>`;
+  }).join('');
+  $('endBody').innerHTML = `<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${esc(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
+    <div class="eg-btns"><button class="primary big" id="btnAgain">Play again with the same factions</button><button class="big" onclick="location.reload()">New setup</button></div>`;
+  $('btnAgain').addEventListener('click', () => {
+    const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
+    $('endgame').classList.add('hidden');
+    S = createGame(opts); recap = null; lastVP = {}; turnAnswers = [];
+    render(); host(true);
+  });
   $('endgame').classList.remove('hidden');
 }
 

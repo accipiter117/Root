@@ -423,3 +423,11 @@ export function mountTrees(canvas) {
     overlay(tick, rand);
   }, 130);
 }
+
+/** The winding path between two adjacent clearings, from a to b, in map units (null if none). */
+export function pathBetween(a, b) {
+  const k = PATHS.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  if (k < 0) return null;
+  const pts = PATH_LINES[k].map((p) => p.slice());
+  return PATHS[k][0] === a ? pts : pts.reverse();
+}

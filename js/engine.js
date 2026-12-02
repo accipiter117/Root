@@ -120,7 +120,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
       if (atTo) text = `Moving from ${cname(pool[0].from)}: tap where to go.`;
       if (atN) text = `${cname(pool[0].from)} to ${cname(pool[0].to)}: how many?`;
       if (atN) opts.forEach((o, i) => { if (i === 0) o.tone = 'primary'; });
-      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null });
+      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null, top: depth === 0 && (picked === null || ctx.preFrom !== undefined) });
       if (pick === '__back') { reset(); continue; }
       if (typeof pick === 'string' && pick.startsWith('__c')) {
         picked = +pick.slice(3);
@@ -232,12 +232,33 @@ export function clearingsWith(s, pred) { return s.board.filter((c) => pred(c)).m
 export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && hasPieces(s, cid, g)); }
 
 // ---------- Scoring ----------
+// Where points came from, grouped for the end-of-game breakdown.
+export function vpSource(why = '') {
+  if (/^crafted|Royal Claim/.test(why)) return 'Crafting';
+  if (/removed|infamy|Brutal/.test(why)) return 'Battle';
+  if (/sympathy/.test(why)) return 'Sympathy';
+  if (/roost/.test(why)) return 'Roosts';
+  if (/sawmill|workshop|recruiter/.test(why)) return 'Buildings';
+  if (/quest|exploring/.test(why)) return 'Quests and ruins';
+  if (/relationship|aiding/.test(why)) return 'Aid';
+  if (/Turmoil/.test(why)) return 'Turmoil';
+  return 'Other';
+}
 export function addVP(s, f, n, why) {
   const p = P(s, f);
-  if (n > 0 && p.dominance) return;
+  if (n > 0 && (p.dominance || p.coalition)) return;
+  const before = p.vp;
   p.vp = Math.max(0, p.vp + n);
+  const d = p.vp - before;
+  if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
-  if (p.vp >= 30 && !s.winner) { s.winner = f; s.winReason = '30 victory points'; throw new GameOver(f); }
+  if (p.vp >= 30 && !s.winner) { setWinner(s, f, '30 victory points'); throw new GameOver(f); }
+}
+// A Vagabond in a coalition wins alongside his partner.
+export function setWinner(s, f, reason) {
+  s.winner = f; s.winReason = reason;
+  const v = P(s, 'vagabond');
+  if (v && v.coalition === f) s.coWinner = 'vagabond';
 }
 
 // ---------- Movement ----------
@@ -457,7 +478,7 @@ export async function battle(s, att, def, cid) {
   let aExtra = 0; let dExtra = 0;
   if (strength(def) === 0) aExtra++;
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
-  await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled });
+  await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
   // Optional cards
   if (crafted(s, def, 'sappers')) {
@@ -583,6 +604,12 @@ export function commonDaylightActions(s, f) {
   if (f !== 'vagabond' && !p.dominance && p.vp >= 10) {
     for (const c of p.hand.filter((c) => c.key === 'dominance')) acts.push({ type: 'domPlay', card: c.id, path: [{ v: 'Dominance', label: 'Activate dominance' }, { v: 'd' + c.id, label: `Dominance (${c.suit})`, card: c.id }] });
   }
+  // The Vagabond plays dominance to form a coalition with the player in last place (Law 3.3.1).
+  if (f === 'vagabond' && !p.coalition && p.vp >= 10) {
+    const low = Math.min(...s.players.filter((o) => o.f !== f).map((o) => o.vp));
+    const partners = s.players.filter((o) => o.f !== f && o.vp === low && !o.dominance);
+    for (const c of p.hand.filter((k) => k.key === 'dominance')) for (const o of partners) acts.push({ type: 'coalition', card: c.id, partner: o.f, path: [{ v: 'Coalition', label: 'Form a coalition' }, { v: 'd' + c.id, label: `Spend ${c.suit} dominance`, card: c.id }, { v: o.f, label: `With the ${fname(o.f)} (${o.vp} VP)` }] });
+  }
   for (const d of s.domAvail) {
     for (const c of p.hand.filter((c) => c.suit === d.suit && c.key !== 'dominance')) acts.push({ type: 'domTake', dom: d.id, card: c.id, path: [{ v: 'TakeDom', label: 'Take a dominance card' }, { v: 'd' + d.id, label: `${d.suit} dominance` }, { v: 'c' + c.id, label: `Spend ${cardLabel(c)}`, card: c.id }] });
   }
@@ -601,6 +628,13 @@ export async function applyCommon(s, f, a) {
     note(s, { k: 'play', f, card: cardCopy(c), verb: 'dominance' });
     p.dominance = c.suit; p.domCard = c;
     log(s, `${fname(f)} activate ${c.suit} dominance! They no longer score points.`);
+    return true;
+  }
+  if (a.type === 'coalition') {
+    const c = takeFromHand(s, f, a.card);
+    note(s, { k: 'play', f, card: cardCopy(c), verb: 'coalition' });
+    p.coalition = a.partner; p.domCard = c;
+    log(s, `The Vagabond forms a coalition with the ${fname(a.partner)}! He stops scoring and wins if they win.`);
     return true;
   }
   if (a.type === 'domTake') {
@@ -633,7 +667,7 @@ export function dominanceMet(s, f) {
 
 export async function birdsongCommon(s, f) {
   const p = P(s, f);
-  if (dominanceMet(s, f)) { s.winner = f; s.winReason = `${p.dominance} dominance`; throw new GameOver(f); }
+  if (dominanceMet(s, f)) { setWinner(s, f, `${p.dominance} dominance`); throw new GameOver(f); }
   if (crafted(s, f, 'better_burrow_bank')) {
     const others = s.players.filter((o) => o.f !== f);
     const t = await ask(s, f, { type: 'burrowBank', text: 'Better Burrow Bank: choose another player to also draw a card.', options: others.map((o) => ({ id: o.f, label: fname(o.f) })) });

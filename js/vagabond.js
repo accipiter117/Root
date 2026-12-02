@@ -117,7 +117,11 @@ async function aid(s, a) {
   P(s, a.def).hand.push(card);
   // exhaust least useful ready item
   const order = ['coin', 'tea', 'bag', 'hammer', 'crossbow', 'boot', 'sword', 'torch'];
-  const it = ready(s).sort((x, y) => order.indexOf(x.t) - order.indexOf(y.t))[0];
+  let it = ready(s).sort((x, y) => order.indexOf(x.t) - order.indexOf(y.t))[0];
+  if (p.human) {
+    const types = [...new Set(ready(s).map((i) => i.t))];
+    if (types.length > 1) { const t = await ask(s, 'vagabond', { type: 'aidExhaust', text: 'Aid: which item will you exhaust?', options: types.map((x) => ({ id: x, label: `Exhaust a ${x}` })) }); it = ready(s).find((i) => i.t === t); }
+  }
   it.x = true;
   log(s, `The Vagabond aids the ${fname(a.def)}.`);
   const r = v.rel[a.def];
@@ -146,7 +150,15 @@ export async function turn(s) {
   let n = 3 + 2 * undamaged(s, 'tea').length;
   const order = ['torch', 'sword', 'boot', 'crossbow', 'hammer', 'bag', 'tea', 'coin'];
   const ex = vbItems(s).filter((i) => i.x).sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
-  for (const it of ex) { if (n-- <= 0) break; it.x = false; }
+  if (p.human && ex.length > n) {
+    // You choose which exhausted items to refresh, one at a time.
+    while (n > 0 && vbItems(s).some((i) => i.x)) {
+      const left = vbItems(s).filter((i) => i.x);
+      const types = [...new Set(left.map((i) => i.t))];
+      const t = await ask(s, 'vagabond', { type: 'refresh', text: `Refresh: choose an item to ready (${n} left).`, options: types.map((x) => ({ id: x, label: `${x}${left.filter((i) => i.t === x).length > 1 ? ` (${left.filter((i) => i.t === x).length} exhausted)` : ''}${left.some((i) => i.t === x && i.d) ? ', damaged' : ''}` })) });
+      left.find((i) => i.t === t).x = false; n--;
+    }
+  } else for (const it of ex) { if (n-- <= 0) break; it.x = false; }
   // Slip
   const targets = slipTargets(s);
   const opts = targets.map((l) => ({ id: `${l.k}${l.id}`, label: `Slip to ${locLabel(l)}`, clearing: l.k === 'c' ? l.id : undefined, forest: l.k === 'f' ? l.id : undefined }));
@@ -327,6 +339,7 @@ export const ai = {
         case 'labor': { const c = s.discard.find((k) => k.id === a.card); val = cardValue(s, 'vagabond', c) - 0.2; break; }
         case 'hideout': val = vbItems(s).filter((i) => i.d).length >= 2 ? 2.5 : 0.1; break;
         case 'move': val = (distGoal(s, a.to) - (cid !== null ? goalScore(s, cid) : 0)) * 0.9 - 0.2 * a.cost; break;
+        case 'coalition': { const lead = Math.max(...s.players.filter((o) => o.f !== 'vagabond').map((o) => o.vp)); val = p.vp < lead - 8 ? 3 : -1; break; }
         default: val = -1;
       }
       if (val > bv) { bv = val; best = a; }
