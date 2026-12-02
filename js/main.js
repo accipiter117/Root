@@ -1,11 +1,11 @@
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
-import { ctl, Restart, countOnMap, cardName, forestName, canCraft } from './engine.js';
+import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R } from './trees.js';
 import { cardScene, paperTexture } from './cardart.js';
-import { play, playDice, isMuted, setMuted } from './audio.js';
+import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
 import { buildSprites, hasSprite, walkHref, idleHref, IDLE_MS, IDLE_LEN, SPRITE_W, SPRITE_H } from './sprites.js';
 
 const $ = (id) => document.getElementById(id);
@@ -98,6 +98,8 @@ const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FO
 
 function renderMap() {
   const { hc, hf } = hotSets();
+  const anyHot = hc.size > 0 && !(pending && pending.prompt.mapHint);
+  const focus = (pending && pending.prompt.focus) || [];
   let h = '';
   const vl = vbLoc();
   // forests are only interactive for the Vagabond
@@ -107,10 +109,10 @@ function renderMap() {
   }
   for (const c of CLEARINGS) {
     const st = S.board[c.id];
-    h += `<g class="clr ${hc.has(c.id) ? 'hot' : ''}" data-clearing="${c.id}">`;
+    h += `<g class="clr ${hc.has(c.id) ? 'hot' : ''} ${anyHot && !hc.has(c.id) && !focus.includes(c.id) ? 'dim' : ''} ${focus.includes(c.id) ? 'focus' : ''} ${pending && pending.prompt.mapHint && hc.has(c.id) ? 'soft' : ''}" data-clearing="${c.id}">`;
     // The glade itself is pixel art on the woods canvas; here is just its hit area, its highlight and its sign.
     h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${GLADE_R}"/>`;
-    h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 20}"/>`;
+    h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 20}"/><circle class="fring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 50}"/>`;
     h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="250" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 55, c.y - R + 30, 110, SUITC[c.suit])}<text x="${c.x - R + 175}" y="${c.y - R + 66}" class="lbl" text-anchor="middle" font-size="100">${c.id + 1}</text></g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     st.b.forEach((b, i) => {
@@ -143,6 +145,7 @@ function renderMap() {
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
     if (S.ruinItems[c.id]?.length) h += useIcon('question', c.x + R - 70, c.y + R - 70, 100, '#7a7466');
+    h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${GLADE_R}"/>`;
     h += '</g>';
   }
   if (vl && vl.k === 'f') { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
@@ -255,8 +258,12 @@ function renderPrompt() {
   const { prompt, f } = pending;
   const human = S.players.find((x) => x.human);
   let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${esc(prompt.text || 'Choose')}</div><div class="opts">`;
-  for (const o of prompt.options) h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(o.label)}</button>`;
-  el.innerHTML = h + '</div>';
+  for (const o of prompt.options) if (!o.hidden) h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(o.label)}</button>`;
+  h += '</div>';
+  const battles = prompt.options.flatMap((o) => o.battle || []);
+  if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
+  if (prompt.mapHint && prompt.options.some((o) => o.hidden)) h += '<div class="maphint">Or tap a glowing clearing on the map to see what you can do there.</div>';
+  el.innerHTML = h;
 }
 
 function renderLog() {
@@ -275,6 +282,62 @@ function renderStatus() {
   if (gained && animScale() > 0) play('score');
   for (const q of S.players) lastVP[q.f] = q.vp;
 }
+
+// ---- Battle preview: likely hits each way, extras, and ambush risk ----
+function sideStrength(f, cid) {
+  if (f === 'vagabond') { const v = S.players.find((p) => p.f === 'vagabond'); return v.vb.items.filter((i) => i.t === 'sword' && !i.d).length; }
+  return S.board[cid].w[f] || 0;
+}
+function battlePreview({ att, def, cid }) {
+  const a = sideStrength(att, cid); const d = sideStrength(def, cid);
+  let ea = 0; let ed = 0; let ma = 0; let md = 0;
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+    const hi = Math.max(x, y); const lo = Math.min(x, y);
+    const ar = def === 'alliance' ? lo : hi; const dr = def === 'alliance' ? hi : lo;
+    ea += Math.min(ar, a) / 16; ed += Math.min(dr, d) / 16;
+    ma = Math.max(ma, Math.min(ar, a)); md = Math.max(md, Math.min(dr, d));
+  }
+  const extra = [];
+  if (d === 0) { extra.push('defenceless: +1 hit'); ea += 1; ma += 1; }
+  if (att === 'eyrie' && S.players.find((p) => p.f === 'eyrie').ey.leader === 'commander') { extra.push('Commander: +1 hit'); ea += 1; ma += 1; }
+  const defP = S.players.find((p) => p.f === def);
+  const risk = crafted(S, att, 'scouting_party') ? 'Scouting Party: ambushes can\'t touch you.' : defP.hand.length ? `They hold ${defP.hand.length} card${defP.hand.length > 1 ? 's' : ''}: an ambush would deal 2 hits first.` : 'No cards in hand, so no ambush.';
+  const c = S.board[cid];
+  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
+  return `<div class="bp" style="--fc:${FACTIONS[def].color}"><div class="bp-h">vs ${FACTIONS[def].short} in ${CLEARINGS[cid].suit} ${cid + 1}</div>
+    <div>You deal <b>~${ea.toFixed(1)}</b> (up to ${ma}) · they deal <b>~${ed.toFixed(1)}</b> (up to ${md})</div>
+    <div class="muted">${a} vs ${d} ${def === 'vagabond' || att === 'vagabond' ? 'fighters' : 'warriors'}${blds ? ` · ${blds} building${blds > 1 ? 's' : ''}/token${blds > 1 ? 's' : ''} to hit once warriors fall` : ''}${def === 'alliance' ? ' · the Alliance defend with the higher die' : ''}${extra.length ? ' · ' + extra.join(', ') : ''}</div>
+    <div class="muted">${risk}</div></div>`;
+}
+
+// ---- Hover a clearing for its details ----
+function clearingTip(cid) {
+  const c = CLEARINGS[cid]; const st = S.board[cid];
+  const r = ruler(S, cid);
+  const rows = [];
+  rows.push(`<div class="tip-h">${suitIc(c.suit, 16)} ${c.suit[0].toUpperCase() + c.suit.slice(1)} clearing ${cid + 1}</div>`);
+  rows.push(`<div>Ruled by <b style="color:${r ? FACTIONS[r].color : 'inherit'}">${r ? FACTIONS[r].short : 'nobody'}</b></div>`);
+  const ws = ORDER.filter((f) => st.w[f]).map((f) => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].short} ${st.w[f]}</span>`);
+  const vl = vbLoc(); if (vl && vl.k === 'c' && vl.id === cid) ws.push('<span>Vagabond</span>');
+  rows.push(`<div>Warriors: ${ws.join(' · ') || 'none'}</div>`);
+  const bl = st.b.map((b) => (b ? (b.t === 'ruin' ? 'ruin' : `${FACTIONS[b.f].short} ${b.t === 'base' ? `${b.suit} base` : b.t}`) : null)).filter(Boolean);
+  const open = st.b.filter((b) => b === null).length;
+  rows.push(`<div>Buildings: ${bl.join(', ') || 'none'} · ${open} open slot${open === 1 ? '' : 's'}</div>`);
+  const tk = {}; for (const t of st.tok) tk[t.t === 'symp' ? 'sympathy' : t.t] = (tk[t.t === 'symp' ? 'sympathy' : t.t] || 0) + 1;
+  if (Object.keys(tk).length) rows.push(`<div>Tokens: ${Object.entries(tk).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`).join(', ')}</div>`);
+  if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
+  return rows.join('');
+}
+$('map').addEventListener('mousemove', (e) => {
+  const g = e.target.closest('[data-clearing]');
+  const tip = $('tip');
+  if (!g || !S) { tip.classList.add('hidden'); return; }
+  tip.innerHTML = clearingTip(+g.dataset.clearing);
+  tip.classList.remove('hidden');
+  const x = Math.min(window.innerWidth - tip.offsetWidth - 10, e.clientX + 16); const y = Math.min(window.innerHeight - tip.offsetHeight - 10, e.clientY + 16);
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+});
+$('map').addEventListener('mouseleave', () => $('tip').classList.add('hidden'));
 
 function render() {
   if (!S) return;
@@ -582,7 +645,9 @@ $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { lo
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
 $('opps').addEventListener('click', (e) => { const b = e.target.closest('.opp'); if (!b) return; popFor = popFor === b.dataset.f ? null : b.dataset.f; render(); });
 $('oppPop').addEventListener('click', () => { popFor = null; render(); });
-function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); }
+function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); $('btnAmb').innerHTML = ic('birdsong', ambienceOn() ? '#f3ead7' : '#6f7d70', 16); $('btnAmb').classList.toggle('off', !ambienceOn()); }
+$('btnAmb').addEventListener('click', () => { setAmbience(!ambienceOn()); drawSound(); });
+startAmbience();
 $('btnSound').addEventListener('click', () => { setMuted(!isMuted()); drawSound(); play('click'); });
 drawSound();
 $('btnRestart').addEventListener('click', () => {

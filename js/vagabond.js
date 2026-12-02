@@ -97,6 +97,7 @@ function daylightActions(s) {
     const dmg = [...new Set(vbItems(s).filter((i) => i.d).map((i) => i.t))];
     for (const t of dmg) acts.push({ type: 'repair', t, path: [{ v: 'Repair', label: 'Repair (hammer)' }, { v: t, label: t }] });
   }
+  if (cid !== null) for (const a of acts) if (a.at === undefined && a.type !== 'move') a.at = [cid];
   acts.push(...commonDaylightActions(s, 'vagabond'));
   acts.push(endAction('End Daylight'));
   return acts;

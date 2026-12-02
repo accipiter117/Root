@@ -65,6 +65,13 @@ export async function ask(s, f, prompt) {
 }
 
 // Stepwise action picker. Each action: { path: [{v,label,clearing?,card?,forest?}], ... }
+// The clearings an action involves: any clearing in its path, its `at` list, or its cid.
+function touches(a) {
+  const out = a.path.filter((n) => n.clearing !== undefined).map((n) => n.clearing);
+  if (a.at) out.push(...a.at);
+  if (a.cid !== undefined && a.cid !== null) out.push(a.cid);
+  return [...new Set(out)];
+}
 export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!actions.length) return null;
   const p = P(s, f);
@@ -72,24 +79,45 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     const a = ctl.ai[f].pickAction(s, actions, ctx);
     return a || actions.find((x) => x.end) || actions[0];
   }
-  let pool = actions;
-  let depth = 0;
+  // Humans walk the action paths step by step. At the top level they can also tap a
+  // clearing on the map to see only the actions that involve it.
+  let pool = actions; let depth = 0; let focus = []; let picked = null;
+  const reset = () => { pool = actions; depth = 0; focus = []; picked = null; };
   for (;;) {
     const finished = pool.find((a) => a.path.length <= depth);
     if (finished) return finished;
     const vals = [];
     for (const a of pool) {
       const node = a.path[depth];
-      if (!vals.some((v) => v.id === node.v)) vals.push({ id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone });
+      let v = vals.find((x) => x.id === node.v);
+      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone }; vals.push(v); }
+      // Battles under this choice, for the UI's preview (only when the choice is about where or whom to fight).
+      if (a.type === 'battle' && (node.clearing !== undefined || a.path.length === depth + 1)) (v.battle || (v.battle = [])).push({ att: f, def: a.def, cid: a.cid });
     }
     let pick;
-    if (vals.length === 1 && depth > 0) pick = vals[0].id;
+    const finishes = pool.every((a) => a.path.length <= depth + 1);
+    if (vals.length === 1 && depth > 0 && !(picked !== null && finishes && depth === 0)) pick = vals[0].id;
+    else if (vals.length === 1 && picked !== null && depth === 0 && !finishes) pick = vals[0].id;
     else {
       const opts = vals.slice();
-      if (depth > 0) opts.push({ id: '__back', label: '← Back', tone: 'back' });
-      pick = await ctl.askHuman(s, f, { type: 'action', text: depth === 0 ? title : pool[0].path.slice(0, depth).map((n) => n.label).join(' › '), options: opts });
-      if (pick === '__back') { pool = actions; depth = 0; continue; }
+      if (depth === 0 && picked === null && !vals.some((v) => v.clearing !== undefined)) {
+        const cs = new Set();
+        for (const a of pool) for (const c of touches(a)) cs.add(c);
+        for (const c of cs) opts.push({ id: `__c${c}`, label: cname(c), clearing: c, hidden: true });
+      }
+      if (depth > 0 || picked !== null) opts.push({ id: '__back', label: '← Back', tone: 'back' });
+      const text = depth === 0 ? (picked !== null ? `${cname(picked)}: what will you do here?` : title) : pool[0].path.slice(0, depth).map((n) => n.label).join(' › ');
+      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null });
+      if (pick === '__back') { reset(); continue; }
+      if (typeof pick === 'string' && pick.startsWith('__c')) {
+        picked = +pick.slice(3);
+        pool = pool.filter((a) => touches(a).includes(picked));
+        focus = [picked];
+        continue;
+      }
     }
+    const node = pool.find((a) => a.path[depth].v === pick).path[depth];
+    if (node.clearing !== undefined && !focus.includes(node.clearing)) focus = [...focus, node.clearing];
     pool = pool.filter((a) => a.path[depth].v === pick);
     depth++;
   }

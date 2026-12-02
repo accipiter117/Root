@@ -73,8 +73,9 @@ function daylightActions(s, st) {
       if (!warriors(s, c.id, 'marquise')) continue;
       for (const d of enemiesIn(s, c.id, 'marquise')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
     }
-    if (moveActions(s, 'marquise').length) acts.push({ type: 'march', path: [{ v: 'March', label: 'March (2 moves)' }] });
-    if (!st.recruited && countOnMap(s, 'marquise', 'recruiter') && supply(s) > 0) acts.push({ type: 'recruit', path: [{ v: 'Recruit', label: 'Recruit' }] });
+    const mv = moveActions(s, 'marquise');
+    if (mv.length) acts.push({ type: 'march', at: [...new Set(mv.flatMap((m) => [m.from, m.to]))], path: [{ v: 'March', label: 'March (2 moves)' }] });
+    if (!st.recruited && countOnMap(s, 'marquise', 'recruiter') && supply(s) > 0) acts.push({ type: 'recruit', at: s.board.filter((c) => c.b.some((b) => b && b.f === 'marquise' && b.t === 'recruiter')).map((c) => c.id), path: [{ v: 'Recruit', label: 'Recruit' }] });
     for (const b of buildOptions(s)) acts.push({ type: 'build', bt: b.t, cid: b.cid, cost: b.cost, vp: b.vp, path: [{ v: 'Build', label: 'Build' }, { v: b.t, label: `${b.t} (${b.cost} wood, ${b.vp} VP)` }, { v: 'c' + b.cid, label: cname(b.cid), clearing: b.cid }] });
     if (woodSupply(s) > 0) {
       for (const c of s.board) {

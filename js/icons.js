@@ -27,6 +27,7 @@ const S = {
   cards: `<rect x="5" y="4" width="16" height="22" rx="2.5" transform="rotate(-8 13 15)" opacity=".55"/><rect x="11" y="6" width="16" height="22" rx="2.5"/>`,
   question: `<circle cx="16" cy="16" r="13"/><path d="M12 12 Q12 8 16 8 Q20 8 20 12 Q20 15 16 16 V19" stroke="#fff" stroke-width="2.6" fill="none"/><circle cx="16" cy="23.5" r="1.7" fill="#fff"/>`,
   battle: `<path d="M5 4 L19 18 L17 20 L3 6Z"/><path d="M27 4 L13 18 L15 20 L29 6Z"/><path d="M8 19 L13 24 L10 27 L5 22Z M24 19 L19 24 L22 27 L27 22Z"/>`,
+  birdsong: `<path d="M4 18 Q9 10 16 15 Q19 8 28 7 Q24 13 22 16 Q25 18 28 18 Q23 22 17 21 Q13 27 6 27 Q10 22 10 19Z"/><path d="M24 2 Q27 4 26 7 M28 3 Q31 6 29 10" stroke="currentColor" stroke-width="1.8" fill="none"/>`,
   sound: `<path d="M4 12 H10 L17 6 V26 L10 20 H4Z"/><path d="M21 11 Q24 16 21 21 M24 8 Q29 16 24 24" stroke="currentColor" stroke-width="2.2" fill="none"/>`,
   mute: `<path d="M4 12 H10 L17 6 V26 L10 20 H4Z"/><path d="M21 12 L28 20 M28 12 L21 20" stroke="currentColor" stroke-width="2.4"/>`,
   // ---- items ----
