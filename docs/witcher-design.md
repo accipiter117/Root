@@ -52,7 +52,10 @@ The Pontar is purely scenery in the rules (as Root's river is in the base game).
 Scenery (`witcher/terrain.js`, previewed at `preview/witcher-map.html`):
 - Settlements grow with the suit: villages are thatched huts with fields, towns are timber houses, cities have stone walls with towers (broken where roads come in). Kaer Morhen is a ruined keep with a breached wall.
 - The Velen bogs (standing water, reeds, dead trees), the Blue Mountains and the Kestrel range in the north-east, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest around Root's forests.
-- Animated: the river and sea flow, chimneys smoke, flocks of crows cross the map, and clouds drift over with shadows on the ground.
+- Mountains each get their own skyline (one or two summits, a ragged ridge), one of four rock colours, a snowline by height, pines on the lower slopes, and green foothills at the edges of each range.
+- Stone bridges: a straight deck of flagstones with parapets and corner posts, and a shadow on the water.
+- National borders: dotted lines with a band of each nation's colour, wandering rather than straight. Redania (red) and annexed Kaedwen (gold) north of the Pontar, Temeria (blue) south of it, Mahakam (grey) in the south-east. The Pontar itself is the Redania and Temeria border.
+- Animated: gusts of wind roll across and the trees under them sway (as on the woodland map and Atlas), the river and sea flow, chimneys smoke, flocks of crows cross the map, and clouds drift over with shadows on the ground.
 
 ### Later: the bigger map
 

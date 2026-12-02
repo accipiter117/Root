@@ -114,27 +114,58 @@ function bogs(ctx, rand) {
 }
 
 // ---------------- Mountains ----------------
-function peak(ctx, x, y, h, rand) {
-  const w = Math.round(h * (1.1 + rand() * 0.4));
-  for (let k = 0; k < h; k++) {
-    const half = Math.round((w * (k + 1)) / h / 2);
-    const row = y - h + k;
-    rect(ctx, x - half, row, half, 1, '#9b9283');
-    rect(ctx, x, row, half + 1, 1, '#6f675c');
-    if (k < h * 0.32) { rect(ctx, x - half, row, half, 1, '#eef0f2'); rect(ctx, x, row, Math.max(1, half - 1), 1, '#c6ccd3'); }
+// Each mountain gets its own skyline: one or two summits, a ragged ridge, its own rock
+// colour and a snowline that depends on its height. Low ones near the edges of a range
+// are green foothills, and pines climb the lower slopes.
+const ROCK = [['#a39a8b', '#71695e'], ['#9a8670', '#6b5a48'], ['#8f97a0', '#626a74'], ['#a8a294', '#7a7468']];
+function mountain(ctx, x, y, h, rand, hill) {
+  const w = Math.round(h * (hill ? 2.2 : 1.2 + rand() * 0.7));
+  const twin = !hill && rand() < 0.35;
+  const s1 = w * (0.3 + rand() * 0.4); const s2 = twin ? (s1 < w / 2 ? s1 + w * 0.3 : s1 - w * 0.3) : -99;
+  const pw = hill ? 0.6 : 0.8 + rand() * 0.6; const h2 = h * (0.6 + rand() * 0.25);
+  const cols = []; let walk = 0;
+  for (let i = 0; i < w; i++) {
+    const f1 = Math.max(0, 1 - Math.abs(i - s1) / Math.max(s1, w - s1)) ** pw * h;
+    const f2 = twin ? Math.max(0, 1 - Math.abs(i - s2) / (w * 0.4)) ** pw * h2 : 0;
+    walk = Math.max(-2, Math.min(2, walk + (rand() - 0.5) * (hill ? 0.6 : 1.4)));
+    cols.push(Math.max(1, Math.round(Math.max(f1, f2) + (hill ? 0 : walk))));
   }
-  rect(ctx, x - Math.round(w / 2), y, w + 1, 1, 'rgba(30,24,16,.3)');
+  const [lit, dark] = hill ? ['#7f8f55', '#5f6e40'] : ROCK[Math.floor(rand() * ROCK.length)];
+  const snow = !hill && h > 12 ? Math.round(h * (0.2 + rand() * 0.2)) : 0;
+  const x0 = Math.round(x - w / 2);
+  rect(ctx, x0, y + 1, w, 1, 'rgba(30,24,16,.3)');
+  for (let i = 0; i < w; i++) {
+    const top = cols[i]; const rising = i === 0 || cols[i] >= cols[i - 1] || (i < w - 1 && cols[i + 1] > cols[i]);
+    const peakH = Math.max(...cols);
+    for (let k = 0; k < top; k++) {
+      const yy = y - k; const fromTop = top - 1 - k;
+      let c = rising ? lit : dark;
+      if (snow && k > peakH - snow - (i % 3 === 0 ? 1 : 0) && fromTop < snow + 1) c = rising ? '#f1f3f5' : '#c3cad2';
+      else if (!hill && (k + i * 3) % 7 === 0) c = shade(c, -0.05); // strata
+      px(ctx, x0 + i, yy, c);
+    }
+    px(ctx, x0 + i, y - top, shade(rising ? lit : dark, -0.25)); // dark ridge line
+  }
+  // pines on the lower slopes
+  if (!hill) for (let k = 0; k < Math.round(w / 5); k++) {
+    const i = Math.floor(rand() * w); const yy = y - Math.floor(rand() * Math.min(cols[i], h * 0.35));
+    rect(ctx, x0 + i, yy - 2, 1, 3, '#2f5a35'); px(ctx, x0 + i - 1, yy, '#284d2d'); px(ctx, x0 + i + 1, yy, '#3c6a40');
+  }
 }
 function mountains(ctx, rand) {
   const peaks = [];
   for (const m of MOUNTAINS) {
-    for (let y = m.y1 / PX; y < m.y2 / PX; y += 7) for (let x = m.x1 / PX; x < m.x2 / PX; x += 9) {
-      const jx = x + (rand() - 0.5) * 7; const jy = y + (rand() - 0.5) * 5;
-      if (jx < 0 || jy < 4 || jx > W || jy > H + 10 || nearGlade(jx, jy, 1.05) || rand() < 0.15) continue;
-      peaks.push([jx, jy, 9 + Math.round(rand() * 14)]);
+    for (let y = m.y1 / PX; y < m.y2 / PX; y += 6) for (let x = m.x1 / PX; x < m.x2 / PX; x += 8) {
+      const jx = x + (rand() - 0.5) * 8; const jy = y + (rand() - 0.5) * 5;
+      if (jx < -6 || jy < 4 || jx > W + 6 || jy > H + 12 || nearGlade(jx, jy, 1.05) || rand() < 0.22) continue;
+      // nearer the edge of the range: lower, and often green foothills
+      const edge = Math.min(jx - m.x1 / PX, m.x2 / PX - jx, jy - m.y1 / PX, m.y2 / PX - jy) / 20;
+      const hill = edge < 0.6 && rand() < 0.65;
+      const h = hill ? 4 + Math.round(rand() * 4) : Math.round(8 + rand() * 8 + Math.min(1, edge) * rand() * 10);
+      peaks.push([jx, jy, h, hill]);
     }
   }
-  peaks.sort((a, b) => a[1] - b[1]).forEach(([x, y, h]) => peak(ctx, Math.round(x), Math.round(y), h, rand));
+  peaks.sort((a, b) => a[1] - b[1]).forEach(([x, y, h, hill]) => mountain(ctx, Math.round(x), Math.round(y), h, rand, hill));
 }
 
 // ---------------- Paths, river, bridges ----------------
@@ -150,7 +181,7 @@ const BRIDGES = (() => {
       if (!isWet(pix[i])) continue;
       let j = i; while (j + 1 < pix.length && isWet(pix[j + 1])) j++;
       const m = pix[(i + j) >> 1];
-      if (j - i < 60 && !out.some((q) => Math.hypot(q.x - m[0], q.y - m[1]) < 14)) {
+      if (j - i < 60 && !out.some((q) => Math.hypot(q.x - m[0], q.y - m[1]) < 24)) {
         const a = pix[Math.max(0, i - 6)]; const b = pix[Math.min(pix.length - 1, j + 6)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
         out.push({ x: m[0], y: m[1], ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, half: Math.max(8, (j - i) / 4 + 3) });
       }
@@ -161,11 +192,26 @@ const BRIDGES = (() => {
 })();
 function bridges(ctx) {
   for (const { x, y, ux, uy, half } of BRIDGES) {
-    const vx = -uy; const vy = ux;
-    ctx.fillStyle = 'rgba(20,30,40,.35)'; for (let t = -half; t <= half; t += 0.5) disc(ctx, x + ux * t + 1, y + uy * t + 2, 3.4);
-    ctx.fillStyle = '#5c5048'; for (let t = -half; t <= half; t += 0.5) disc(ctx, x + ux * t, y + uy * t, 4); // stone
-    for (let t = -half + 0.5; t <= half - 0.5; t += 0.5) { ctx.fillStyle = Math.floor(t + half) % 3 ? '#9b8f80' : '#867b6e'; disc(ctx, x + ux * t, y + uy * t, 2.9); }
-    for (let t = -half; t <= half; t += 1) for (const sd of [-3.4, 3.4]) px(ctx, x + ux * t + vx * sd, y + uy * t + vy * sd, '#4a4038');
+    const vx = -uy; const vy = ux; const R = Math.ceil(half + 5);
+    const shadow = []; const deck = [];
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+      const t = dx * ux + dy * uy; const s2 = dx * vx + dy * vy;
+      if (Math.abs(t) > half) continue;
+      const as = Math.abs(s2);
+      if (as <= 3.6) deck.push([Math.round(x + dx), Math.round(y + dy), t, s2]);
+      const ts = (dx - 1) * ux + (dy - 2) * uy; const ss = (dx - 1) * vx + (dy - 2) * vy;
+      if (Math.abs(ts) <= half && Math.abs(ss) <= 3.6) shadow.push([Math.round(x + dx), Math.round(y + dy)]);
+    }
+    for (const [X, Y] of shadow) px(ctx, X, Y, 'rgba(18,28,36,.35)');
+    for (const [X, Y, t, s2] of deck) {
+      const as = Math.abs(s2);
+      let c;
+      if (as > 2.6) c = s2 < 0 ? '#b4ab9c' : '#6d645a'; // parapets, lit on one side
+      else c = Math.floor(t + half) % 3 === 0 ? '#8c8273' : '#a09686'; // flagstones
+      px(ctx, X, Y, c);
+    }
+    // a post at each corner
+    for (const e of [-half, half]) for (const sd of [-3.2, 3.2]) { const X = x + ux * e + vx * sd; const Y = y + uy * e + vy * sd; rect(ctx, X - 1, Y - 1, 2, 2, '#5a5249'); px(ctx, X - 1, Y - 1, '#c2b9aa'); }
   }
 }
 
@@ -254,20 +300,20 @@ function settlement(ctx, g, id, rand) {
 }
 
 // ---------------- Trees ----------------
-function tree(ctx, x, y, kind, tint) {
+function tree(ctx, x, y, kind, tint, lean = 0) {
   if (kind < 0.62) { // pine
     const col = shade('#2f5a35', tint);
     const rows = [1, 3, 3, 5, 5, 7, 7];
     rect(ctx, x + 1, y + 1, 4, 1, 'rgba(20,14,8,.3)'); px(ctx, x, y, '#4a3420');
-    rows.forEach((w, k) => { const r = y - rows.length + k; const x0 = x - Math.floor(w / 2); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, shade(col, 0.1)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.12)); });
+    rows.forEach((w, k) => { const r = y - rows.length + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, shade(col, 0.1)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.12)); });
   } else { // oak or birch, some turning yellow
     const col = shade(kind > 0.9 ? '#9a8a3a' : '#4e7a3c', tint);
     const rows = [3, 5, 5, 5, 3];
     rect(ctx, x + 1, y + 1, 4, 1, 'rgba(20,14,8,.3)'); rect(ctx, x, y - 1, 1, 2, '#4a3420');
-    rows.forEach((w, k) => { const r = y - rows.length - 1 + k; const x0 = x - Math.floor(w / 2); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, shade(col, 0.1)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.12)); });
+    rows.forEach((w, k) => { const r = y - rows.length - 1 + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, shade(col, 0.1)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.12)); });
   }
 }
-function forests(ctx, rand) {
+function treeSpots(rand) {
   const lines = lineMask(4);
   const spots = [];
   for (let gy = 4; gy < H; gy += 3.6) for (let gx = 2; gx < W; gx += 4) {
@@ -281,7 +327,57 @@ function forests(ctx, rand) {
     if (rand() > 0.92 - near * 0.42 + wild) continue;
     spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08]);
   }
-  spots.sort((a, b) => a[1] - b[1]).forEach(([x, y, k, t]) => tree(ctx, x, y, k, t));
+  return spots.sort((a, b) => a[1] - b[1]);
+}
+const LEAN = [0, 1, 0, -1];
+function drawTrees(ctx, spots, f) {
+  for (const [x, y, k, t] of spots) tree(ctx, x, y, k, t, f === null ? 0 : LEAN[(f + Math.floor(x / 5) + (k > 0.62 ? 1 : 0)) % 4]);
+}
+
+// ---------------- Borders ----------------
+// Each pixel belongs to a nation. North of the Pontar it's Redania or (annexed) Kaedwen,
+// whichever clearing is nearer; south of it, Temeria, except Mahakam's mountains in the
+// south-east. Where the river is the border, the river itself shows it.
+export const NATIONS = { Redania: '#b3262c', Kaedwen: '#c9a92e', Temeria: '#3b62b0', Mahakam: '#8a7a66' };
+const RIVER_Y = (() => {
+  const ys = new Array(W).fill(null);
+  for (const [x, y] of RIVER_PIX) { const X = Math.round(x); if (X >= 0 && X < W) ys[X] = ys[X] === null ? y : (ys[X] + y) / 2; }
+  let last = ys.find((v) => v !== null);
+  for (let i = 0; i < W; i++) { if (ys[i] === null) ys[i] = last; else last = ys[i]; }
+  return ys;
+})();
+const NORTH = G.filter((g) => g.place.region === 'Redania' || g.place.region === 'Kaedwen');
+// a little lumpy noise so borders wander like real ones instead of running ruler-straight
+const wob = (x, y, k) => Math.sin(x / 9 + y / 13 + k) * 5 + Math.sin(y / 7 - x / 11 + k * 2) * 3.5 + Math.sin((x + y) / 4.5 + k) * 1.5;
+function nationAt(x, y) {
+  if (y < RIVER_Y[Math.max(0, Math.min(W - 1, x))]) {
+    let best = null; let bd = Infinity;
+    for (const g of NORTH) { const d = Math.hypot(x - g.x, y - g.y) + wob(x, y, g.place.region === 'Kaedwen' ? 1 : 4); if (d < bd) { bd = d; best = g; } }
+    return best.place.region;
+  }
+  if ((x + wob(x, y, 7)) * PX > 5250 && (y + wob(x, y, 9)) * PX > 2850) return 'Mahakam';
+  return 'Temeria';
+}
+const NATION_MAP = (() => {
+  const m = new Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) m[y * W + x] = nationAt(x, y);
+  return m;
+})();
+function borders(ctx) {
+  const at = (x, y) => NATION_MAP[y * W + x];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const n = at(x, y);
+    const edge = at(x + 1, y) !== n || at(x, y + 1) !== n;
+    if (!edge) continue;
+    if (inSea(x, y)) continue;
+    if (Math.abs(y - RIVER_Y[x]) < 9) continue; // the river is the border there
+    if (nearGlade(x, y, 0.55)) continue; // keep the yards clear for pieces
+    const other = at(x + 1, y) !== n ? at(x + 1, y) : at(x, y + 1);
+    // a dotted line with a band of each nation's colour either side, like an old map
+    ctx.fillStyle = NATIONS[n]; ctx.globalAlpha = 0.35; ctx.fillRect(x - 2, y - 2, 2, 2);
+    ctx.fillStyle = NATIONS[other]; ctx.fillRect(x + 1, y + 1, 2, 2); ctx.globalAlpha = 1;
+    if ((x + y) % 3 !== 0) px(ctx, x, y, '#3a1f17');
+  }
 }
 
 // ---------------- Moving things ----------------
@@ -354,24 +450,47 @@ function drawBirds(ctx, flocks, tick, r) {
 export function mountWitcherMap(canvas) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  const still = document.createElement('canvas'); still.width = W; still.height = H;
-  const s = still.getContext('2d');
+  const base = document.createElement('canvas'); base.width = W; base.height = H;
+  const b = base.getContext('2d');
   const rand = rng(1234);
   SMOKE.length = 0;
-  ground(s, rand); sea(s, rand); bogs(s, rand);
-  paths(s);
-  G.forEach((g, i) => settlementGround(s, g, i, rand));
-  river(s); bridges(s);
-  G.forEach((g, i) => settlement(s, g, i, rand));
-  mountains(s, rand); forests(s, rand);
-  ctx.drawImage(still, 0, 0);
+  ground(b, rand); sea(b, rand); bogs(b, rand);
+  paths(b);
+  G.forEach((g, i) => settlementGround(b, g, i, rand));
+  river(b); bridges(b);
+  G.forEach((g, i) => settlement(b, g, i, rand));
+  mountains(b, rand);
+  const spots = treeSpots(rand);
+  const frameFor = (f) => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(base, 0, 0); drawTrees(g, spots, f); borders(g);
+    return c;
+  };
+  const still = frameFor(null);
+  const sway = [0, 1, 2, 3].map(frameFor);
   const clouds = makeClouds();
   const r = rng(99);
   const flocks = [makeFlock(r), makeFlock(r)];
-  let tick = 0;
+  let tick = 0; let gust = null; let next = performance.now() + 1500; let swayTick = 0;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const frame = () => { ctx.drawImage(still, 0, 0); water(ctx, tick, r); smoke(ctx, tick); drawBirds(ctx, flocks, tick, r); drawClouds(ctx, clouds); };
+  const frame = () => {
+    ctx.drawImage(still, 0, 0);
+    // a gust of wind rolls across and the trees under it sway, as on the woodland map and Atlas
+    if (gust) {
+      swayTick++;
+      ctx.save(); ctx.beginPath(); ctx.ellipse(gust.x, gust.y, gust.r, gust.r * 0.7, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(sway[swayTick % 4], 0, 0); ctx.restore();
+    }
+    water(ctx, tick, r); smoke(ctx, tick); drawBirds(ctx, flocks, tick, r); drawClouds(ctx, clouds);
+  };
   frame();
   if (reduce) return;
-  setInterval(() => { if (document.hidden) return; tick++; frame(); }, 130);
+  setInterval(() => {
+    if (document.hidden) return;
+    const now = performance.now();
+    tick++;
+    if (!gust && now > next) gust = { x: -60, y: 40 + r() * (H - 80), r: 70 + r() * 60, speed: 9 + r() * 6 };
+    if (gust) { gust.x += gust.speed; if (gust.x - gust.r > W) { gust = null; next = now + 1500 + r() * 3000; } }
+    frame();
+  }, 130);
 }

@@ -11,6 +11,7 @@
   .box { position: relative; aspect-ratio: 5800 / 4400; max-width: 100%; max-height: 100%; width: 100%; }
   canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { image-rendering: pixelated; border-radius: 8px; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  .nation { font: italic 700 180px Georgia, serif; letter-spacing: 28px; opacity: .8; paint-order: stroke; stroke: rgba(31,26,18,.75); stroke-width: 16px; }
   .name { font: 700 100px Georgia, serif; fill: #f6eedb; paint-order: stroke; stroke: #2a2219; stroke-width: 22px; }
   aside { width: 280px; overflow-y: auto; background: #f6eedb; padding: 14px 16px; border-left: 2px solid #8b6a3e; }
   h1 { font: 700 20px Georgia, serif; margin: 0 0 4px; }
@@ -33,6 +34,8 @@
     <div class="muted">Monsters is the wild suit on cards (replacing birds).</div>
     <h2>Clearings</h2>
     <table id="list"></table>
+    <h2>Nations</h2>
+    <div class="muted">Dotted borders with a band of each nation's colour: Redania (red), Kaedwen (gold, annexed by Redania), Temeria (blue, occupied by Nilfgaard) and Mahakam (grey). The Pontar is the border between Redania and Temeria.</div>
     <h2>Scenery</h2>
     <div class="muted">The Velen bogs in the south-west, the Blue Mountains around Kaer Morhen, the Kestrel range by Ard Carraigh, Mahakam's peaks in the south-east, the sea at Novigrad, and thick forest wherever Root has a forest.</div>
   </aside>
@@ -40,10 +43,11 @@
 <script type="module">
 import { CLEARINGS } from '../js/data.js';
 import { PLACES, SUIT_NAMES } from '../witcher/map.js';
-import { mountWitcherMap } from '../witcher/terrain.js';
+import { mountWitcherMap, NATIONS } from '../witcher/terrain.js';
 mountWitcherMap(document.getElementById('woods'));
 const COL = { mouse: '#7a4a8c', fox: '#b0732e', rabbit: '#6f8d3c' };
-document.getElementById('labels').innerHTML = CLEARINGS.map((c) => `<text class="name" x="${c.x}" y="${c.y + 640}" text-anchor="middle">${PLACES[c.id].name}</text>`).join('');
+const NAT_LBL = [['REDANIA', 1500, 1060], ['KAEDWEN', 4150, 1180], ['TEMERIA', 2650, 2880], ['MAHAKAM', 5300, 3330]];
+document.getElementById('labels').innerHTML = NAT_LBL.map(([t, x, y]) => `<text class="nation" x="${x}" y="${y}" text-anchor="middle" fill="${NATIONS[t[0] + t.slice(1).toLowerCase()]}">${t}</text>`).join('') + CLEARINGS.map((c) => `<text class="name" x="${c.x}" y="${c.y + 640}" text-anchor="middle">${PLACES[c.id].name}</text>`).join('');
 document.getElementById('suits').innerHTML = ['rabbit', 'fox', 'mouse'].map((k) => `<div><span class="chip" style="background:${COL[k]}">${SUIT_NAMES[k]}</span> ${PLACES.filter((p) => p.suit === k).map((p) => p.name).join(', ')}</div>`).join('');
 document.getElementById('list').innerHTML = PLACES.map((p) => `<tr><td><b>${p.name}</b></td><td>${p.region}</td><td><span class="chip" style="background:${COL[p.suit]}">${SUIT_NAMES[p.suit]}</span></td></tr>`).join('');
 </script>
