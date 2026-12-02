@@ -278,19 +278,61 @@ function drawRiver(ctx) {
   brush(ctx, RIVER_PIX, 4.6, '#3f86ad');
   brush(ctx, RIVER_PIX, 2.2, '#5a9fc4');
 }
-function drawBridges(ctx) {
-  const mask = new Set(RIVER_PIX.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`));
+// A bridge wherever a path crosses the river: along the path out in the woods, and one
+// straight across the water in the middle of each river glade, where the paths meet.
+const BRIDGES = (() => {
+  const wet = new Uint8Array(W * H);
+  for (const [x, y] of RIVER_PIX) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    if (dx * dx + dy * dy > 18) continue;
+    const X = Math.round(x) + dx; const Y = Math.round(y) + dy;
+    if (X >= 0 && Y >= 0 && X < W && Y < H) wet[Y * W + X] = 1;
+  }
+  const isWet = ([x, y]) => wet[Math.round(y) * W + Math.round(x)] === 1;
+  const centres = RIVER_CLEARINGS.map((id) => [CLEARINGS[id].x / PX, CLEARINGS[id].y / PX]);
+  const out = [];
+  const near = (x, y, r) => out.some((q) => Math.hypot(q.x - x, q.y - y) < r);
+  // Glade centres: across the river, at right angles to its flow.
+  for (const [cx, cy] of centres) {
+    let k = 0; let best = Infinity;
+    RIVER_PIX.forEach(([x, y], i) => { const d = Math.hypot(x - cx, y - cy); if (d < best) { best = d; k = i; } });
+    const a = RIVER_PIX[Math.max(0, k - 10)]; const b = RIVER_PIX[Math.min(RIVER_PIX.length - 1, k + 10)];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    out.push({ x: RIVER_PIX[k][0], y: RIVER_PIX[k][1], ux: -(b[1] - a[1]) / l, uy: (b[0] - a[0]) / l, half: 10, kind: 'glade' });
+  }
+  // Out in the woods (and anywhere else a path meets the water): along the path.
   for (const pix of PATH_PIX) {
-    let hit = -1;
-    for (let i = 0; i < pix.length; i++) if (mask.has(`${Math.round(pix[i][0])},${Math.round(pix[i][1])}`)) { hit = i; break; }
-    if (hit < 0) continue;
-    const [hx, hy] = pix[hit];
-    if (CLEARINGS.some((c) => Math.hypot(hx * PX - c.x, hy * PX - c.y) < GLADE_R)) continue;
-    const a = pix[Math.max(0, hit - 8)]; const b = pix[Math.min(pix.length - 1, hit + 8)];
-    const dx = b[0] - a[0]; const dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1;
-    const ux = dx / l; const uy = dy / l;
-    for (let t = -8; t <= 8; t += 0.5) { ctx.fillStyle = '#6b4a2b'; disc(ctx, hx + ux * t, hy + uy * t, 4.2); }
-    for (let t = -8; t <= 8; t += 0.5) { ctx.fillStyle = Math.round(t) % 2 ? '#9a6a3a' : '#8a5a33'; disc(ctx, hx + ux * t, hy + uy * t, 3.2); }
+    for (let i = 0; i < pix.length; i++) {
+      if (!isWet(pix[i])) continue;
+      let j = i; while (j + 1 < pix.length && isWet(pix[j + 1])) j++;
+      const m = pix[(i + j) >> 1];
+      // a short wet stretch is a crossing; a long one is a path running along the bank
+      if (j - i < 40 && !near(m[0], m[1], 18)) {
+        const a = pix[Math.max(0, i - 6)]; const b = pix[Math.min(pix.length - 1, j + 6)];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        out.push({ x: m[0], y: m[1], ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l, half: Math.max(7, (j - i) / 4 + 3), kind: 'path' });
+      }
+      i = j;
+    }
+  }
+  return out;
+})();
+// Pixels a bridge covers, so the flowing-water overlay doesn't sparkle on top of it.
+const BRIDGE_COVER = new Set();
+for (const br of BRIDGES) for (let t = -br.half; t <= br.half; t += 0.5) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (dx * dx + dy * dy <= 18) BRIDGE_COVER.add(`${Math.round(br.x + br.ux * t) + dx},${Math.round(br.y + br.uy * t) + dy}`);
+function drawBridges(ctx) {
+  for (const { x, y, ux, uy, half } of BRIDGES) {
+    const vx = -uy; const vy = ux; // across the deck
+    ctx.fillStyle = 'rgba(20,30,40,0.35)'; // shadow on the water
+    for (let t = -half; t <= half; t += 0.5) disc(ctx, x + ux * t + 1, y + uy * t + 2, 3.6);
+    ctx.fillStyle = '#4a3320';
+    for (let t = -half; t <= half; t += 0.5) disc(ctx, x + ux * t, y + uy * t, 4.2);
+    for (let t = -half + 0.5; t <= half - 0.5; t += 0.5) {
+      ctx.fillStyle = Math.floor(t + half) % 2 ? '#a77542' : '#8a5a33';
+      disc(ctx, x + ux * t, y + uy * t, 3.1);
+    }
+    // rails along both edges and a post at each corner
+    for (let t = -half; t <= half; t += 0.5) for (const sd of [-3.6, 3.6]) px(ctx, x + ux * t + vx * sd, y + uy * t + vy * sd, '#5e3f24');
+    for (const e of [-half, half]) for (const sd of [-3.8, 3.8]) { rect(ctx, x + ux * e + vx * sd - 1, y + uy * e + vy * sd - 2, 2, 3, '#3a2716'); px(ctx, x + ux * e + vx * sd - 1, y + uy * e + vy * sd - 2, '#7a5634'); }
   }
 }
 
@@ -357,20 +399,22 @@ function frame(sp, f) {
 
 // ---------------- Animation overlay ----------------
 const CENTRE = RIVER_PIX.filter((_, i) => i % 2 === 0).map(([x, y]) => [Math.round(x), Math.round(y)]);
+const UNDER = CENTRE.map(([x, y]) => BRIDGE_COVER.has(`${x},${y}`));
 function drawWater(ctx, tick, rand) {
   const n = CENTRE.length;
   for (let i = 0; i < n; i++) {
     const p = (((i - tick * 2) % 14) + 14) % 14;
-    if (p < 5) { ctx.fillStyle = p < 2 ? '#8fc8df' : '#76b6d4'; const [x, y] = CENTRE[i]; ctx.fillRect(x, y, 1, 1); }
+    if (p < 5 && !UNDER[i]) { ctx.fillStyle = p < 2 ? '#8fc8df' : '#76b6d4'; const [x, y] = CENTRE[i]; ctx.fillRect(x, y, 1, 1); }
   }
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (let g = 0; g < 11; g++) {
     const i = Math.floor((g * n) / 11 + tick * 1.5) % n;
     const [x, y] = CENTRE[i];
-    ctx.fillRect(x + ((g % 3) - 1), y + (((g >> 1) % 3) - 1), 1, 1);
+    if (!UNDER[i]) ctx.fillRect(x + ((g % 3) - 1), y + (((g >> 1) % 3) - 1), 1, 1);
   }
   for (let k = 0; k < 4; k++) {
-    const [x, y] = CENTRE[Math.floor(rand() * n)];
+    const i = Math.floor(rand() * n); const [x, y] = CENTRE[i];
+    if (UNDER[i]) continue;
     ctx.fillStyle = 'rgba(255,255,255,0.7)';
     ctx.fillRect(x + Math.round((rand() - 0.5) * 6), y + Math.round((rand() - 0.5) * 6), 1, 1);
   }

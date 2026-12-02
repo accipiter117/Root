@@ -157,7 +157,7 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
   const mid = () => { const [a, b] = [...ptrs.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
   const dist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
   wrap.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#score, #camReset') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target.closest('#camReset') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     ptrs.set(e.pointerId, local(e.clientX, e.clientY));
     if (ptrs.size === 2) { const m = mid(); g = { k: 'pinch', d0: dist(), z0: cam.z, anchor: mapAt(m) }; }
     else if (ptrs.size === 1) g = { k: 'pan', start: ptrs.get(e.pointerId), cx: cam.cx, cy: cam.cy, moved: false };
@@ -184,7 +184,6 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
   wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up); wrap.addEventListener('pointerleave', up);
   wrap.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
   wrap.addEventListener('wheel', (e) => {
-    if (e.target.closest('#score')) return;
     e.preventDefault();
     const at = local(e.clientX, e.clientY);
     zoomAbout(cam.z * Math.exp(-e.deltaY * 0.0015), mapAt(at), at);
@@ -502,21 +501,10 @@ $('recap').addEventListener('click', (e) => {
   else if (e.target.closest('.rc-more')) { recapOpen = !recapOpen; render(); }
 });
 
-// Score track: 0 to 30 along the top of the map, one marker per faction.
-function renderScore() {
-  if (!S || S.phase === 'setup' && !S.players.length) { $('score').innerHTML = ''; return; }
-  const byVp = {};
-  for (const p of S.players) (byVp[p.dominance ? 'dom' : Math.min(30, p.vp)] ||= []).push(p);
-  let h = '<div class="st-track">';
-  for (let v = 0; v <= 30; v++) h += `<div class="st-cell ${v % 5 === 0 ? 'five' : ''}">${v % 5 === 0 ? `<span>${v}</span>` : ''}${(byVp[v] || []).map((p, i) => `<i class="st-m" title="${FACTIONS[p.f].name}: ${p.vp} VP" style="background:${FACTIONS[p.f].color};top:${-10 - i * 9}px">${p.human ? '★' : ''}</i>`).join('')}</div>`;
-  h += '</div>';
-  if (byVp.dom) h += `<div class="st-dom">${byVp.dom.map((p) => `<span style="color:${FACTIONS[p.f].color}">${ic('crown', '#b8860b', 13)} ${FACTIONS[p.f].short}</span>`).join(' ')}</div>`;
-  $('score').innerHTML = h;
-}
 
 function render() {
   if (!S) return;
-  renderScore(); renderRecap();
+  renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile();
 }
 

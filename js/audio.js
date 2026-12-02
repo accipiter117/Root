@@ -75,7 +75,7 @@ export function playDice() {
 }
 
 // ---------------- Ambience ----------------
-// Birdsong and the odd gust of wind through the trees, all synthesised. It has
+// Birdsong through the trees, all synthesised. It has
 // its own switch, and is silent while sound is muted or the tab is hidden.
 let ambOn = true;
 try { ambOn = localStorage.getItem('woodland-amb') !== '0'; } catch (_) { /* ignore */ }
@@ -99,21 +99,6 @@ function chirp(start, base) {
     osc.start(t); osc.stop(t + 0.09);
   }
 }
-function gust(start) {
-  const dur = 3 + wobble() * 2.5;
-  const len = Math.ceil(ctx.sampleRate * dur);
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) { last = last * 0.97 + (wobble() * 2 - 1) * 0.03; d[i] = last * 6; }
-  const src = ctx.createBufferSource(); src.buffer = buf;
-  const filter = ctx.createBiquadFilter(); filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(300, start); filter.frequency.linearRampToValueAtTime(900, start + dur / 2); filter.frequency.linearRampToValueAtTime(300, start + dur);
-  const amp = ctx.createGain();
-  amp.gain.setValueAtTime(0.0001, start); amp.gain.linearRampToValueAtTime(0.06, start + dur * 0.45); amp.gain.linearRampToValueAtTime(0.0001, start + dur);
-  src.connect(filter).connect(amp).connect(ctx.destination);
-  src.start(start);
-}
 function ambTick() {
   ambTimer = setTimeout(ambTick, 1800 + wobble() * 3500);
   if (!ambOn || muted || !unlocked || !ctx || document.hidden) return;
@@ -121,7 +106,6 @@ function ambTick() {
   const now = ctx.currentTime + 0.05;
   if (wobble() < 0.75) chirp(now, 2600 + wobble() * 2200);
   if (wobble() < 0.3) chirp(now + 0.6 + wobble(), 3200 + wobble() * 1500);
-  if (wobble() < 0.18) gust(now + wobble() * 0.5);
 }
 export function startAmbience() { if (!ambTimer) ambTick(); }
 export function ambienceOn() { return ambOn; }

@@ -222,14 +222,6 @@ button.big { margin-top: 18px; width: 100%; padding: 11px; font-size: 16px; }
 #prompt .opts button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 /* Score track */
-#score { position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); width: min(560px, 70%); pointer-events: auto; }
-.st-track { display: grid; grid-template-columns: repeat(31, 1fr); background: rgba(43,59,47,.82); border: 2px solid #1d2a20; border-radius: 8px; padding: 14px 6px 4px; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
-.st-cell { position: relative; height: 8px; border-left: 1px solid rgba(243,234,215,.18); }
-.st-cell.five { border-left-color: rgba(243,234,215,.55); }
-.st-cell span { position: absolute; bottom: 9px; left: -6px; font-size: 9px; color: #cfc3a6; font-weight: 700; }
-.st-cell:last-child { background: rgba(217,180,74,.35); }
-.st-m { position: absolute; left: 50%; transform: translateX(-50%); width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); font-size: 8px; line-height: 9px; color: #fff; text-align: center; font-style: normal; transition: left .4s; }
-.st-dom { margin-top: 3px; text-align: center; font-size: 11px; font-weight: 800; background: rgba(255,250,240,.9); border-radius: 6px; }
 
 /* Since your last turn */
 .rc { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 6px 8px; margin-bottom: 6px; font-size: 12px; }
@@ -316,11 +308,6 @@ body.m #mDrawer #btnLog, body.m #mDrawer #btnNew, body.m #mDrawer #btnFull { fle
 body.m #oppPop { top: 8px; left: calc(58px + env(safe-area-inset-left)); transform: none; width: min(380px, 70vw); max-height: calc(100% - 16px); overflow-y: auto; z-index: 13; }
 body.m #logPanel { left: calc(58px + env(safe-area-inset-left)); right: 256px; width: auto; bottom: 8px; max-height: 75vh; z-index: 13; }
 body.m.side-min #logPanel { right: 8px; }
-body.m #score { width: min(380px, 78%); top: 4px; }
-body.m .st-track { padding: 10px 4px 3px; border-radius: 6px; }
-body.m .st-cell { height: 6px; }
-body.m .st-cell span { font-size: 7px; bottom: 7px; left: -4px; }
-body.m .st-m { width: 11px; height: 11px; }
 body.m .dialog { padding: 14px 18px; max-height: 94vh; max-height: 94dvh; }
 body.m .dialog h3 { margin: 8px 0 5px; }
 body.m button.big { margin-top: 10px; padding: 9px; }

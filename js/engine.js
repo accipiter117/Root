@@ -544,8 +544,11 @@ export function canCraft(s, f, card, cap = craftCapacity(s, f)) {
 }
 export function craftActions(s, f, group = 'Craft') {
   const cap = craftCapacity(s, f);
+  // Show what's left to craft with this turn, e.g. "Craft (1 fox, 2 mouse left)".
+  const left = SUITS.filter((k) => cap[k] > 0).map((k) => `${cap[k]} ${k}`).join(', ');
+  const label = left ? `${group} (${left} left)` : group;
   return P(s, f).hand.filter((c) => canCraft(s, f, c, cap)).map((c) => ({
-    type: 'craft', card: c.id, path: [{ v: group, label: group }, { v: 'c' + c.id, label: cardLabel(c), card: c.id }],
+    type: 'craft', card: c.id, path: [{ v: group, label }, { v: 'c' + c.id, label: cardLabel(c), card: c.id }],
   }));
 }
 export async function doCraft(s, f, cardId) {
