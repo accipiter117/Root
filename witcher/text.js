@@ -58,11 +58,11 @@ export const LEADERS = {
   despot: { name: 'Radovid', text: 'Witch hunts and pyres: +1 VP when you remove a building or token in battle.' }, // move and build
 };
 
-// Geralt's styles (Vagabond characters) and their specials.
+// The Witcher's characters (the Vagabond's) and their specials.
 export const CHARACTERS = {
-  thief: { name: 'Card Sharp', special: 'Gwent: win a random card from a player in your settlement.' },
-  tinker: { name: 'Alchemist', special: 'Forage: take a card matching your settlement from the discard pile.' },
-  ranger: { name: 'Monster Slayer', special: 'Meditate: repair 3 items, then end Day.' },
+  thief: { name: 'Ciri', special: 'Light Fingers (her days with the Rats): take a random card from a player in your settlement.' },
+  tinker: { name: 'Vesemir', special: 'Old Hand: take a card matching your settlement from the discard pile.' },
+  ranger: { name: 'Geralt', special: 'Meditate: repair 3 items, then end Day.' },
 };
 
 // Quests become witcher contracts. Root name: Witcher name (same items needed).
@@ -81,7 +81,7 @@ export const CONTRACTS = {
 // The forests between settlements, by forest id.
 export const FOREST_NAMES = ['Kaedwen Pinewoods', 'Tretogor Woods', 'Pontar Valley', 'Velen Marshes', 'Sodden Hills', 'Vizima Woods', 'Mahakam Foothills'];
 
-// Items: what Geralt carries and crafters make.
+// Items: what the Witcher carries and crafters make.
 export const ITEMS = { boot: 'horse', sword: 'sword', crossbow: 'crossbow', hammer: 'toolkit', torch: 'sign', tea: 'potion', coin: 'purse', bag: 'satchel' };
 
 // Card kinds on the card face (also swapped in shown text, see TERMS).
@@ -108,28 +108,38 @@ export const TERMS = [
   w('workshops', 'forges'), w('workshop', 'forge'), w('Workshops', 'Forges'), w('Workshop', 'Forge'),
   w('recruiters', 'barracks'), w('recruiter', 'barracks'), w('Recruiters', 'Barracks'), w('Recruiter', 'Barracks'),
   w('wood', 'timber'), w('Wood', 'Timber'),
+  w('Field Hospitals', 'Imperial Palace'), w('the Keep', 'the Imperial Palace'), w('Keep', 'Imperial Palace'),
+  w('Overwork', 'Forced Labour'), w('overwork', 'forced labour'),
   // Redania's
   [/\ba roost\b/g, 'an outpost'], [/\bA roost\b/g, 'An outpost'], [/\ban officer\b/g, 'a commando'], [/\bAn officer\b/g, 'A commando'],
   w('roosts', 'outposts'), w('roost', 'outpost'), w('Roosts', 'Outposts'), w('Roost', 'Outpost'),
-  w('Decree', 'Edict'), w('decree', 'edict'),
+  w('Decree', 'Edict'), w('decree', 'edict'), w('Turmoil', 'Unrest'), w('turmoil', 'unrest'),
   w('Loyal Viziers', 'Royal Advisors'), w('Loyal Vizier', 'Royal Advisor'), w('viziers', 'advisors'), w('vizier', 'advisor'), w('Viziers', 'Advisors'), w('Vizier', 'Advisor'),
   [/\bcrown the (Builder|Charismatic|Commander|Despot|King Vizimir|Dijkstra|Philippa|Radovid)\b/g, (m, n) => `now answer to ${LEADERS[{ Builder: 'builder', Charismatic: 'charismatic', Commander: 'commander', Despot: 'despot' }[n]]?.name || n}`],
   w('Builder', 'King Vizimir'), w('Charismatic', 'Dijkstra'), w('Commander', 'Philippa'), w('Despot', 'Radovid'),
   // the Scoia'tael's
   w('bases', 'camps'), w('base', 'camp'), w('Bases', 'Camps'), w('Base', 'Camp'),
-  w('supporters', 'sympathisers'), w('Supporters', 'Sympathisers'),
+  w('supporters', 'refugees'), w('supporter', 'refugee'), w('Supporters', 'Refugees'), w('Supporter', 'Refugee'),
+  w('sympathetic', 'insurgent'), w('Sympathetic', 'Insurgent'), w('sympathy', 'insurgency'), w('Sympathy', 'Insurgency'),
+  [/\ba revolt\b/g, 'an uprising'], [/\brevolts? in\b/g, 'rise up in'], w('revolts', 'uprisings'), w('revolt', 'uprising'), w('Revolts', 'Uprisings'), w('Revolt', 'Uprising'),
+  w('Outrage', 'Reprisal'), w('outrage', 'reprisal'),
   w('officers', 'commandos'), w('officer', 'commando'), w('Officers', 'Commandos'), w('Officer', 'Commando'),
-  // Geralt's
+  // the Witcher's
   w('quests', 'contracts'), w('quest', 'contract'), w('Quests', 'Contracts'), w('Quest', 'Contract'),
-  w('Thief', 'Card Sharp'), w('Tinker', 'Alchemist'), w('Ranger', 'Monster Slayer'),
-  [/\bhides out\b/g, 'meditates'], w('Hideout', 'Meditate'), w('Day Labor', 'Forage'), w('Steal', 'Gwent'),
+  w('Thief', 'Ciri'), w('Tinker', 'Vesemir'), w('Ranger', 'Geralt'),
+  [/\bhides out\b/g, 'meditates'], w('Hideout', 'Meditate'), w('Day Labor', 'Old Hand'), w('Steal', 'Light Fingers'),
+  w('aids', 'works for'), w('aiding', 'working for'), w('aid', 'work for'), w('Aid', 'Work for'),
+  w('relationships', 'reputation'), w('relationship', 'reputation'), w('Relationship', 'Reputation'),
+  w('forms a coalition with', 'takes sides with'), w('Form a coalition', 'Take sides'), w('form a coalition', 'take sides'), w('coalition', 'side'), w('Coalition', 'Sides'),
+  [/\b[Tt]he (Ciri|Vesemir|Geralt)\b/g, '$1'],
   // suits in the plural
   w('birds', 'monster cards'), w('Birds', 'Monster cards'), w('foxes', 'towns'), w('rabbits', 'villages'), w('mice', 'cities'),
   // the map
   w('clearings', 'settlements'), w('clearing', 'settlement'), w('Clearings', 'Settlements'), w('Clearing', 'Settlement'),
   [/\bForest ([A-G])\b/g, (_, l) => FOREST_NAMES[l.charCodeAt(0) - 65]],
   w('the woods', 'the wilds'), w('Woodland', 'the North'),
-  w('Favor', 'Favour'), w('favor', 'favour'),
+  w('Favor', 'Favour'), w('favor', 'favour'), [/\bof that suit\b/g, 'of that type'],
+  w('warriors', 'soldiers'), w('warrior', 'soldier'), w('Warriors', 'Soldiers'), w('Warrior', 'Soldier'),
   // card kinds
   w('Stones', 'Lasting cards'), w('Stone', 'Lasting'), w('Paper', 'One-off'),
 ];

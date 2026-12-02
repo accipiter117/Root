@@ -22,7 +22,7 @@ export async function setup(s, opts = {}) {
   // quests
   s.questDeck = shuffle(s, QUESTS.map((q, i) => ({ id: i, suit: q[0], name: q[1], req: q[2] })));
   p.vb.quests = s.questDeck.splice(0, 3);
-  if (s.opts && s.opts.ruleset === 'witcher') { // Geralt sets out from Kaer Morhen
+  if (s.opts && s.opts.ruleset === 'witcher') { // the Witcher sets out from Kaer Morhen
     p.vb.loc = { k: 'c', id: 1 };
     log(s, `The ${VAGABOND.characters[ch].name} sets out from ${cname(1)}.`);
     return;

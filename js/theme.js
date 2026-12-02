@@ -15,7 +15,7 @@ export const WITCHER_FACTIONS = {
   marquise: { name: 'Nilfgaard', short: 'Nilfgaard', color: '#2e2d35' },
   eyrie: { name: 'Redania', short: 'Redania', color: '#b3262c' },
   alliance: { name: "Scoia'tael", short: "Scoia'tael", color: '#4f7a2e' },
-  vagabond: { name: 'Geralt', short: 'Geralt', color: '#8a8f96' },
+  vagabond: { name: 'The Witcher', short: 'Witcher', color: '#8a8f96' },
 };
 export const RULESETS = { root: 'Root', witcher: 'The Witcher' };
 
@@ -66,7 +66,7 @@ const SWAPS = [
   [/\bMarquise de Cat\b/g, 'Nilfgaard'], [/\bThe Marquise\b/g, 'Nilfgaard'], [/\bthe Marquise\b/g, 'Nilfgaard'], [/\bMarquise\b/g, 'Nilfgaard'], [/\bCats\b/g, 'Nilfgaard'],
   [/\bEyrie Dynasties\b/g, 'Redania'], [/\bThe Eyrie\b/g, 'Redania'], [/\bthe Eyrie\b/g, 'Redania'], [/\bEyrie\b/g, 'Redania'],
   [/\bWoodland Alliance\b/g, "Scoia'tael"], [/\bThe Alliance\b/g, "The Scoia'tael"], [/\bAlliance\b/g, "Scoia'tael"],
-  [/\bThe Vagabond's\b/g, "Geralt's"], [/\bthe Vagabond's\b/g, "Geralt's"], [/\bThe Vagabond\b/g, 'Geralt'], [/\bthe Vagabond\b/g, 'Geralt'], [/\bVagabond\b/g, 'Geralt'],
+  [/\bThe Vagabond's\b/g, "The Witcher's"], [/\bthe Vagabond's\b/g, "the Witcher's"], [/\bThe Vagabond\b/g, 'The Witcher'], [/\bthe Vagabond\b/g, 'the Witcher'], [/\bVagabond\b/g, 'The Witcher'],
   [/\bfox\b/g, 'town'], [/\brabbit\b/g, 'village'], [/\bmouse\b/g, 'city'], [/\bbird\b/g, 'monster'],
   [/\bFox\b/g, 'Town'], [/\bRabbit\b/g, 'Village'], [/\bMouse\b/g, 'City'], [/\bBird\b/g, 'Monster'],
 ];

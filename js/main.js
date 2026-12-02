@@ -8,6 +8,7 @@ import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js
 import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
+import { GUIDES, GUIDE_ORDER } from '../witcher/guides.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
@@ -96,7 +97,38 @@ function mountScenery() {
   sceneryFor = THEME.id;
   drawGround(); fitWoods();
 }
-function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); }
+function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher');
+  for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
+
+// ---------- Faction guides ----------
+function guideHTML(f) {
+  const g = GUIDES[f];
+  const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
+  let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
+  h += `<h4>Setup</h4>${li(g.setup)}`;
+  if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
+  h += `<h4>How you score</h4>${li(g.score)}<h4>Special rules</h4>${rules(g.rules)}`;
+  h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
+  if (g.unrest) h += `<h4>Unrest</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
+  if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
+  h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
+  return h;
+}
+function openGuide(f) {
+  if (!GUIDES[f]) f = 'marquise';
+  const tabs = GUIDE_ORDER.map((k) => `<button data-g="${k}" class="${k === f ? 'on' : ''}" style="${k === f ? `color:${FACTIONS[k].color === '#2e2d35' ? '#2a2830' : FACTIONS[k].color}` : ''}">${esc(GUIDES[k].title)}</button>`).join('');
+  $('guideBody').innerHTML = `<div class="gd-tabs">${tabs}<button class="gd-x" data-g="x" title="Close">✕</button></div><div class="gd-body">${guideHTML(f)}</div>`;
+  $('guideBody').scrollTop = 0;
+  $('guide').classList.remove('hidden');
+}
+$('guide').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-g]');
+  if (b) { if (b.dataset.g === 'x') $('guide').classList.add('hidden'); else openGuide(b.dataset.g); }
+  else if (e.target.id === 'guide') $('guide').classList.add('hidden');
+});
+$('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find((p) => p.human); if (phoneOn) closeDrawers(); openGuide(me ? me.f : 'marquise'); });
+$('btnGuideSetup').addEventListener('click', () => openGuide(pick.me || 'marquise'));
 const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
@@ -958,6 +990,7 @@ document.addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('input, select, textarea')) return;
   if (e.key === ' ' && skipHold) { e.preventDefault(); skipHold(); return; }
   if (e.key === 'Escape') {
+    if (!$('guide').classList.contains('hidden')) { $('guide').classList.add('hidden'); return; }
     if (skipHold) { skipHold(); return; }
     if (popFor) { popFor = null; render(); return; }
     const back = document.querySelector('#prompt button.back'); if (back) back.click();
@@ -1063,8 +1096,8 @@ try { savedRules = new URLSearchParams(location.search).has('witcher') ? 'witche
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
-  $('vbRow').querySelector('h3').textContent = pick.rules === 'witcher' ? "Geralt's style" : 'Vagabond character';
-  $('setupSub').textContent = pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and Geralt." : 'The base game of Root, without the waiting.';
+  $('vbRow').querySelector('h3').textContent = pick.rules === 'witcher' ? 'Which witcher' : 'Vagabond character';
+  $('setupSub').textContent = pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
   $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickOpp').innerHTML = ORDER.filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');

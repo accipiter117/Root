@@ -337,6 +337,14 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     const b = c.b[idx];
     c.b[idx] = null;
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
+    // The Witcher: a destroyed building sometimes leaves a ruin, with something worth finding inside.
+    const chance = s.opts?.ruinChance ?? (s.opts?.ruleset === 'witcher' ? 0.2 : 0);
+    if (chance && b.t !== 'ruin' && s.players.some((p) => p.f === 'vagabond') && rand(s) < chance) {
+      c.b[idx] = { t: 'ruin' };
+      const pool = ['bag', 'boot', 'hammer', 'sword', 'tea', 'coin', 'crossbow'];
+      (s.ruinItems[cid] ||= []).push(pool[Math.floor(rand(s) * pool.length)]);
+      log(s, `The ${b.t} in ${cname(cid)} falls to ruin. Something may still lie in the rubble.`);
+    }
     if (b.f === 'alliance' && b.t === 'base') await baseRemoved(s, b.suit);
     return b;
   }

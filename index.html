@@ -31,6 +31,7 @@
       <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
       <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
       <button id="btnAmb" class="ghost" title="Woodland ambience (birdsong and wind) on or off"></button>
+      <button id="btnGuide" class="ghost hidden" title="How to play each faction">Guide</button>
       <button id="btnLog" class="ghost">Log</button>
       <button id="btnNew" class="ghost">New game</button>
       <button id="btnFull" class="ghost hidden">Full screen</button>
@@ -72,7 +73,7 @@
       <div id="resumeRow" class="hidden"><button id="btnResume" class="primary">Continue saved game</button></div>
       <h3>Game</h3>
       <div id="pickRules" class="chips"></div>
-      <h3>Play as</h3>
+      <h3>Play as <button id="btnGuideSetup" class="linkish hidden">How each faction plays</button></h3>
       <div id="pickFaction" class="chips"></div>
       <h3>Opponents (AI)</h3>
       <div id="pickOpp" class="chips"></div>
@@ -84,6 +85,8 @@
       <p class="fine">Fan-made rules implementation for personal play. Root is designed by Cole Wehrle and published by Leder Games. The Witcher setting comes from Andrzej Sapkowski's books and CD Projekt Red's games; this fan version uses original art.</p>
     </div>
   </div>
+
+  <div id="guide" class="overlay hidden"><div class="dialog gd" id="guideBody"></div></div>
 
   <div id="endgame" class="overlay hidden"><div class="dialog" id="endBody"></div></div>
 
