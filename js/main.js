@@ -263,8 +263,10 @@ function renderMap() {
         h += b.t === 'base' ? useIcon(b.suit, x + sw / 2, y + sw / 2, 125, '#fff') : useIcon(b.t, x + sw / 2, y + sw / 2, 120, '#fff');
       }
     });
-    const units = ORDER.filter((f) => (st.w[f] || 0) > 0).map((f) => ({ f, n: st.w[f] }));
-    const vbHere = vl && vl.k === 'c' && vl.id === c.id;
+    // Pieces still walking here aren't drawn at their destination until they arrive.
+    const shown = (f) => (st.w[f] || 0) - (hold && hold.cid === c.id && hold.f === f ? hold.n : 0);
+    const units = ORDER.filter((f) => shown(f) > 0).map((f) => ({ f, n: shown(f) }));
+    const vbHere = vl && vl.k === 'c' && vl.id === c.id && !(hold && hold.vb);
     const count = units.length + (vbHere ? 1 : 0);
     const widths = units.map((u) => squadWidth(u.n));
     if (vbHere) widths.push(squadWidth(1));
@@ -287,7 +289,7 @@ function renderMap() {
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${GLADE_R}"/>`;
     h += '</g>';
   }
-  if (vl && vl.k === 'f') { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
+  if (vl && vl.k === 'f' && !(hold && hold.vb)) { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
   $('dyn').innerHTML = h;
 }
 
@@ -715,6 +717,11 @@ ctl.fx = async (s, e) => {
   }
   const sc = animScale();
   if (!sc) return;
+  hold = e.k === 'move' ? { cid: e.to, f: e.f, n: e.n } : e.k === 'vbmove' && e.from ? { vb: true } : null;
+  try { await fxBody(s, e, sc); } finally { if (hold) { hold = null; render(); } }
+}
+let hold = null; // a squad on its way somewhere, hidden at the destination until it gets there
+async function fxBody(s, e, sc) {
   render();
   const ms = (b) => b * sc;
   // Follow the bots: frame what's about to happen before it plays.
