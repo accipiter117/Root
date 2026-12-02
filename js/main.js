@@ -8,7 +8,8 @@ import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js
 import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
-import { GUIDES, GUIDE_ORDER } from '../witcher/guides.js';
+import { GUIDES, GUIDE_ORDER, DEALS_GUIDE } from '../witcher/guides.js';
+import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
@@ -113,6 +114,7 @@ function guideHTML(f) {
   if (g.unrest) h += `<h4>Unrest</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
+  h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
   return h;
 }
 function openGuide(f) {
@@ -388,6 +390,13 @@ function renderMapSeen() {
       h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
+    // A bounty: a wanted notice in the faction's colour, with the cards on offer.
+    const bnt = bountiesAt(S, c.id);
+    if (bnt.length) {
+      const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
+      const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
+      h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
+    }
     if (S.ruinItems[c.id]?.length) h += W2 ? useIcon('question', c.x - core * 0.7, c.y - core * 0.6, 100, '#d6c9a4') : useIcon('question', c.x + R - 70, c.y + R - 70, 100, '#7a7466');
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += '</g>';
@@ -469,7 +478,7 @@ function renderOpps() {
   const pop = $('oppPop');
   if (popFor) {
     const p = S.players.find((x) => x.f === popFor);
-    pop.innerHTML = txH(`<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b> ${vpHTML(p)} VP · ${p.hand.length} cards</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`);
+    pop.innerHTML = txH(`<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b> ${vpHTML(p)} VP · ${p.hand.length} cards</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}${pactRows(p.f)}`);
     pop.classList.remove('hidden');
   } else pop.classList.add('hidden');
 }
@@ -497,7 +506,7 @@ function renderMe() {
   if (p.items.length) h += `<div class="row">Items ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
   if (p.f === 'eyrie' && p.ey) h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
   if (p.f === 'vagabond' && p.vb) h += detailHTML(p).replace(/<div class="row">Stones:.*?<\/div>/, '');
-  $('me').innerHTML = txH(h + '</div>');
+  $('me').innerHTML = txH(h + pactRows(p.f) + '</div>');
   // Tell you when a building bonus kicks in (or is lost).
   if (S.phase === 'play' && !replaying) {
     if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[p.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
@@ -634,6 +643,11 @@ function battlePreview({ att, def, cid }) {
 }
 
 // ---- Hover a clearing for its details ----
+// Standing pacts for a faction (Witcher ruleset deals).
+function pactRows(f) {
+  const ps = ((S.deals && S.deals.pacts) || []).filter((x) => x.a === f || x.b === f);
+  return ps.map((x) => { const o = x.a === f ? x.b : x.a; return `<div class="row">Pact with <b style="color:${FACTIONS[o].color}">${FACTIONS[o].short}</b> until ${FACTIONS[x.by].short}'s next turn</div>`; }).join('');
+}
 function clearingTip(cid) { return withFog(() => clearingTipSeen(cid)); }
 function clearingTipSeen(cid) {
   const c = CLEARINGS[cid]; const st = S.board[cid];
@@ -650,6 +664,7 @@ function clearingTipSeen(cid) {
   const tk = {}; for (const t of st.tok) tk[t.t === 'symp' ? 'sympathy' : t.t] = (tk[t.t === 'symp' ? 'sympathy' : t.t] || 0) + 1;
   if (Object.keys(tk).length) rows.push(`<div>Tokens: ${Object.entries(tk).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`).join(', ')}</div>`);
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
+  for (const b of bountiesAt(S, cid)) rows.push(`<div><b>Bounty</b> on ${FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
 $('map').addEventListener('mousemove', (e) => {
@@ -937,7 +952,7 @@ function makeCard(inner, [x, y]) {
   $('cardStage').appendChild(el);
   return el;
 }
-const VERB = { coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
+const VERB = { bounty: 'post a bounty', coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
 async function showCards(e, sc) {
   const stage = $('cardStage');
   const human = isHumanF(e.f);

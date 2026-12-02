@@ -1,3 +1,4 @@
+import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
@@ -36,6 +37,22 @@ const relLabel = (r) => (r === 'hostile' ? 'Hostile' : r === 'allied' ? 'Allied'
 export { relLabel };
 const AIDS_NEEDED = [1, 2, 3];
 const ADV_VP = [1, 2, 2];
+// Aiding a faction (or, in the Witcher ruleset, buying from them) moves him along their track.
+function advanceRelationship(s, f) {
+  const v = P(s, 'vagabond').vb;
+  const r = v.rel[f];
+  if (r === 'allied') addVP(s, 'vagabond', 2, 'aiding an ally');
+  else if (r !== 'hostile') {
+    v.aid[f]++;
+    if (v.aid[f] >= AIDS_NEEDED[r]) {
+      v.aid[f] = 0;
+      v.rel[f] = r === 2 ? 'allied' : r + 1;
+      log(s, `The ${fname(f)} are now ${relLabel(v.rel[f])} with the Vagabond.`);
+      addVP(s, 'vagabond', ADV_VP[r], 'relationship');
+    }
+  }
+}
+setWorkedFor(async (s, f) => advanceRelationship(s, f));
 
 function forestNeighbours(fid) {
   const f = FORESTS[fid];
@@ -129,17 +146,7 @@ async function aid(s, a) {
   }
   it.x = true;
   log(s, `The Vagabond aids the ${fname(a.def)}.`);
-  const r = v.rel[a.def];
-  if (r === 'allied') addVP(s, 'vagabond', 2, 'aiding an ally');
-  else if (r !== 'hostile') {
-    v.aid[a.def]++;
-    if (v.aid[a.def] >= AIDS_NEEDED[r]) {
-      v.aid[a.def] = 0;
-      v.rel[a.def] = r === 2 ? 'allied' : r + 1;
-      log(s, `The ${fname(a.def)} are now ${relLabel(v.rel[a.def])} with the Vagabond.`);
-      addVP(s, 'vagabond', ADV_VP[r], 'relationship');
-    }
-  }
+  advanceRelationship(s, a.def);
   const items = P(s, a.def).items;
   if (items.length) {
     const t = await ask(s, 'vagabond', { type: 'aidItem', text: `Take an item crafted by the ${fname(a.def)}?`, options: [...[...new Set(items)].map((x) => ({ id: x, label: `Take ${x}` })), { id: 'no', label: 'No' }] });
@@ -269,6 +276,7 @@ function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;
   let g = 0;
   if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
+  for (const b of bountiesAt(s, cid)) if (warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
   if (v.quests.some((q) => q.suit === suitOf(cid))) g += 1.2;
   for (const o of s.players) {
     if (o.f === 'vagabond' || !hasPieces(s, cid, o.f)) continue;
@@ -334,10 +342,12 @@ export const ai = {
           if (p.hand.length <= 1) val -= 0.8;
           break;
         }
-        case 'battle': val = battleValue(s, 'vagabond', a.def, a.cid) - 0.3; break;
+        case 'battle': val = battleValue(s, 'vagabond', a.def, a.cid) - 0.3 + (bountiesAt(s, a.cid).some((b) => b.target === a.def) ? 2.5 : 0) - (pactBetween(s, 'vagabond', a.def) ? 4 : 0); break;
         case 'strike': {
           const w = warriors(s, a.cid, a.def);
           if (w === 0) val = 2.4; else if (v.rel[a.def] === 'hostile') val = 1.1; else val = -1;
+          if (bountiesAt(s, a.cid).some((b) => b.target === a.def)) val = Math.max(val, 3);
+          if (pactBetween(s, 'vagabond', a.def)) val = -1;
           break;
         }
         case 'steal': val = P(s, a.def).hand.length >= 2 ? 1.6 : 0.5; break;

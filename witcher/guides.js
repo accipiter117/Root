@@ -174,3 +174,12 @@ export const GUIDES = {
 
 // Root's names for the same cards, so the guide can be read in either ruleset later.
 export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+
+// Deals: the same for every faction, shown at the end of each guide. Each is once per Day.
+export const DEALS_GUIDE = [
+  ['Sell to the Witcher', 'If the Witcher is in one of your settlements, offer him one of your crafted items. If he buys, he pays you a card of his choice, and it counts as working for you (he moves up your reputation track).'],
+  ['Post a bounty', 'Pay a card to put a contract on an enemy building or token in a settlement. If the Witcher destroys one of their buildings or tokens there before his next turn ends, he takes the payment and 1 VP, and the job doesn\'t make that faction Hostile to him. Unclaimed, the card comes back to you.'],
+  ['Truce', 'Give a card to a faction near you for a truce until your next turn: neither of you may attack the other. You can also pay off the Witcher this way, if he\'s in or next to one of your settlements, which is a good answer to a bounty on you.'],
+  ['Safe conduct', 'The Witcher\'s version: he gives a card to a faction in his settlement for the same kind of pact.'],
+  ['Oathbreaking', 'Attacking while a pact stands breaks it: the attacker loses 2 VP, and if the Witcher was part of it, that side turns Hostile.'],
+];

@@ -3,6 +3,8 @@ import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE,
 } from './data.js';
 import { THEME } from './theme.js';
+import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty } from './deals.js';
+import { cardValue } from './aiutil.js';
 
 export class GameOver extends Error { constructor(w) { super('game over'); this.winner = w; } }
 export class Restart extends Error { constructor() { super('restart'); } }
@@ -50,7 +52,7 @@ export function log(s, msg) {
 
 // Card shows (draws and plays) are queued by the UI and played at the next pause.
 export function note(s, e) { if (ctl.note) ctl.note(s, e); }
-const cardCopy = (c) => ({ id: c.id, key: c.key, suit: c.suit, cost: c.cost });
+export const cardCopy = (c) => ({ id: c.id, key: c.key, suit: c.suit, cost: c.cost });
 export async function fx(s, e) { if (ctl.fx) await ctl.fx(s, e); }
 export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
 
@@ -91,7 +93,8 @@ export async function ask(s, f, prompt) {
     return ctl.askHuman(s, f, prompt);
   }
   const ai = ctl.ai[f];
-  let ans = ai && ai.answer ? ai.answer(botView(s, f), prompt) : undefined;
+  let ans = dealAnswer(s, f, prompt, cardValue);
+  if (ans === undefined) ans = ai && ai.answer ? ai.answer(botView(s, f), prompt) : undefined;
   if (ans === undefined || !prompt.options.some((o) => o.id === ans)) ans = prompt.options[0].id;
   return ans;
 }
@@ -108,7 +111,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!actions.length) return null;
   const p = P(s, f);
   if (!p.human) {
-    const a = ctl.ai[f].pickAction(botView(s, f), actions, ctx);
+    const a = dealPick(s, f, actions, cardValue) || ctl.ai[f].pickAction(botView(s, f), actions, ctx);
     return a || actions.find((x) => x.end) || actions[0];
   }
   // Humans walk the action paths step by step. At the top level they can also tap a
@@ -274,6 +277,8 @@ export function vpSource(why = '') {
   if (/quest|exploring/.test(why)) return 'Quests and ruins';
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
+  if (/bounty/.test(why)) return 'Bounties';
+  if (/oath/.test(why)) return 'Oathbreaking';
   return 'Other';
 }
 export function addVP(s, f, n, why) {
@@ -421,8 +426,9 @@ export async function afterRemoval(s, f, cid, w, other, by, ctx = {}) {
   if (by === 'vagabond') {
     const v = P(s, 'vagabond');
     const wasHostile = ctx.hostileBefore ?? v.vb.rel[f] === 'hostile';
+    const contract = (s.opts.bountyOnSoldiers ? w + other : other) > 0 && claimBounty(s, f, cid); // a paid contract doesn't make enemies
     if (wasHostile) { if (w + other) addVP(s, 'vagabond', w + other, 'infamy'); } else if (other) addVP(s, 'vagabond', other, 'removed pieces');
-    if (w && v.vb.rel[f] !== 'hostile') { v.vb.rel[f] = 'hostile'; log(s, `The ${fname(f)} are now hostile to the Vagabond.`); }
+    if (w && !contract && v.vb.rel[f] !== 'hostile') { v.vb.rel[f] = 'hostile'; log(s, `The ${fname(f)} are now hostile to the Vagabond.`); }
   } else if (by && other) {
     let pts = other;
     if (by === 'eyrie' && P(s, 'eyrie').ey.leader === 'despot' && ctx.battle) pts += other;
@@ -477,6 +483,7 @@ export async function battle(s, att, def, cid) {
   const suit = suitOf(cid);
   const A = P(s, att); const D = P(s, def);
   log(s, `${fname(att)} attack ${fname(def)} in ${cname(cid)}.`);
+  oathCheck(s, att, def);
   const ctx = { battle: true };
   if (att === 'vagabond') ctx.hostileBefore = A.vb.rel[def] === 'hostile';
   const ctxDef = { battle: true };
@@ -662,10 +669,12 @@ export function commonDaylightActions(s, f) {
   if (crafted(s, f, 'codebreakers') && !s.ts.codeUsed) {
     for (const o of s.players) if (o.f !== f) acts.push({ type: 'code', target: o.f, path: [{ v: 'Code', label: 'Codebreakers' }, { v: o.f, label: fname(o.f) }] });
   }
+  acts.push(...dealActions(s, f));
   return acts;
 }
 export async function applyCommon(s, f, a) {
   const p = P(s, f);
+  if (await applyDeal(s, f, a)) return true;
   if (a.type === 'domPlay') {
     const c = takeFromHand(s, f, a.card);
     note(s, { k: 'play', f, card: cardCopy(c), verb: 'dominance' });

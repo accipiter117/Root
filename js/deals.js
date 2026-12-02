@@ -1,0 +1,244 @@
+// Deals between factions (Witcher ruleset). Four kinds, all kept as rules so bots can judge
+// them and keep to them:
+//  - Sell to the Witcher: a faction offers one of its crafted items to the Witcher in one of its
+//    settlements. If he buys, he pays a card of his choice and it counts as working for them.
+//  - Bounties: a faction pays a card to post a contract on an enemy building or token in a
+//    settlement. If the Witcher destroys one of their buildings or tokens there before his next
+//    turn ends, he takes the cards and 1 VP, and the contract means they don't turn Hostile.
+//    Unclaimed bounties go back to the poster. A faction with a bounty on it can pay him off
+//    with a truce (breaking it to claim the bounty is oathbreaking).
+//  - Safe conduct: the Witcher gives a faction a card for a pact until his next turn.
+//  - Truces: one faction gives another a card for a pact until its own next turn.
+// Attacking while a pact stands is oathbreaking: -2 VP, and the Witcher's side turns Hostile.
+// State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
+
+import {
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy,
+} from './engine.js';
+import { ADJ } from './data.js';
+
+export const dealsOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.deals !== false);
+const D = (s) => (s.deals ||= { pacts: [], bounties: [], n: 0 });
+const vbHere = (s) => { const v = P(s, 'vagabond'); return v && v.vb && v.vb.loc && v.vb.loc.k === 'c' ? v.vb.loc.id : null; };
+const piecesAt = (s, cid, f) => hasPieces(s, cid, f);
+
+export const pactBetween = (s, a, b) => dealsOn(s) && D(s).pacts.some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
+export const bountiesAt = (s, cid) => (dealsOn(s) ? D(s).bounties.filter((b) => b.cid === cid) : []);
+
+/** Start of each turn: pacts end when the faction that made them starts its next turn, and
+ *  bounties end once the Witcher has had a full turn to claim them. */
+export function dealsTurnStart(s, f) {
+  if (!dealsOn(s)) return;
+  const d = D(s);
+  d.pacts = d.pacts.filter((p) => {
+    if (p.by === f && p.made < s.turn) { log(s, `The pact between ${fname(p.a)} and ${fname(p.b)} ends.`); return false; }
+    return true;
+  });
+  d.bounties = d.bounties.filter((b) => {
+    if (b.seen >= 1) {
+      P(s, b.by).hand.push(...b.cards);
+      log(s, `The bounty on ${fname(b.target)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
+      return false;
+    }
+    return true;
+  });
+  if (f === 'vagabond') for (const b of d.bounties) b.seen++;
+}
+
+/** Deal actions open to faction f this Day. */
+export function dealActions(s, f) {
+  if (!dealsOn(s)) return [];
+  const p = P(s, f); const acts = [];
+  const v = P(s, 'vagabond');
+  const done = (s.ts.deals ||= {});
+  const vc = vbHere(s);
+  if (f !== 'vagabond') {
+    // Sell a crafted item to the Witcher.
+    if (!s.opts.noSell && v && vc !== null && !done.sell && piecesAt(s, vc, f) && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') {
+      for (const t of [...new Set(p.items)]) acts.push({ type: 'dealSell', item: t, cid: vc, path: [{ v: 'Deal', label: 'Deals' }, { v: 'sell', label: 'Sell an item to the Witcher' }, { v: t, label: `Offer your ${t}` }] });
+    }
+    // Post a bounty.
+    if (!s.opts.noBounty && v && !done.bounty && p.hand.length && !D(s).bounties.some((b) => b.by === f)) {
+      for (const o of s.players) {
+        if (o.f === f || o.f === 'vagabond') continue;
+        for (const c of s.board) {
+          // A contract is on something worth a witcher's while: a building or token, not a lone patrol.
+          const prize = C(s, c.id).b.some((x) => x && x.f === o.f) || C(s, c.id).tok.some((t) => t.f === o.f && t.t !== 'wood');
+          if (!(s.opts.bountyAny ? piecesAt(s, c.id, o.f) : prize)) continue;
+          for (const k of p.hand) acts.push({ type: 'dealBounty', target: o.f, cid: c.id, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'bounty', label: 'Post a bounty for the Witcher' }, { v: o.f, label: `On ${fname(o.f)}` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: `Pay ${cardLabel(k)}`, card: k.id }] });
+        }
+      }
+    }
+    // Offer a truce to a neighbouring faction.
+    if (!s.opts.noTruce && !done.truce && p.hand.length) {
+      for (const o of s.players) {
+        if (o.f === f || pactBetween(s, f, o.f)) continue;
+        // You can also pay the Witcher off, if he's in or next to one of your settlements.
+        const near = o.f === 'vagabond' ? vc !== null && [vc, ...ADJ[vc]].some((n) => piecesAt(s, n, f))
+          : s.board.some((c) => piecesAt(s, c.id, f) && [c.id, ...ADJ[c.id]].some((n) => piecesAt(s, n, o.f)));
+        if (!near) continue;
+        for (const k of p.hand) acts.push({ type: 'dealTruce', with: o.f, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'truce', label: 'Offer a truce' }, { v: o.f, label: `To ${fname(o.f)}` }, { v: 'k' + k.id, label: `Give ${cardLabel(k)}`, card: k.id }] });
+      }
+    }
+  } else if (!s.opts.noSafe && vc !== null && !done.safe && p.hand.length) {
+    // The Witcher buys safe conduct from a faction in his settlement.
+    for (const o of s.players) {
+      if (o.f === 'vagabond' || !piecesAt(s, vc, o.f) || pactBetween(s, 'vagabond', o.f)) continue;
+      for (const k of p.hand) acts.push({ type: 'dealSafe', with: o.f, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'safe', label: 'Buy safe conduct' }, { v: o.f, label: `From ${fname(o.f)}` }, { v: 'k' + k.id, label: `Give ${cardLabel(k)}`, card: k.id }] });
+    }
+  }
+  return acts;
+}
+
+const yesNo = [{ id: 'yes', label: 'Accept' }, { id: 'no', label: 'Decline' }];
+
+/** Carry out a deal action. Returns true if it was one. */
+export async function applyDeal(s, f, a) {
+  if (!a.type || !a.type.startsWith('deal')) return false;
+  const done = (s.ts.deals ||= {});
+  const d = D(s);
+  if (a.type === 'dealSell') {
+    done.sell = true;
+    const v = P(s, 'vagabond');
+    const ok = await ask(s, 'vagabond', { type: 'dealBuy', item: a.item, from: f, text: `${fname(f)} offer to sell you their ${a.item}. You pay a card, and it counts as working for them.`, options: yesNo });
+    if (ok !== 'yes') { log(s, `The Witcher turns down ${fname(f)}'s ${a.item}.`); return true; }
+    const pay = await ask(s, 'vagabond', { type: 'dealPay', text: `Pay ${fname(f)} which card?`, options: v.hand.map((k) => ({ id: k.id, label: cardLabel(k), card: k.id })) });
+    const card = takeFromHand(s, 'vagabond', pay);
+    P(s, f).hand.push(card);
+    const items = P(s, f).items; items.splice(items.indexOf(a.item), 1);
+    v.vb.items.push({ t: a.item, x: false, d: false });
+    log(s, `The Witcher buys ${fname(f)}'s ${a.item} for a card.`);
+    await workedFor(s, f);
+    return true;
+  }
+  if (a.type === 'dealBounty') {
+    done.bounty = true;
+    const card = takeFromHand(s, f, a.card);
+    d.bounties.push({ id: ++d.n, by: f, target: a.target, cid: a.cid, cards: [card], seen: 0 });
+    note(s, { k: 'play', f, card: cardCopy(card), verb: 'bounty' });
+    log(s, `${fname(f)} post a bounty on ${fname(a.target)} in ${cname(a.cid)}.`);
+    return true;
+  }
+  if (a.type === 'dealTruce' || a.type === 'dealSafe') {
+    if (a.type === 'dealTruce') done.truce = true; else done.safe = true;
+    const what = a.type === 'dealSafe' ? 'safe conduct' : 'a truce';
+    const ok = await ask(s, a.with, { type: 'dealPact', from: f, text: `${fname(f)} offer you ${what} until their next turn, and a card to seal it. Neither side may attack the other.`, options: yesNo });
+    if (ok !== 'yes') { log(s, `${fname(a.with)} refuse ${fname(f)}'s offer of ${what}.`); return true; }
+    const card = takeFromHand(s, f, a.card);
+    P(s, a.with).hand.push(card);
+    d.pacts.push({ a: f, b: a.with, by: f, made: s.turn });
+    log(s, `${fname(f)} and ${fname(a.with)} agree ${what} until ${fname(f)}'s next turn.`);
+    return true;
+  }
+  return false;
+}
+
+// Selling counts as working for the faction: it moves the Witcher along their reputation track.
+let workedForHook = null;
+export function setWorkedFor(fn) { workedForHook = fn; }
+async function workedFor(s, f) { if (workedForHook) await workedForHook(s, f); }
+
+/** Called as a battle starts. Breaking a pact costs the attacker 2 VP, ends the pact, and
+ *  (if the Witcher is involved) turns his side Hostile. */
+export function oathCheck(s, att, def) {
+  if (!pactBetween(s, att, def)) return;
+  const d = D(s);
+  d.pacts = d.pacts.filter((p) => !((p.a === att && p.b === def) || (p.a === def && p.b === att)));
+  log(s, `${fname(att)} break their oath to ${fname(def)}!`);
+  const v = P(s, 'vagabond');
+  if (v && (att === 'vagabond' || def === 'vagabond')) { const o = att === 'vagabond' ? def : att; v.vb.rel[o] = 'hostile'; }
+  addVP(s, att, -2, 'oathbreaking');
+}
+
+/** The Witcher removed pieces of f in cid: any bounty there pays out. Returns true if one did
+ *  (the contract means f doesn't turn Hostile over it). */
+export function claimBounty(s, f, cid) {
+  if (!dealsOn(s)) return false;
+  const d = D(s);
+  const hit = d.bounties.filter((b) => b.target === f && b.cid === cid);
+  if (!hit.length) return false;
+  d.bounties = d.bounties.filter((b) => !hit.includes(b));
+  for (const b of hit) {
+    P(s, 'vagabond').hand.push(...b.cards);
+    log(s, `The Witcher claims ${fname(b.by)}'s bounty on ${fname(f)} in ${cname(cid)}.`);
+    if (s.opts.bountyVP !== 0) addVP(s, 'vagabond', s.opts.bountyVP ?? 1, 'bounty');
+  }
+  return true;
+}
+
+// ---------- Bots ----------
+const lead = (s, except) => Math.max(...s.players.filter((o) => o.f !== except).map((o) => o.vp));
+function cheapest(s, f, acts, cv) {
+  const p = P(s, f);
+  return acts.slice().sort((x, y) => cv(s, f, p.hand.find((k) => k.id === x.card)) - cv(s, f, p.hand.find((k) => k.id === y.card)))[0];
+}
+
+/** A bot's choice of deal this Day, or null. cv is the card value function. */
+export function dealPick(s, f, actions, cv) {
+  const acts = actions.filter((a) => a.type && a.type.startsWith('deal'));
+  if (!acts.length) return null;
+  const p = P(s, f); const v = P(s, 'vagabond');
+  const top = Math.max(...s.players.map((o) => o.vp));
+  if (f === 'vagabond') {
+    // Safe conduct where a strong, non-hostile faction could hurt him, if he can spare a card.
+    if (p.hand.length < 2) return null;
+    const cands = acts.filter((a) => a.type === 'dealSafe' && warriors(s, vbHere(s), a.with) >= 2 && p.vb.rel[a.with] !== 'hostile');
+    if (!cands.length) return null;
+    const strongest = cands.sort((a, b) => warriors(s, vbHere(s), b.with) - warriors(s, vbHere(s), a.with))[0].with;
+    return cheapest(s, f, cands.filter((a) => a.with === strongest), cv);
+  }
+  // Sell to the Witcher while he isn't a threat.
+  const sell = acts.find((a) => a.type === 'dealSell');
+  if (sell && v && v.vp < top - 2 && v.vp < p.vp + 4) return sell;
+  // Bounty on the leader (not us), where the Witcher can reach it soon.
+  if (v && p.hand.length >= 3) {
+    const leader = s.players.filter((o) => o.f !== f && o.f !== 'vagabond').sort((a, b) => b.vp - a.vp)[0];
+    if (leader && leader.vp >= p.vp + (s.opts.bountyLead ?? 3)) {
+      const vc = vbHere(s);
+      const near = (cid) => vc !== null && (cid === vc || ADJ[vc].includes(cid));
+      const bs = acts.filter((a) => a.type === 'dealBounty' && a.target === leader.f && near(a.cid) && warriors(s, a.cid, leader.f) <= 2);
+      if (bs.length) return cheapest(s, f, bs, cv);
+    }
+  }
+  // Pay off the Witcher if there's a bounty on us he can reach.
+  const vc = vbHere(s);
+  if (vc !== null && p.hand.length >= 2 && D(s).bounties.some((b) => b.target === f && (b.cid === vc || ADJ[vc].includes(b.cid)))) {
+    const off = acts.filter((a) => a.type === 'dealTruce' && a.with === 'vagabond');
+    if (off.length) return cheapest(s, f, off, cv);
+  }
+  // Truce with the biggest neighbour threat, when neither side is running away with it.
+  if (p.hand.length >= 4 && p.vp < top) {
+    const threat = (o) => s.board.reduce((t, c) => t + (C(s, c.id).b.some((b) => b && b.f === f) ? ADJ[c.id].reduce((u, n) => u + warriors(s, n, o), 0) : 0), 0);
+    const ts = acts.filter((a) => a.type === 'dealTruce' && a.with !== 'vagabond' && P(s, a.with).vp < top);
+    if (ts.length) {
+      const o = ts.map((a) => a.with).sort((a, b) => threat(b) - threat(a))[0];
+      if (threat(o) >= 4) return cheapest(s, f, ts.filter((a) => a.with === o), cv);
+    }
+  }
+  void lead;
+  return null;
+}
+
+/** A bot's answer to a deal offer, or undefined if the prompt isn't one. */
+export function dealAnswer(s, f, prompt, cv) {
+  const top = (except) => Math.max(...s.players.filter((o) => o.f !== except).map((o) => o.vp));
+  if (prompt.type === 'dealBuy') {
+    const v = P(s, 'vagabond');
+    const room = v.vb.items.filter((i) => !['coin', 'tea', 'bag'].includes(i.t)).length < 6 + 2 * v.vb.items.filter((i) => i.t === 'bag' && !i.d).length;
+    return room && v.hand.length >= 1 ? 'yes' : 'no';
+  }
+  if (prompt.type === 'dealPay') {
+    const p = P(s, f);
+    return prompt.options.slice().sort((a, b) => cv(s, f, p.hand.find((k) => k.id === a.id)) - cv(s, f, p.hand.find((k) => k.id === b.id)))[0].id;
+  }
+  if (prompt.type === 'dealPact' && f === 'vagabond') {
+    // The Witcher takes a bribe unless a bigger bounty on the same faction is waiting.
+    const owed = D(s).bounties.filter((b) => b.target === prompt.from).reduce((t, b) => t + b.cards.length, 0);
+    return owed > 1 ? 'no' : 'yes';
+  }
+  if (prompt.type === 'dealPact') {
+    // Accept unless the offerer is out in front.
+    return P(s, prompt.from).vp >= top(prompt.from) + 2 ? 'no' : 'yes';
+  }
+  return undefined;
+}

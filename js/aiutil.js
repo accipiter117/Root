@@ -1,5 +1,6 @@
 // Shared heuristics for the bots.
 import { CARD_INFO, ADJ } from './data.js';
+import { pactBetween } from './deals.js';
 import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt } from './engine.js';
 
 export function cardValue(s, f, c) {
@@ -26,6 +27,9 @@ export function strength(s, cid, f) {
 
 // Expected value of attacking `def` in cid as `att` (rough).
 export function battleValue(s, att, def, cid) {
+  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0); // keep your word unless it's really worth it
+}
+function battleValueRaw(s, att, def, cid) {
   const a = strength(s, cid, att); const d = strength(s, cid, def);
   if (att !== 'vagabond' && a === 0) return -99;
   let eHi = 2.125; let eLo = 0.875;

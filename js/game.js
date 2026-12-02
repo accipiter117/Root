@@ -1,4 +1,5 @@
 import * as marquise from './marquise.js';
+import { dealsTurnStart } from './deals.js';
 import * as eyrie from './eyrie.js';
 import * as alliance from './alliance.js';
 import * as vagabond from './vagabond.js';
@@ -39,6 +40,7 @@ export async function playLoop(s, hooks = {}) {
       const p = s.players[s.cur];
       s.ts = { f: p.f, phase: 'Birdsong' };
       if (hooks.turnStart) await hooks.turnStart(s);
+      dealsTurnStart(s, p.f);
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
       await fx(s, { k: 'turn', f: p.f });
       await FAC[p.f].turn(s);
