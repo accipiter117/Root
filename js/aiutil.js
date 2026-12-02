@@ -41,7 +41,13 @@ export function battleValue(s, att, def, cid) {
   else {
     const killW = Math.min(aHits, d);
     const left = Math.max(0, aHits - d);
-    gain = killW * 1.0 + Math.min(left, blds) * 2.8;
+    // Sympathy tokens are worth less to knock out: each one triggers Outrage and
+    // hands the Alliance a supporter, which is exactly what fuels their revolts.
+    const symp = def === 'alliance' ? c.tok.filter((t) => t.t === 'symp').length : 0;
+    const hard = blds - symp;
+    const hitHard = Math.min(left, hard); const hitSymp = Math.min(left - hitHard, symp);
+    gain = killW * 1.0 + hitHard * 2.8 + hitSymp * 0.9;
+    if (hitSymp && !hard && s.round <= 4) gain -= 0.8;
   }
   const loss = att === 'vagabond' ? dHits * 1.2 : dHits * 1.0;
   let v = gain - loss;
@@ -70,6 +76,8 @@ export function scoreMove(s, f, m) {
   const remain = cur - n;
   const tc = C(s, to);
   let v = 0;
+  // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
+  if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 0.9;
   let enemyMax = 0; let enemyBld = 0;
   for (const p of s.players) {
     if (p.f === f || p.f === 'vagabond') continue;

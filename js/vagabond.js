@@ -108,7 +108,7 @@ async function moveTo(s, l) {
   P(s, 'vagabond').vb.loc = l;
   await fx(s, { k: 'vbmove', from, to: l });
   log(s, `The Vagabond moves to ${locLabel(l)}.`);
-  if (l.k === 'c' && tokensOf(s, l.id, 'alliance', 'symp').length) await outrage(s, 'vagabond', l.id);
+  // Outrage is only for warriors moving in; the Vagabond's pawn isn't a warrior (Law 8.2.6).
 }
 
 async function aid(s, a) {

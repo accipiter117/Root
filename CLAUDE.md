@@ -32,6 +32,11 @@ Matthew's fast browser version of the Root base game (Autumn map, 4 base faction
 - `node test/headless.mjs 100` runs bot-vs-bot games across faction combos and reports crashes and win rates. Run it after any rules change; it should show 0 errors.
 - For UI checks, serve with `python3 -m http.server` and drive it with Playwright if available.
 
+## Rules notes
+- Outrage triggers when another player removes a sympathy token or moves warriors into a sympathetic clearing (Law 8.2.6). The Vagabond's pawn isn't a warrior, so his moves don't trigger it.
+- The Alliance rules were checked against the Law of Root (Dec 2026): revolt places warriors equal to sympathetic clearings of the base's suit plus one officer; Train costs a card matching a base on the map; recruits come from Evening military operations, one per officer. A base on turn 2 is legal and common with this opening.
+- Bot opponents now avoid feeding Outrage (knocking out lone sympathy early, marching into sympathetic clearings), and the Alliance bot trains at most once a turn, up to one officer more than its bases.
+
 ## Known gaps / simplifications
 - An Allied Vagabond scores aid VP but can't move or fight alongside allied warriors. Coalitions aren't implemented.
 - The Eyrie resolve Decree cards with specific suits before birds; the player can't choose the order.

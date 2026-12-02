@@ -123,7 +123,7 @@ export async function turn(s) {
     if (await applyCommon(s, 'alliance', a)) continue;
     if (a.type === 'craft') await doCraft(s, 'alliance', a.card);
     else if (a.type === 'mobilize') { const c = takeFromHand(s, 'alliance', a.card); addSupporter(s, c); log(s, 'Alliance mobilize a supporter.'); }
-    else if (a.type === 'train') { spend(s, 'alliance', a.card); al.officers++; log(s, 'Alliance train an officer.'); }
+    else if (a.type === 'train') { spend(s, 'alliance', a.card); al.officers++; s.ts.trained = true; log(s, 'Alliance train an officer.'); }
   }
   s.ts.phase = 'Evening';
   await cobbler(s, 'alliance');
@@ -179,7 +179,8 @@ export const ai = {
       const craft = actions.find((a) => a.type === 'craft' && cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) >= 1.5);
       if (craft) return craft;
       const limit = countOnMap(s, 'alliance', 'base') ? 99 : 5;
-      if (al.officers < 2 + countOnMap(s, 'alliance', 'base') && p.hand.length > 1) {
+      // Train at most once a turn, up to one officer more than bases, keeping cards for supporters.
+      if (!s.ts.trained && al.officers < 1 + countOnMap(s, 'alliance', 'base') && p.hand.length > 2) {
         const tr = actions.filter((a) => a.type === 'train').sort((a, b) => cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) - cardValue(s, 'alliance', p.hand.find((c) => c.id === b.card)))[0];
         if (tr) return tr;
       }
