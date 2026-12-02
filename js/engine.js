@@ -34,7 +34,9 @@ export const has = (s, f) => s.players.some((p) => p.f === f);
 export const C = (s, id) => s.board[id];
 export const suitOf = (id) => CLEARINGS[id].suit;
 export const fname = (f) => FACTIONS[f].short;
-export const cname = (id) => `${CLEARINGS[id].suit[0].toUpperCase()}${CLEARINGS[id].suit.slice(1)} ${id + 1}`;
+// Clearings carry no numbers on the map, so they're named by suit and where they sit.
+const WHERE = ['top-left', 'top-right', 'bottom-right', 'bottom-left', 'top', 'right', 'bottom', 'bottom', 'left', 'central', 'central', 'central'];
+export const cname = (id) => `${WHERE[id]} ${CLEARINGS[id].suit[0].toUpperCase()}${CLEARINGS[id].suit.slice(1)}`;
 export const cardName = (c) => CARD_INFO[c.key].name;
 export const cardLabel = (c) => `${cardName(c)} (${c.suit})`;
 export const matches = (card, suit) => card.suit === 'bird' || card.suit === suit || suit === 'any';

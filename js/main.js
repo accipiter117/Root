@@ -1,5 +1,5 @@
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
-import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted } from './engine.js';
+import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
@@ -20,6 +20,7 @@ const SUITC = { fox: '#d65a45', rabbit: '#d9a92c', mouse: '#e07f2e', bird: '#4f8
 const SUITFILL = { fox: '#f3d2c6', rabbit: '#f5e6b8', mouse: '#f6d6b6' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cap1 = (t) => { t = String(t); return t ? t[0].toUpperCase() + t.slice(1) : t; };
 const suitIc = (suit, size = 15) => ic(suit === 'any' ? 'any' : suit, SUITC[suit === 'any' ? 'bird' : suit], size);
 
 document.querySelector('#iconDefs defs').innerHTML = ICON_SYMBOLS;
@@ -251,7 +252,7 @@ function renderMap() {
     // The glade itself is pixel art on the woods canvas; here is just its hit area, its highlight and its sign.
     h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${GLADE_R}"/>`;
     h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 20}"/><circle class="fring" cx="${c.x}" cy="${c.y}" r="${GLADE_R - 50}"/>`;
-    h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="250" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 55, c.y - R + 30, 110, SUITC[c.suit])}<text x="${c.x - R + 175}" y="${c.y - R + 66}" class="lbl" text-anchor="middle" font-size="100">${c.id + 1}</text></g>`;
+    h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="140" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 60, c.y - R + 30, 110, SUITC[c.suit])}</g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     st.b.forEach((b, i) => {
       const x = x0 + i * (sw + 24); const y = c.y - 235;
@@ -342,7 +343,7 @@ function detailHTML(p) {
     h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/10 · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
-    h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : 'Clearing ' + (p.vb.loc.id + 1)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#3d3324', 15)}</span>`).join('')}</div>`;
+    h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : cname(p.vb.loc.id)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#3d3324', 15)}</span>`).join('')}</div>`;
     h += `<div class="row">${Object.entries(p.vb.rel).map(([f, r]) => `${FACTIONS[f].short} <b>${relLabel(r)}</b>`).join(' · ')}</div>`;
     h += `<div class="row">Quests ${p.vb.quests.map((q) => `<span class="pill">${suitIc(q.suit, 12)} ${q.req.map((t) => ic(t, '#3d3324', 12)).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
   }
@@ -368,11 +369,80 @@ function renderOpps() {
   } else pop.classList.add('hidden');
 }
 
+// Cards you draw each Evening, so building bonuses are easy to see.
+function drawCount(p) {
+  if (p.f === 'marquise') { const r = countOnMap(S, 'marquise', 'recruiter'); return 1 + (r >= 3) + (r >= 5); }
+  if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return 1 + (r >= 3) + (r >= 6); }
+  if (p.f === 'alliance') return 1 + countOnMap(S, 'alliance', 'base');
+  if (p.f === 'vagabond' && p.vb) return 1 + p.vb.items.filter((i) => i.t === 'coin' && !i.d).length;
+  return 1;
+}
+const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins' };
+// Your own board: just what the map doesn't already show.
 function renderMe() {
   const p = S.players.find((x) => x.human);
   if (!p) { $('me').innerHTML = ''; return; }
-  $('me').innerHTML = `<div class="mine"><div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${vpHTML(p)}<span class="muted">VP</span></div>${detailHTML(p)}</div>`;
+  const n = drawCount(p);
+  const bits = [];
+  if (p.f === 'marquise') bits.push(`Supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b>`, `Wood <b>${countOnMap(S, 'marquise', 'wood')}</b>`);
+  if (p.f === 'eyrie' && p.ey) { const L = EYRIE.leaders[p.ey.leader]; if (L) bits.push(`<b>${L.name}</b>`); bits.push(`Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b>`); }
+  if (p.f === 'alliance' && p.al) bits.push(`Supporters <b>${p.al.supporters.length}</b>`, `Officers <b>${p.al.officers}</b>`);
+  bits.push(`Draw <b>${n}</b>`);
+  let h = `<div class="mine"><div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${vpHTML(p)}<span class="muted">VP</span></div><div class="row">${bits.join(' · ')}</div>`;
+  if (p.items.length) h += `<div class="row">Items ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
+  if (p.f === 'eyrie' && p.ey) h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
+  if (p.f === 'vagabond' && p.vb) h += detailHTML(p).replace(/<div class="row">Stones:.*?<\/div>/, '');
+  $('me').innerHTML = h + '</div>';
+  // Tell you when a building bonus kicks in (or is lost).
+  if (S.phase === 'play' && !replaying) {
+    if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[p.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
+    lastDraw = n;
+  } else lastDraw = null;
 }
+let lastDraw = null;
+let pendingTuck = null;
+let toastT = null;
+function toast(html, good = true) {
+  const t = $('toast');
+  t.innerHTML = html; t.className = good ? 'good' : 'bad';
+  play(good ? 'score' : 'click');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 4500);
+}
+$('toast').addEventListener('click', () => $('toast').classList.add('hidden'));
+
+// Your crafted Stone cards tuck behind the side panel with their titles peeking out.
+// Hover to slide one out a little; click to read it full size.
+const tuckK = () => (isPhone() ? 0.36 : 0.5);
+const TUCK_TAB = () => (isPhone() ? 28 : 40);
+function tuckSlot(i, n) {
+  const side = $('side').getBoundingClientRect();
+  const k = tuckK(); const w = 364 * k; const h = 250 * k; // rotated: the card's height runs across
+  const top = side.top + 70; const avail = side.height - 90;
+  const step = Math.min(h + 8, n > 1 ? (avail - h) / (n - 1) : h);
+  return { left: side.left - TUCK_TAB(), top: top + i * step, w, h, k };
+}
+function renderStones() {
+  const el = $('stones');
+  const p = S && S.players.find((x) => x.human);
+  const side = $('side');
+  if (!p || !p.craftedCards || !p.craftedCards.length || side.offsetParent === null) { el.innerHTML = ''; return; }
+  const cards = p.craftedCards;
+  const have = [...el.children].map((c) => c.dataset.key).join();
+  if (have !== cards.map((c) => c.key).join()) el.innerHTML = cards.map((c) => `<div class="tuck" data-key="${c.key}" title="${esc(CARD_INFO[c.key].name)}"><div class="tuck-in">${bigCardHTML(c)}</div></div>`).join('');
+  [...el.children].forEach((t, i) => {
+    const s = tuckSlot(i, cards.length);
+    t.style.left = `${s.left}px`; t.style.top = `${s.top}px`; t.style.width = `${s.w}px`; t.style.height = `${s.h}px`;
+    t.firstElementChild.style.transform = `translate(0, ${s.h}px) rotate(-90deg) scale(${s.k})`;
+    if (pendingTuck === t.dataset.key) { pendingTuck = null; t.animate([{ transform: `translateX(${-(s.w - TUCK_TAB())}px)` }, { transform: 'translateX(0)' }], { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)' }); }
+  });
+}
+$('stones').addEventListener('click', (e) => {
+  const t = e.target.closest('.tuck'); if (!t) return;
+  const p = S.players.find((x) => x.human);
+  const c = p.craftedCards.find((x) => x.key === t.dataset.key);
+  if (c) previewCard(c);
+});
+window.addEventListener('resize', () => { if (S) renderStones(); });
 
 // The three-phase turn, like Risk's deploy, attack, fortify.
 const PHASES = ['Birdsong', 'Daylight', 'Evening'];
@@ -395,9 +465,8 @@ function renderPrompt() {
   if (!pending) { el.innerHTML = S.phase === 'play' ? '<div class="thinking">Thinking…</div>' : ''; return; }
   const { prompt, f } = pending;
   const human = S.players.find((x) => x.human);
-  let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${esc(prompt.text || 'Choose')}</div><div class="opts">`;
-  let k = 0;
-  for (const o of prompt.options) if (!o.hidden) { const key = o.tone === 'back' ? 'Esc' : ++k <= 9 ? String(k) : ''; h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${key ? `<kbd>${key}</kbd>` : ''}${esc(o.label)}</button>`; }
+  let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${esc(cap1(prompt.text || "Choose"))}</div><div class="opts">`;
+  for (const o of prompt.options) if (!o.hidden) { h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${esc(cap1(o.label))}</button>`; }
   h += '</div>';
   const battles = prompt.options.flatMap((o) => o.battle || []);
   if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
@@ -444,7 +513,7 @@ function battlePreview({ att, def, cid }) {
   const risk = crafted(S, att, 'scouting_party') ? 'Scouting Party: ambushes can\'t touch you.' : defP.hand.length ? `They hold ${defP.hand.length} card${defP.hand.length > 1 ? 's' : ''}: an ambush would deal 2 hits first.` : 'No cards in hand, so no ambush.';
   const c = S.board[cid];
   const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
-  return `<div class="bp" style="--fc:${FACTIONS[def].color}"><div class="bp-h">vs ${FACTIONS[def].short} in ${CLEARINGS[cid].suit} ${cid + 1}</div>
+  return `<div class="bp" style="--fc:${FACTIONS[def].color}"><div class="bp-h">vs ${FACTIONS[def].short} in the ${cname(cid)}</div>
     <div>You deal <b>~${ea.toFixed(1)}</b> (up to ${ma}) · they deal <b>~${ed.toFixed(1)}</b> (up to ${md})</div>
     <div class="muted">${a} vs ${d} ${def === 'vagabond' || att === 'vagabond' ? 'fighters' : 'warriors'}${blds ? ` · ${blds} building${blds > 1 ? 's' : ''}/token${blds > 1 ? 's' : ''} to hit once warriors fall` : ''}${def === 'alliance' ? ' · the Alliance defend with the higher die' : ''}${extra.length ? ' · ' + extra.join(', ') : ''}</div>
     <div class="muted">${risk}</div></div>`;
@@ -455,7 +524,7 @@ function clearingTip(cid) {
   const c = CLEARINGS[cid]; const st = S.board[cid];
   const r = ruler(S, cid);
   const rows = [];
-  rows.push(`<div class="tip-h">${suitIc(c.suit, 16)} ${c.suit[0].toUpperCase() + c.suit.slice(1)} clearing ${cid + 1}</div>`);
+  rows.push(`<div class="tip-h">${suitIc(c.suit, 16)} ${cap1(cname(cid))} clearing</div>`);
   rows.push(`<div>Ruled by <b style="color:${r ? FACTIONS[r].color : 'inherit'}">${r ? FACTIONS[r].short : 'nobody'}</b></div>`);
   const ws = ORDER.filter((f) => st.w[f]).map((f) => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].short} ${st.w[f]}</span>`);
   const vl = vbLoc(); if (vl && vl.k === 'c' && vl.id === cid) ws.push('<span>Vagabond</span>');
@@ -505,7 +574,7 @@ $('recap').addEventListener('click', (e) => {
 function render() {
   if (!S) return;
   renderRecap();
-  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile();
+  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile(); renderStones();
 }
 
 // ---------------- Animation ----------------
@@ -776,6 +845,19 @@ async function showCards(e, sc) {
   await new Promise((res) => { skipHold = res; setTimeout(res, (human && e.k === 'draw' ? 1100 : 1300) * sc + n * 250); });
   skipHold = null;
   cap.remove();
+  const stone = human && e.verb === 'craft' && CARD_INFO[cards[0].key].kind === 'persistent' && $('side').offsetParent !== null;
+  if (stone) {
+    // Turn on its side and slide in just left of the panel, then tuck behind it.
+    const p = S.players.find((x) => x.human); const have = (p.craftedCards || []).length;
+    const sl = tuckSlot(have, have + 1); const el = els[0];
+    const k = sl.k; const ck = cardK();
+    const tx = sl.left - (sl.w - TUCK_TAB()) + sl.w / 2 - from[0]; const ty = sl.top + sl.h / 2 - from[1];
+    await el.animate([{ transform: `translate(${el.dataset.tx}px, ${el.dataset.ty}px) scale(1) rotate(${el.dataset.tilt}deg)` },
+      { transform: `translate(${tx}px, ${ty}px) scale(${k / ck}) rotate(-90deg)` }], { duration: 520 * sc, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).finished;
+    el.remove(); stage.classList.remove('on');
+    pendingTuck = cards[0].key;
+    return;
+  }
   await Promise.all(els.map((el, i) => el.animate([{ transform: `translate(${el.dataset.tx}px, ${el.dataset.ty}px) scale(1) rotate(${el.dataset.tilt}deg)`, opacity: 1 },
     { transform: `translate(${to[0] - from[0]}px, ${to[1] - from[1]}px) scale(.15)`, opacity: 0 }], { duration: 380 * sc, delay: i * 60 * sc, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove())));
   stage.classList.remove('on');

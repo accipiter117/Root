@@ -38,17 +38,18 @@
   </header>
 
   <main id="app">
-    <section id="mapWrap"><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></div></section>
+    <section id="mapWrap"><div id="toast" class="hidden"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="fxl"></g></svg></div></section>
     <aside id="side">
       <button id="sideMin" title="Hide this panel for a bigger map">»</button>
+      <div id="me"></div>
       <div id="phasebar"></div>
       <div id="recap"></div>
       <div id="ticker"></div>
       <div id="prompt"></div>
-      <div id="me"></div>
       <div id="hand"></div>
     </aside>
   </main>
+  <div id="stones"></div>
   <nav id="rail">
     <button id="railMenu" title="Menu">☰</button>
     <div class="sp"></div>
