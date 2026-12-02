@@ -1200,7 +1200,7 @@ async function host(fresh) {
 $('btnStart').addEventListener('click', () => {
   const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(pick.rules);
-  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, fog: new URLSearchParams(location.search).has('fog') });
+  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(true);

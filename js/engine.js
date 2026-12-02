@@ -60,11 +60,13 @@ export async function step(s) { if (ctl.onStep) await ctl.onStep(s); }
 export function visibleTo(s, f) {
   const vis = new Set();
   const p = P(s, f);
+  // opts.fog 'tight': only the settlements you're in, not their neighbours.
+  const near = !(s.opts && s.opts.fog === 'tight');
   const own = (c) => (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((t) => t.f === f);
-  for (const c of s.board) if (own(c)) { vis.add(c.id); for (const n of ADJ[c.id]) vis.add(n); }
+  for (const c of s.board) if (own(c)) { vis.add(c.id); if (near) for (const n of ADJ[c.id]) vis.add(n); }
   if (p && p.vb && p.vb.loc) {
-    if (p.vb.loc.k === 'c') { vis.add(p.vb.loc.id); for (const n of ADJ[p.vb.loc.id]) vis.add(n); }
-    else for (const n of FORESTS[p.vb.loc.id].clearings) vis.add(n);
+    if (p.vb.loc.k === 'c') { vis.add(p.vb.loc.id); if (near) for (const n of ADJ[p.vb.loc.id]) vis.add(n); }
+    else if (near) for (const n of FORESTS[p.vb.loc.id].clearings) vis.add(n);
   }
   return vis;
 }
