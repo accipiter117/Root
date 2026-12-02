@@ -55,7 +55,7 @@ Matthew's fast browser version of the Root base game (Autumn map, 4 base faction
 - On very wide or very tall screens the map letterboxes; it doesn't reflow to other aspect ratios.
 
 ## Witcher adaptation (planned)
-Same engine, reskinned with a ruleset layer:
+`docs/witcher-inventory.md` lists every themed piece of the current build (names, terms, cards, items, art, icons, sounds) with a blank Witcher column to fill in. Same engine, reskinned with a ruleset layer:
 - Nilfgaard as the Marquise (occupying empire, forts and roads).
 - Redania as the Eyrie (Radovid's royal edicts are the Decree; the Eternal Fire's witch hunts drive Turmoil).
 - The Scoia'tael as the Woodland Alliance (sympathy, revolts, Outrage).
