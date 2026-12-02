@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sprite preview</title>
+<style>
+body{margin:0;background:#2b3b2f;color:#f3ead7;font:13px system-ui;padding:14px}
+.row{display:flex;gap:18px;align-items:flex-end;margin-bottom:14px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:4px}
+.stage{background:#c2cf8a;border:3px solid #1d2a20;border-radius:6px;padding:4px 10px;display:flex;align-items:flex-end;justify-content:center;width:150px;height:170px}
+img{width:120px;height:144px;image-rendering:pixelated}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:0 0 6px;color:#9cc58a}
+.lbl{font-size:11px;color:#cfc3a6}
+</style></head><body>
+<div id="o"></div>
+<script type="module">
+import * as v1 from '../js/sprites.js';
+import * as v2 from '../js/sprites2.js';
+v1.buildSprites(); const F = v2.buildSprites();
+const names = { marquise: 'Cat', eyrie: 'Bird', alliance: 'Woodlander', vagabond: 'Raccoon' };
+let h = '';
+for (const f of ['marquise','eyrie','alliance','vagabond']) {
+  h += `<h2>${names[f]}</h2><div class="row">`;
+  h += `<div class="cell"><div class="stage"><img data-v1="${f}"></div><span class="lbl">Now (idle)</span></div>`;
+  for (const k of ['idle','walk','attack','hurt']) h += `<div class="cell"><div class="stage"><img data-f="${f}" data-k="${k}"></div><span class="lbl">New ${k}</span></div>`;
+  h += '</div>';
+}
+document.getElementById('o').innerHTML = h;
+const MS = { idle: v2.IDLE_MS, walk: v2.WALK_MS, attack: v2.ATTACK_MS, hurt: 120 };
+const t0 = performance.now();
+function tick() {
+  const now = performance.now() - t0;
+  for (const im of document.querySelectorAll('img[data-k]')) { const fr = F[im.dataset.f][im.dataset.k]; const hold = im.dataset.k === 'attack' || im.dataset.k === 'hurt' ? 6 : 0; const i = Math.floor(now / MS[im.dataset.k]) % (fr.length + hold); im.src = fr[Math.min(i, fr.length - 1)]; }
+  for (const im of document.querySelectorAll('img[data-v1]')) im.src = v1.idleHref(im.dataset.v1, Math.floor(now / v1.IDLE_MS));
+  requestAnimationFrame(tick);
+}
+tick();
+</script></body></html>
