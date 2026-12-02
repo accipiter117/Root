@@ -9,7 +9,7 @@
 // Cosmetic only: it has its own random stream and never touches the game state.
 
 import { CLEARINGS, PATHS, MAP_W, MAP_H, FORESTS } from '../js/data.js';
-import { PLACES, PONTAR, ISLANDS, SEA, LAKES, MOUNTAINS, BOGS, SNOWLINE } from './map.js';
+import { PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
 const W = MAP_W / PX; const H = MAP_H / PX;
@@ -31,6 +31,10 @@ function disc(ctx, x, y, r) {
   const ri = Math.ceil(r);
   for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) if (dx * dx + dy * dy <= r * r + 0.3) ctx.fillRect(Math.round(x) + dx, Math.round(y) + dy, 1, 1);
 }
+// Value noise in octaves, for natural coasts, lake shores and bog edges.
+function hash(ix, iy, s) { let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vnoise(x, y, s) { const ix = Math.floor(x); const iy = Math.floor(y); const fx = x - ix; const fy = y - iy; const u = fx * fx * (3 - 2 * fx); const v = fy * fy * (3 - 2 * fy); const a = hash(ix, iy, s); const b = hash(ix + 1, iy, s); const c = hash(ix, iy + 1, s); const d = hash(ix + 1, iy + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function fbm(x, y, s = 0) { let t = 0; let amp = 0.5; let f = 1 / 18; for (let o = 0; o < 4; o++) { t += amp * (vnoise(x * f, y * f, s + o * 17) - 0.5) * 2; amp *= 0.5; f *= 2; } return t; }
 const noise = (x, y, k = 0) => Math.sin(x / 9 + y / 13 + k) * 0.5 + Math.sin(y / 7 - x / 11 + k * 2) * 0.35 + Math.sin((x + y) / 4.5 + k) * 0.15;
 
 // ---------------- Lines that wander ----------------
@@ -82,22 +86,48 @@ const CHANNELS = (() => {
   out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 12), r: 4 });
   const aN = ang(nv, mouth);
   out.push({ pts: main([pt(ox, aOut, RO), w1, mouth, pt(nv, aN, RN)], 720, 120), r: 5 });
-  out.push({ pts: arc(nv.x, nv.y, RN, aN, -Math.PI, 13), r: 4 }); // north of Novigrad to the sea
-  out.push({ pts: arc(nv.x, nv.y, RN, aN, Math.PI, 14), r: 4 }); // south of Novigrad to the sea
+  const toSea = (pts) => { const [x, y] = pts[pts.length - 1]; return pts.concat([[x - 160, y + 10], [x - 420, y + 30]]); };
+  out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, -Math.PI, 13)), r: 4, delta: true }); // north of Novigrad to the sea
+  out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, Math.PI, 14)), r: 4, delta: true }); // south of Novigrad to the sea
   return out.map((c) => ({ ...c, pix: trace(c.pts) }));
 })();
 function brush(ctx, pix, r, colour) { ctx.fillStyle = colour; for (const [x, y] of pix) disc(ctx, x, y, r); }
 
 // ---------------- Zones ----------------
-const G = CLEARINGS.map((c) => ({ x: c.x / PX, y: c.y / PX, place: PLACES[c.id], id: c.id }));
-const inOval = (o, x, y) => ((x * PX - o.x) / o.rx) ** 2 + ((y * PX - o.y) / o.ry) ** 2 < 1 + noise(x, y, 3) * 0.12;
-const inSea = (x, y) => SEA.some((s) => inOval(s, x, y));
-const inLake = (x, y) => LAKES.some((l) => inOval(l, x, y));
+const G = CLEARINGS.map((c) => ({ x: c.x / PX, y: c.y / PX, place: PLACES[c.id], id: c.id, core: coreOf(c.id), slots: slotSpots(c.id).map((o) => ({ x: o.x / PX, y: o.y / PX })) }));
+// The sea's edge: a smooth coast through COAST, roughened with noise so it isn't a drawn curve.
+const COAST_X = (() => {
+  const xs = new Float32Array(H);
+  for (let y = 0; y < H; y++) {
+    const yy = y * PX; let i = 0; while (i < COAST.length - 2 && COAST[i + 1][0] < yy) i++;
+    const [y0, d0] = COAST[i]; const [y1, d1] = COAST[i + 1]; const t = Math.max(0, Math.min(1, (yy - y0) / (y1 - y0)));
+    const k = t * t * (3 - 2 * t);
+    xs[y] = (d0 + (d1 - d0) * k) / PX + fbm(0, y * 1.6, 7) * 7;
+  }
+  return xs;
+})();
+const seaDepth = (x, y) => (y < 0 || y >= H ? -99 : COAST_X[Math.floor(y)] + fbm(x * 2, y * 2, 9) * 2.5 - x); // > 0 is sea
+const inSea = (x, y) => seaDepth(x, y) > 0;
+const lakeDepth = (x, y) => { let q = -9; for (let i = 0; i < LAKES.length; i++) { const l = LAKES[i]; const o = ((x * PX - l.x) / l.rx) ** 2 + ((y * PX - l.y) / l.ry) ** 2; q = Math.max(q, 1 + fbm(x * 1.5, y * 1.5, 30 + i) * 0.55 - o); } return q; }; // > 0 is water
+const inLake = (x, y) => lakeDepth(x, y) > 0;
 const wetLand = (x, y) => inSea(x, y) || inLake(x, y);
-const bogAt = (x, y) => { let v = 0; for (const b of BOGS) { const d = Math.hypot(x * PX - b.x, y * PX - b.y) / (b.r * (1 + noise(x, y, 5) * 0.25)); if (d < 1) v = Math.max(v, 1 - d); } return v; };
+const bogAt = (x, y) => { let v = 0; for (const b of BOGS) { const d = Math.hypot(x * PX - b.x, y * PX - b.y) / (b.r * (1 + fbm(x, y, 5) * 0.45)); if (d < 1) v = Math.max(v, 1 - d); } return v; };
 const battleAt = (x, y) => BOGS.some((b) => b.battle && Math.hypot(x * PX - b.x, y * PX - b.y) < b.r * 0.95);
 const inMountains = (x, y) => MOUNTAINS.some((m) => x * PX > m.x1 && x * PX < m.x2 && y * PX > m.y1 && y * PX < m.y2);
-const nearGlade = (x, y, k = 1) => G.some((g) => Math.hypot(x - g.x, y - g.y) < GR * k);
+// Farms are planned up front so the woods and marshes can leave room for them.
+const FARMS = [];
+// Keep the settlements, their building spaces and farms clear; pad (in pixels) softens the edge.
+function keepClear(x, y, pad = 0) {
+  for (const g of G) {
+    const d = Math.hypot(x - g.x, y - g.y);
+    const R = ISLANDS[g.id] ? ISLANDS[g.id] / PX + 4 : g.core;
+    if (d < R + pad) return true;
+    for (const s2 of g.slots) if (Math.abs(x - s2.x) < 11 + pad * 0.5 && Math.abs(y - s2.y) < 11 + pad * 0.5) return true;
+  }
+  for (const f of FARMS) if (Math.abs(x - f.x) < f.w / 2 + 2 + pad * 0.3 && Math.abs(y - f.y) < f.h / 2 + 2 + pad * 0.3) return true;
+  return false;
+}
+const nearGlade = (x, y, k = 1) => G.some((g) => Math.hypot(x - g.x, y - g.y) < g.core * k);
 const snowAt = (x, y) => Math.max(0, Math.min(1, (SNOWLINE / PX - y) / 22 + noise(x, y, 8) * 0.6 + 0.2));
 function lineMask(r) {
   const m = new Uint8Array(W * H);
@@ -120,14 +150,21 @@ function ground(ctx, rand) {
 }
 function waters(ctx, rand) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const sea = inSea(x, y); const lake = !sea && inLake(x, y);
-    if (!sea && !lake) continue;
-    const t = (dx, dy) => (sea ? inSea(x + dx, y + dy) : inLake(x + dx, y + dy));
-    const shore = !t(-1, 0) || !t(1, 0) || !t(0, -1) || !t(0, 1);
-    const shallow = !t(-3, 0) || !t(3, 0) || !t(0, -3) || !t(0, 3);
-    px(ctx, x, y, shore ? (sea ? '#a79a72' : '#5a5a3c') : shallow ? (sea ? '#3a6d86' : '#3e6670') : sea ? '#2b546b' : '#33575f');
+    const sd = seaDepth(x, y); const ld = sd > 0 ? -9 : lakeDepth(x, y);
+    if (sd > 0) {
+      const d = sd + (rand() - 0.5) * 1.6; // dithered bands: surf, shallows, deep
+      px(ctx, x, y, d < 1.2 ? '#8f8566' : d < 2.6 ? '#4f7f8c' : d < 7 ? '#3b6a7e' : d < 14 ? '#305d73' : '#284f66');
+    } else if (ld > 0) {
+      const d = ld + (rand() - 0.5) * 0.08;
+      px(ctx, x, y, d < 0.04 ? '#59563a' : d < 0.13 ? '#456b6c' : d < 0.35 ? '#3a6068' : '#30525c');
+    } else if (sd > -2.5 && rand() < 0.6) px(ctx, x, y, rand() < 0.5 ? '#8a7f5e' : '#776d50'); // a strip of beach
+    else if (ld > -0.12 && rand() < 0.55) px(ctx, x, y, rand() < 0.5 ? '#4d5235' : '#5a5a3c'); // muddy lake shore
   }
-  for (let i = 0; i < 400; i++) { const x = Math.round(rand() * W); const y = Math.round(rand() * H); if (inLake(x, y) && !inLake(x + 2, y + 2)) { px(ctx, x + 1, y, '#7c7a40'); px(ctx, x + 1, y - 1, '#99944d'); } }
+  for (let i = 0; i < 700; i++) { // reeds round the lake and the odd rock in the shallows
+    const x = Math.round(rand() * W); const y = Math.round(rand() * H); const ld = lakeDepth(x, y);
+    if (ld > -0.1 && ld < 0.06) { px(ctx, x, y, '#7c7a40'); px(ctx, x, y - 1, '#99944d'); if (rand() < 0.4) px(ctx, x + 1, y - 2, '#5a3b22'); }
+    else if (ld > 0.1 && ld < 0.2 && rand() < 0.15) { px(ctx, x, y, '#6f6a60'); px(ctx, x + 1, y, '#58544c'); }
+  }
 }
 
 // ---------------- Bogs ----------------
@@ -137,14 +174,14 @@ function bogs(ctx, rand) {
   const pool = (x, y) => { const v = bogAt(x, y); return v > 0.15 && noise(x * 1.7, y * 1.9, 2) + v * 0.9 > 0.95; };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const v = bogAt(x, y);
-    if (v <= 0 || nearGlade(x, y, 0.92) || wetLand(x, y)) continue;
+    if (v <= 0 || wetLand(x, y) || keepClear(x, y, 2 + rand() * 7)) continue;
     if (pool(x, y)) { px(ctx, x, y, noise(x * 1.7, y * 1.9, 2) + v > 1.25 ? '#26392f' : '#304538'); continue; }
     if (v > 0.05) { const k = rand(); px(ctx, x, y, k < 0.35 ? '#4b4f33' : k < 0.6 ? '#55553a' : k < 0.8 ? '#45482f' : '#5d5c3e'); }
   }
   for (let i = 0; i < 2600; i++) {
     const x = Math.round(rand() * W); const y = Math.round(rand() * H);
     const v = bogAt(x, y);
-    if (v < 0.08 || nearGlade(x, y, 0.95) || wetLand(x, y)) continue;
+    if (v < 0.08 || wetLand(x, y) || keepClear(x, y, 5)) continue;
     const k = rand();
     if (pool(x, y)) {
       if (k < 0.25) { px(ctx, x, y, '#4f6b3a'); px(ctx, x + 1, y, '#5f7d44'); } // lily pads
@@ -163,7 +200,7 @@ function bogs(ctx, rand) {
   const SIDES = [['#1b1b1d', '#c9a43a'], ['#a3262b', '#e6e0d4'], ['#2f4f94', '#e6e0d4'], ['#1b1b1d', '#c9a43a']];
   for (let i = 0; i < 1800; i++) {
     const x = Math.round(rand() * W); const y = Math.round(rand() * H);
-    if (!battleAt(x, y) || nearGlade(x, y, 0.95) || wetLand(x, y) || pool(x, y)) continue;
+    if (!battleAt(x, y) || wetLand(x, y) || pool(x, y) || keepClear(x, y, 5)) continue;
     const k = rand(); const side = SIDES[Math.floor(rand() * SIDES.length)];
     if (k < 0.05) { rect(ctx, x, y - 13, 1, 14, '#4a3a2a'); px(ctx, x, y - 14, '#8a8478'); rect(ctx, x - 1, y, 3, 1, 'rgba(14,10,6,.4)'); BANNERS.push([x + 1, y - 13, side, true]); }
     else if (k < 0.1) { rect(ctx, x, y, 5, 2, side[0]); px(ctx, x + 1, y, side[1]); rect(ctx, x + 5, y, 2, 2, '#7d7a74'); px(ctx, x - 1, y + 1, '#5a4a35'); px(ctx, x + 2, y + 2, '#4a1d18'); } // a fallen soldier
@@ -227,22 +264,32 @@ function mountains(ctx, rand) {
   for (const m of MOUNTAINS) {
     for (let y = m.y1 / PX; y < m.y2 / PX; y += 6) for (let x = m.x1 / PX; x < m.x2 / PX; x += 8) {
       const jx = x + (rand() - 0.5) * 8; const jy = y + (rand() - 0.5) * 5;
-      if (jx < -6 || jy < 4 || jx > W + 6 || jy > H + 12 || nearGlade(jx, jy, 1.05) || rand() < 0.2) continue;
+      if (jx < -6 || jy < 4 || jx > W + 6 || jy > H + 12 || keepClear(jx, jy, 12) || rand() < 0.2) continue;
       const edge = Math.min(jx - m.x1 / PX, m.x2 / PX - jx, jy - m.y1 / PX, m.y2 / PX - jy) / 20;
       const hill = edge < 0.6 && rand() < 0.65;
       const h = hill ? 4 + Math.round(rand() * 4) : Math.round(8 + rand() * 8 + Math.min(1, edge) * rand() * 10);
       peaks.push([jx, jy, h, hill]);
     }
   }
+  // a few hills and crags poking out of the forests
+  for (const [hx, hy, n] of HILLS) {
+    for (let k = 0; k < n + 2; k++) {
+      const x = hx / PX + (rand() - 0.5) * 26; const y = hy / PX + (rand() - 0.5) * 14;
+      if (keepClear(x, y, 6)) continue;
+      const hill = k >= n; const h = hill ? 4 + Math.round(rand() * 3) : 7 + Math.round(rand() * 6);
+      peaks.push([x, y, h, hill]); HILL_SPOTS.push([x, y, h * (hill ? 1.2 : 0.8)]);
+    }
+  }
   peaks.sort((a, b) => a[1] - b[1]).forEach(([x, y, h, hill]) => mountain(ctx, Math.round(x * HI), Math.round(y * HI), h * HI, rand, hill));
 }
+const HILL_SPOTS = [];
 
 // ---------------- Paths, river, bridges ----------------
 function paths(ctx) { for (const p of PATH_PIX) brush(ctx, p, 2.6, '#4e3e28'); for (const p of PATH_PIX) brush(ctx, p, 1.8, '#8c7650'); }
+const widthAt = (c, x) => c.r + (c.delta ? Math.max(0, Math.min(4, (34 - x) / 4)) : 0); // the delta opens out to sea
 function river(ctx) {
-  for (const c of CHANNELS) brush(ctx, c.pix, c.r + 1, '#3d4d32');
-  for (const c of CHANNELS) brush(ctx, c.pix, c.r, '#2d5a73');
-  for (const c of CHANNELS) brush(ctx, c.pix, c.r * 0.45, '#3a6e8a');
+  const pass = (k, extra, colour) => { ctx.fillStyle = colour; for (const c of CHANNELS) for (const [x, y] of c.pix) disc(ctx, x, y, widthAt(c, x) * k + extra); };
+  pass(1, 1, '#3d4d32'); pass(1, 0, '#2d5a73'); pass(0.45, 0, '#3a6e8a');
 }
 const BRIDGES = (() => {
   const wet = new Uint8Array(W * H);
@@ -358,35 +405,41 @@ function pathAngles(id) { return PATHS.flatMap(([a, b]) => (a === id ? [b] : b =
 const angGap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
 function settlementGround(ctx, g, rand) {
   const p1 = rand() * 6.3; const p2 = rand() * 6.3; const island = ISLANDS[g.id];
-  const edge = (a) => (island ? GR * 0.98 : GR * 0.9) * (1 + (island ? 0.03 : 0.08) * Math.sin(3 * a + p1) + 0.04 * Math.sin(7 * a + p2));
-  const R = Math.ceil(GR * 1.1);
-  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+  const R = island ? island / PX - 2 : g.core * 0.95;
+  const edge = (a) => R * (1 + (island ? 0.03 : 0.1) * Math.sin(3 * a + p1) + 0.05 * Math.sin(7 * a + p2));
+  const M = Math.ceil(R * 1.25) + 4;
+  for (let dy = -M; dy <= M; dy++) for (let dx = -M; dx <= M; dx++) {
     const d = Math.hypot(dx, dy); const a = Math.atan2(dy, dx); const x = g.x + dx; const y = g.y + dy;
-    if (d >= edge(a)) continue;
+    const e = edge(a); const core = g.core * 0.95 * (1 + 0.1 * Math.sin(3 * a + p1));
+    let c = null;
+    if (d < core - 2 || (d < core + 2 && rand() < (core + 2 - d) / 4)) c = rand() < 0.15 ? '#6f6243' : '#7a6c4a'; // trodden earth, dithered at the edge
+    else if (island && d < e) c = rand() < 0.15 ? '#5e6b42' : '#5f6c43'; // island meadow
+    if (!c) continue;
     const sn = snowAt(x, y);
-    const inner = GR * 0.42 * (1 + 0.12 * Math.sin(5 * a + p2));
-    let c;
-    if (d < inner) c = rand() < 0.15 ? '#6f6243' : '#7a6c4a'; // trodden earth in the middle
-    else if (d < inner + 3 && rand() < 0.5) c = '#6a6648'; // worn edge
-    else if (island) c = rand() < 0.12 ? '#5e6b42' : '#5f6c43'; // island meadow
-    else continue; // elsewhere the countryside runs right up to the houses
     if (sn > 0.2 && rand() < sn * 0.9) c = rand() < 0.7 ? '#c9d0d4' : '#b4bcc2';
     px(ctx, x, y, c);
   }
-  for (const a of pathAngles(g.id)) for (let r = 3; r < GR * 0.85; r += 0.5) { ctx.fillStyle = '#7a6c4a'; disc(ctx, g.x + Math.cos(a) * r, g.y + Math.sin(a) * r, 1.4); } // streets out to each road
 }
-function farms(ctx, g, rand, n, avoid) {
-  for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
+function planFarms(g, rand, n) {
+  const avoid = pathAngles(g.id);
+  for (let i = 0, tries = 0; i < n && tries < 80; tries++) {
     const a = rand() * Math.PI * 2;
-    if (avoid.some((v) => angGap(a, v) < 0.45)) continue;
-    const r = GR * (0.62 + rand() * 0.22);
+    if (avoid.some((v) => angGap(a, v) < 0.4)) continue;
+    const r = g.core + 5 + rand() * 10;
     const x = Math.round(g.x + Math.cos(a) * r); const y = Math.round(g.y + Math.sin(a) * r * 0.85);
     const w = 9 + Math.round(rand() * 6); const h = 6 + Math.round(rand() * 3);
-    const crop = [['#8a7a3c', '#6e6230'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']][Math.floor(rand() * 3)]; // wheat, greens, ploughed earth
-    for (let k = 0; k < h; k++) rect(ctx, x - w / 2, y - h / 2 + k, w, 1, crop[k % 2]);
-    for (let k = 0; k <= w; k += 2) { px(ctx, x - w / 2 + k, y - h / 2 - 1, '#4a3220'); px(ctx, x - w / 2 + k, y + h / 2, '#4a3220'); } // fence
-    if (rand() < 0.3) { rect(ctx, x, y - 3, 1, 4, '#4a3220'); rect(ctx, x - 1, y - 2, 3, 1, '#6e5a3c'); px(ctx, x, y - 4, '#a88f42'); } // a scarecrow
+    if (g.slots.some((s2) => Math.abs(s2.x - x) < 11 + w / 2 && Math.abs(s2.y - y) < 11 + h / 2)) continue;
+    if (FARMS.some((f) => Math.abs(f.x - x) < (f.w + w) / 2 + 1 && Math.abs(f.y - y) < (f.h + h) / 2 + 1)) continue;
+    FARMS.push({ x, y, w, h, crop: Math.floor(rand() * 3), crow: rand() < 0.3 });
     i++;
+  }
+}
+function drawFarms(ctx) {
+  for (const { x, y, w, h, crop, crow } of FARMS) {
+    const c = [['#8a7a3c', '#6e6230'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']][crop]; // wheat, greens, ploughed earth
+    for (let k = 0; k < h; k++) rect(ctx, x - w / 2, y - h / 2 + k, w, 1, c[k % 2]);
+    for (let k = 0; k <= w; k += 2) { px(ctx, x - w / 2 + k, y - h / 2 - 1, '#4a3220'); px(ctx, x - w / 2 + k, y + h / 2, '#4a3220'); }
+    if (crow) { rect(ctx, x, y - 3, 1, 4, '#4a3220'); rect(ctx, x - 1, y - 2, 3, 1, '#6e5a3c'); px(ctx, x, y - 4, '#a88f42'); } // a scarecrow
   }
 }
 // Pack buildings into a cluster round the centre, keep the streets clear, and draw back to front.
@@ -415,17 +468,15 @@ function settlement(ctx, g, rand) {
   const snow = snowAt(g.x, g.y) > 0.25;
   if (g.place.name === 'Kaer Morhen') { witcherKeep(ctx, g.x, g.y + 4, { snow: true }); return; }
   if (g.place.suit === 'rabbit') { // village
-    farms(ctx, g, rand, 5, avoid);
     const list = [['well', {}], ['hut', { smoke: true }], ['hut', {}], ['hut', { smoke: true }], ['cottage', { roof: pickRoof(rand, ['thatch', 'shingle']), smoke: true }], ['hut', {}], ['long', { roof: ROOFS.thatch }], ['hay', {}], ['hay', {}], ['cart', {}]];
     if (rand() < 0.6) list.splice(3, 0, ['windmill', {}]);
-    cluster(ctx, g, rand, list, GR * 0.34, avoid, { snow });
+    cluster(ctx, g, rand, list, g.core * 0.95, avoid, { snow });
   } else if (g.place.suit === 'fox') { // town
-    farms(ctx, g, rand, 3, avoid);
     const list = [['temple', {}]];
     for (let i = 0; i < 11; i++) list.push([rand() < 0.4 ? 'house' : rand() < 0.5 ? 'cottage' : 'tall', { roof: pickRoof(rand, ['tile', 'shingle', 'slate', 'thatch']), smoke: rand() < 0.5 }]);
     list.push(['well', {}], ['cart', {}]);
     if (rand() < 0.5) list.push(['windmill', {}]);
-    cluster(ctx, g, rand, list, GR * 0.4, avoid, { snow });
+    cluster(ctx, g, rand, list, g.core * 0.95, avoid, { snow });
   } else { // city: houses packed round a central castle, inside a low wall
     const flag = g.place.region === 'Temeria' ? FLAGS.nilfgaard : FLAGS.redania;
     const list = [];
@@ -433,11 +484,11 @@ function settlement(ctx, g, rand) {
     list.push(['temple', {}]);
     for (let k = 0; k < 220; k++) {
       const a = (k / 220) * Math.PI * 2; if (avoid.some((v) => angGap(a, v) < 0.16)) continue;
-      const x = g.x + Math.cos(a) * GR * 0.55; const y = g.y + Math.sin(a) * GR * 0.5 + 2;
+      const x = g.x + Math.cos(a) * (g.core + 3); const y = g.y + Math.sin(a) * (g.core + 1) + 2;
       rect(ctx, x, y - 1, 1, 2, '#6c665c'); px(ctx, x, y - 2, '#8a847a');
     }
     const cy = g.y + 2;
-    cluster(ctx, g, rand, list, GR * 0.48, avoid, { snow }, [{ x: g.x, y: cy - 13, w: 29, h: 30 }]);
+    cluster(ctx, g, rand, list, g.core * 0.98, avoid, { snow }, [{ x: g.x, y: cy - 13, w: 29, h: 30 }]);
     castle(ctx, g.x, cy, { snow, flag });
   }
 }
@@ -449,7 +500,7 @@ function suburbs(ctx, g, rand) {
     let a = -Math.PI / 2 + (rand() - 0.5) * 2.6;
     if (k > 5) a = Math.PI / 2 + (rand() - 0.5) * 1.6;
     if (avoid.some((v) => angGap(a, v) < 0.3)) continue;
-    const r = R / PX + 10 + rand() * 6;
+    const r = R / PX + 9 + rand() * 4;
     const cx = g.x + Math.cos(a) * r; const cy = g.y + Math.sin(a) * r;
     if (cx < 6 || wetLand(cx, cy) || wetLand(cx - 6, cy)) continue;
     const n = 2 + Math.floor(rand() * 3);
@@ -479,9 +530,10 @@ function treeSpots(rand) {
   for (let gy = 4; gy < H; gy += 3.6) for (let gx = 2; gx < W; gx += 4) {
     const x = gx + (rand() - 0.5) * 3; const y = gy + (rand() - 0.5) * 2;
     if (x < 1 || y < 8 || x > W - 2 || y > H - 1) continue;
-    if (nearGlade(x, y + 2, 1.08) || wetLand(x, y) || wetLand(x, y - 4) || inMountains(x, y) || bogAt(x, y) > 0.05) continue;
+    if (keepClear(x, y + 2, 3 + rand() * 7) || wetLand(x, y) || wetLand(x, y - 4) || inMountains(x, y) || bogAt(x, y) > 0.05 + rand() * 0.12) continue;
+    if (HILL_SPOTS.some(([hx, hy, r]) => Math.abs(x - hx) < r && y < hy + 3 && y > hy - r * 1.6)) continue;
     if (lines[Math.round(y) * W + Math.round(x)]) continue;
-    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 20)) continue; // room for the suburbs
+    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
     spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08, snowAt(x, y) > 0.35]);
@@ -593,7 +645,10 @@ export function mountWitcherMap(canvas) {
   const b = base.getContext('2d');
   const rand = rng(1234);
   SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0;
+  FARMS.length = 0; HILL_SPOTS.length = 0;
+  G.forEach((g) => { if (!ISLANDS[g.id] && g.place.name !== 'Kaer Morhen') planFarms(g, rand, g.place.suit === 'rabbit' ? 5 : g.place.suit === 'fox' ? 3 : 1); });
   ground(b, rand); waters(b, rand); bogs(b, rand);
+  drawFarms(b);
   paths(b);
   G.forEach((g) => settlementGround(b, g, rand));
   river(b); bridges(b);

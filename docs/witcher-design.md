@@ -57,7 +57,11 @@ Scenery (`witcher/terrain.js`, previewed at `preview/witcher-map.html`):
 - Water: the Great Sea west of Novigrad, Lake Vizima south of the city, and ponds scattered through the woods.
 - Marshes scattered across the map with standing pools, lily pads, reed clumps with cattails, dead trees, stumps and drifting mist. The Velen bogs round Crow's Perch are an old battlefield: tattered banners of Nilfgaard, Redania and Temeria flapping on poles, fallen soldiers, skulls, bones, helmets, shields, spears in the mud and broken cart wheels.
 - Mountains are drawn at double detail: each its own skyline, rock colour, strata, snowline and pines, with green foothills at the edges of each range.
-- Names follow the northern curve of each clearing. National borders were tried and removed for now.
+- Names follow the northern curve of each clearing in IM Fell English SC (an old printed-map face, bundled in `fonts/` under the SIL Open Font License), in muted parchment with a dark outline. National borders were tried and removed for now.
+- Suit symbols (`witcher/icons.js`): Village is a thatched cottage (green), Town a row of gabled houses (amber), City a castle tower (purple), and Monsters three claw marks (blood red). Every clearing carries a round badge with its symbol.
+- Clearings are only as big as their settlement (villages smallest, cities largest). Outside that, forests, marshes and farms run right up to the houses with soft, dithered edges, leaving room for the faction building spaces. Novigrad and Oxenfurt sit on modest islands.
+- Coastline and lakes are shaped with layered noise rather than ovals: a ragged beach, surf and shallows on the sea, and a muddy, reedy shore with rocks round Lake Vizima. The delta channels widen as they reach the sea.
+- A few hills and crags poke out of the forests.
 - Animated: gusts sway the trees, water flows, chimneys smoke, windmills turn, banners flap, marsh mist drifts, crows fly over and clouds pass with their shadows.
 
 ### Later: the bigger map

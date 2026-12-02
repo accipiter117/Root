@@ -1,3 +1,5 @@
+import { CLEARINGS, PATHS } from '../js/data.js';
+
 // Witcher map, first build: Temeria and the north on the Autumn map's 12-clearing layout,
 // so paths, corners, forests, ruins and building slots all stay exactly as in Root.
 // Only names, suits, the river's route and the scenery change.
@@ -26,12 +28,39 @@ export const PLACES = [
 // where Novigrad sits on the north shore with its Temple Isle) before both channels reach the sea.
 // Main line, east to the delta, in map units:
 export const PONTAR = [[5900, 1480], [5187, 1721], 'OXENFURT', [2084, 1872], [1260, 1990]];
-export const ISLANDS = { 10: 600, 8: 610 }; // clearing id: channel radius around it (map units)
+export const ISLANDS = { 10: 330, 8: 330 }; // clearing id: channel radius around it (map units)
+
+// How much of each clearing the settlement itself covers (art pixels at 8 map units each).
+// Villages are smallest, cities largest; outside this the countryside runs right in.
+export const CORE = { rabbit: 22, fox: 26, mouse: 31 };
+export const coreOf = (id) => (PLACES[id].name === 'Kaer Morhen' ? 24 : CORE[PLACES[id].suit]);
+
+/** Where faction buildings go: round each settlement's outskirts, away from the roads.
+ * Returns map-unit centres, one per building slot. Island cities put them across the water. */
+export function slotSpots(id) {
+  const c = CLEARINGS[id];
+  const roads = PATHS.flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : [])).map((o) => Math.atan2(CLEARINGS[o].y - c.y, CLEARINGS[o].x - c.x));
+  const gap = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
+  const r = ISLANDS[id] ? ISLANDS[id] + 140 : coreOf(id) * 8 + 120;
+  const out = [];
+  for (let k = 0; k < 36 && out.length < c.slots; k++) {
+    const a = Math.PI * 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 18) + 0.6;
+    if (roads.some((v) => gap(a, v) < 0.42) || out.some((o) => gap(a, o.a) < 0.75)) continue;
+    const x = c.x + Math.cos(a) * r; const y = c.y + Math.sin(a) * r * 0.92;
+    if (x < 330 || y < 200 || x > 5800 - 200 || y > 4400 - 200) continue; // not off the map or out to sea
+    out.push({ a, x, y });
+  }
+  return out;
+}
 
 // Scenery zones, in map units.
-export const SEA = [{ x: -330, y: 1800, rx: 430, ry: 1000 }]; // the Great Sea, west of Novigrad
+// The Great Sea along the west edge round Novigrad: the coast (map units from the left edge)
+// at a few heights, joined smoothly and roughened in terrain.js.
+export const COAST = [[900, -200], [1250, 40], [1500, 140], [1800, 190], [2150, 150], [2500, 90], [2800, -40], [3200, -200]];
 export const LAKES = [
-  { name: 'Lake Vizima', x: 4250, y: 4270, rx: 560, ry: 250 },
+  { name: 'Lake Vizima', x: 4180, y: 4250, rx: 470, ry: 220 },
+  { name: 'Lake Vizima', x: 4560, y: 4330, rx: 300, ry: 160 },
+  { name: 'Lake Vizima', x: 3850, y: 4330, rx: 260, ry: 150 },
   { name: 'pond', x: 2860, y: 1480, rx: 150, ry: 90 },
   { name: 'pond', x: 1250, y: 1300, rx: 120, ry: 80 },
   { name: 'pond', x: 4500, y: 3150, rx: 140, ry: 90 },
@@ -43,6 +72,8 @@ export const MOUNTAINS = [
   { name: 'Mahakam', x1: 5450, y1: 2900, x2: 5900, y2: 4500 },
   { name: 'Kestrel Mountains', x1: 3820, y1: 420, x2: 4500, y2: 900 },
 ];
+// Odd hills and crags poking out of the forests (map units).
+export const HILLS = [[2736, 960, 3], [1454, 1600, 2], [3304, 2880, 3], [4700, 2860, 2], [1933, 3330, 2], [900, 2560, 2]];
 // Bogs. The Velen ones near Crow's Perch are an old battlefield: banners, bones and broken arms.
 export const BOGS = [
   { name: 'Velen', x: 1150, y: 3050, r: 640, battle: true },
