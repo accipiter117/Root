@@ -9,11 +9,12 @@ export const GUIDES = {
     who: 'An occupying empire that holds the whole land from day one, then builds its way to victory.',
     setup: [
       'The Imperial Palace stands in Vizima.',
-      'One soldier in every settlement except Tretogor, the corner opposite.',
+      'One soldier in every settlement of Temeria, Velen and Aedirn (south of the Pontar).',
       'A lumber camp, a forge and barracks, each in Vizima or next to it.',
+      '38 soldiers, and up to 8 of each building.',
     ],
     score: [
-      'Each building scores as you place it, and each one of a kind is worth more than the last.',
+      'Each building scores as you place it, and each one of a kind is worth more than the last (up to 6 VP for the eighth).',
       'Crafting.',
     ],
     rules: [
@@ -25,7 +26,7 @@ export const GUIDES = {
         'Craft at your forges.',
         'Then take up to 3 actions, plus one more for each monster card you spend:',
         'Battle. March: up to two moves. Recruit: a soldier at every barracks (once a turn).',
-        'Build where you rule, paying timber (0, 1, 2, 3, 3, 4) from connected settlements you rule.',
+        'Build where you rule, paying timber (0, 1, 2, 3, 3, 4, 4, 5) from connected settlements you rule.',
         'Forced Labour: spend a card matching a lumber camp\'s settlement for one more timber there.',
       ],
       Dusk: ['Draw a card, plus any draw bonus your barracks have unlocked. Discard down to 5.'],
@@ -47,11 +48,12 @@ export const GUIDES = {
     tag: 'The Crown',
     who: 'A proud kingdom that does everything by royal Edict, and falls into unrest when the Edict can\'t be kept.',
     setup: [
-      'An outpost and 6 soldiers in Tretogor.',
+      'An outpost and 6 soldiers in Tretogor, and a soldier each in Rinde, Oxenfurt and Ard Carraigh, the capital of conquered Kaedwen.',
+      '30 soldiers and 10 outposts.',
       'Choose a leader. Their two Royal Advisors start the Edict.',
     ],
     score: [
-      'Every Dusk, by outposts on the map (0, 0, 1, 2, 3, 4, 4, 5).',
+      'Every Dusk, by outposts on the map (0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6).',
       'Crafting, but only 1 VP an item (see Wartime Exports).',
     ],
     rules: [
@@ -90,9 +92,9 @@ export const GUIDES = {
     title: 'Scoia\'tael',
     tag: 'The Insurgency',
     who: 'Elven and dwarven rebels who hide among the people, stir up insurgency, then rise up in force.',
-    setup: ['Draw 3 cards as your Refugees.'],
+    setup: ['Draw 3 cards as your Refugees.', '15 soldiers and 15 insurgency tokens. Dol Blathanna, the elves\' valley, is a fine place to start.'],
     score: [
-      'Each insurgency token you place (0, 1, 1, 1, 2, 2, 3, 4, 4, 4).',
+      'Each insurgency token you place (0, 1, 1, 1, 2, 2, 3, 4, 4, 4, then 4 or 5 each up to 15).',
       'Crafting.',
     ],
     rules: [
@@ -104,7 +106,7 @@ export const GUIDES = {
     turn: {
       Dawn: [
         'Uprising: spend 2 Refugees matching an insurgent settlement with no camp of that type. Remove every enemy piece there, build a camp, place soldiers equal to your insurgent settlements of that type, and gain a Commando.',
-        'Spread Insurgency: spend Refugees of a settlement\'s type (1 to 3, rising as you spread) to place a token next to your insurgency. One more where another faction has 3+ soldiers (Martial Law).',
+        'Spread Insurgency: spend Refugees of a settlement\'s type (1 to 4, rising as you spread) to place a token next to your insurgency. One more where another faction has 3+ soldiers (Martial Law).',
       ],
       Day: ['Craft at your insurgency.', 'Mobilise: add a card to your Refugees.', 'Train: spend a card matching a camp to gain a Commando.'],
       Dusk: [
@@ -129,7 +131,7 @@ export const GUIDES = {
     who: 'He belongs to no side, works for everyone, and is feared by all.',
     setup: [
       'Choose your witcher and start in Kaer Morhen with their gear.',
-      '3 contracts are on offer; elven ruins hide a satchel, a horse, a toolkit and a sword.',
+      '3 contracts are on offer; six ruins hide a satchel, a horse, a toolkit, a sword, a potion and a purse.',
     ],
     witchers: [
       ['Geralt', 'Horse, sign, crossbow, sword. Meditate: repair 3 items, then end Day.'],
@@ -137,13 +139,14 @@ export const GUIDES = {
       ['Vesemir', 'Horse, sign, satchel, toolkit. Old Hand: take a card matching your settlement from the discard pile.'],
     ],
     score: [
-      'Working for factions and finishing contracts.',
+      'Working for factions, and finishing contracts (each also pays a 1 VP fee).',
       'Exploring ruins: 1 VP each.',
       'Crafting.',
       '+1 VP for each piece you remove from a faction Hostile to you.',
     ],
     rules: [
       ['Witcher\'s Path', 'You move anywhere, whoever rules it, and you never rule settlements yourself.'],
+      ['Roach', 'Once a turn, ride to a neighbouring settlement without exhausting a horse.'],
       ['Gear', 'Items are ready, exhausted or damaged. Hits on you damage items. Your hits are capped by undamaged swords; with none you\'re defenceless and take an extra hit. Each satchel lets you carry 2 more items, on top of 6.'],
       ['Reputation', 'Working for a faction moves you along their reputation track, scoring as you go. At the top you\'re Allied: you move and fight with their soldiers. Remove one of their soldiers and they turn Hostile: you score off them in battle, but entering settlements they rule costs an extra horse.'],
       ['New ruins', 'When a building is destroyed, there\'s a 1 in 5 chance it falls to ruin, with an item to find in the rubble.'],
@@ -178,8 +181,11 @@ export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond'];
 // Deals: the same for every faction, shown at the end of each guide. Each is once per Day.
 export const DEALS_GUIDE = [
   ['Sell to the Witcher', 'If the Witcher is in one of your settlements, offer him one of your crafted items. If he buys, he pays you a card of his choice, and it counts as working for you (he moves up your reputation track).'],
-  ['Post a bounty', 'Pay a card to put a contract on an enemy building or token in a settlement. If the Witcher destroys one of their buildings or tokens there before his next turn ends, he takes the payment and 1 VP, and the job doesn\'t make that faction Hostile to him. Unclaimed, the card comes back to you.'],
+  ['Post a bounty', 'Pay a card to put a contract on an enemy building or token in a settlement. If the Witcher destroys one of their buildings or tokens there before his next turn ends, he takes the payment and 2 VP, and the job doesn\'t make that faction Hostile to him. Unclaimed, the card comes back to you.'],
   ['Truce', 'Give a card to a faction near you for a truce until your next turn: neither of you may attack the other. You can also pay off the Witcher this way, if he\'s in or next to one of your settlements, which is a good answer to a bounty on you.'],
   ['Safe conduct', 'The Witcher\'s version: he gives a card to a faction in his settlement for the same kind of pact.'],
   ['Oathbreaking', 'Attacking while a pact stands breaks it: the attacker loses 2 VP, and if the Witcher was part of it, that side turns Hostile.'],
 ];
+
+// How the game is won, shown at the top of every guide.
+export const WIN_GUIDE = 'First to 35 VP wins. Or, at 10+ VP, play a Dominance card in your Day: you stop scoring, and win if you rule 4 settlements of its type (Monsters: two opposite corners) at the start of your Dawn.';

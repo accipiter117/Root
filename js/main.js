@@ -1,4 +1,4 @@
-import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND } from './data.js';
+import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
@@ -8,7 +8,7 @@ import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js
 import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
-import { GUIDES, GUIDE_ORDER, DEALS_GUIDE } from '../witcher/guides.js';
+import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE } from '../witcher/guides.js';
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
@@ -107,6 +107,7 @@ function guideHTML(f) {
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
   let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
+  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE)}</p>`;
   h += `<h4>Setup</h4>${li(g.setup)}`;
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
   h += `<h4>How you score</h4>${li(g.score)}<h4>Special rules</h4>${rules(g.rules)}`;
@@ -444,17 +445,17 @@ function detailHTML(p) {
   if (p.crafted.length) h += `<div class="row">Stones: ${p.crafted.map((k) => `<span class="pill" title="${esc(CARD_INFO[k].text || '')}">${esc(CARD_INFO[k].name)}</span>`).join('')}</div>`;
   if (p.items.length) h += `<div class="row">Items: ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
   if (p.f === 'marquise') {
-    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/6${n < 6 ? ` <span class="muted">(${MARQUISE.cost[n]}${ic('wood', '#a8743f', 12)})</span>` : ''}`; });
+    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/${MARQUISE.max}${n < MARQUISE.max ? ` <span class="muted">(${MARQUISE.cost[n]}${ic('wood', '#a8743f', 12)})</span>` : ''}`; });
     h += `<div class="row">${parts.join(' · ')}</div><div class="row">Supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> · Wood <b>${countOnMap(S, 'marquise', 'wood')}</b></div>`;
   }
   if (p.f === 'eyrie' && p.ey) {
     const L = EYRIE.leaders[p.ey.leader];
-    h += `<div class="row">${L ? `<b>${L.name}</b>` : ''} · Roosts <b>${countOnMap(S, 'eyrie', 'roost')}</b>/7 · Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b></div>`;
+    h += `<div class="row">${L ? `<b>${L.name}</b>` : ''} · Roosts <b>${countOnMap(S, 'eyrie', 'roost')}</b>/${EYRIE.roosts} · Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b></div>`;
     h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
   }
   if (p.f === 'alliance' && p.al) {
     const bases = S.board.flatMap((c) => c.b.filter((b) => b && b.t === 'base').map((b) => suitIc(b.suit, 14)));
-    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/10 · Bases ${bases.join('') || 'none'}</div>`;
+    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/${ALLIANCE.tokens} · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
     h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : cname(p.vb.loc.id)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#3d3324', 15)}</span>`).join('')}</div>`;
@@ -485,8 +486,8 @@ function renderOpps() {
 
 // Cards you draw each Evening, so building bonuses are easy to see.
 function drawCount(p) {
-  if (p.f === 'marquise') { const r = countOnMap(S, 'marquise', 'recruiter'); return 1 + (r >= 3) + (r >= 5); }
-  if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return 1 + (r >= 3) + (r >= 6); }
+  if (p.f === 'marquise') { const r = countOnMap(S, 'marquise', 'recruiter'); return 1 + MARQUISE.drawAt.filter((k) => r >= k).length; }
+  if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return 1 + EYRIE.drawAt.filter((k) => r >= k).length; }
   if (p.f === 'alliance') return 1 + countOnMap(S, 'alliance', 'base');
   if (p.f === 'vagabond' && p.vb) return 1 + p.vb.items.filter((i) => i.t === 'coin' && !i.d).length;
   return 1;
@@ -1299,6 +1300,9 @@ applyLayout();
 try {
   const sp = localStorage.getItem('woodland-speed');
   if (sp !== null) { $('speed').value = sp; delay = +sp; }
+  // A save from before the Witcher map grew to 20 settlements can't be resumed.
+  const old = JSON.parse(localStorage.getItem(SAVE) || 'null');
+  if (old && old.opts && old.opts.ruleset === 'witcher' && old.board.length !== 20) localStorage.removeItem(SAVE);
   if (localStorage.getItem(SAVE)) $('resumeRow').classList.remove('hidden');
 } catch (_) { /* ignore */ }
 useTheme(pick.rules); drawSetup();

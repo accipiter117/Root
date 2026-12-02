@@ -1,3 +1,4 @@
+import { FOREST_NAMES } from './map.js';
 // The Witcher ruleset's words: card names, faction pieces, leaders, Geralt's styles, contracts,
 // forests and the rules terms. Effects stay exactly as in Root; only names and wording change.
 // theme.js applies these to the shared data tables, and tx() swaps the terms in shown text.
@@ -46,7 +47,7 @@ export const CARD_TEXT = {
   favor_of_the_foxes: 'Remove all enemy pieces in town settlements.',
   favor_of_the_rabbits: 'Remove all enemy pieces in village settlements.',
   favor_of_the_mice: 'Remove all enemy pieces in city settlements.',
-  dominance: 'At 10+ VP, play during the Day to stop scoring points: win by ruling 3 settlements of this type (monsters: two opposite corners) at the start of your Dawn.',
+  dominance: 'At 10+ VP, play during the Day to stop scoring points: win by ruling 4 settlements of this type (monsters: two opposite corners) at the start of your Dawn.',
 };
 
 // Redania's leaders (the Eyrie's), each matched to the Root leader that suits them best.
@@ -79,7 +80,7 @@ export const CONTRACTS = {
 };
 
 // The forests between settlements, by forest id.
-export const FOREST_NAMES = ['Kaedwen Pinewoods', 'Tretogor Woods', 'Pontar Valley', 'Velen Marshes', 'Sodden Hills', 'Vizima Woods', 'Mahakam Foothills'];
+export { FOREST_NAMES };
 
 // Items: what the Witcher carries and crafters make.
 export const ITEMS = { boot: 'horse', sword: 'sword', crossbow: 'crossbow', hammer: 'toolkit', torch: 'sign', tea: 'potion', coin: 'purse', bag: 'satchel' };
@@ -136,7 +137,7 @@ export const TERMS = [
   w('birds', 'monster cards'), w('Birds', 'Monster cards'), w('foxes', 'towns'), w('rabbits', 'villages'), w('mice', 'cities'),
   // the map
   w('clearings', 'settlements'), w('clearing', 'settlement'), w('Clearings', 'Settlements'), w('Clearing', 'Settlement'),
-  [/\bForest ([A-G])\b/g, (_, l) => FOREST_NAMES[l.charCodeAt(0) - 65]],
+  [/\bForest ([A-Z])\b/g, (_, l) => FOREST_NAMES[l.charCodeAt(0) - 65]],
   w('the woods', 'the wilds'), w('Woodland', 'the North'),
   w('Favor', 'Favour'), w('favor', 'favour'), [/\bof that suit\b/g, 'of that type'],
   w('warriors', 'soldiers'), w('warrior', 'soldier'), w('Warriors', 'Soldiers'), w('Warrior', 'Soldier'),

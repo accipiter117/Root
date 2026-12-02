@@ -8,8 +8,8 @@
 // flapping banners, marsh mist, crows and clouds.
 // Cosmetic only: it has its own random stream and never touches the game state.
 
-import { PATHS, MAP_W, MAP_H, FORESTS } from '../js/data.js';
-import { WCLEARINGS as CLEARINGS, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
+import { MAP_W, MAP_H } from '../js/data.js';
+import { WCLEARINGS as CLEARINGS, WPATHS as PATHS, WFORESTS as FORESTS, PONTAR_EAST, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
 const W = MAP_W / PX; const H = MAP_H / PX;
@@ -89,7 +89,7 @@ const CHANNELS = (() => {
   const out = [];
   const main = (pts, seed, amp) => { let all = []; for (let i = 0; i < pts.length - 1; i++) { const s2 = wander(pts[i], pts[i + 1], amp, seed + i, 30); all = all.concat(i ? s2.slice(1) : s2); } return all; };
   out.push({ pts: main([...before, pt(ox, aIn, RO)], 700, 120), r: 5 });
-  out.push({ pts: wander([MAP_W + PADX * PX + 80, 1420], before[0], 90, 690, 30), r: 5 }); // from beyond the board's east edge
+  out.push({ pts: wander([MAP_W + PADX * PX + 80, PONTAR_EAST], before[0], 90, 690, 30), r: 5 }); // from beyond the board's east edge
   // round Oxenfurt: a thin channel over the top, the wide main channel underneath (the border)
   let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2;
   out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 1.5 });

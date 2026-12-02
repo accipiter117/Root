@@ -86,3 +86,9 @@ Later idea, parked for now: turn the VP track into a measure of Chaos across the
 - Fixed starts: Nilfgaard in Vizima, Redania in Tretogor, Geralt in Kaer Morhen.
 - The map fills any screen: the scenery carries on past the board. Names sit above everything, suit badges are all due west of their settlement.
 - Card art: dark northern scenes per suit (cottage, townhouses, walled city, a moonlit wood with something watching).
+
+## The Northern Realms map (2 Dec 2026)
+- 20 settlements: Redania (Tretogor, Rinde, Novigrad, Oxenfurt), Kaedwen under Redania (Ban Ard, Ard Carraigh, Daevon, Kaer Morhen), Temeria and Velen under Nilfgaard (Vizima, La Valette, Gors Velen, Ellander, White Orchard, Maribor, Crow's Perch), Aedirn under Nilfgaard (Vergen, Aldersberg, Dol Blathanna, Hagge, Vengerberg). Six cities, seven towns, seven villages.
+- Armies about 1.5 times Root's; 35 VP to win; Dominance needs 4 settlements.
+- Nilfgaard holds everything south of the Pontar at the start; Redania holds Tretogor, Rinde, Oxenfurt and Ard Carraigh. Novigrad is a free city.
+- The Witcher stays solo, with Roach (a free move each turn), a 1 VP fee per contract and 2 VP bounties.

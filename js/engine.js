@@ -1,6 +1,6 @@
 // Core rules engine shared by all factions.
 import {
-  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE,
+  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES,
 } from './data.js';
 import { THEME } from './theme.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty } from './deals.js';
@@ -289,7 +289,7 @@ export function addVP(s, f, n, why) {
   const d = p.vp - before;
   if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
-  if (p.vp >= 30 && !s.winner) { setWinner(s, f, '30 victory points'); throw new GameOver(f); }
+  if (p.vp >= RULES.winVP && !s.winner) { setWinner(s, f, `${RULES.winVP} victory points`); throw new GameOver(f); }
 }
 // A Vagabond in a coalition wins alongside his partner.
 export function setWinner(s, f, reason) {
@@ -714,7 +714,7 @@ export function dominanceMet(s, f) {
   const p = P(s, f);
   if (!p.dominance) return false;
   if (p.dominance === 'bird') return (rules(s, 0, f) && rules(s, 2, f)) || (rules(s, 1, f) && rules(s, 3, f));
-  return s.board.filter((c) => suitOf(c.id) === p.dominance && rules(s, c.id, f)).length >= 3;
+  return s.board.filter((c) => suitOf(c.id) === p.dominance && rules(s, c.id, f)).length >= RULES.domCount;
 }
 
 export async function birdsongCommon(s, f) {

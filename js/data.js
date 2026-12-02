@@ -104,6 +104,9 @@ export const DECK_LIST = [
 export const ITEM_SUPPLY = { bag: 2, boot: 2, crossbow: 1, hammer: 1, sword: 2, tea: 2, coin: 2 };
 export const ITEM_ICON = { bag: '🎒', boot: '👢', crossbow: '🏹', hammer: '🔨', sword: '🗡️', tea: '🍵', coin: '🪙', torch: '🔥' };
 
+// Game-wide numbers a ruleset can change.
+export const RULES = { winVP: 30, domCount: 3 };
+
 // ---- Factions ----
 export const FACTIONS = {
   marquise: { name: 'Marquise de Cat', short: 'Cats', color: '#e0782f', ink: '#fff' },
@@ -116,12 +119,13 @@ export const MARQUISE = {
   // Indexed by the number of that building already on the map.
   cost: [0, 1, 2, 3, 3, 4],
   vp: { sawmill: [0, 1, 2, 3, 4, 5], workshop: [0, 2, 2, 3, 4, 5], recruiter: [0, 1, 2, 3, 3, 4] },
-  warriors: 25, wood: 8,
+  warriors: 25, wood: 8, max: 6, // max of each building; draw a card more at these many recruiters
+  drawAt: [3, 5],
 };
 
 export const EYRIE = {
   roostVP: [0, 0, 1, 2, 3, 4, 4, 5], // index = roosts on map
-  warriors: 20, roosts: 7,
+  warriors: 20, roosts: 7, drawAt: [3, 6],
   leaders: {
     builder: { name: 'Builder', viziers: ['recruit', 'move'], text: 'Crafted items score their full VP.' },
     charismatic: { name: 'Charismatic', viziers: ['recruit', 'battle'], text: 'Recruit places two warriors.' },
@@ -134,7 +138,7 @@ export const EYRIE = {
 export const ALLIANCE = {
   sympCost: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3],
   sympVP: [0, 1, 1, 1, 2, 2, 3, 4, 4, 4],
-  warriors: 10,
+  warriors: 10, tokens: 10,
 };
 
 export const VAGABOND = {

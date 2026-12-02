@@ -88,6 +88,8 @@ function daylightActions(s) {
     for (const to of ADJ[cid]) {
       const cost = 1 + (hostileWarriorsAt(s, to) ? 1 : 0);
       if (boots >= cost) acts.push({ type: 'move', to, cost, path: [{ v: 'Move', label: 'Move (boot)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (2 boots)' : ''}`, clearing: to }] });
+      // The Witcher ruleset: Roach carries him one step a turn for free.
+      if (s.opts && s.opts.ruleset === 'witcher' && (s.ts.roach || 0) < (s.opts.roachMoves ?? 1) && boots >= cost - 1) acts.push({ type: 'move', to, cost: cost - 1, roach: true, path: [{ v: 'Roach', label: 'Ride Roach (a free move)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (1 boot)' : ''}`, clearing: to }] });
     }
     // Battle
     if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });
@@ -189,6 +191,7 @@ export async function turn(s) {
     switch (a.type) {
       case 'move': {
         exhaust(s, 'boot', a.cost);
+        if (a.roach) { s.ts.roach = (s.ts.roach || 0) + 1; log(s, 'The Vagabond rides Roach.'); }
         // Allied warriors may march with him.
         const from = cid; const bring = [];
         for (const g of vbAllies(s, from)) {
@@ -230,6 +233,9 @@ export async function turn(s) {
         log(s, `The Vagabond completes the quest ${q.name}.`);
         const r = await ask(s, 'vagabond', { type: 'questReward', pts, text: 'Quest reward:', options: [{ id: 'draw', label: 'Draw 2 cards' }, { id: 'vp', label: `Score ${pts} VP` }] });
         if (r === 'draw') draw(s, 'vagabond', 2); else addVP(s, 'vagabond', pts, 'quest');
+        // The Witcher ruleset: a contract also pays the witcher's fee.
+        const fee = s.opts && s.opts.ruleset === 'witcher' ? (s.opts.contractFee ?? 1) : 0;
+        if (fee) addVP(s, 'vagabond', fee, 'quest fee');
         break;
       }
       case 'steal': {

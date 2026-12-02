@@ -161,7 +161,7 @@ export function claimBounty(s, f, cid) {
   for (const b of hit) {
     P(s, 'vagabond').hand.push(...b.cards);
     log(s, `The Witcher claims ${fname(b.by)}'s bounty on ${fname(f)} in ${cname(cid)}.`);
-    if (s.opts.bountyVP !== 0) addVP(s, 'vagabond', s.opts.bountyVP ?? 1, 'bounty');
+    if (s.opts.bountyVP !== 0) addVP(s, 'vagabond', s.opts.bountyVP ?? 2, 'bounty');
   }
   return true;
 }

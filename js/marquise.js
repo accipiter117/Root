@@ -1,3 +1,4 @@
+import { PALACE, NILF_START } from '../witcher/map.js';
 import { MARQUISE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
@@ -14,10 +15,12 @@ export const keepClearing = (s) => s.board.findIndex((c) => c.tok.some((t) => t.
 export async function setup(s) {
   const corners = [0, 1, 2, 3];
   // The Witcher: Nilfgaard always holds Vizima.
-  const k = s.opts && s.opts.ruleset === 'witcher' ? 2 : await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  const W = s.opts && s.opts.ruleset === 'witcher';
+  const k = W ? PALACE : await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
   C(s, k).tok.push({ t: 'keep', f: 'marquise' });
   const opp = CLEARINGS[k].opposite;
-  for (const c of s.board) if (c.id !== opp) c.w.marquise = 1;
+  // The Witcher: Nilfgaard garrisons Temeria and Aedirn, south of the Pontar.
+  for (const c of s.board) if (W ? NILF_START.includes(c.id) : c.id !== opp) c.w.marquise = 1;
   for (const t of TYPES) {
     const opts = [k, ...ADJ[k]].filter((c) => openSlots(s, c) > 0);
     const cid = await ask(s, 'marquise', { type: 'setupBuilding', bt: t, text: `Marquise: place your starting ${t}.`, options: opts.map((c) => ({ id: c, label: cname(c), clearing: c })) });
@@ -44,7 +47,7 @@ function buildOptions(s) {
   const out = [];
   for (const t of TYPES) {
     const n = countOnMap(s, 'marquise', t);
-    if (n >= 6) continue;
+    if (n >= MARQUISE.max) continue;
     const cost = MARQUISE.cost[n];
     for (const c of s.board) {
       if (!rules(s, c.id, 'marquise') || openSlots(s, c.id) <= 0) continue;
@@ -146,7 +149,7 @@ export async function turn(s) {
   s.ts.phase = 'Evening';
   await cobbler(s, 'marquise');
   const rec = countOnMap(s, 'marquise', 'recruiter');
-  const n = 1 + (rec >= 3 ? 1 : 0) + (rec >= 5 ? 1 : 0);
+  const n = 1 + MARQUISE.drawAt.filter((k) => rec >= k).length;
   draw(s, 'marquise', n);
   log(s, `Marquise draw ${n}.`);
   await discardDown(s, 'marquise');

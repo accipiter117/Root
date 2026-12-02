@@ -4,8 +4,8 @@
 // factions' names and colours. applyTheme() edits the shared data tables in place and can
 // switch back, so it must run before a game is created or restored.
 
-import { CLEARINGS, FORESTS, FACTIONS, CARD_INFO, EYRIE, VAGABOND, QUESTS } from './data.js';
-import { PLACES, MOVED, SUIT_NAMES } from '../witcher/map.js';
+import { CLEARINGS, FORESTS, PATHS, ADJ, FACTIONS, CARD_INFO, EYRIE, VAGABOND, QUESTS, MARQUISE, ALLIANCE, RULES } from './data.js';
+import { PLACES, WPATHS, WFORESTS, SUIT_NAMES } from '../witcher/map.js';
 import { CARD_NAMES, CARD_TEXT, LEADERS, CHARACTERS, CONTRACTS, TERMS, KINDS, TITLE } from '../witcher/text.js';
 
 const ROOT_SUITS = { fox: 'Fox', rabbit: 'Rabbit', mouse: 'Mouse', bird: 'Bird' };
@@ -19,9 +19,11 @@ export const WITCHER_FACTIONS = {
 };
 export const RULESETS = { root: 'Root', witcher: 'The Witcher' };
 
+const clone = (o) => JSON.parse(JSON.stringify(o));
 const ORIG = {
-  clearings: CLEARINGS.map((c) => ({ x: c.x, y: c.y, suit: c.suit })),
-  forests: FORESTS.map((f) => ({ x: f.x, y: f.y })),
+  clearings: clone(CLEARINGS), forests: clone(FORESTS), paths: clone(PATHS),
+  marquise: clone({ ...MARQUISE }), eyrie: clone({ ...EYRIE, leaders: undefined }), alliance: clone(ALLIANCE),
+  vagabond: { ruinItems: VAGABOND.ruinItems.slice() }, rules: clone(RULES),
   factions: JSON.parse(JSON.stringify(FACTIONS)),
   cards: Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, { name: c.name, text: c.text }])),
   leaders: Object.fromEntries(Object.entries(EYRIE.leaders).map(([k, l]) => [k, { name: l.name, text: l.text }])),
@@ -31,8 +33,10 @@ const ORIG = {
 
 export function applyTheme(id = 'root') {
   THEME.id = id === 'witcher' ? 'witcher' : 'root';
-  CLEARINGS.forEach((c, i) => Object.assign(c, ORIG.clearings[i]));
-  FORESTS.forEach((f, i) => Object.assign(f, ORIG.forests[i]));
+  setMap(ORIG.clearings, ORIG.paths, ORIG.forests);
+  Object.assign(MARQUISE, clone(ORIG.marquise)); Object.assign(ALLIANCE, clone(ORIG.alliance)); Object.assign(RULES, clone(ORIG.rules));
+  for (const [k, v] of Object.entries(ORIG.eyrie)) if (k !== 'leaders') EYRIE[k] = clone(v);
+  VAGABOND.ruinItems = ORIG.vagabond.ruinItems.slice();
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], ORIG.factions[k]);
   for (const [k, c] of Object.entries(ORIG.cards)) { CARD_INFO[k].name = c.name; if (c.text !== undefined) CARD_INFO[k].text = c.text; }
   for (const [k, l] of Object.entries(ORIG.leaders)) Object.assign(EYRIE.leaders[k], l);
@@ -47,17 +51,25 @@ export function applyTheme(id = 'root') {
   for (const [k, c] of Object.entries(CHARACTERS)) Object.assign(VAGABOND.characters[k], c);
   QUESTS.forEach((q) => { q[1] = CONTRACTS[q[1]] || q[1]; });
   THEME.kinds = KINDS; THEME.title = TITLE;
-  for (const p of PLACES) CLEARINGS[p.id].suit = p.suit;
-  for (const [id2, [x, y]] of Object.entries(MOVED)) Object.assign(CLEARINGS[id2], { x, y });
-  // a forest next to a moved clearing re-centres on its clearings
-  for (const f of FORESTS) {
-    if (!f.clearings.some((c) => MOVED[c])) continue;
-    f.x = Math.round(f.clearings.reduce((a, c) => a + CLEARINGS[c].x, 0) / f.clearings.length);
-    f.y = Math.round(f.clearings.reduce((a, c) => a + CLEARINGS[c].y, 0) / f.clearings.length);
-  }
+  // The Northern Realms: 20 settlements instead of 12, so every army is about half as big again.
+  setMap(PLACES.map(({ id, x, y, suit, slots, ruins, corner, opposite }) => ({ id, x, y, suit, slots, ruins, corner, opposite })), WPATHS, WFORESTS);
+  Object.assign(MARQUISE, { warriors: 38, wood: 12, max: 8, cost: [0, 1, 2, 3, 3, 4, 4, 5], drawAt: [3, 5, 7],
+    vp: { sawmill: [0, 1, 2, 3, 4, 5, 5, 6], workshop: [0, 2, 2, 3, 4, 5, 5, 6], recruiter: [0, 1, 2, 3, 3, 4, 4, 5] } });
+  Object.assign(EYRIE, { warriors: 30, roosts: 10, roostVP: [0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6], drawAt: [3, 6, 9] });
+  Object.assign(ALLIANCE, { warriors: 15, tokens: 15, sympCost: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4], sympVP: [0, 1, 1, 1, 2, 2, 3, 4, 4, 4, 4, 5, 5, 5, 5] });
+  VAGABOND.ruinItems = ['bag', 'boot', 'hammer', 'sword', 'tea', 'coin'];
+  RULES.winVP = 35; RULES.domCount = 4;
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], WITCHER_FACTIONS[k]);
   THEME.names = PLACES.map((p) => p.name);
   THEME.suitNames = { fox: SUIT_NAMES.fox, rabbit: SUIT_NAMES.rabbit, mouse: SUIT_NAMES.mouse, bird: SUIT_NAMES.bird };
+}
+
+// Swap the map tables' contents in place, so every module that imported them sees the change.
+function setMap(clearings, paths, forests) {
+  CLEARINGS.splice(0, CLEARINGS.length, ...clone(clearings));
+  PATHS.splice(0, PATHS.length, ...clone(paths));
+  FORESTS.splice(0, FORESTS.length, ...clone(forests));
+  ADJ.splice(0, ADJ.length, ...CLEARINGS.map((c) => PATHS.filter((p) => p.includes(c.id)).map((p) => (p[0] === c.id ? p[1] : p[0]))));
 }
 
 // Words in the engine's log and prompts that belong to Root, and their Witcher versions.

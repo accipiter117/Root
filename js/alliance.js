@@ -30,7 +30,7 @@ function payFrom(cards, suit, n) {
 
 function spreadCost(s, cid) {
   const n = sympCount(s);
-  if (n >= 10) return null;
+  if (n >= ALLIANCE.tokens) return null;
   let cost = ALLIANCE.sympCost[n];
   if (s.players.some((p) => p.f !== 'alliance' && warriors(s, cid, p.f) >= 3)) cost++;
   return cost;
@@ -134,7 +134,7 @@ export async function turn(s) {
     for (const c of s.board) {
       if (!warriors(s, c.id, 'alliance')) continue;
       for (const d of enemiesIn(s, c.id, 'alliance')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
-      if (!symp(s, c.id) && sympCount(s) < 10 && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+      if (!symp(s, c.id) && sympCount(s) < ALLIANCE.tokens && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
     }
     if (supply(s) > 0) for (const b of baseClearings(s)) acts.push({ type: 'recruit', cid: b, path: [{ v: 'Recruit', label: 'Recruit' }, { v: 'c' + b, label: cname(b), clearing: b }] });
     acts.push(endAction('End operations'));
