@@ -49,8 +49,14 @@ export const CARD_TEXT = {
   dominance: 'At 10+ VP, play during the Day to stop scoring points: win by ruling 3 settlements of this type (monsters: two opposite corners) at the start of your Dawn.',
 };
 
-// Redania's kings and their ways of ruling (Eyrie leaders).
-export const LEADERS = { builder: 'Statesman', charismatic: 'Zealot', commander: 'Warlord', despot: 'Tyrant' };
+// Redania's leaders (the Eyrie's), each matched to the Root leader that suits them best.
+// The advisors each one brings (the leader's two Decree cards) are unchanged.
+export const LEADERS = {
+  builder: { name: 'King Vizimir', text: 'A wealthy, steady king who fills the treasury: crafted items score their full VP.' }, // advisors recruit and move
+  charismatic: { name: 'Dijkstra', text: 'The spymaster pays for every blade he can find: recruit places two warriors.' }, // recruit and battle
+  commander: { name: 'Philippa', text: 'Sorceress and strategist, her spells strike first: deal an extra hit as attacker.' }, // move and battle
+  despot: { name: 'Radovid', text: 'Witch hunts and pyres: +1 VP when you remove a building or token in battle.' }, // move and build
+};
 
 // Geralt's styles (Vagabond characters) and their specials.
 export const CHARACTERS = {
@@ -107,7 +113,8 @@ export const TERMS = [
   w('roosts', 'outposts'), w('roost', 'outpost'), w('Roosts', 'Outposts'), w('Roost', 'Outpost'),
   w('Decree', 'Edict'), w('decree', 'edict'),
   w('Loyal Viziers', 'Royal Advisors'), w('Loyal Vizier', 'Royal Advisor'), w('viziers', 'advisors'), w('vizier', 'advisor'), w('Viziers', 'Advisors'), w('Vizier', 'Advisor'),
-  w('Builder', 'Statesman'), w('Charismatic', 'Zealot'), w('Commander', 'Warlord'), w('Despot', 'Tyrant'),
+  [/\bcrown the (Builder|Charismatic|Commander|Despot|King Vizimir|Dijkstra|Philippa|Radovid)\b/g, (m, n) => `now answer to ${LEADERS[{ Builder: 'builder', Charismatic: 'charismatic', Commander: 'commander', Despot: 'despot' }[n]]?.name || n}`],
+  w('Builder', 'King Vizimir'), w('Charismatic', 'Dijkstra'), w('Commander', 'Philippa'), w('Despot', 'Radovid'),
   // the Scoia'tael's
   w('bases', 'camps'), w('base', 'camp'), w('Bases', 'Camps'), w('Base', 'Camp'),
   w('supporters', 'sympathisers'), w('Supporters', 'Sympathisers'),

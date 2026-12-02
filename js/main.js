@@ -264,11 +264,13 @@ function squad(x, y, f, n, opts = {}) {
   const frame = opts.frame || 0; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
   let h = `<g transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
   const D = dims(f);
+  // Which unit type each figure is: offset per clearing, so even lone warriors show the army's whole range.
+  const u0 = opts.u0 ?? (opts.cid >= 0 ? opts.cid * 5 : 0);
   figSpots(n).forEach(([dx, dy], i) => {
     // The art canvas has room round the body for swings and jabs; line the body up where it always stood.
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
-    if (opts.walking) h += `<image href="${walkHref(f, frame + (i % 2) * 2, i)}" ${pos} class="px"/>`;
-    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i)}" ${pos}/>`; }
+    if (opts.walking) h += `<image href="${walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
+    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i + u0}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i + u0)}" ${pos}/>`; }
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
@@ -685,11 +687,12 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null) {
   };
   const g = fxEl('');
   let frame = 0; let last = 0; let flip = x2 < x1;
+  const near = CLEARINGS.reduce((b, c) => (Math.hypot(c.x - x1, c.y - y1) < Math.hypot(b.x - x1, b.y - y1) ? c : b), CLEARINGS[0]);
   await tween(ms, (t, now) => {
     if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
     const [x, y, dx] = at(t * total);
     if (Math.abs(dx) > 4) flip = dx < 0;
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, badge: n > 3 ? true : undefined });
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined });
   });
   g.remove();
 }

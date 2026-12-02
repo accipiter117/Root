@@ -24,7 +24,7 @@ const ORIG = {
   forests: FORESTS.map((f) => ({ x: f.x, y: f.y })),
   factions: JSON.parse(JSON.stringify(FACTIONS)),
   cards: Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, { name: c.name, text: c.text }])),
-  leaders: Object.fromEntries(Object.entries(EYRIE.leaders).map(([k, l]) => [k, l.name])),
+  leaders: Object.fromEntries(Object.entries(EYRIE.leaders).map(([k, l]) => [k, { name: l.name, text: l.text }])),
   chars: Object.fromEntries(Object.entries(VAGABOND.characters).map(([k, c]) => [k, { name: c.name, special: c.special }])),
   quests: QUESTS.map((q) => q[1]),
 };
@@ -35,7 +35,7 @@ export function applyTheme(id = 'root') {
   FORESTS.forEach((f, i) => Object.assign(f, ORIG.forests[i]));
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], ORIG.factions[k]);
   for (const [k, c] of Object.entries(ORIG.cards)) { CARD_INFO[k].name = c.name; if (c.text !== undefined) CARD_INFO[k].text = c.text; }
-  for (const [k, n] of Object.entries(ORIG.leaders)) EYRIE.leaders[k].name = n;
+  for (const [k, l] of Object.entries(ORIG.leaders)) Object.assign(EYRIE.leaders[k], l);
   for (const [k, c] of Object.entries(ORIG.chars)) Object.assign(VAGABOND.characters[k], c);
   QUESTS.forEach((q, i) => { q[1] = ORIG.quests[i]; });
   THEME.names = null; THEME.suitNames = ROOT_SUITS; THEME.kinds = { Stone: 'Stone', Paper: 'Paper' }; THEME.title = 'Woodland';
@@ -43,7 +43,7 @@ export function applyTheme(id = 'root') {
   // names and wording for cards, leaders, Geralt's styles and contracts (effects are unchanged)
   for (const [k, n] of Object.entries(CARD_NAMES)) if (CARD_INFO[k]) CARD_INFO[k].name = n;
   for (const [k, t] of Object.entries(CARD_TEXT)) if (CARD_INFO[k]) CARD_INFO[k].text = t;
-  for (const [k, n] of Object.entries(LEADERS)) EYRIE.leaders[k].name = n;
+  for (const [k, l] of Object.entries(LEADERS)) Object.assign(EYRIE.leaders[k], l);
   for (const [k, c] of Object.entries(CHARACTERS)) Object.assign(VAGABOND.characters[k], c);
   QUESTS.forEach((q) => { q[1] = CONTRACTS[q[1]] || q[1]; });
   THEME.kinds = KINDS; THEME.title = TITLE;
