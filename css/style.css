@@ -764,18 +764,26 @@ body.witcher #hud .pchip { white-space: nowrap; }
 .bc.suitface b { font: 400 40px 'Fell SC', Georgia, serif; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
 .bc.suitface small { font: 400 18px 'Fell SC', Georgia, serif; opacity: .85; }
 
-/* Pop-up choices as slips of parchment with ink lettering (round a clearing, and in the prompt) */
+/* Pop-up choices as small torn slips of parchment with ink lettering (round a clearing, and in the prompt).
+   The paper is a ::before with a ragged clip-path (--tear1..4 from main.js); the button carries the shadow. */
 #ring .pill, #hud #prompt .pill {
-  background: var(--slip) center/240px, linear-gradient(170deg, #f1e4c4, #e2cfa3 60%, #d8c293);
-  background-blend-mode: multiply;
-  color: #22170c; border: 1px solid rgba(90, 62, 30, .55); border-radius: 2px 5px 3px 6px / 6px 3px 5px 2px;
-  box-shadow: 0 2px 0 rgba(120, 90, 50, .35), 0 4px 12px rgba(0, 0, 0, .45), inset 0 0 14px rgba(120, 82, 36, .28);
-  text-shadow: 0 1px 0 rgba(255, 248, 230, .5);
+  position: relative; isolation: isolate; background: none; border: 0; box-shadow: none; border-radius: 0;
+  color: #22170c; text-shadow: 0 1px 0 rgba(255, 248, 230, .45); padding: 4px 9px 5px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .55)) drop-shadow(0 0 1px rgba(60, 40, 15, .6));
 }
-
-#ring .pill:hover, #hud #prompt .pill:hover { background-color: #fff6dd; filter: brightness(1.06); border-color: #7a4e1d; color: #000; }
+#ring .pill::before, #hud #prompt .pill::before {
+  content: ''; position: absolute; inset: -2px -3px; z-index: -1;
+  background: var(--slip) center/220px, radial-gradient(ellipse at 50% 45%, #f3e7c8 40%, #e0cb9c 85%, #c9ad78);
+  background-blend-mode: multiply; clip-path: var(--tear1);
+}
+#ring .pill:nth-child(4n+2)::before, #hud #prompt .pill:nth-child(4n+2)::before { clip-path: var(--tear2); }
+#ring .pill:nth-child(4n+3)::before, #hud #prompt .pill:nth-child(4n+3)::before { clip-path: var(--tear3); }
+#ring .pill:nth-child(4n+4)::before, #hud #prompt .pill:nth-child(4n+4)::before { clip-path: var(--tear4); }
+#ring .pill:hover, #hud #prompt .pill:hover { color: #000; }
+#ring .pill:hover::before, #hud #prompt .pill:hover::before { filter: brightness(1.08); }
 #ring .pill svg, #hud #prompt .pill svg { fill: #22170c; }
-#ring .pill.back, #hud #prompt .pill.back { opacity: .92; filter: sepia(.25) brightness(.93); }
+#hud #prompt .pill.back::before { filter: sepia(.25) brightness(.92); }
+
 /* Lasting cards tucked below the bottom edge of the left column, title strips showing */
 #stones { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
 #stones .tuck { position: fixed; pointer-events: auto; cursor: pointer; transition: transform .25s cubic-bezier(.3,.7,.3,1); filter: drop-shadow(0 -2px 6px rgba(0,0,0,.45)); }
@@ -797,3 +805,13 @@ body.m #hud #hand.up .fan-cap { bottom: 196px; }
 /* Cards keep their own lettering inside the HUD (only buttons and menus use Fell) */
 body.witcher #hud .bc, body.witcher #stones .bc { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; }
 #hud #prompt .pill { flex-direction: row; }
+#ring .pill { position: absolute; }
+/* The faction screen (click a faction tile) */
+#oppPop { width: 340px; }
+body.m #oppPop { width: 290px; }
+#oppPop .pc-row { display: flex; justify-content: space-between; gap: 10px; margin: 3px 0; font-size: 12.5px; }
+#oppPop .pc-row > span:first-child { display: inline-flex; align-items: center; gap: 5px; color: #d6caa9; white-space: nowrap; }
+#oppPop .pc-row > span:last-child { text-align: right; }
+#oppPop .pc-row b.low { color: #e6c86a; } #oppPop .pc-row b.none { color: #ff8a7a; }
+#oppPop .pc-warn { margin: 4px 0 6px; padding: 5px 8px; border-radius: 6px; background: rgba(192,57,43,.22); border: 1px solid rgba(255,138,122,.45); font-size: 12px; }
+#opps .opp[data-f].me { box-shadow: inset 0 0 0 1px rgba(230,200,106,.5); }

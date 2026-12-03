@@ -574,7 +574,8 @@ function renderOpps() {
   const active = S.players[S.cur];
   const me = S.players.find((p) => p.human);
   const shown = barFaction();
-  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span></button>`).join('')
+  void shown; // every faction gets a tile now, yours included
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${p.human ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span></button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -822,7 +823,7 @@ function renderPrompt() {
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
     if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
-    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(o.label))}</button>`;
+    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(String(o.label).replace(/\s*\(\d+ moves?\)/, '')))}</button>`;
   }
   let h = '';
   const attack = prompt.options.some((o) => !o.hidden && o.battle && o.battle.length);
@@ -830,7 +831,7 @@ function renderPrompt() {
   h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(promptTitle(prompt))}${tapHint}</div>`;
   // Picked a clearing? Its choices go round it on the map; the column keeps just the caption.
   const anchor = prompt.focus && prompt.focus.length ? prompt.focus[prompt.focus.length - 1] : null;
-  if (anchor !== null && pills) { setRing(anchor, pills + back); h += back ? '' : ''; }
+  if (anchor !== null && pills) setRing(anchor, pills); // no Back slip: tap off the settlement instead
   else { setRing(null); h += `<div class="pills">${pills}${back}</div>`; }
   el.className = `choose ${hk.size ? 'over-fan' : ''}`;
   el.innerHTML = txH(h);
@@ -1107,13 +1108,46 @@ function bountyRows(f) {
   const bs = ((S.deals && S.deals.bounties) || []).filter((b) => b.by === f || b.target === f);
   return bs.map((b) => `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' ? 'contract' : 'bounty'} on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
 }
+// What a faction has left to put on the map, all public: so you can see the end of a track coming.
+function piecesHTML(p) {
+  const row = (label, built, max, extra = '') => { const left = max - built; return `<div class="pc-row"><span>${label}</span><span><b>${built}</b> on the map · <b class="${left === 0 ? 'none' : left <= 1 ? 'low' : ''}">${left}</b> left${extra}</span></div>`; };
+  const sup = (f, max) => row('Soldiers', countOnMap(S, f, 'warrior'), max);
+  let h = '';
+  if (p.f === 'marquise') {
+    const cost = (S.opts && S.opts.nilCost) || MARQUISE.cost;
+    for (const t of ['sawmill', 'workshop', 'recruiter']) { const n = countOnMap(S, 'marquise', t); h += row(`${BLDIC(t)} ${cap1(t)}s`, n, MARQUISE.max, n < MARQUISE.max ? ` <span class="muted">· next ${cost[n]} wood, ${MARQUISE.vp[t][n]} VP</span>` : ''); }
+    h += row(`${ic('wood', '#c99a5e', 15)} Wood`, countOnMap(S, 'marquise', 'wood'), MARQUISE.wood) + sup('marquise', MARQUISE.warriors);
+  }
+  if (p.f === 'eyrie' && p.ey) {
+    const r = countOnMap(S, 'eyrie', 'roost'); const builds = p.ey.decree.build.length;
+    h += row(`${BLDIC('roost')} Roosts`, r, EYRIE.roosts, ` <span class="muted">· scoring ${EYRIE.roostVP[r] || 0} VP a turn</span>`);
+    if (EYRIE.roosts - r < builds) h += `<div class="pc-warn">${EYRIE.roosts - r === 0 ? 'No roosts left' : `Only ${EYRIE.roosts - r} roost${EYRIE.roosts - r === 1 ? '' : 's'} left`}, but ${builds} Build card${builds === 1 ? '' : 's'} in the Decree: Turmoil ahead unless one fails first.</div>`;
+    h += sup('eyrie', EYRIE.warriors);
+    const leaders = Object.keys(EYRIE.leaders).filter((k) => k !== p.ey.leader && !(p.ey.usedLeaders || []).includes(k));
+    h += `<div class="pc-row"><span>Leaders left</span><span>${leaders.map((k) => EYRIE.leaders[k].name).join(', ') || 'none (all used: the next Turmoil brings them all back)'}</span></div>`;
+  }
+  if (p.f === 'alliance' && p.al) {
+    const o = S.opts || {}; const k = o.sympLost ?? (o.ruleset === 'witcher' ? 2 : 0);
+    const cap = ALLIANCE.tokens - (k ? Math.min(o.sympLostMax ?? 99, Math.floor((p.al.lost || 0) / (k === true ? 1 : k))) : 0);
+    h += row(`${ic('symp', '#7fc48a', 15)} Sympathy`, countOnMap(S, 'alliance', 'symp'), cap, cap < ALLIANCE.tokens ? ` <span class="muted">· ${ALLIANCE.tokens - cap} lost for good</span>` : '');
+    h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), 3) + sup('alliance', ALLIANCE.warriors);
+    h += `<div class="pc-row"><span>Supporters</span><span><b>${p.al.supporters.length}</b> (face down) · officers <b>${p.al.officers}</b></span></div>`;
+  }
+  if (p.f === 'vagabond' && p.vb) {
+    const ex = p.vb.items.filter((i) => i.x).length; const dm = p.vb.items.filter((i) => i.d).length;
+    h += `<div class="pc-row"><span>Items</span><span><b>${p.vb.items.length}</b> · ${ex} exhausted · ${dm} damaged</span></div>`;
+    h += `<div class="pc-row"><span>Quests</span><span>${p.vb.done.length} done</span></div>`;
+  }
+  h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${p.human ? '' : ' (hidden)'}</span></div>`;
+  return h;
+}
 function popHTML(p) {
   const me = S.players.find((x) => x.human);
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
   h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
   h += `<div class="pp-sec">Points so far</div>${vpBar(p)}`;
-  const ns = nextScore(p); if (ns) h += `<div class="row muted">${ns}</div>`;
-  h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`;
+  h += `<div class="pp-sec">Pieces</div>${piecesHTML(p)}`;
+  if (p.f !== 'marquise') h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`; // Nilfgaard's board is all in Pieces
   if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) h += `<div class="row muted">${escT(EYRIE.leaders[p.ey.leader].text)}</div>`;
   if (p.f === 'vagabond' && p.vb) h += `<div class="row muted">${escT(VAGABOND.characters[p.vb.char].special)}</div>`;
   h += stoneRows(p) + pactRows(p.f) + bountyRows(p.f);
@@ -1482,6 +1516,22 @@ function artFor(c) {
 const ROOT_SUITD = { fox: '#9e3a28', rabbit: '#9a7413', mouse: '#a3541a', bird: '#2f6299' };
 const SUITD = { ...ROOT_SUITD };
 drawIconDefs();
+// Torn edges for the slips: a few ragged outlines (with a small nick or two), handed out in turn.
+{
+  let seed = 7; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let v = 1; v <= 4; v++) {
+    const pts = []; const j = (a) => (r() * a).toFixed(1);
+    for (let x = 0; x <= 100; x += 4 + r() * 5) pts.push(`${Math.min(100, x).toFixed(1)}% ${j(9)}%`);
+    pts.push(`${(100 - +j(3)).toFixed(1)}% ${(30 + r() * 20).toFixed(1)}%`, `${(100 - +j(4)).toFixed(1)}% ${(60 + r() * 20).toFixed(1)}%`); // right edge, frayed
+    const tearAt = 20 + r() * 60; // a nick in the bottom edge
+    for (let x = 100; x >= 0; x -= 4 + r() * 5) {
+      if (Math.abs(x - tearAt) < 4.5) { pts.push(`${(tearAt + 2.5).toFixed(1)}% ${(100 - +j(6)).toFixed(1)}%`, `${tearAt.toFixed(1)}% ${(68 + r() * 10).toFixed(1)}%`, `${(tearAt - 2.5).toFixed(1)}% ${(100 - +j(6)).toFixed(1)}%`); continue; }
+      pts.push(`${Math.max(0, x).toFixed(1)}% ${(100 - +j(9)).toFixed(1)}%`);
+    }
+    for (let y = 85; y > 10; y -= 18 + r() * 15) pts.push(`${j(3)}% ${y.toFixed(1)}%`); // left edge, frayed
+    document.documentElement.style.setProperty(`--tear${v}`, `polygon(${pts.join(', ')})`);
+  }
+}
 // Parchment for the choice slips (the pop-up buttons).
 document.documentElement.style.setProperty('--slip', `url(${paperTexture()})`);
 function bigCardHTML(c) {
@@ -1656,6 +1706,16 @@ $('map').addEventListener('click', (e) => {
   if (!pending) return;
   const g = e.target.closest('[data-clearing],[data-forest]');
   const { hc: hot } = hotSets();
+  // Choices out round a settlement: a tap anywhere else puts them away (the old Back) and pulls the camera out.
+  if (ringAt !== null) {
+    const cid = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null;
+    if (cid !== ringAt && !(cid !== null && hot.has(cid))) {
+      const b = pending.prompt.options.find((o) => o.tone === 'back');
+      if (b) answer(b.id);
+      camHome(400);
+      return;
+    }
+  }
   // A tap off the choices pulls the camera back out (if it zoomed in for you).
   if (camAuto && (!g || (g.dataset.clearing !== undefined && !hot.has(+g.dataset.clearing)))) { camHome(400); }
   if (!g) return;
