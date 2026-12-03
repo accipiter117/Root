@@ -127,7 +127,8 @@ export const MARQUISE = {
 export const EYRIE = {
   roostVP: [0, 0, 1, 2, 3, 4, 4, 5], // index = roosts on map
   warriors: 20, roosts: 7, drawAt: [3, 6],
-  decreeMax: 2, // cards added to the Decree each Birdsong (at least one, at most one bird)
+  decreeMax: 2, // cards added to the Decree each Birdsong (at least one)
+  maxBirds: 1, // bird cards among them (Witcher: 2, and a second only alongside a suited card)
   leaders: {
     builder: { name: 'Builder', viziers: ['recruit', 'move'], text: 'Crafted items score their full VP.' },
     charismatic: { name: 'Charismatic', viziers: ['recruit', 'battle'], text: 'Recruit places two warriors.' },

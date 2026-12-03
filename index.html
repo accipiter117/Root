@@ -15,51 +15,47 @@
 </head>
 <body>
   <svg id="iconDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
-  <header id="topbar">
-    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
-    <div id="opps"></div>
-    <div class="controls">
-      <label>AI speed
-        <select id="speed">
-          <option value="0">Instant</option>
-          <option value="120" selected>Fast</option>
-          <option value="450">Watch</option>
-        </select>
-      </label>
-      <button id="btnUndo" title="Undo your last action this turn">↶ Undo</button>
-      <button id="btnRestart" title="Undo everything you did this turn">↺ Restart turn</button>
-      <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
-      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
-      <button id="btnAmb" class="ghost" title="Woodland ambience (birdsong and wind) on or off"></button>
-      <button id="btnGuide" class="ghost hidden" title="How to play each faction">Guide</button>
-      <button id="btnLog" class="ghost">Log</button>
-      <button id="btnNew" class="ghost">New game</button>
-      <button id="btnFull" class="ghost hidden">Full screen</button>
-    </div>
-  </header>
-
   <main id="app">
-    <section id="mapWrap"><div id="toast" class="hidden"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="names"></g><g id="fxl"></g></svg></div></section>
-    <aside id="side">
-      <button id="sideMin" title="Hide this panel for a bigger map">»</button>
-      <div id="me"></div>
-      <div id="phasebar"></div>
-      <div id="recap"></div>
-      <div id="ticker"></div>
-      <div id="prompt"></div>
-      <div id="hand"></div>
-    </aside>
+    <section id="mapWrap"><div id="toast" class="hidden"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="names"></g><g id="fxl"></g><g id="floats"></g></svg></div></section>
   </main>
+  <!-- The HUD: slim see-through bars over a full-screen map. -->
+  <div id="hud">
+    <div id="hudTL">
+      <button id="btnMenu" class="glass rnd" data-tip="b" data-n="Menu" data-t="AI speed, sound, camera, the faction guides, the game log and a new game." aria-label="Menu"></button>
+      <button id="btnUndo" class="glass rnd" data-tip="b" data-n="Undo" data-t="Take back your last action this turn. Dice for a re-made attack are rolled again." aria-label="Undo"></button>
+      <button id="btnRestart" class="glass rnd" data-tip="b" data-n="Restart turn" data-t="Undo everything you did this turn and start it again." aria-label="Restart turn"></button>
+    </div>
+    <aside id="rbar"><div id="hudRound" class="glass"></div><div id="opps"></div><div id="recap"></div><div id="ticker"></div></aside>
+    <div id="hand"></div>
+    <!-- Left column (over the sea): you, the phase, the choice in front of you, your actions -->
+    <aside id="bbar">
+      <div id="me"></div>
+      <div id="bmid"><div id="phasebar"></div><div id="prompt"></div><div id="acts"></div></div>
+      <div id="bend"></div>
+    </aside>
+    <!-- Choices for the clearing you picked, drawn around it on the map -->
+    <div id="ring"></div>
+  </div>
   <div id="stones"></div>
-  <nav id="rail">
-    <button id="railMenu" title="Menu">☰</button>
-    <div class="sp"></div>
-    <button id="railHand" title="Your hand and faction board"></button>
-  </nav>
-  <div id="scrim" class="hidden"></div>
-  <div id="mDrawer"><div class="dr-h"><span>Woodland</span><button data-close>✕</button></div><div class="dr-tip">Pinch to zoom the map and drag to look around. Tap a player's counter on the left for their details. Tip: add this page to your home screen to play full screen.</div></div>
-  <div id="hDrawer"><div class="dr-h"><span>Your faction</span><button data-close>✕</button></div></div>
-  <button id="sideTab"></button>
+  <div id="menuPop" class="glass hidden">
+    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
+    <div class="mrow msp"><span>AI speed</span><div id="mSpeed"></div></div>
+    <select id="speed" class="hidden" aria-hidden="true">
+      <option value="0">Instant</option>
+      <option value="120" selected>Fast</option>
+      <option value="450">Watch</option>
+    </select>
+    <div class="mrow mbtns">
+      <button id="btnSound" class="ghost" data-tip="b" data-n="Sound effects" data-t="Turn the sound effects on or off."></button>
+      <button id="btnCam" class="ghost" data-tip="b" data-n="Camera" data-t="Follow the bots as they play, and frame your own moves. Turn it off to keep the map still."></button>
+      <button id="btnAmb" class="ghost" data-tip="b" data-n="Ambience" data-t="Background birdsong (crows and bells in the Witcher ruleset), on or off."></button>
+    </div>
+    <button id="btnGuide" class="ghost wide hidden" title="How to play each faction">Faction guide</button>
+    <button id="btnLog" class="ghost wide">Game log</button>
+    <button id="btnFull" class="ghost wide hidden">Full screen</button>
+    <button id="btnNew" class="ghost wide">New game</button>
+    <div class="mtip">Pinch or scroll to zoom the map and drag to look around. Tap an opponent on the right for their details.</div>
+  </div>
   <div id="rotate"><div class="rot-ph"></div><div>Turn your phone sideways to play.</div></div>
   <div id="logPanel" class="hidden"><div id="log"></div></div>
   <div id="oppPop" class="hidden"></div>
@@ -73,9 +69,10 @@
       <div id="resumeRow" class="hidden"><button id="btnResume" class="primary">Continue saved game</button></div>
       <h3>Game</h3>
       <div id="pickRules" class="chips"></div>
+      <div id="lenRow"><h3>Game length</h3><div id="pickLen" class="chips"></div></div>
       <h3>Play as <button id="btnGuideSetup" class="linkish hidden">How each faction plays</button></h3>
       <div id="pickFaction" class="chips"></div>
-      <h3>Opponents (AI)</h3>
+      <h3 id="oppHead">Opponents (AI)</h3>
       <div id="pickOpp" class="chips"></div>
       <div id="vbRow">
         <h3>Vagabond character</h3>

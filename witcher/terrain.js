@@ -15,7 +15,7 @@ const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
 const W = MAP_W / PX; const H = MAP_H / PX;
 // The scenery runs on past the board's edge, so the map can fill a screen of any shape:
 // more sea to the west, mountains east, snow north, woods south. Art pixels each side.
-const PADX = 120; const PADY = 60;
+const PADX = 200; const PADY = 60; // wide enough for 2:1 screens, so the scenery reaches both edges
 const X0 = -PADX; const X1 = W + PADX; const Y0 = -PADY; const Y1 = H + PADY;
 const inBoard = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 export const WPAD = { x: PADX * PX, y: PADY * PX }; // in map units
@@ -959,6 +959,7 @@ export function mountWitcherMap(canvas, season = 'summer') {
       CTRL.target = name;
       return new Promise((resolve) => {
         const run = () => {
+          if (CTRL.target !== name) { resolve(); return; } // changed again before we started: don't paint this one
           const set = get(name);
           if (CTRL.target !== name) { resolve(); return; } // changed again meanwhile
           prev = ms > 0 && !reduce ? cur : null; cur = set; use(cur);

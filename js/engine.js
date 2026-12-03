@@ -134,7 +134,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     for (const a of pool) {
       const node = a.path[depth];
       let v = vals.find((x) => x.id === node.v);
-      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone }; vals.push(v); }
+      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone, bySuit: node.bySuit }; vals.push(v); }
       // Battles under this choice, for the UI's preview (only when the choice is about where or whom to fight).
       if (a.type === 'battle' && (node.clearing !== undefined || a.path.length === depth + 1)) (v.battle || (v.battle = [])).push({ att: f, def: a.def, cid: a.cid });
     }
@@ -157,7 +157,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
       if (atTo) text = `Moving from ${cname(pool[0].from)}: tap where to go.`;
       if (atN) text = `${cname(pool[0].from)} to ${cname(pool[0].to)}: how many?`;
       if (atN) opts.forEach((o, i) => { if (i === 0) o.tone = 'primary'; });
-      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null, top: depth === 0 && (picked === null || ctx.preFrom !== undefined) });
+      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null, top: depth === 0 && (picked === null || ctx.preFrom !== undefined), decree: ctx.decree });
       if (pick === '__back') { reset(); continue; }
       if (typeof pick === 'string' && pick.startsWith('__c')) {
         picked = +pick.slice(3);
@@ -279,6 +279,7 @@ export function vpSource(why = '') {
   if (/quest|exploring/.test(why)) return 'Quests and ruins';
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
+  if (/^lost /.test(why)) return 'Losses';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath/.test(why)) return 'Oathbreaking';
@@ -292,7 +293,8 @@ export function addVP(s, f, n, why) {
   const d = p.vp - before;
   if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
-  if (p.vp >= RULES.winVP && !s.winner) { setWinner(s, f, `${RULES.winVP} victory points`); throw new GameOver(f); }
+  const goal = (s.opts && s.opts.winVP) || RULES.winVP;
+  if (p.vp >= goal && !s.winner) { setWinner(s, f, `${goal} victory points`); throw new GameOver(f); }
 }
 // A Vagabond in a coalition wins alongside his partner.
 export function setWinner(s, f, reason) {
@@ -336,7 +338,15 @@ export async function moveWarriors(s, f, from, to, n) {
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
   log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
   await fx(s, { k: 'move', f, from, to, n });
-  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) await outrage(s, f, to);
+  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) {
+    // Witcher ruleset (test option reprisalOnce): each faction pays Outrage once per sympathetic clearing per turn, however often it moves in.
+    if (s.opts && (s.opts.reprisalOnce ?? s.opts.ruleset === 'witcher')) {
+      const k = `${s.turn}:${f}:${to}`; s.ts.outraged ||= [];
+      if (s.ts.outraged.includes(k)) return;
+      s.ts.outraged.push(k);
+    }
+    await outrage(s, f, to);
+  }
 }
 
 // ---------- Alliance outrage ----------
@@ -347,7 +357,7 @@ export async function outrage(s, f, cid) {
   const opts = p.hand.filter((c) => matches(c, suit));
   const al = P(s, 'alliance');
   if (opts.length) {
-    const id = await ask(s, f, { type: 'outrage', text: `Outrage! Give a ${suit} card to the Alliance's supporters.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
+    const id = await ask(s, f, { type: 'outrage', bySuit: true, text: `Outrage: give the Alliance a ${suit} card.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
     const card = takeFromHand(s, f, id);
     addSupporter(s, card);
     log(s, `Outrage: ${fname(f)} gives a card to the Alliance supporters.`);
@@ -374,6 +384,12 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     const b = c.b[idx];
     c.b[idx] = null;
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
+    if (b.f && by && by !== b.f && s.opts?.loseOnRemove) addVP(s, b.f, -s.opts.loseOnRemove, `lost a ${b.t}`);
+    // Witcher ruleset (test option campLoss): losing a base costs the Alliance 1 VP, plus 1 for every sympathetic clearing of its suit.
+    if (b.t === 'base' && b.f === 'alliance' && by && by !== 'alliance' && (s.opts?.campLoss ?? s.opts?.ruleset === 'witcher')) {
+      const su = b.suit || suitOf(cid); const n = 1 + s.board.filter((x) => suitOf(x.id) === su && x.tok.some((k) => k.f === 'alliance' && k.t === 'symp')).length;
+      addVP(s, 'alliance', -n, `lost a base and ${n - 1} sympathetic clearing${n === 2 ? '' : 's'} with it`);
+    }
     // The Witcher: a destroyed building sometimes leaves a ruin, with something worth finding inside.
     const chance = s.opts?.ruinChance ?? (s.opts?.ruleset === 'witcher' ? 0.2 : 0);
     if (chance && b.t !== 'ruin' && s.players.some((p) => p.f === 'vagabond') && rand(s) < chance) {
@@ -387,7 +403,9 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   }
   const t = c.tok.splice(idx, 1)[0];
   log(s, `${fname(t.f)} ${t.t === 'symp' ? 'sympathy' : t.t} in ${cname(cid)} is removed.`);
-  if (t.t === 'symp' && by && by !== 'alliance') await outrage(s, by, cid);
+  if (t.f && by && by !== t.f && s.opts?.loseOnRemove && t.t !== 'wood') addVP(s, t.f, -s.opts.loseOnRemove, `lost ${t.t === 'symp' ? 'sympathy' : `a ${t.t}`}`);
+  if (t.t === 'symp' && by && by !== 'alliance' && (s.opts?.sympLost ?? s.opts?.ruleset === 'witcher')) { const al = P(s, 'alliance').al; al.lost = (al.lost || 0) + 1; }
+  if (t.t === 'symp' && by && by !== 'alliance' && !(s.opts && s.opts.noReprisalOnRemove)) await outrage(s, by, cid);
   return t;
 }
 async function baseRemoved(s, suit) {
@@ -447,7 +465,7 @@ async function fieldHospitals(s, cid, n) {
   const suit = suitOf(cid);
   const opts = p.hand.filter((c) => matches(c, suit));
   if (!opts.length) return;
-  const id = await ask(s, 'marquise', { type: 'fieldHospital', n, text: `Field Hospitals: spend a ${suit} card to return ${n} warrior${n > 1 ? 's' : ''} to the Keep?`, options: [...opts.map((c) => ({ id: c.id, label: `Spend ${cardLabel(c)}`, card: c.id })), { id: 'no', label: 'No' }] });
+  const id = await ask(s, 'marquise', { type: 'fieldHospital', bySuit: true, n, text: `Field Hospitals: spend a ${suit} card to return ${n} warrior${n > 1 ? 's' : ''} to the Keep?`, options: [...opts.map((c) => ({ id: c.id, label: `Spend ${cardLabel(c)}`, card: c.id })), { id: 'no', label: 'No' }] });
   if (id === 'no') return;
   spend(s, 'marquise', id);
   keep.w.marquise = (keep.w.marquise || 0) + n;
@@ -625,7 +643,7 @@ export async function doCraft(s, f, cardId) {
     s.items[info.item]--;
     if (f === 'vagabond') p.vb.items.push({ t: info.item, x: false, d: false }); else p.items.push(info.item);
     discard(s, card);
-    const pts = f === 'eyrie' && p.ey.leader !== 'builder' ? 1 : info.vp;
+    const pts = f === 'eyrie' && p.ey.leader !== 'builder' ? (s.opts?.exportsVP ?? (s.opts?.ruleset === 'witcher' ? 2 : 1)) : info.vp;
     addVP(s, f, pts, `crafted ${info.item}`);
   } else if (info.kind === 'persistent') {
     p.crafted.push(card.key);
