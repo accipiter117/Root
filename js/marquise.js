@@ -49,7 +49,7 @@ function buildOptions(s) {
   for (const t of TYPES) {
     const n = countOnMap(s, 'marquise', t);
     if (n >= MARQUISE.max) continue;
-    const cost = MARQUISE.cost[n];
+    const cost = (s.opts && s.opts.nilCost ? s.opts.nilCost : MARQUISE.cost)[n]; // Short Witcher games: dearer buildings
     for (const c of s.board) {
       if (!rules(s, c.id, 'marquise') || openSlots(s, c.id) <= 0) continue;
       if (woodIn(s, woodGroup(s, c.id)) < cost) continue;

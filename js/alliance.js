@@ -29,9 +29,16 @@ function payFrom(cards, suit, n) {
   return pick.length === n ? pick : null;
 }
 
+// Test option sympLost: sympathy destroyed by an enemy is gone for good, so the supply shrinks over a long game.
+// sympLost: true (every one) or n (one in every n); sympLostMax caps how many go.
+function tokCap(s) {
+  const o = s.opts || {}; const lost = o.sympLost ?? (o.ruleset === 'witcher' ? 2 : 0); if (!lost) return ALLIANCE.tokens;
+  const k = lost === true ? 1 : lost;
+  return ALLIANCE.tokens - Math.min(o.sympLostMax ?? 99, Math.floor((P(s, 'alliance').al.lost || 0) / k));
+}
 function spreadCost(s, cid) {
   const n = sympCount(s);
-  if (n >= ALLIANCE.tokens) return null;
+  if (n >= tokCap(s)) return null;
   let cost = ALLIANCE.sympCost[n];
   if (s.players.some((p) => p.f !== 'alliance' && warriors(s, cid, p.f) >= 3)) cost++;
   return cost;
@@ -137,7 +144,7 @@ export async function turn(s) {
       if (!warriors(s, c.id, 'alliance')) continue;
       for (const d of enemiesIn(s, c.id, 'alliance')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
       const mt = monsterTarget(s, c.id); if (mt) acts.push({ type: 'battle', cid: c.id, def: 'monster', path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'monster', label: mt.label }] });
-      if (!symp(s, c.id) && sympCount(s) < ALLIANCE.tokens && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+      if (!symp(s, c.id) && sympCount(s) < tokCap(s) && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
     }
     if (supply(s) > 0) for (const b of baseClearings(s)) acts.push({ type: 'recruit', cid: b, path: [{ v: 'Recruit', label: 'Recruit' }, { v: 'c' + b, label: cname(b), clearing: b }] });
     acts.push(endAction('End operations'));

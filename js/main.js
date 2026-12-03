@@ -528,7 +528,7 @@ function detailHTML(p) {
   let h = '';
   if (p.items.length) h += `<div class="row">Items: ${p.items.map((i) => ic(i, '#e6dcc0', 15)).join('')}</div>`;
   if (p.f === 'marquise') {
-    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/${MARQUISE.max}${n < MARQUISE.max ? ` <span class="muted">(${MARQUISE.cost[n]}${ic('wood', '#a8743f', 12)})</span>` : ''}`; });
+    const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/${MARQUISE.max}${n < MARQUISE.max ? ` <span class="muted">(${((S.opts && S.opts.nilCost) || MARQUISE.cost)[n]}${ic('wood', '#a8743f', 12)})</span>` : ''}`; });
     h += `<div class="row">${parts.join(' · ')}</div><div class="row">Supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> · Wood <b>${countOnMap(S, 'marquise', 'wood')}</b></div>`;
   }
   if (p.f === 'eyrie' && p.ey) {
@@ -1062,7 +1062,7 @@ function vpBar(p) {
 }
 // What scores next, so you can see where a faction is heading.
 function nextScore(p) {
-  if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${MARQUISE.cost[n]} wood, ${MARQUISE.vp[t][n]} VP`; }).join(' · ');
+  if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${((S.opts && S.opts.nilCost) || MARQUISE.cost)[n]} wood, ${MARQUISE.vp[t][n]} VP`; }).join(' · ');
   if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return `Scores ${EYRIE.roostVP[r] || 0} VP each Evening from ${r} roost${r === 1 ? '' : 's'}${r < EYRIE.roosts ? ` (${EYRIE.roostVP[r + 1]} with one more)` : ''}.`; }
   if (p.f === 'alliance') { const n = countOnMap(S, 'alliance', 'symp'); return n >= ALLIANCE.tokens ? 'All sympathy placed.' : `Next sympathy costs ${ALLIANCE.sympCost[n]} supporter${ALLIANCE.sympCost[n] > 1 ? 's' : ''} and scores ${ALLIANCE.sympVP[n]} VP.`; }
   if (p.f === 'vagabond' && p.vb) return `${p.vb.done.length} quest${p.vb.done.length === 1 ? '' : 's'} done · ${p.vb.items.filter((i) => i.x).length} item${p.vb.items.filter((i) => i.x).length === 1 ? '' : 's'} exhausted, ${p.vb.items.filter((i) => i.d).length} damaged.`;
@@ -1737,6 +1737,9 @@ ctl.onStep = async (s) => {
 let savedRules = 'root';
 try { savedRules = new URLSearchParams(location.search).has('witcher') ? 'witcher' : (localStorage.getItem('woodland-ruleset') || 'root'); } catch (_) { /* ignore */ }
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
+// Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
+// Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
+function lengthOpts(len) { return { winVP: len, ...(len <= 40 ? { nilCost: [0, 1, 2, 3, 4, 4, 5, 5] } : {}) }; }
 // Game length (Witcher ruleset): the VP needed to win.
 const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
 try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
@@ -1832,7 +1835,7 @@ $('btnStart').addEventListener('click', () => {
   // Spectate: every faction is a bot and you just watch.
   const factions = pick.me === 'spectate' ? ORDER.filter((f) => pick.opp.has(f)).map((f) => ({ f, human: false })) : [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(pick.rules);
-  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? { winVP: pick.len } : {}), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
+  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? lengthOpts(pick.len) : {}), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(true);

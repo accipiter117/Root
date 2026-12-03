@@ -60,6 +60,8 @@ function battleValueRaw(s, att, def, cid) {
     const hitHard = Math.min(left, hard); const hitSymp = Math.min(left - hitHard, symp);
     gain = killW * 1.0 + hitHard * 2.8 + hitSymp * 1.7;
     if (hitSymp && !hard && s.round <= 2) gain -= 0.6;
+    // When the Alliance lead, every sympathy token cleared slows them (Witcher; with campHunt).
+    if (hitSymp && campHunt(s) && allianceLead(s) > 0) gain += hitSymp * 0.8;
   }
   const loss = att === 'vagabond' ? dHits * 1.2 : dHits * 1.0;
   let v = gain - loss;
@@ -75,6 +77,13 @@ function battleValueRaw(s, att, def, cid) {
     // Knocking out an outpost cuts Redania's income for every turn to come.
     if (def === 'eyrie' && !(oldThreat(s)) && c.b.some((b) => b && b.f === 'eyrie' && b.t === 'roost') && aHits > d) v += 0.4 * income(s, 'eyrie');
   }
+  if (def === 'marquise' && woodDeny(s) && aHits > d) {
+    // Wood lying in a clearing with no Marquise warriors is easy pickings; sawmills are the source.
+    const wood = c.tok.filter((k) => k.f === 'marquise' && k.t === 'wood').length;
+    const mills = c.b.filter((b) => b && b.f === 'marquise' && b.t === 'sawmill').length;
+    if (d === 0 && wood) v += denyK(s) * Math.min(wood, aHits) * 0.6;
+    if (mills && aHits > d) v += denyK(s) * 0.5;
+  }
   if (def === 'alliance' && att !== 'alliance' && aHits > d) {
     const sympHere = c.tok.some((t) => t.f === 'alliance' && t.t === 'symp');
     // An insurgency token beside your own buildings is a revolt waiting to happen: it would wipe out
@@ -86,6 +95,34 @@ function battleValueRaw(s, att, def, cid) {
   }
   if (att === 'vagabond' && P(s, 'vagabond').vb.rel[def] !== 'hostile' && d > 0) v -= 1.5;
   return v;
+}
+// ---- Denying the Marquise wood (option woodDeny) ----
+export function woodDeny(s) { return !!(s.opts && (s.opts.woodDeny ?? s.opts.ruleset === 'witcher')) && s.players.some((p) => p.f === 'marquise'); } // Root keeps the old bots for now
+const openSlotsAt = (s, cid) => C(s, cid).b.filter((b) => b === null).length;
+// The most wood the Marquise could bring to one place they could build, if clearing `cut` were no longer theirs.
+function woodPower(s, cut) {
+  const ok = (id) => id !== cut && ruler(s, id) === 'marquise';
+  const seen = new Set(); let best = 0;
+  for (const c of s.board) {
+    if (seen.has(c.id) || !ok(c.id)) continue;
+    const q = [c.id]; seen.add(c.id); let wood = 0; let slot = false;
+    while (q.length) {
+      const x = q.shift(); const cx = C(s, x);
+      wood += cx.tok.filter((k) => k.f === 'marquise' && k.t === 'wood').length;
+      if (cx.b.some((b) => b === null)) slot = true;
+      for (const y of ADJ[x]) if (!seen.has(y) && ok(y)) { seen.add(y); q.push(y); }
+    }
+    if (slot) best = Math.max(best, wood);
+  }
+  return best;
+}
+// How much the others care: more when the Marquise lead, less when they trail.
+function denyK(s) {
+  const others = s.players.filter((p) => p.f !== 'marquise');
+  const avg = others.reduce((a, p) => a + threat(s, p.f), 0) / Math.max(1, others.length);
+  const lead = threat(s, 'marquise') - avg;
+  if (lead < -2) return 0; // they're behind: leave them be
+  return Math.max(0.4, Math.min(1.8, 0.9 + lead * 0.12));
 }
 // Can the Alliance revolt soon? Two supporters (matching suit, unseen to others) is the price; count any two.
 function revoltRisk(s) { const a = s.players.find((p) => p.f === 'alliance'); return !!(a && a.al && a.al.supporters.length >= 2); }
@@ -120,9 +157,19 @@ export function scoreMove(s, f, m) {
   const remain = cur - n;
   const tc = C(s, to);
   let v = 0;
+  // Cut the Marquise's wood: taking rule of a clearing in their network (you can share it without a fight;
+  // most warriors plus buildings rules) splits the wood from the places they could build.
+  if (woodDeny(s) && f !== 'marquise' && f !== 'vagabond' && rules(s, to, 'marquise')) {
+    const theirs = (tc.w.marquise || 0) + tc.b.filter((b) => b && b.f === 'marquise').length;
+    const mine = warriors(s, to, f) + n + tc.b.filter((b) => b && b.f === f).length;
+    if (mine > theirs || (mine === theirs && f === 'eyrie')) {
+      const cut = woodPower(s, null) - woodPower(s, to);
+      v += denyK(s) * (cut * 0.7 + (openSlotsAt(s, to) ? 0.3 : 0));
+    }
+  }
   // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
   const sympTo = f !== 'alliance' && tc.tok.some((t) => t.t === 'symp');
-  if (sympTo) v -= 1.3;
+  if (sympTo) v -= campHunt(s) && allianceLead(s) > 0 ? 0.6 : 1.3; // a card to the leader matters less than stopping them
   if (sympTo && f !== 'vagabond') {
     // ...unless it's beside your own buildings, where a revolt would wipe them out: get warriors there to clear it.
     const mineTo = tc.b.filter((b) => b && b.f === f).length;
