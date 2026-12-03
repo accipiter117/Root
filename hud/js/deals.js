@@ -238,7 +238,10 @@ export function dealPick(s, f, actions, cv) {
   }
   // Sell to the Witcher while he isn't a threat.
   const sell = acts.find((a) => a.type === 'dealSell');
-  if (sell && v && v.vp < top - 2 && v.vp < p.vp + 4) return sell;
+  // (Bots still only sell when he's in a settlement with their pieces, as before: selling from anywhere
+  // pushed the Witcher to 31% of short bot games. You can sell to him from anywhere.)
+  const vcb = vbHere(s);
+  if (sell && v && vcb !== null && piecesAt(s, vcb, f) && v.vp < top - 2 && v.vp < p.vp + 4) return sell;
   // Bounty on the leader (not us), where the Witcher can reach it soon.
   if (v && p.hand.length >= 3) {
     const leader = s.players.filter((o) => o.f !== f && o.f !== 'vagabond').sort((a, b) => b.vp - a.vp)[0];
