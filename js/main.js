@@ -1551,6 +1551,19 @@ drawIconDefs();
     document.documentElement.style.setProperty(`--ctear${v}`, `polygon(${pts.join(', ')})`);
   }
 }
+// Torn edges for the parchment panels on cards: gentler than the slips (the panel is bigger), one tear each.
+{
+  let seed = 53; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let v = 1; v <= 4; v++) {
+    const pts = []; const j = (a) => (r() * a).toFixed(2);
+    const tt = 15 + r() * 70; const tb = 15 + r() * 70; // a tear in the top edge and a nick in the bottom
+    for (let x = 0; x <= 100; x += 2.5 + r() * 3.5) { if (Math.abs(x - tt) < 3) { pts.push(`${(tt - 2).toFixed(1)}% ${j(1)}%`, `${(tt - .3).toFixed(1)}% ${(7 + r() * 5).toFixed(1)}%`, `${(tt + 2).toFixed(1)}% ${j(1)}%`); x = tt + 2.5; continue; } pts.push(`${Math.min(100, x).toFixed(1)}% ${j(2.2)}%`); }
+    for (let y = 0; y <= 100; y += 4 + r() * 6) pts.push(`${(100 - +j(1.6)).toFixed(1)}% ${Math.min(100, y).toFixed(1)}%`);
+    for (let x = 100; x >= 0; x -= 2.5 + r() * 3.5) { if (Math.abs(x - tb) < 3) { pts.push(`${(tb + 1.5).toFixed(1)}% ${(100 - +j(1)).toFixed(1)}%`, `${tb.toFixed(1)}% ${(95 - r() * 3).toFixed(1)}%`, `${(tb - 1.5).toFixed(1)}% ${(100 - +j(1)).toFixed(1)}%`); x = tb - 2; continue; } pts.push(`${Math.max(0, x).toFixed(1)}% ${(100 - +j(2.2)).toFixed(1)}%`); }
+    for (let y = 100; y >= 0; y -= 4 + r() * 6) pts.push(`${j(1.6)}% ${Math.max(0, y).toFixed(1)}%`);
+    document.documentElement.style.setProperty(`--ptear${v}`, `polygon(${pts.join(', ')})`);
+  }
+}
 // Torn edges for the slips: a few ragged outlines (with a small nick or two), handed out in turn.
 {
   let seed = 7; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
