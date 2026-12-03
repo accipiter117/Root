@@ -215,6 +215,23 @@ async function camTo(pts, glide) {
   camApply(glide);
   await sleep(glide);
 }
+// Your own choices: once you've picked a clearing (or the choice is a set of clearings), frame it and
+// where it can go. Back at the action menu, or after a tap on empty map, the camera pulls back out.
+function promptPoints(prompt) {
+  if (!prompt || isTop(prompt)) return [];
+  const ids = new Set(prompt.focus || []);
+  const withHidden = !!(prompt.focus && prompt.focus.length); // after tapping your warriors, every glowing glade counts
+  for (const o of prompt.options) if ((withHidden || !o.hidden) && o.clearing !== undefined && o.clearing !== null) ids.add(o.clearing);
+  if (!ids.size) return [];
+  const pts = [...ids].map((id) => [CLEARINGS[id].x, CLEARINGS[id].y]);
+  for (const o of prompt.options) if (o.forest !== undefined && o.forest !== null && FORESTS[o.forest]) pts.push([FORESTS[o.forest].x, FORESTS[o.forest].y]);
+  return pts;
+}
+async function humanCam(prompt) {
+  const pts = promptPoints(prompt);
+  if (pts.length && camOn && !replaying) { await camTo(pts, 450); return; }
+  if (camAuto) await camHome();
+}
 async function camHome(glide = 500) {
   camAuto = false;
   if (cam.z === 1) return;
@@ -696,15 +713,25 @@ const actIcon = (label) => { const m = ACT_IC.find(([re]) => re.test(label)); re
 const SHORT = [[/^spend an? (bird|monster)( card)? for \+1 action$/i, 'Extra action'], [/^take a dominance card$/i, 'Dominance'], [/^form a coalition|^take sides/i, 'Take sides']];
 const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) return s[1]; return shortLabel0(l).replace(/\s*\(.*\)\s*$/, ''); };
 const shortLabel0 = (l) => cap1(String(l).replace(/\s*\((boot|sword|crossbow|torch|hammer|tea|coin|bag|sign|horse|potion|purse|satchel|toolkit)\)\s*$/i, ''));
+// The fewest words that still say it, in the ruleset's own terms (the tooltip has the full label).
+const WORDS = [[/^forced labour$/i, 'Labour'], [/^spread (sympathy|insurgency)$/i, 'Spread'], [/^resolve the (decree|edict)$/i, 'Resolve'], [/^take a dominance card$/i, 'Dominance'],
+  [/^post a (bounty|contract)/i, 'Bounty'], [/^(end|finish) (the )?/i, 'End '], [/^done (crafting|adding)$/i, 'Done'], [/^work for/i, 'Work for'], [/^extra action$/i, '+1 action']];
+function btnWord(label, end = false) {
+  let w = tx(end ? cap1(label) : shortLabel(label));
+  for (const [re, r] of WORDS) if (re.test(w)) { w = w.replace(re, r); break; }
+  return cap1(w.trim());
+}
 function watchHTML(cur) {
   // The latest thing the bot did, under the phase chips.
   const lines = []; for (let i = S.log.length - 1; i >= 0 && lines.length < 1; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.push(l); }
   return `<div class="watch">${lines.length ? escT(lines[0]) : `${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…`}</div>`;
 }
+const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
   const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
-  return `<div class="speed"><span>Speed</span>${opts.map(([v, l]) => `<button class="act sm ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}">${l}</button>`).join('')}<button class="act sm ${skipping ? 'on' : ''}" data-skip="1">Skip to my turn</button></div>`;
+  return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`;
 }
+function drawMenuSpeed() { $('mSpeed').innerHTML = speedHTML(); }
 function renderPrompt() {
   const el = $('prompt'); const acts = $('acts'); const bend = $('bend');
   const cur = S.players[S.cur];
@@ -712,11 +739,11 @@ function renderPrompt() {
   acts.innerHTML = ''; bend.innerHTML = '';
   if (!pending) {
     el.innerHTML = ''; el.className = '';
-    if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); bend.innerHTML = speedHTML(); }
+    if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
-      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`).join(''));
-      const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${escT(cap1(end.label))}</button>`);
+      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`).join(''));
+      const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${esc(btnWord(end.label, true))}</button>`);
     }
     return;
   }
@@ -734,8 +761,8 @@ function renderPrompt() {
       if (o.hidden) continue;
       const on = !top && lastTop.picked === o.id;
       const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
-      if (o.tone === 'end') e += `<button class="endb" ${attr}>${escT(cap1(o.label))}</button>`;
-      else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`;
+      if (o.tone === 'end') e += `<button class="endb" ${attr} data-tip="act" data-l="${esc(o.label)}">${esc(btnWord(o.label, true))}</button>`;
+      else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`;
     }
     acts.innerHTML = txH(a); bend.innerHTML = txH(e);
   } else if (cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
@@ -898,7 +925,8 @@ function placeTip(x, y, anchor) {
   if (anchor) { // under or above an element, kept on screen
     const r = anchor.getBoundingClientRect();
     L = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
-    if (anchor.closest('#rbar')) { L = Math.max(8, r.left - w - 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
+    if (anchor.closest('#menuPop')) { L = $('menuPop').getBoundingClientRect().right + 10; T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top - 4)); }
+    else if (anchor.closest('#rbar')) { L = Math.max(8, r.left - w - 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
     else T = r.top - h - 10 > 8 ? r.top - h - 10 : Math.min(window.innerHeight - h - 8, r.bottom + 10);
   } else {
     L = Math.min(window.innerWidth - w - 10, x + 16); T = Math.min(window.innerHeight - h - 10, y + 16);
@@ -937,6 +965,7 @@ $('map').addEventListener('mouseleave', () => hideTip());
 function hudTip(el) {
   const k = el.dataset.tip;
   if (k === 'f') { const p = S.players.find((x) => x.f === el.dataset.f); return p ? factionTip(p) : ''; }
+  if (k === 'b') return `<div class="tip-h">${esc(el.dataset.n || '')}</div><div>${esc(el.dataset.t || '')}</div>`;
   if (k === 'act') return actTip(el.dataset.l || '');
   if (k === 'edict') { const p = S.players.find((x) => x.f === el.dataset.f); return p && p.ey ? edictTip(p) : ''; }
   if (k === 'phase') return el.dataset.h ? `<div class="tip-h">${esc(el.dataset.n || '')}</div><div>${esc(el.dataset.h)}</div>` : '';
@@ -945,7 +974,7 @@ function hudTip(el) {
 }
 document.addEventListener('mouseover', (e) => {
   if (tipPinned || !S || matchMedia('(hover: none)').matches) return;
-  const el = e.target.closest && e.target.closest('#hud [data-tip]');
+  const el = e.target.closest && e.target.closest('#hud [data-tip], #menuPop [data-tip]');
   if (!el) { if (tipKey && tipKey.startsWith('h')) hideTip(); return; }
   if (el.dataset.tip === 'f' && popFor === el.dataset.f) { hideTip(); return; }
   const key = 'h' + el.dataset.tip + (el.dataset.f || '') + (el.dataset.l || '') + (el.dataset.n || '');
@@ -958,7 +987,7 @@ document.addEventListener('mouseover', (e) => {
   document.addEventListener('pointerdown', (e) => {
     if (tipPinned && !e.target.closest('#tip')) { hideTip(true); if (e.pointerType !== 'mouse') held = true; }
     if (e.pointerType === 'mouse' || !S) return;
-    const el = e.target.closest('#hud [data-tip]'); const onMap = !el && e.target.closest('#map');
+    const el = e.target.closest('#hud [data-tip], #menuPop [data-tip]'); const onMap = !el && e.target.closest('#map');
     if (!el && !onMap) return;
     const x = e.clientX; const y = e.clientY;
     clearTimeout(hold);
@@ -1521,6 +1550,9 @@ $('hud').addEventListener('click', (e) => {
 $('map').addEventListener('click', (e) => {
   if (!pending) return;
   const g = e.target.closest('[data-clearing],[data-forest]');
+  const { hc: hot } = hotSets();
+  // A tap off the choices pulls the camera back out (if it zoomed in for you).
+  if (camAuto && (!g || (g.dataset.clearing !== undefined && !hot.has(+g.dataset.clearing)))) { camHome(400); }
   if (!g) return;
   const { hc, hf } = hotSets();
   if (g.dataset.clearing !== undefined) { const ids = hc.get(+g.dataset.clearing); if (ids && ids.length === 1) answer(ids[0]); }
@@ -1537,6 +1569,13 @@ $('hand').addEventListener('click', (e) => {
   const me = S.players.find((p) => p.human);
   const card = me && me.hand.find((k) => k.id === +c.dataset.card);
   if (card) previewCard(card);
+});
+$('mSpeed').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const sp = e.target.closest('button[data-speed]');
+  if (sp) { skipping = false; delay = +sp.dataset.speed; $('speed').value = sp.dataset.speed; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } }
+  else if (e.target.closest('button[data-skip]')) skipping = !skipping;
+  drawMenuSpeed(); render();
 });
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
@@ -1581,7 +1620,7 @@ ctl.askHuman = async (s, f, prompt) => {
   }
   queuedTop = null;
   await drainCards();
-  if (camAuto) await camHome();
+  await humanCam(prompt);
   return new Promise((resolve, reject) => {
     pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };
     render();
@@ -1730,7 +1769,7 @@ function applyLayout() {
   fitWoods();
 }
 // The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
+function menuOpen(on) { if (on) drawMenuSpeed(); $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
 const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 $('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
 $('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');
@@ -1765,7 +1804,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(pick.rules); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; } };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
