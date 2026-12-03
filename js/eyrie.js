@@ -90,9 +90,11 @@ export async function turn(s) {
   await birdsongCommon(s, 'eyrie');
   if (!p.hand.length) { draw(s, 'eyrie', 1); log(s, 'Eyrie issue emergency orders (draw a card).'); }
   // Add to decree
-  let added = 0; let birdAdded = false;
+  let added = 0; let birds = 0; let suited = 0;
   while (added < EYRIE.decreeMax && p.hand.length) {
-    const cards = p.hand.filter((c) => !(birdAdded && c.suit === 'bird'));
+    // At most EYRIE.maxBirds bird cards; a second one only once a suited card is in too.
+    const birdOk = birds < EYRIE.maxBirds && (birds === 0 || suited > 0);
+    const cards = p.hand.filter((c) => birdOk || c.suit !== 'bird');
     if (!cards.length) break;
     const opts = cards.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id }));
     if (added >= 1) opts.push({ id: 'done', label: 'Done adding' });
@@ -103,7 +105,7 @@ export async function turn(s) {
     takeFromHand(s, 'eyrie', cid);
     note(s, { k: 'play', f: 'eyrie', card: { id: card.id, key: card.key, suit: card.suit, cost: card.cost }, verb: 'decree', col });
     e.decree[col].push(card);
-    if (card.suit === 'bird') birdAdded = true;
+    if (card.suit === 'bird') birds++; else suited++;
     added++;
     log(s, `Eyrie add a ${card.suit} card to ${col}.`);
   }

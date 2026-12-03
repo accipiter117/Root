@@ -94,7 +94,12 @@ export async function monstersTurnStart(s, f) {
     await fx(s, { k: 'monsterStrike', cid, f });
     if (n <= 0) { log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} lunges at ${fname(f)}, who fend it off.`); continue; }
     log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} attacks ${fname(f)}.`);
+    const before = f === 'vagabond' ? 0 : warriors(s, cid, f);
     await applyHits(s, f, cid, n, null);
+    // Every soldier a monster kills costs its army 1 VP (test option monsterLoss: 0 to turn it off).
+    const lost = f === 'vagabond' ? 0 : before - warriors(s, cid, f);
+    const per = s.opts?.monsterLoss ?? 1;
+    if (lost > 0 && per) addVP(s, f, -lost * per, `lost ${lost} soldier${lost > 1 ? 's' : ''} to a monster`);
     await step(s);
   }
 }

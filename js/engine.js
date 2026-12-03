@@ -279,6 +279,7 @@ export function vpSource(why = '') {
   if (/quest|exploring/.test(why)) return 'Quests and ruins';
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
+  if (/^lost /.test(why)) return 'Losses';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath/.test(why)) return 'Oathbreaking';
@@ -337,7 +338,15 @@ export async function moveWarriors(s, f, from, to, n) {
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
   log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
   await fx(s, { k: 'move', f, from, to, n });
-  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) await outrage(s, f, to);
+  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) {
+    // Witcher ruleset (test option reprisalOnce): each faction pays Outrage once per sympathetic clearing per turn, however often it moves in.
+    if (s.opts && (s.opts.reprisalOnce ?? s.opts.ruleset === 'witcher')) {
+      const k = `${s.turn}:${f}:${to}`; s.ts.outraged ||= [];
+      if (s.ts.outraged.includes(k)) return;
+      s.ts.outraged.push(k);
+    }
+    await outrage(s, f, to);
+  }
 }
 
 // ---------- Alliance outrage ----------
@@ -375,6 +384,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     const b = c.b[idx];
     c.b[idx] = null;
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
+    if (b.f && by && by !== b.f && s.opts?.loseOnRemove) addVP(s, b.f, -s.opts.loseOnRemove, `lost a ${b.t}`);
     // The Witcher: a destroyed building sometimes leaves a ruin, with something worth finding inside.
     const chance = s.opts?.ruinChance ?? (s.opts?.ruleset === 'witcher' ? 0.2 : 0);
     if (chance && b.t !== 'ruin' && s.players.some((p) => p.f === 'vagabond') && rand(s) < chance) {
@@ -388,7 +398,8 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   }
   const t = c.tok.splice(idx, 1)[0];
   log(s, `${fname(t.f)} ${t.t === 'symp' ? 'sympathy' : t.t} in ${cname(cid)} is removed.`);
-  if (t.t === 'symp' && by && by !== 'alliance') await outrage(s, by, cid);
+  if (t.f && by && by !== t.f && s.opts?.loseOnRemove && t.t !== 'wood') addVP(s, t.f, -s.opts.loseOnRemove, `lost ${t.t === 'symp' ? 'sympathy' : `a ${t.t}`}`);
+  if (t.t === 'symp' && by && by !== 'alliance' && !(s.opts && s.opts.noReprisalOnRemove)) await outrage(s, by, cid);
   return t;
 }
 async function baseRemoved(s, suit) {
@@ -626,7 +637,7 @@ export async function doCraft(s, f, cardId) {
     s.items[info.item]--;
     if (f === 'vagabond') p.vb.items.push({ t: info.item, x: false, d: false }); else p.items.push(info.item);
     discard(s, card);
-    const pts = f === 'eyrie' && p.ey.leader !== 'builder' ? 1 : info.vp;
+    const pts = f === 'eyrie' && p.ey.leader !== 'builder' ? (s.opts?.exportsVP ?? (s.opts?.ruleset === 'witcher' ? 2 : 1)) : info.vp;
     addVP(s, f, pts, `crafted ${info.item}`);
   } else if (info.kind === 'persistent') {
     p.crafted.push(card.key);

@@ -25,7 +25,7 @@ const ORIG = {
   marquise: clone({ ...MARQUISE }), eyrie: clone({ ...EYRIE, leaders: undefined }), alliance: clone(ALLIANCE),
   vagabond: { ruinItems: VAGABOND.ruinItems.slice() }, rules: clone(RULES),
   factions: JSON.parse(JSON.stringify(FACTIONS)),
-  cards: Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, { name: c.name, text: c.text }])),
+  cards: Object.fromEntries(Object.entries(CARD_INFO).map(([k, c]) => [k, { name: c.name, text: c.text, vp: c.vp }])),
   leaders: Object.fromEntries(Object.entries(EYRIE.leaders).map(([k, l]) => [k, { name: l.name, text: l.text }])),
   chars: Object.fromEntries(Object.entries(VAGABOND.characters).map(([k, c]) => [k, { name: c.name, special: c.special }])),
   quests: QUESTS.map((q) => q[1]),
@@ -38,7 +38,7 @@ export function applyTheme(id = 'root') {
   for (const [k, v] of Object.entries(ORIG.eyrie)) if (k !== 'leaders') EYRIE[k] = clone(v);
   VAGABOND.ruinItems = ORIG.vagabond.ruinItems.slice();
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], ORIG.factions[k]);
-  for (const [k, c] of Object.entries(ORIG.cards)) { CARD_INFO[k].name = c.name; if (c.text !== undefined) CARD_INFO[k].text = c.text; }
+  for (const [k, c] of Object.entries(ORIG.cards)) { CARD_INFO[k].name = c.name; if (c.text !== undefined) CARD_INFO[k].text = c.text; if (c.vp !== undefined) CARD_INFO[k].vp = c.vp; }
   for (const [k, l] of Object.entries(ORIG.leaders)) Object.assign(EYRIE.leaders[k], l);
   for (const [k, c] of Object.entries(ORIG.chars)) Object.assign(VAGABOND.characters[k], c);
   QUESTS.forEach((q, i) => { q[1] = ORIG.quests[i]; });
@@ -54,9 +54,12 @@ export function applyTheme(id = 'root') {
   // The Northern Realms: 20 settlements instead of 12, so every army is about half as big again.
   setMap(PLACES.map(({ id, x, y, suit, slots, ruins, corner, opposite }) => ({ id, x, y, suit, slots, ruins, corner, opposite })), WPATHS, WFORESTS);
   Object.assign(MARQUISE, { actions: 4, warriors: 38, wood: 12, max: 8, cost: [0, 1, 2, 3, 3, 4, 4, 5], drawAt: [3, 5, 7],
+    // Flatter tracks were tried (Dec 2026) and sank Nilfgaard and Redania to under 10% of bot wins, so these stay.
     vp: { sawmill: [0, 1, 2, 3, 4, 5, 5, 6], workshop: [0, 2, 2, 3, 4, 5, 5, 6], recruiter: [0, 1, 2, 3, 3, 4, 4, 5] } });
-  Object.assign(EYRIE, { decreeMax: 3, warriors: 30, roosts: 10, roostVP: [0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6], drawAt: [3, 6, 9] });
+  Object.assign(EYRIE, { decreeMax: 3, maxBirds: 2, warriors: 30, roosts: 10, roostVP: [0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6], drawAt: [3, 6, 9] });
   Object.assign(ALLIANCE, { warriors: 15, tokens: 15, sympCost: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4], sympVP: [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5] }); // trimmed Dec 2026: the Scoia'tael won 34% of bot games
+  // Crafted items are worth 1 VP more in the Northern Realms.
+  for (const c of Object.values(CARD_INFO)) if (c.kind === 'item' && c.vp !== undefined) c.vp += 1;
   VAGABOND.ruinItems = ['bag', 'boot', 'hammer', 'sword', 'tea', 'coin'];
   RULES.winVP = 35; RULES.domCount = 4;
   for (const k of Object.keys(FACTIONS)) Object.assign(FACTIONS[k], WITCHER_FACTIONS[k]);
