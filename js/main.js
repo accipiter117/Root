@@ -100,7 +100,7 @@ function mountScenery() {
   drawGround(); fitWoods();
 }
 function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); setSoundTheme(THEME.id);
-  $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows, wind and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
+  $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
   for (const b of ['btnGuide', 'btnGuideSetup', 'btnPieces']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
 // ---------- Faction guides ----------

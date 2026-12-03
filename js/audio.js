@@ -35,7 +35,6 @@ const unlock = () => {
   if (!AC) return;
   unlocked = true;
   try { ctx = new AC(); } catch (_) { ctx = null; }
-  setTimeout(() => windLevel(), 0);
 };
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
@@ -74,7 +73,7 @@ export function play(id) {
   for (const n of [].concat(r.noise || [])) noise(n, start);
 }
 export function isMuted() { return muted; }
-export function setMuted(m) { muted = m; try { localStorage.setItem('woodland-mute', m ? '1' : '0'); } catch (_) { /* ignore */ } if (typeof windLevel === 'function') windLevel(); }
+export function setMuted(m) { muted = m; try { localStorage.setItem('woodland-mute', m ? '1' : '0'); } catch (_) { /* ignore */ } }
 
 const DICE = [1, 2, 3, 4].map((n) => `audio/dice-roll-${n}.mp3`);
 /** One of Matthew's dice recordings (shared with Grognards), at random. */
@@ -84,13 +83,12 @@ export function playDice() {
 }
 
 // ---------------- Ambience ----------------
-// All synthesised. Root: birdsong through the trees. The Witcher: crows, a cold wind and
-// distant bells. It has its own switch, and is silent while sound is muted or the tab is hidden.
+// All synthesised. Root: birdsong through the trees. The Witcher: crows and distant bells. It has its own switch, and is silent while sound is muted or the tab is hidden.
 let ambOn = true;
 try { ambOn = localStorage.getItem('woodland-amb') !== '0'; } catch (_) { /* ignore */ }
 let ambTimer = null; let soundTheme = 'root';
 /** Pick the ambience and battle sounds for a ruleset ('root' or 'witcher'). */
-export function setSoundTheme(id) { soundTheme = id; windLevel(); }
+export function setSoundTheme(id) { soundTheme = id; }
 
 function chirp(start, base) {
   // A small bird: two to five quick notes sweeping up or down.
@@ -111,33 +109,59 @@ function chirp(start, base) {
   }
 }
 
-// A crow: one to three harsh caws. A buzzy sawtooth, roughened by a fast tremolo and
-// pushed through a nasal band-pass, then a low-pass so it sounds a little way off.
+// A crow: one to four caws in a row, each a little lower and quieter than the last.
+// Each caw ("kaaah") is a hoarse buzz: a sawtooth with jittery pitch, mixed with noise
+// shaped the same way, through two nasal formants (around 1.1 and 2.3 kHz). It starts with
+// a short click, rises in pitch then sags, and a low-pass sets how far away the bird is.
+let noiseBuf = null;
+function rough() {
+  if (noiseBuf) return noiseBuf;
+  const len = ctx.sampleRate; noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
 function caw(start, far) {
-  const n = 1 + Math.floor(wobble() * 3);
-  const base = 430 + wobble() * 160;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = far ? 1800 : 3200;
-  lp.connect(ctx.destination);
+  const n = 1 + Math.floor(wobble() * 4);
+  const base = 340 + wobble() * 120;
+  const out = ctx.createBiquadFilter(); out.type = 'lowpass'; out.frequency.value = far ? 2200 : 4200;
+  out.connect(ctx.destination);
+  let t = start;
   for (let i = 0; i < n; i++) {
-    const t = start + i * (0.34 + wobble() * 0.12);
-    const dur = 0.2 + wobble() * 0.1;
+    const dur = 0.26 + wobble() * 0.12;
+    const f = base * (1 - i * 0.04) * (1 + (wobble() - 0.5) * 0.04);
+    const g = (far ? 0.06 : 0.11) * (1 - i * 0.12);
+    // The voice: sawtooth whose pitch jumps up, then sags, with fast random jitter.
     const osc = ctx.createOscillator(); osc.type = 'sawtooth';
-    const f = base * (1 + (wobble() - 0.5) * 0.06);
-    osc.frequency.setValueAtTime(f * 1.12, t);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.82, t + dur);
-    const rasp = ctx.createGain(); rasp.gain.value = 0.55;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 55 + wobble() * 25;
-    const lfoAmt = ctx.createGain(); lfoAmt.gain.value = 0.45;
-    lfo.connect(lfoAmt).connect(rasp.gain);
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1250; bp.Q.value = 2.2;
-    const amp = ctx.createGain();
-    const g = far ? 0.05 : 0.09;
-    amp.gain.setValueAtTime(0.0001, t);
-    amp.gain.exponentialRampToValueAtTime(g, t + 0.025);
-    amp.gain.setValueAtTime(g, t + dur * 0.6);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(rasp).connect(bp).connect(amp).connect(lp);
-    osc.start(t); osc.stop(t + dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+    osc.frequency.setValueAtTime(f * 0.85, t);
+    osc.frequency.linearRampToValueAtTime(f * 1.08, t + 0.04);
+    osc.frequency.linearRampToValueAtTime(f * 0.8, t + dur);
+    const jit = ctx.createOscillator(); jit.type = 'square'; jit.frequency.value = 70 + wobble() * 40;
+    const jitAmt = ctx.createGain(); jitAmt.gain.value = f * 0.06;
+    jit.connect(jitAmt).connect(osc.frequency);
+    // The hoarseness: noise, gated by the voice's own rhythm.
+    const ns = ctx.createBufferSource(); ns.buffer = rough();
+    const nsAmp = ctx.createGain(); nsAmp.gain.value = 0.7;
+    // Mix, then the two formants.
+    const mix = ctx.createGain(); mix.gain.value = 1;
+    osc.connect(mix); ns.connect(nsAmp).connect(mix);
+    const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 1100 + wobble() * 150; f1.Q.value = 3;
+    const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 2300 + wobble() * 300; f2.Q.value = 4;
+    const f2Amp = ctx.createGain(); f2Amp.gain.value = 0.6;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(g, t + 0.02);
+    env.gain.linearRampToValueAtTime(g * 0.85, t + dur * 0.55);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    mix.connect(f1).connect(env); mix.connect(f2).connect(f2Amp).connect(env);
+    env.connect(out);
+    // The "k": a tiny high click at the start.
+    const k = ctx.createBufferSource(); k.buffer = rough();
+    const kf = ctx.createBiquadFilter(); kf.type = 'highpass'; kf.frequency.value = 2500;
+    const ka = ctx.createGain(); ka.gain.setValueAtTime(g * 0.8, t); ka.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+    k.connect(kf).connect(ka).connect(out);
+    osc.start(t); osc.stop(t + dur + 0.05); jit.start(t); jit.stop(t + dur + 0.05);
+    ns.start(t, wobble() * 0.5); ns.stop(t + dur + 0.05); k.start(t); k.stop(t + 0.03);
+    t += dur + 0.12 + wobble() * 0.12;
   }
 }
 
@@ -162,39 +186,8 @@ function bell(start) {
   }
 }
 
-// Wind: a looped noise bed through a low-pass for the rush and a drifting band-pass for the
-// howl. It runs continuously; ambTick swells and drops it, and it fades out when off.
-let wind = null;
-function makeWind() {
-  const len = ctx.sampleRate * 4;
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate); const d = buf.getChannelData(0);
-  let b = 0;
-  for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 6; }
-  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-  const rush = ctx.createBiquadFilter(); rush.type = 'lowpass'; rush.frequency.value = 520;
-  const howl = ctx.createBiquadFilter(); howl.type = 'bandpass'; howl.frequency.value = 800; howl.Q.value = 6;
-  const howlAmp = ctx.createGain(); howlAmp.gain.value = 0.5;
-  const out = ctx.createGain(); out.gain.value = 0.0001;
-  src.connect(rush).connect(out); src.connect(howl).connect(howlAmp).connect(out);
-  out.connect(ctx.destination);
-  src.start();
-  wind = { out, howl, rush };
-}
-function windOn() { return soundTheme === 'witcher' && ambOn && !muted && unlocked && ctx && !document.hidden; }
-function windLevel() {
-  if (!ctx) return;
-  if (!windOn()) { if (wind) wind.out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); return; }
-  if (!wind) makeWind();
-  const now = ctx.currentTime;
-  wind.out.gain.setTargetAtTime(0.035 + wobble() * 0.06, now, 1.6);
-  wind.howl.frequency.setTargetAtTime(550 + wobble() * 700, now, 2.2);
-  wind.rush.frequency.setTargetAtTime(380 + wobble() * 400, now, 2);
-}
-document.addEventListener('visibilitychange', () => windLevel());
-
 function ambTick() {
   ambTimer = setTimeout(ambTick, 1800 + wobble() * 3500);
-  windLevel();
   if (!ambOn || muted || !unlocked || !ctx || document.hidden) return;
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   const now = ctx.currentTime + 0.05;
@@ -209,7 +202,7 @@ function ambTick() {
 }
 export function startAmbience() { if (!ambTimer) ambTick(); }
 export function ambienceOn() { return ambOn; }
-export function setAmbience(on) { ambOn = on; try { localStorage.setItem('woodland-amb', on ? '1' : '0'); } catch (_) { /* ignore */ } windLevel(); }
+export function setAmbience(on) { ambOn = on; try { localStorage.setItem('woodland-amb', on ? '1' : '0'); } catch (_) { /* ignore */ } }
 /** Play one ambience sound now, for testing: 'caw', 'bell' or 'chirp'. */
 export function sample(kind) {
   if (!ctx) return;
