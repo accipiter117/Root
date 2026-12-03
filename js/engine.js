@@ -157,7 +157,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
       if (atTo) text = `Moving from ${cname(pool[0].from)}: tap where to go.`;
       if (atN) text = `${cname(pool[0].from)} to ${cname(pool[0].to)}: how many?`;
       if (atN) opts.forEach((o, i) => { if (i === 0) o.tone = 'primary'; });
-      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null, top: depth === 0 && (picked === null || ctx.preFrom !== undefined) });
+      pick = await ctl.askHuman(s, f, { type: 'action', text, options: opts, focus, mapHint: depth === 0 && picked === null, top: depth === 0 && (picked === null || ctx.preFrom !== undefined), decree: ctx.decree });
       if (pick === '__back') { reset(); continue; }
       if (typeof pick === 'string' && pick.startsWith('__c')) {
         picked = +pick.slice(3);

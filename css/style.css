@@ -567,3 +567,9 @@ body.m #hand.up .fc { transform: translateX(calc(var(--i) * 92px)) rotate(calc(v
 #prompt .odds b { font-weight: 600; }
 body.m #prompt .odds { font-size: 10px; grid-template-columns: auto; }
 .pill.back { flex-direction: row; align-items: center; gap: 5px; }
+
+/* The prompt sits above the bar's real height (set from main.js as --bbh), so its options are never hidden behind it. */
+#prompt { bottom: calc(var(--bbh, 58px) + 8px); }
+body.m #prompt { bottom: calc(var(--bbh, 54px) + 6px); }
+#prompt.over-fan { bottom: max(410px, calc(var(--bbh, 58px) + 8px)); }
+body.m #prompt.over-fan { bottom: max(230px, calc(var(--bbh, 54px) + 6px)); }

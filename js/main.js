@@ -164,6 +164,8 @@ function fitWoods() {
   camApply(false);
 }
 new ResizeObserver(fitWoods).observe($('mapWrap'));
+// Keep the prompt just above the bottom bar, however tall the bar grows.
+new ResizeObserver(() => document.documentElement.style.setProperty('--bbh', $('bbar').offsetHeight + 'px')).observe($('bbar'));
 window.addEventListener('resize', fitWoods);
 
 // ---------------- Camera ----------------
@@ -661,7 +663,8 @@ function renderRound() {
 let lastTop = null; // the top-level choice of your current phase, kept while you're inside an action
 let queuedTop = null; // an action tapped in the bar while inside another: taken once we're back out
 let skipping = false; // "Skip to my turn"
-const isTop = (pr) => pr.type === 'action' && pr.top && !(pr.focus && pr.focus.length);
+// A Decree card's choices aren't a menu of actions: they show above the bar like any other step.
+const isTop = (pr) => pr.type === 'action' && pr.top && !pr.decree && !(pr.focus && pr.focus.length);
 const ACT_IC = [
   [/battle|strike|attack/i, '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
   [/march|move|slip|roach|ride/i, '<path d="M5 12h14M13 6l6 6-6 6"/>'],
@@ -710,6 +713,7 @@ function renderPrompt() {
   const top = isTop(prompt);
   const myTurn = cur && human && cur === human && f === human.f;
   if (top) lastTop = { options: prompt.options, picked: null, turn: S.turn, phase: S.ts.phase };
+  else if (prompt.decree || prompt.type === 'decreeOrder') lastTop = null; // resolving the Decree: the earlier menu no longer applies
   else if (lastTop && (lastTop.turn !== S.turn || lastTop.phase !== S.ts.phase)) lastTop = null;
   // The bar: this phase's actions.
   const barOpts = myTurn && lastTop ? lastTop.options : null;
