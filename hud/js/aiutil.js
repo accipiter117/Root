@@ -1,0 +1,161 @@
+// Shared heuristics for the bots.
+import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
+import { CARD_INFO, ADJ } from './data.js';
+import { pactBetween } from './deals.js';
+import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt } from './engine.js';
+
+export function cardValue(s, f, c) {
+  const info = CARD_INFO[c.key];
+  let v = 1;
+  if (c.key === 'ambush') v = 3;
+  else if (c.key === 'dominance') v = 1.5;
+  else if (info.kind === 'item') v = 1 + info.vp * 0.6;
+  else if (info.kind === 'favor') v = 2.5;
+  else if (info.kind === 'persistent') v = 1.5;
+  if (c.suit === 'bird') v += 1;
+  if (f === 'marquise' && c.suit === 'bird') v += 0.5;
+  if (f === 'eyrie' && c.suit === 'bird') v += 1;
+  return v;
+}
+
+export function lowestCard(s, f, cards) {
+  return cards.slice().sort((a, b) => cardValue(s, f, a) - cardValue(s, f, b))[0];
+}
+
+export function strength(s, cid, f) {
+  return f === 'vagabond' ? (vbAt(s, cid) ? undamaged(s, 'sword').length : 0) : warriors(s, cid, f);
+}
+
+// Expected value of attacking `def` in cid as `att` (rough).
+export function battleValue(s, att, def, cid) {
+  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0); // keep your word unless it's really worth it
+}
+function battleValueRaw(s, att, def, cid) {
+  if (def === 'monster') return monsterBattleValue(s, att, cid);
+  const a = strength(s, cid, att); const d = strength(s, cid, def);
+  if (att !== 'vagabond' && a === 0) return -99;
+  let eHi = 2.125; let eLo = 0.875;
+  let aHits = def === 'alliance' ? Math.min(eLo, a) : Math.min(eHi, a);
+  let dHits = def === 'alliance' ? Math.min(eHi, d) : Math.min(eLo, d);
+  if (d === 0) aHits += 1;
+  if (att === 'eyrie' && P(s, 'eyrie').ey.leader === 'commander') aHits += 1;
+  if (P(s, def).hand.length >= 3 && def !== 'vagabond') dHits += 0.4; // ambush risk
+  const c = C(s, cid);
+  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
+  let gain = 0;
+  if (def === 'vagabond') gain = Math.min(aHits, undamaged(s).length) * 0.9;
+  else {
+    const killW = Math.min(aHits, d);
+    const left = Math.max(0, aHits - d);
+    // Sympathy tokens are worth less to knock out: each one triggers Outrage and
+    // hands the Alliance a supporter, which is exactly what fuels their revolts.
+    const symp = def === 'alliance' ? c.tok.filter((t) => t.t === 'symp').length : 0;
+    const hard = blds - symp;
+    const hitHard = Math.min(left, hard); const hitSymp = Math.min(left - hitHard, symp);
+    gain = killW * 1.0 + hitHard * 2.8 + hitSymp * 1.7;
+    if (hitSymp && !hard && s.round <= 2) gain -= 0.6;
+  }
+  const loss = att === 'vagabond' ? dHits * 1.2 : dHits * 1.0;
+  let v = gain - loss;
+  // Pile on whoever is running away with the game.
+  const others = s.players.filter((p) => p.f !== def);
+  const avg = others.reduce((t, p) => t + p.vp, 0) / Math.max(1, others.length);
+  const lead = P(s, def).vp - avg;
+  if (lead > 3 && gain > 0) v += Math.min(2.5, lead * 0.15);
+  if (att === 'vagabond' && P(s, 'vagabond').vb.rel[def] !== 'hostile' && d > 0) v -= 1.5;
+  return v;
+}
+
+export function bestBattle(s, f, actions) {
+  let best = null; let bv = -Infinity;
+  for (const a of actions) {
+    const v = battleValue(s, f, a.def, a.cid);
+    if (v > bv) { bv = v; best = a; }
+  }
+  return { best, value: bv };
+}
+
+export function threatNear(s, cid, f) {
+  let t = 0;
+  for (const n of [cid, ...ADJ[cid]]) for (const p of s.players) if (p.f !== f && p.f !== 'vagabond') t = Math.max(t, warriors(s, n, p.f));
+  return t;
+}
+
+export function scoreMove(s, f, m) {
+  const from = m.from; const to = m.to; const n = m.n;
+  const cur = warriors(s, from, f);
+  const remain = cur - n;
+  const tc = C(s, to);
+  let v = 0;
+  // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
+  if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 1.3;
+  // A monster bites whoever walks in, unless they come to kill it.
+  const mon = monsterAt(s, to);
+  if (mon) v -= n >= 2 ? 0.2 : 0.4 * monsterPower(mon);
+  let enemyMax = 0; let enemyBld = 0;
+  for (const p of s.players) {
+    if (p.f === f || p.f === 'vagabond') continue;
+    enemyMax = Math.max(enemyMax, warriors(s, to, p.f));
+    enemyBld += tc.b.filter((b) => b && b.f === p.f).length + tc.tok.filter((t) => t.f === p.f).length;
+  }
+  const after = warriors(s, to, f) + n;
+  if (enemyBld && after > enemyMax) v += 1.2 + enemyBld * 0.6;
+  if (ruler(s, to) !== f && after > enemyMax) v += 0.9;
+  if (warriors(s, to, f) === 0 && enemyMax === 0) v += 0.4;
+  const ownB = C(s, from).b.filter((b) => b && b.f === f).length + C(s, from).tok.filter((t) => t.f === f).length;
+  if (ownB) {
+    const threat = threatNear(s, from, f);
+    if (remain <= threat) v -= 1.0 + ownB * 0.5;
+    if (remain === 0) v -= 2;
+  }
+  if (remain === 0 && !ownB) v -= 0.2;
+  if (n === 1 && after <= enemyMax) v -= 0.5;
+  // Prefer moving surplus, not everything.
+  v -= Math.abs(n - Math.max(1, cur - 1)) * 0.05;
+  return v;
+}
+
+export function bestMove(s, f, moves) {
+  let best = null; let bv = -Infinity;
+  for (const m of moves) { const v = scoreMove(s, f, m); if (v > bv) { bv = v; best = m; } }
+  return { best, value: bv };
+}
+
+// Default answers to prompts posed to a bot.
+export function genericAnswer(s, f, prompt) {
+  const o = prompt.options;
+  switch (prompt.type) {
+    case 'ambush': case 'counterAmbush': return o.find((x) => x.id !== 'no')?.id;
+    case 'sappers': return 'yes';
+    case 'brutal': return 'yes';
+    case 'armorers': return prompt.incoming >= 2 || f === 'vagabond' ? 'yes' : 'no';
+    case 'royalClaim': return prompt.n >= 4 ? 'yes' : 'no';
+    case 'fieldHospital': {
+      if (prompt.n < 2) return 'no';
+      const cards = o.filter((x) => x.id !== 'no').map((x) => P(s, f).hand.find((c) => c.id === x.id));
+      const low = lowestCard(s, f, cards);
+      return cardValue(s, f, low) <= 1.6 || prompt.n >= 3 ? low.id : 'no';
+    }
+    case 'outrage': case 'discard': {
+      const cards = o.map((x) => P(s, f).hand.find((c) => c.id === x.id)).filter(Boolean);
+      return lowestCard(s, f, cards)?.id;
+    }
+    case 'standDeliver': {
+      const pl = o.filter((x) => x.id !== 'no');
+      return pl.sort((a, b) => P(s, b.id).vp - P(s, a.id).vp)[0].id;
+    }
+    case 'burrowBank': return o.slice().sort((a, b) => P(s, a.id).vp - P(s, b.id).vp)[0].id;
+    case 'hitChoice': {
+      const order = ['wood', 'symp', 'sawmill', 'recruiter', 'workshop', 'roost', 'base', 'keep'];
+      return o.slice().sort((a, b) => order.findIndex((k) => a.label.includes(k)) - order.findIndex((k) => b.label.includes(k)))[0].id;
+    }
+    case 'commandWarren': {
+      let best = 'no'; let bv = 0.5;
+      for (const x of o) { if (x.id === 'no') continue; const [cid, d] = x.id.split(':'); const v = battleValue(s, f, d, +cid); if (v > bv) { bv = v; best = x.id; } }
+      return best;
+    }
+    default: return undefined;
+  }
+}
+
+export { rules, hasPieces, enemiesIn, crafted, suitOf };

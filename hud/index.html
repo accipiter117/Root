@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#2b3b2f">
+  <title>Woodland: a fast digital Root (HUD trial)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><path d=%22M50 5 L80 50 H65 L88 80 H12 L35 50 H20Z%22 fill=%22%232f6b4f%22/><rect x=%2244%22 y=%2280%22 width=%2212%22 height=%2215%22 fill=%22%235a3b20%22/></svg>">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg id="iconDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+  <main id="app">
+    <section id="mapWrap"><div id="toast" class="hidden"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="names"></g><g id="fxl"></g></svg></div></section>
+  </main>
+  <!-- The HUD: slim see-through bars over a full-screen map. -->
+  <div id="hud">
+    <div id="hudTL">
+      <button id="btnMenu" class="glass rnd" title="Menu" aria-label="Menu"></button>
+      <button id="btnUndo" class="glass rnd" title="Undo your last action this turn" aria-label="Undo"></button>
+      <button id="btnRestart" class="glass rnd" title="Undo everything you did this turn" aria-label="Restart turn"></button>
+    </div>
+    <div id="hudRound" class="glass"></div>
+    <aside id="rbar"><div id="opps"></div><div id="recap"></div><div id="ticker"></div></aside>
+    <div id="prompt"></div>
+    <div id="hand"></div>
+    <footer id="bbar" class="glass">
+      <div id="me"></div>
+      <div id="bmid"><div id="phasebar"></div><div id="acts"></div></div>
+      <div id="bend"></div>
+    </footer>
+  </div>
+  <div id="stones"></div>
+  <div id="menuPop" class="glass hidden">
+    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
+    <label class="mrow">AI speed
+      <select id="speed">
+        <option value="0">Instant</option>
+        <option value="120" selected>Fast</option>
+        <option value="450">Watch</option>
+      </select>
+    </label>
+    <div class="mrow mbtns">
+      <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
+      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
+      <button id="btnAmb" class="ghost" title="Ambience on or off"></button>
+    </div>
+    <button id="btnGuide" class="ghost wide hidden" title="How to play each faction">Faction guide</button>
+    <button id="btnLog" class="ghost wide">Game log</button>
+    <button id="btnFull" class="ghost wide hidden">Full screen</button>
+    <button id="btnNew" class="ghost wide">New game</button>
+    <div class="mtip">Pinch or scroll to zoom the map and drag to look around. Tap an opponent on the right for their details.</div>
+  </div>
+  <div id="rotate"><div class="rot-ph"></div><div>Turn your phone sideways to play.</div></div>
+  <div id="logPanel" class="hidden"><div id="log"></div></div>
+  <div id="oppPop" class="hidden"></div>
+  <div id="cardStage"></div>
+  <div id="tip" class="hidden"></div>
+
+  <div id="setup" class="overlay">
+    <div class="dialog">
+      <h1><svg class="ic" width="34" height="34" viewBox="0 0 32 32" style="color:#2f6b4f"><use href="#i-tree"/></svg> Woodland</h1>
+      <p class="sub" id="setupSub">The base game of Root, without the waiting.</p>
+      <div id="resumeRow" class="hidden"><button id="btnResume" class="primary">Continue saved game</button></div>
+      <h3>Game</h3>
+      <div id="pickRules" class="chips"></div>
+      <h3>Play as <button id="btnGuideSetup" class="linkish hidden">How each faction plays</button></h3>
+      <div id="pickFaction" class="chips"></div>
+      <h3>Opponents (AI)</h3>
+      <div id="pickOpp" class="chips"></div>
+      <div id="vbRow">
+        <h3>Vagabond character</h3>
+        <div id="pickChar" class="chips"></div>
+      </div>
+      <button id="btnStart" class="primary big">Start game</button>
+      <p class="fine">Fan-made rules implementation for personal play. Root is designed by Cole Wehrle and published by Leder Games. The Witcher setting comes from Andrzej Sapkowski's books and CD Projekt Red's games; this fan version uses original art.</p>
+    </div>
+  </div>
+
+  <div id="guide" class="overlay hidden"><div class="dialog gd" id="guideBody"></div></div>
+
+  <div id="endgame" class="overlay hidden"><div class="dialog" id="endBody"></div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
