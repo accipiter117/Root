@@ -15,51 +15,47 @@
 </head>
 <body>
   <svg id="iconDefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
-  <header id="topbar">
-    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
-    <div id="opps"></div>
-    <div class="controls">
-      <label>AI speed
-        <select id="speed">
-          <option value="0">Instant</option>
-          <option value="120" selected>Fast</option>
-          <option value="450">Watch</option>
-        </select>
-      </label>
-      <button id="btnUndo" title="Undo your last action this turn">↶ Undo</button>
-      <button id="btnRestart" title="Undo everything you did this turn">↺ Restart turn</button>
-      <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
-      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
-      <button id="btnAmb" class="ghost" title="Woodland ambience (birdsong and wind) on or off"></button>
-      <button id="btnGuide" class="ghost hidden" title="How to play each faction">Guide</button>
-      <button id="btnLog" class="ghost">Log</button>
-      <button id="btnNew" class="ghost">New game</button>
-      <button id="btnFull" class="ghost hidden">Full screen</button>
-    </div>
-  </header>
-
   <main id="app">
     <section id="mapWrap"><div id="toast" class="hidden"></div><button id="camReset" class="hidden" title="Show the whole map"></button><div id="cam"><canvas id="woods"></canvas><svg id="map" viewBox="0 0 5800 4400" aria-label="Woodland map"><g id="ground"></g><g id="dyn"></g><g id="names"></g><g id="fxl"></g></svg></div></section>
-    <aside id="side">
-      <button id="sideMin" title="Hide this panel for a bigger map">»</button>
-      <div id="me"></div>
-      <div id="phasebar"></div>
-      <div id="recap"></div>
-      <div id="ticker"></div>
-      <div id="prompt"></div>
-      <div id="hand"></div>
-    </aside>
   </main>
+  <!-- The HUD: slim see-through bars over a full-screen map. -->
+  <div id="hud">
+    <div id="hudTL">
+      <button id="btnMenu" class="glass rnd" title="Menu" aria-label="Menu"></button>
+      <button id="btnUndo" class="glass rnd" title="Undo your last action this turn" aria-label="Undo"></button>
+      <button id="btnRestart" class="glass rnd" title="Undo everything you did this turn" aria-label="Restart turn"></button>
+    </div>
+    <div id="hudRound" class="glass"></div>
+    <aside id="rbar"><div id="opps"></div><div id="recap"></div><div id="ticker"></div></aside>
+    <div id="prompt"></div>
+    <div id="hand"></div>
+    <footer id="bbar" class="glass">
+      <div id="me"></div>
+      <div id="bmid"><div id="phasebar"></div><div id="acts"></div></div>
+      <div id="bend"></div>
+    </footer>
+  </div>
   <div id="stones"></div>
-  <nav id="rail">
-    <button id="railMenu" title="Menu">☰</button>
-    <div class="sp"></div>
-    <button id="railHand" title="Your hand and faction board"></button>
-  </nav>
-  <div id="scrim" class="hidden"></div>
-  <div id="mDrawer"><div class="dr-h"><span>Woodland</span><button data-close>✕</button></div><div class="dr-tip">Pinch to zoom the map and drag to look around. Tap a player's counter on the left for their details. Tip: add this page to your home screen to play full screen.</div></div>
-  <div id="hDrawer"><div class="dr-h"><span>Your faction</span><button data-close>✕</button></div></div>
-  <button id="sideTab"></button>
+  <div id="menuPop" class="glass hidden">
+    <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
+    <label class="mrow">AI speed
+      <select id="speed">
+        <option value="0">Instant</option>
+        <option value="120" selected>Fast</option>
+        <option value="450">Watch</option>
+      </select>
+    </label>
+    <div class="mrow mbtns">
+      <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
+      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
+      <button id="btnAmb" class="ghost" title="Ambience on or off"></button>
+    </div>
+    <button id="btnGuide" class="ghost wide hidden" title="How to play each faction">Faction guide</button>
+    <button id="btnLog" class="ghost wide">Game log</button>
+    <button id="btnFull" class="ghost wide hidden">Full screen</button>
+    <button id="btnNew" class="ghost wide">New game</button>
+    <div class="mtip">Pinch or scroll to zoom the map and drag to look around. Tap an opponent on the right for their details.</div>
+  </div>
   <div id="rotate"><div class="rot-ph"></div><div>Turn your phone sideways to play.</div></div>
   <div id="logPanel" class="hidden"><div id="log"></div></div>
   <div id="oppPop" class="hidden"></div>
