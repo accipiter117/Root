@@ -946,3 +946,6 @@ body.m #hud #prompt .pill { font-size: 10.5px; padding: 4px 7px; }
 .bc2 .bc-text p { margin: 0; line-height: 1.22; text-align: center; }
 body.m #hud #acts .act { min-width: 0; width: auto; }
 body.m #hud #acts { width: 100%; }
+/* Phone Edict table: room between the column names. */
+body.m #opps .opp .dtab { gap: 4px; padding-right: 14px; }
+body.m #opps .opp .dt-h { font-size: 6.5px; letter-spacing: 0; overflow: hidden; text-overflow: clip; }
