@@ -738,3 +738,20 @@ body.m #hud #phasebar .pchip.now { white-space: nowrap; }
 .floatw { font: 700 108px 'Fell SC', Georgia, serif; text-anchor: middle; paint-order: stroke; stroke: rgba(14,10,6,.85); stroke-width: 22px; stroke-linejoin: round; letter-spacing: 2px;
   transform-box: fill-box; transform-origin: center; animation: floatUp 1.6s cubic-bezier(.2,.7,.3,1) forwards; }
 @keyframes floatUp { 0% { opacity: 0; transform: translateY(40px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.05); } 30% { transform: translateY(-10px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-110px); } }
+
+/* Witcher: buttons and menus in the settlement-name font (IM Fell small caps). Long reading text
+   (tooltip bodies, guides, card text) stays in the plain font so it reads easily. */
+body.witcher #hud, body.witcher #hud button, body.witcher #menuPop, body.witcher #menuPop button, body.witcher #menuPop select,
+body.witcher #oppPop .hd, body.witcher #oppPop .pp-sec, body.witcher #tip .tip-h, body.witcher #toast, body.witcher #seasonBanner,
+body.witcher #endgame button, body.witcher #setup button, body.witcher .spb {
+  font-family: 'Fell SC', Georgia, serif; font-weight: 400; letter-spacing: .03em;
+}
+body.witcher #hud .act, body.witcher #hud .endb, body.witcher #hud .pill, body.witcher #ring .pill { font-size: 14.5px; font-weight: 400; }
+body.witcher #hud .endb { font-size: 16px; }
+body.witcher #hud #prompt .cap, body.witcher #hud .mstat, body.witcher #hud .t-s, body.witcher #hud #ticker { font-size: 13.5px; }
+body.witcher #hud .pchip { font-size: 13px; }
+body.witcher #hud b, body.witcher #hud strong { font-weight: 400; }
+body.m.witcher #hud .act { font-size: 10.5px; }
+body.m.witcher #hud .pill, body.m.witcher #ring .pill { font-size: 12px; }
+body.m.witcher #hud #prompt .cap, body.m.witcher #hud .mstat { font-size: 11.5px; }
+body.witcher #hud .pchip { white-space: nowrap; }
