@@ -13,7 +13,7 @@ import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE } from '../witcher/guides.j
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
-import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience } from './audio.js';
+import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } from './spriteset.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,7 +99,8 @@ function mountScenery() {
   sceneryFor = THEME.id;
   drawGround(); fitWoods();
 }
-function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher');
+function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); setSoundTheme(THEME.id);
+  $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows, wind and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
   for (const b of ['btnGuide', 'btnGuideSetup', 'btnPieces']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
 // ---------- Faction guides ----------
@@ -900,6 +901,7 @@ async function fxBody(s, e, sc) {
     }
     case 'battle':
       // Both sides swing first (the defender a beat later), then the dice roll.
+      if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
       act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
       play('clash');
       await sleep(Math.max(ATTACK_MS * 8, 260 * sc + ATTACK_MS * 5));
