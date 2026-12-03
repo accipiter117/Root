@@ -12,6 +12,11 @@ const COLS = EYRIE.columns;
 const supply = (s) => EYRIE.warriors - countOnMap(s, 'eyrie', 'warrior');
 const roosts = (s) => countOnMap(s, 'eyrie', 'roost');
 const hasRoost = (s, cid) => buildingsOf(s, cid, 'eyrie').some((b) => b.t === 'roost');
+const roostsIn = (s, cid) => buildingsOf(s, cid, 'eyrie').filter((b) => b.t === 'roost').length;
+// Test option multiRoost: several roosts (outposts) may share a clearing, and a recruit there places warriors at each.
+const multi = (s) => !!(s.opts && s.opts.multiRoost);
+const canRoost = (s, cid) => (multi(s) || !hasRoost(s, cid));
+const recruitN = (s, cid) => (P(s, 'eyrie').ey.leader === 'charismatic' ? 2 : 1) * (multi(s) ? Math.max(1, roostsIn(s, cid)) : 1);
 
 function placeViziers(s) {
   const e = P(s, 'eyrie').ey;
@@ -70,7 +75,7 @@ function optionsFor(s, col, suit) {
     }
   } else if (col === 'build') {
     if (roosts(s) >= EYRIE.roosts) return out;
-    for (const c of s.board) if (ok(c.id) && rules(s, c.id, 'eyrie') && !hasRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie')) out.push({ type: 'build', cid: c.id, path: [{ v: 'c' + c.id, label: `Build roost in ${cname(c.id)}`, clearing: c.id }] });
+    for (const c of s.board) if (ok(c.id) && rules(s, c.id, 'eyrie') && canRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie')) out.push({ type: 'build', cid: c.id, path: [{ v: 'c' + c.id, label: `Build roost in ${cname(c.id)}`, clearing: c.id }] });
   }
   return out;
 }
@@ -155,7 +160,7 @@ export async function turn(s) {
       if (!opts.length) { failed = true; log(s, `Eyrie cannot ${col} in a ${card.suit === 'bird' ? 'any' : card.suit} clearing.`); break outer; }
       const a = await chooseAction(s, 'eyrie', opts, `Decree: ${col} (${card.suit})`, { decree: col });
       if (a.type === 'recruit') {
-        const n = Math.min(e.leader === 'charismatic' ? 2 : 1, supply(s));
+        const n = Math.min(recruitN(s, a.cid), supply(s));
         C(s, a.cid).w.eyrie = (C(s, a.cid).w.eyrie || 0) + n;
         log(s, `Eyrie recruit ${n} in ${cname(a.cid)}.`);
         await fx(s, { k: 'recruit', f: 'eyrie', cids: [a.cid] });
@@ -201,7 +206,7 @@ function feasible(s, decree) {
     }
     if (col === 'build') {
       const canMove = decree.move.length > 0;
-      const spots = s.board.filter((c) => ok(c.id) && !hasRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie') && (rules(s, c.id, 'eyrie')
+      const spots = s.board.filter((c) => ok(c.id) && canRoost(s, c.id) && openSlots(s, c.id) > 0 && !keepBlocks(s, c.id, 'eyrie') && (rules(s, c.id, 'eyrie')
         || (canMove && enemyWar(s, c.id) <= 1 && ADJ[c.id].some((a) => warriors(s, a, 'eyrie') >= 3 + enemyWar(s, c.id)))));
       if (spots.length < n || roosts(s) + n > EYRIE.roosts) return false;
     }
@@ -212,9 +217,14 @@ function feasible(s, decree) {
 
 // A dry run of the whole Decree on a copy of the board, resolving each card the way the bot
 // would and assuming battles go badly, so the bot only commits to orders it can carry out.
-function simulate(s, decree) {
+// With turns > 1 it carries the same Decree out again on the board it leaves behind, and returns how
+// many turns in a row it holds (test option eyrieLook, default 3), so the bot plans a Decree it can keep up.
+function simulate(s, decree, turns = 1) {
   const sim = JSON.parse(JSON.stringify(s));
-  const lead = P(sim, 'eyrie').ey.leader;
+  for (let t = 0; t < turns; t++) if (!simOnce(sim, decree)) return turns === 1 ? false : t;
+  return turns === 1 ? true : turns;
+}
+function simOnce(sim, decree) {
   for (const col of COLS) {
     const cards = decree[col].slice().sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
     for (const card of cards) {
@@ -222,7 +232,7 @@ function simulate(s, decree) {
       if (!opts.length) return false;
       const a = ai.pickAction(sim, opts, { decree: col });
       const c = C(sim, a.cid ?? a.from);
-      if (a.type === 'recruit') { if (supply(sim) <= 0) return false; c.w.eyrie = (c.w.eyrie || 0) + Math.min(lead === 'charismatic' ? 2 : 1, supply(sim)); }
+      if (a.type === 'recruit') { if (supply(sim) <= 0) return false; c.w.eyrie = (c.w.eyrie || 0) + Math.min(recruitN(sim, a.cid), supply(sim)); }
       else if (a.type === 'move') { c.w.eyrie -= a.n; C(sim, a.to).w.eyrie = (C(sim, a.to).w.eyrie || 0) + a.n; }
       else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond' && a.def !== 'monster') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
       else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
@@ -248,7 +258,10 @@ function planDecree(s) {
     for (const col of COLS) {
       const d = cloneDecree(e.decree); d[col].push(card);
       if (!feasible(s, d) || !simulate(s, d)) continue;
-      let v = colWant[col] + (d[col].length > 3 ? -0.6 * (d[col].length - 3) : 0);
+      // Look ahead: a Decree that only works this turn is a trap.
+      const look = (s.opts && s.opts.eyrieLook) ?? 3;
+      const held = look > 1 ? simulate(s, d, look) : look;
+      let v = colWant[col] - (look > 1 ? (held < 2 ? 1.6 : held < 3 ? 0.6 : 0) : 0) + (d[col].length > 3 ? -0.6 * (d[col].length - 3) : 0);
       v -= cardValue(s, 'eyrie', card) * 0.4;
       if (card.suit === 'bird') v += col === 'build' || col === 'battle' ? 0.8 : 0.2;
       if (card.key === 'ambush') v -= 1;
@@ -325,7 +338,7 @@ export const ai = {
         v = scoreMove(s, 'eyrie', a);
         const e = P(s, 'eyrie').ey;
         const wantBuild = e.decree.build.some((c) => c.suit === 'bird' || c.suit === suitOf(a.to));
-        if (wantBuild && !hasRoost(s, a.to) && openSlots(s, a.to) > 0 && warriors(s, a.to, 'eyrie') + a.n > enemyWar(s, a.to)) v += 3;
+        if (wantBuild && canRoost(s, a.to) && openSlots(s, a.to) > 0 && warriors(s, a.to, 'eyrie') + a.n > enemyWar(s, a.to)) v += 3;
       }
       else if (a.type === 'battle') v = battleValue(s, 'eyrie', a.def, a.cid);
       else if (a.type === 'build') v = 5 - threatNear(s, a.cid, 'eyrie') + warriors(s, a.cid, 'eyrie');
