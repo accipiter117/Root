@@ -82,6 +82,7 @@ function animateFigures(now) {
       if (im.getAttribute('href') !== href) im.setAttribute('href', href);
     }
   }
+  placeRing();
   requestAnimationFrame(animateFigures);
 }
 requestAnimationFrame(animateFigures);
@@ -149,10 +150,18 @@ const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b)
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
 // sizes (not screen rects, which include the camera zoom) decide where the canvas goes.
+// The board fits between the two HUD columns (vl..vl+vw across), so no settlement sits under them;
+// the scenery canvas runs on behind the columns.
+function sideInsets() {
+  const L = $('bbar'); const R = $('rbar'); const W = $('mapWrap').getBoundingClientRect();
+  if (!L || !R || !S || !W.width) return { l: 0, r: 0 };
+  return { l: Math.max(0, L.getBoundingClientRect().right - W.left + 8), r: Math.max(0, W.right - R.getBoundingClientRect().left + 8) };
+}
 function mapBox() {
   const cam = $('cam'); const cw = cam.clientWidth; const ch = cam.clientHeight;
-  const sc = Math.min(cw / MAP_W, ch / MAP_H);
-  return { cw, ch, sc, ox: (cw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2 };
+  const { l, r } = sideInsets(); const vw = Math.max(100, cw - l - r);
+  const sc = Math.min(vw / MAP_W, ch / MAP_H);
+  return { cw, ch, sc, ox: l + (vw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw };
 }
 function fitWoods() {
   const { sc, ox, oy } = mapBox();
@@ -161,11 +170,13 @@ function fitWoods() {
   const px = THEME.id === 'witcher' ? WPAD.x : 0; const py = THEME.id === 'witcher' ? WPAD.y : 0;
   c.style.width = `${(MAP_W + 2 * px) * sc}px`; c.style.height = `${(MAP_H + 2 * py) * sc}px`;
   c.style.left = `${ox - px * sc}px`; c.style.top = `${oy - py * sc}px`;
+  const m = $('map'); m.style.width = `${MAP_W * sc}px`; m.style.height = `${MAP_H * sc}px`; m.style.left = `${ox}px`; m.style.top = `${oy}px`;
   camApply(false);
 }
 new ResizeObserver(fitWoods).observe($('mapWrap'));
 // Keep the prompt just above the bottom bar, however tall the bar grows.
-new ResizeObserver(() => document.documentElement.style.setProperty('--bbh', $('bbar').offsetHeight + 'px')).observe($('bbar'));
+// The board is framed between the HUD columns, so refit when either changes width.
+{ let lw = 0; let rw = 0; new ResizeObserver(() => { const a = $('bbar').offsetWidth; const b = $('rbar').offsetWidth; if (a !== lw || b !== rw) { lw = a; rw = b; fitWoods(); } }).observe($('bbar')); new ResizeObserver(() => fitWoods()).observe($('rbar')); }
 window.addEventListener('resize', fitWoods);
 
 // ---------------- Camera ----------------
@@ -176,23 +187,24 @@ try { camOn = localStorage.getItem('woodland-cam') !== '0'; } catch (_) { /* ign
 let cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 }; // zoom and the map point at the centre of the view
 let camAuto = false; // true when the bots moved the camera, false when you did
 function camTransform(v) {
-  const { cw, ch, sc, ox, oy } = mapBox();
+  const { ch, sc, ox, oy, vl, vw } = mapBox();
   const z = v.z;
-  const fit = (view, off, len, c) => {
+  // The view is the strip between the columns (v0..v0+view); keep the board in it.
+  const fit = (v0, view, off, len, c) => {
     const lo = z * off; const span = z * len * sc;
-    if (span <= view) return (view - span) / 2 - lo; // smaller than the view: keep it centred
-    const t = view / 2 - z * (off + c * sc);
-    return Math.min(-lo, Math.max(view - lo - span, t)); // never show past the map's edge
+    if (span <= view) return v0 + (view - span) / 2 - lo; // smaller than the view: keep it centred
+    const t = v0 + view / 2 - z * (off + c * sc);
+    return Math.min(v0 - lo, Math.max(v0 + view - lo - span, t)); // never show past the board's edge
   };
-  return { tx: fit(cw, ox, MAP_W, v.cx), ty: fit(ch, oy, MAP_H, v.cy), z };
+  return { tx: fit(vl, vw, ox, MAP_W, v.cx), ty: fit(0, ch, oy, MAP_H, v.cy), z };
 }
 function camApply(glideMs) {
   const el = $('cam');
   const { tx, ty, z } = camTransform(cam);
   if (glideMs) { el.style.setProperty('--camt', `${glideMs}ms`); el.classList.add('glide'); } else el.classList.remove('glide');
   // Keep the centre on what's actually shown, so a drag past the edge doesn't build up slack.
-  const { cw, ch, sc, ox, oy } = mapBox();
-  if (sc > 0 && z > 1) { cam.cx = (cw / 2 - tx) / (z * sc) - ox / sc; cam.cy = (ch / 2 - ty) / (z * sc) - oy / sc; }
+  const { ch, sc, ox, oy, vl, vw } = mapBox();
+  if (sc > 0 && z > 1) { cam.cx = (vl + vw / 2 - tx) / (z * sc) - ox / sc; cam.cy = (ch / 2 - ty) / (z * sc) - oy / sc; }
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
 }
@@ -203,12 +215,12 @@ async function camTo(pts, glide) {
   const xs = pts.map((p) => p[0]); const ys = pts.map((p) => p[1]);
   const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad;
   const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
-  const { cw, ch, sc } = mapBox();
-  const z = Math.max(1, Math.min(1.9, cw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+  const { ch, sc, vl, vw } = mapBox();
+  const z = Math.max(1, Math.min(1.9, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
   const next = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
   // Already showing all of it at a similar zoom? Then hold still rather than nudge.
   const cur = camTransform(cam); const { ox, oy } = mapBox();
-  const inView = (x, y) => { const px = cur.tx + cur.z * (ox + x * sc); const py = cur.ty + cur.z * (oy + y * sc); return px > 0 && py > 0 && px < cw && py < ch; };
+  const inView = (x, y) => { const px = cur.tx + cur.z * (ox + x * sc); const py = cur.ty + cur.z * (oy + y * sc); return px > vl && py > 0 && px < vl + vw && py < ch; };
   camAuto = true;
   if (cam.z > 1.05 && Math.abs(cam.z - z) < 0.45 && inView(x1, y1) && inView(x2, y2)) return;
   cam = next;
@@ -259,9 +271,9 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
   const local = (x, y) => { const r = wrap.getBoundingClientRect(); const c = $('cam'); return [x - r.left - c.offsetLeft, y - r.top - c.offsetTop]; };
   const mapAt = ([px, py]) => { const { sc, ox, oy } = mapBox(); const t = camTransform(cam); return [((px - t.tx) / t.z - ox) / sc, ((py - t.ty) / t.z - oy) / sc]; };
   const zoomAbout = (z, anchor, at) => {
-    const { cw, ch, sc } = mapBox();
+    const { ch, sc, vl, vw } = mapBox();
     z = Math.max(1, Math.min(3.2, z));
-    cam = { z, cx: anchor[0] - (at[0] - cw / 2) / (z * sc), cy: anchor[1] - (at[1] - ch / 2) / (z * sc) };
+    cam = { z, cx: anchor[0] - (at[0] - (vl + vw / 2)) / (z * sc), cy: anchor[1] - (at[1] - ch / 2) / (z * sc) };
     camAuto = false; camApply(0);
   };
   const mid = () => { const [a, b] = [...ptrs.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
@@ -609,6 +621,9 @@ function renderMe() {
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
     <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
+  // Lasting (Stone) cards in play: a chip each, tap to read it.
+  const stones = p.craftedCards || [];
+  if (stones.length) h += `<div class="mstones">${stones.map((c) => `<button class="stn" data-stone="${c.key}" data-tip="b" data-n="${esc(CARD_INFO[c.key].name)}" data-t="${esc(tx(CARD_INFO[c.key].text || ''))}">${esc(CARD_INFO[c.key].name)}</button>`).join('')}</div>`;
   $('me').innerHTML = txH(h);
   // Tell you when a building bonus kicks in (or is lost).
   if (me && S.phase === 'play' && !replaying) {
@@ -674,7 +689,7 @@ function renderPhase() {
   const p = S.players[S.cur];
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = S.phase === 'setup' ? '<span class="pchip now">Setting up</span>' : ''; return; }
   const cur = PHASES.indexOf(S.ts.phase);
-  const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} action${S.ts.mq.left === 1 ? '' : 's'} left` : '';
+  const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} left` : '';
   const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{B}', EYRIE.maxBirds > 1 ? 'up to two birds, the second only with a suited card' : 'at most one bird').replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
   $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
 }
@@ -722,9 +737,9 @@ function btnWord(label, end = false) {
   return cap1(w.trim());
 }
 function watchHTML(cur) {
-  // The latest thing the bot did, under the phase chips.
-  const lines = []; for (let i = S.log.length - 1; i >= 0 && lines.length < 1; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.push(l); }
-  return `<div class="watch">${lines.length ? escT(lines[0]) : `${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…`}</div>`;
+  // What the bot did shows over its pieces and in the feed on the right; here just a quiet note until it acts.
+  const acted = S.log.length && !S.log[S.log.length - 1].startsWith('—');
+  return acted ? '' : `<div class="watch">${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…</div>`;
 }
 const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
@@ -743,6 +758,7 @@ function renderPrompt() {
   const cur = S.players[S.cur];
   const human = S.players.find((x) => x.human);
   acts.innerHTML = ''; bend.innerHTML = '';
+  setRing(null);
   if (!pending) {
     el.innerHTML = ''; el.className = '';
     if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
@@ -793,9 +809,43 @@ function renderPrompt() {
   const attack = prompt.options.some((o) => !o.hidden && o.battle && o.battle.length);
   const tapHint = tapped ? ` <span class="muted">Tap a glowing clearing${attack ? ' to attack there' : ''}.</span>` : '';
   h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(promptTitle(prompt))}${tapHint}</div>`;
-  h += `<div class="pills">${pills}${back}</div>`;
+  // Picked a clearing? Its choices go round it on the map; the column keeps just the caption.
+  const anchor = prompt.focus && prompt.focus.length ? prompt.focus[prompt.focus.length - 1] : null;
+  if (anchor !== null && pills) { setRing(anchor, pills + back); h += back ? '' : ''; }
+  else { setRing(null); h += `<div class="pills">${pills}${back}</div>`; }
   el.className = `choose ${hk.size ? 'over-fan' : ''}`;
   el.innerHTML = txH(h);
+}
+
+// ---- Choices around the clearing you picked ----
+let ringAt = null;
+function setRing(cid, html = '') {
+  const r = $('ring');
+  ringAt = cid;
+  if (cid === null) { if (r.innerHTML) r.innerHTML = ''; r.classList.add('hidden'); return; }
+  r.innerHTML = txH(html); r.classList.remove('hidden'); hideTip(true);
+  placeRing();
+}
+// Called every frame (it follows the camera): pills fan out in an arc on whichever side has room.
+function placeRing() {
+  if (ringAt === null) return;
+  const g = document.querySelector(`#map [data-clearing="${ringAt}"] .hit`) || document.querySelector(`#map [data-clearing="${ringAt}"]`);
+  if (!g) return;
+  const b = g.getBoundingClientRect(); const cx = b.left + b.width / 2; const cy = b.top + b.height / 2;
+  const rad = Math.max(34, b.width / 2) + 14;
+  const pills = [...$('ring').children]; const n = pills.length; if (!n) return;
+  const L = $('bbar').getBoundingClientRect().right + 8; const R = $('rbar').getBoundingClientRect().left - 8;
+  const maxW = Math.max(...pills.map((p) => p.offsetWidth));
+  const right = cx + rad + maxW < R || cx - rad - maxW < L;
+  const gap = 38; const span = (n - 1) * gap;
+  pills.forEach((p, i) => {
+    const dy = -span / 2 + i * gap; // spread top to bottom
+    const bend = Math.sqrt(Math.max(0, rad * rad - Math.min(rad, Math.abs(dy) * 0.6) ** 2)); // a gentle arc round the glade
+    let x = right ? cx + bend : cx - bend - p.offsetWidth;
+    x = Math.max(L, Math.min(R - p.offsetWidth, x));
+    const y = Math.max(8, Math.min(window.innerHeight - p.offsetHeight - 8, cy + dy - p.offsetHeight / 2));
+    p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  });
 }
 
 function renderLog() {
@@ -915,7 +965,8 @@ function placeTip(x, y, anchor) {
   if (anchor) { // under or above an element, kept on screen
     const r = anchor.getBoundingClientRect();
     L = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
-    if (anchor.closest('#menuPop')) { L = $('menuPop').getBoundingClientRect().right + 10; T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top - 4)); }
+    if (anchor.closest('#bbar') || anchor.closest('#hudTL')) { L = Math.min(window.innerWidth - w - 8, $('bbar').getBoundingClientRect().right + 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
+    else if (anchor.closest('#menuPop')) { L = $('menuPop').getBoundingClientRect().right + 10; T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top - 4)); }
     else if (anchor.closest('#rbar')) { L = Math.max(8, r.left - w - 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
     else T = r.top - h - 10 > 8 ? r.top - h - 10 : Math.min(window.innerHeight - h - 8, r.bottom + 10);
   } else {
@@ -945,6 +996,7 @@ function clearingUnder(e) {
 }
 $('map').addEventListener('mousemove', (e) => {
   if (tipPinned || !S) return;
+  if (ringAt !== null || matchMedia('(hover: none)').matches) { hideTip(); return; } // ring out, or a touch screen (press and hold instead)
   const cid = clearingUnder(e);
   if (cid === null) { hideTip(); return; }
   if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
@@ -1308,6 +1360,39 @@ ctl.fx = async (s, e) => {
   try { await fxBody(s, e, sc); } finally { if (hold) { hold = null; render(); } }
 }
 let hold = null; // a squad on its way somewhere, hidden at the destination until it gets there
+// ---- One-word pop-ups over the pieces (like Grognards): rise, hold, fade ----
+const FLOAT_C = { monster: '#e07a6a', hit: '#ff6b5b' };
+function floatWord(x, y, word, color) {
+  if (!word) return;
+  const g = $('floats'); if (!g) return;
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', Math.round(x)); t.setAttribute('y', Math.round(y)); t.setAttribute('class', 'floatw');
+  t.style.fill = color || '#f3ead7';
+  t.textContent = tx(word);
+  g.appendChild(t);
+  setTimeout(() => t.remove(), 1700);
+}
+// Above the soldiers (they stand just south of the centre) or above the buildings.
+const overUnits = (cid) => [CLEARINGS[cid].x, CLEARINGS[cid].y - 40];
+const overBuildings = (cid) => [CLEARINGS[cid].x, CLEARINGS[cid].y - 250];
+const fcol = (f) => (f && FACTIONS[f] ? (FACTIONS[f].color === '#2e2d35' ? '#d9d4e6' : FACTIONS[f].color) : '#f3ead7');
+function floatFor(e) {
+  const fw = (f) => ({ marquise: 'Build', eyrie: 'Roost', alliance: 'Revolt!', vagabond: 'Build' }[f] || 'Build');
+  switch (e.k) {
+    case 'move': floatWord(...overUnits(e.to), 'March', fcol(e.f)); break;
+    case 'vbmove': if (e.to && e.to.k === 'c') floatWord(...overUnits(e.to.id), 'Travel', fcol('vagabond')); break;
+    case 'battle': floatWord(...overUnits(e.cid), e.def === 'monster' ? 'Hunt!' : 'Attack!', fcol(e.att)); break;
+    case 'ambush': floatWord(...overUnits(e.cid), 'Ambush!', fcol(e.f)); break;
+    case 'hit': floatWord(...overBuildings(e.cid), 'Hit!', FLOAT_C.hit); break;
+    case 'build': floatWord(...overBuildings(e.cid), fw(e.f), fcol(e.f)); break;
+    case 'place': floatWord(...overBuildings(e.cid), { alliance: 'Sympathy', marquise: 'Wood', vagabond: 'Ruin' }[e.f] || 'Place', fcol(e.f)); break;
+    case 'recruit': for (const c of e.cids) floatWord(...overUnits(c), 'Recruit', fcol(e.f)); break;
+    case 'monster': { const m = monsterAt(S, e.cid); floatWord(...overUnits(e.cid), m ? `${monsterName(m)}!` : 'Monster!', FLOAT_C.monster); break; }
+    case 'monsterStrike': floatWord(...overUnits(e.cid), 'Bite!', FLOAT_C.monster); break;
+    case 'monsterDie': floatWord(...overUnits(e.cid), 'Slain', '#f3ead7'); break;
+    default: break;
+  }
+}
 async function fxBody(s, e, sc) {
   render();
   const ms = (b) => b * sc;
@@ -1320,12 +1405,14 @@ async function fxBody(s, e, sc) {
     else if (e.k === 'recruit') await camTo(e.cids.map(C), glide);
     else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place', 'monster', 'monsterStrike'].includes(e.k)) await camTo([C(e.cid)], glide);
   }
+  if (e.k !== 'move' && e.k !== 'vbmove') floatFor(e); // moves pop up when they arrive
   switch (e.k) {
     case 'move': {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
       const route = pathBetween(e.from, e.to);
       await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(950), route && route.map(([x, y]) => [x, y + 110]));
+      floatFor(e);
       break;
     }
     case 'vbmove': {
@@ -1333,6 +1420,7 @@ async function fxBody(s, e, sc) {
       play('step');
       const p1 = locXY(e.from); const p2 = locXY(e.to);
       await walkSquad('vagabond', 1, [p1[0], p1[1] + 110], [p2[0], p2[1] + 110], ms(650));
+      floatFor(e);
       break;
     }
     case 'battle':
@@ -1454,7 +1542,7 @@ async function showCards(e, sc) {
   await new Promise((res) => { skipHold = res; setTimeout(res, (human && e.k === 'draw' ? 1100 : 1300) * sc + n * 250); });
   skipHold = null;
   cap.remove();
-  const stone = human && e.verb === 'craft' && CARD_INFO[cards[0].key].kind === 'persistent' ;
+  const stone = false; // Lasting cards now show as chips on your faction card (the old tuck beside the side panel is gone)
   if (stone) {
     // Turn on its side and slide in just left of the panel, then tuck behind it.
     const p = S.players.find((x) => x.human); const have = (p.craftedCards || []).length;
@@ -1500,7 +1588,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (!pending) return;
-  const btns = [...document.querySelectorAll('#acts button[data-opt], #prompt button[data-opt], #bend button[data-opt]')].filter((b) => !b.classList.contains('back'));
+  const btns = [...document.querySelectorAll('#acts button[data-opt], #prompt button[data-opt], #ring button[data-opt], #bend button[data-opt]')].filter((b) => !b.classList.contains('back'));
   if (/^[1-9]$/.test(e.key)) { const b = btns[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; }
   if (e.key === 'Enter') { const b = btns.find((x) => x.classList.contains('endb') || x.classList.contains('end')) || (btns.length === 1 ? btns[0] : btns.find((x) => x.classList.contains('primary'))); if (b) { e.preventDefault(); b.click(); } }
 });
@@ -1550,6 +1638,11 @@ $('map').addEventListener('click', (e) => {
   const { hc, hf } = hotSets();
   if (g.dataset.clearing !== undefined) { const ids = hc.get(+g.dataset.clearing); if (ids && ids.length === 1) answer(ids[0]); }
   else if (g.dataset.forest !== undefined && hf.has(+g.dataset.forest)) answer(hf.get(+g.dataset.forest));
+});
+$('me').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-stone]'); if (!b) return;
+  const p = S.players.find((x) => (x.craftedCards || []).some((c) => c.key === b.dataset.stone));
+  const c = p && p.craftedCards.find((k) => k.key === b.dataset.stone); if (c) previewCard(c);
 });
 $('hand').addEventListener('click', (e) => {
   if (e.target.closest('.fan-x')) { fanUp = false; render(); return; }
