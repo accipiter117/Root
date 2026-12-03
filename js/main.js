@@ -14,6 +14,7 @@ import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
+import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, MONSTERS, seasonOf } from './monsters.js';
@@ -22,6 +23,13 @@ const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
 let S = null;
 let pending = null;
+// Online play (js/net.js): ONLINE holds the backend, the game row, seats, the move counter and incoming moves.
+// MINE is the set of factions this browser plays; offline it's null and every human seat is yours.
+let ONLINE = null;
+let MINE = null;
+const mine = (p) => !!p && p.human && (!MINE || MINE.has(p.f));
+// Catching up on an online game's earlier moves plays them instantly, like an Undo replay.
+const quiet = () => !!replaying || !!(ONLINE && ONLINE.seq < ONLINE.known);
 let turnSnap = null;
 let delay = +($('speed').value);
 let lastVP = {};
@@ -145,7 +153,7 @@ $('guide').addEventListener('click', (e) => {
   if (b) { if (b.dataset.g === 'x') $('guide').classList.add('hidden'); else openGuide(b.dataset.g); }
   else if (e.target.id === 'guide') $('guide').classList.add('hidden');
 });
-$('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find((p) => p.human); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
+$('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find(mine); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
 $('btnGuideSetup').addEventListener('click', () => openGuide(pick.me && pick.me !== 'spectate' ? pick.me : 'marquise'));
 const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
@@ -251,7 +259,7 @@ function promptPoints(prompt) {
 }
 async function humanCam(prompt) {
   const pts = promptPoints(prompt);
-  if (pts.length && camOn && !replaying) { await camTo(pts, 450); return; }
+  if (pts.length && camOn && !quiet()) { await camTo(pts, 450); return; }
   if (camAuto) await camHome();
 }
 async function camHome(glide = 500) {
@@ -335,7 +343,7 @@ function hotSets() {
 }
 // Card choices that are cards in your hand (so the fan shows them).
 function handHot() {
-  const { hk } = hotSets(); const me = S && S.players.find((p) => p.human);
+  const { hk } = hotSets(); const me = S && S.players.find(mine);
   return new Map([...hk].filter(([id]) => me && me.hand.some((c) => c.id === id)));
 }
 
@@ -393,7 +401,7 @@ const pieceStyle = 'icons';
 const pixelPieces = pieceStyle !== 'icons';
 
 // Fog of war (?fog): draw the board as your faction sees it, and shade what's out of sight.
-function fogMe() { if (!S || !S.opts || !S.opts.fog) return null; const me = S.players.find((p) => p.human); return me ? me.f : null; }
+function fogMe() { if (!S || !S.opts || !S.opts.fog) return null; const me = S.players.find(mine); return me ? me.f : null; }
 function withFog(fn) {
   const f = fogMe(); if (!f) return fn();
   const real = S; S = fogView(real, f);
@@ -519,7 +527,7 @@ function cardHTML(c, hot, me) {
 let fanUp = false;
 function renderHand() {
   const el = $('hand');
-  const human = S.players.find((p) => p.human);
+  const human = S.players.find(mine);
   if (!human || S.phase === 'over') { el.innerHTML = ''; el.className = ''; return; }
   const hk = handHot();
   const auto = !!(pending && hk.size);
@@ -582,10 +590,10 @@ function tileSub(p, me) {
 }
 function renderOpps() {
   const active = S.players[S.cur];
-  const me = S.players.find((p) => p.human);
+  const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${p.human ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `<span class="t-g" data-guide="${p.f}" data-tip="b" data-n="${esc(tx('Faction guide'))}" data-t="${esc(tx(`How ${FACTIONS[p.f].name} play: setup, scoring, special rules.`))}">?</span>` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `<span class="t-g" data-guide="${p.f}" data-tip="b" data-n="${esc(tx('Faction guide'))}" data-t="${esc(tx(`How ${FACTIONS[p.f].name} play: setup, scoring, special rules.`))}">?</span>` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -605,7 +613,7 @@ function drawCount(p) {
 }
 const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins' };
 // The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
-const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find((x) => x.human); return c && !c.human && S.phase === 'play' ? c.f : me ? me.f : null; };
+const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find(mine); return c && !mine(c) && S.phase === 'play' ? c.f : me ? me.f : null; };
 // The Decree (Edict) on the bar: one chip per column, the column's name then its cards in order.
 // Advisors (viziers) are gold crowns; an empty column shows a dash. Hover for the card names.
 function decreeMini(p) {
@@ -624,24 +632,24 @@ function edictTip(p) {
     + '<div class="tip-k">Each card needs a matching clearing (birds match any). If one can\'t be done, you fall into turmoil.</div>';
 }
 function renderMe() {
-  const me = S.players.find((x) => x.human);
+  const me = S.players.find(mine);
   const f = barFaction();
   const p = f && S.players.find((x) => x.f === f);
   if (!p) { $('me').innerHTML = ''; return; }
-  const mine = p === me;
+  const ours = p === me;
   const bits = [];
   if (p.f === 'marquise') bits.push(`<b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> warriors`, `<b>${countOnMap(S, 'marquise', 'wood')}</b> wood`);
   if (p.f === 'eyrie' && p.ey) { const L = EYRIE.leaders[p.ey.leader]; if (L) bits.push(L.name); bits.push(`<b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b> warriors`); }
   if (p.f === 'alliance' && p.al) bits.push(`<b>${p.al.supporters.length}</b> supporters`, `<b>${p.al.officers}</b> officers`);
   if (p.f === 'vagabond' && p.vb) bits.push(p.vb.items.map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
-  if (mine) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
-  const who = mine ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
+  if (ours) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
+  const who = ours ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
-    <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
+    <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${ours ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
   $('me').innerHTML = txH(h);
   // Tell you when a building bonus kicks in (or is lost).
-  if (me && S.phase === 'play' && !replaying) {
+  if (me && S.phase === 'play' && !quiet()) {
     const n = drawCount(me);
     if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[me.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
     lastDraw = n;
@@ -674,7 +682,7 @@ function tuckSlot(i, n) {
 const STRIP = () => (isPhone() ? 20 : 27);
 function renderStones() {
   const el = $('stones');
-  const p = S && S.players.find((x) => x.human);
+  const p = S && S.players.find(mine);
   const cards = (p && p.craftedCards) || [];
   document.documentElement.style.setProperty('--stones', `${cards.length ? cards.length * STRIP() + 6 : 0}px`);
   if (!cards.length) { el.innerHTML = ''; return; }
@@ -692,7 +700,7 @@ function renderStones() {
 }
 $('stones').addEventListener('click', (e) => {
   const t = e.target.closest('.tuck'); if (!t) return;
-  const p = S.players.find((x) => x.human);
+  const p = S.players.find(mine);
   const c = p.craftedCards.find((x) => x.key === t.dataset.key);
   if (c) previewCard(c);
 });
@@ -711,8 +719,8 @@ function renderPhase() {
   const p = S.players[S.cur];
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = S.phase === 'setup' ? '<span class="pchip now">Setting up</span>' : ''; return; }
   const cur = PHASES.indexOf(S.ts.phase);
-  const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} left` : '';
-  const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{B}', EYRIE.maxBirds > 1 ? 'up to two birds, the second only with a suited card' : 'at most one bird').replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
+  const left = mine(p) && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} left` : '';
+  const hint = mine(p) && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{B}', EYRIE.maxBirds > 1 ? 'up to two birds, the second only with a suited card' : 'at most one bird').replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
   $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
 }
 // Round and season, top centre.
@@ -758,15 +766,17 @@ function btnWord(label, end = false) {
   for (const [re, r] of WORDS) if (re.test(w)) { w = w.replace(re, r); break; }
   return cap1(w.trim());
 }
+const seatName = (f) => { const s = ONLINE && ONLINE.seats.find((x) => x.faction === f); return s && s.user_id ? s.name : null; };
 function watchHTML(cur) {
   // What the bot did shows over its pieces and in the feed on the right; here just a quiet note until it acts.
+  if (ONLINE && cur.human) return `<div class="watch">Waiting for ${esc(seatName(cur.f) || 'another player')} (${esc(FACTIONS[cur.f].name)})…</div>`;
   const acted = S.log.length && !S.log[S.log.length - 1].startsWith('—');
   return acted ? '' : `<div class="watch">${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…</div>`;
 }
 const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
   const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
-  return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some((p) => p.human) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
+  return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some(mine) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
 }
 function drawMenuSpeed() { $('mSpeed').innerHTML = speedHTML(); }
 // The prompt's line, said simply. A Decree card reads "Decree: Battle in a fox clearing." rather than "Decree: battle (fox)".
@@ -778,12 +788,13 @@ function promptTitle(prompt) {
 function renderPrompt() {
   const el = $('prompt'); const acts = $('acts'); const bend = $('bend');
   const cur = S.players[S.cur];
-  const human = S.players.find((x) => x.human);
+  const human = S.players.find(mine);
   acts.innerHTML = ''; bend.innerHTML = '';
   setRing(null);
   if (!pending) {
     el.innerHTML = ''; el.className = '';
-    if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
+    if (ONLINE && ONLINE.waiting && S.phase === 'play' && mine(cur)) { el.className = 'hint'; el.innerHTML = `<div class="cap">Waiting for ${esc(seatName(ONLINE.waiting) || 'another player')} (${esc(FACTIONS[ONLINE.waiting].name)}) to decide…</div>`; }
+    if (S.phase === 'play' && cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
       acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`).join(''));
@@ -809,7 +820,7 @@ function renderPrompt() {
       else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`;
     }
     acts.innerHTML = txH(a); bend.innerHTML = txH(e);
-  } else if (cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
+  } else if (cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
   // Above the bar: the choice in front of you.
   if (top) {
     el.className = 'hint';
@@ -822,7 +833,7 @@ function renderPrompt() {
   const hk = handHot();
   // Spending a card for its suit: one simple slip per suit ("Town card") as well as the glowing cards in the hand.
   const bySuit = prompt.bySuit || prompt.options.some((o) => o.bySuit);
-  const me = S.players.find((p) => p.human); const seenSuit = new Set();
+  const me = S.players.find(mine); const seenSuit = new Set();
   for (const o of prompt.options) {
     if (o.hidden) continue;
     if (bySuit && o.card !== undefined && o.card !== null && me) {
@@ -892,11 +903,11 @@ function renderStatus() {
   const p = S.players[S.cur];
   // While a bot plays, the right bar shows its turn so far (newest last, in gold).
   const lines = [];
-  if (p && !p.human && S.phase === 'play') for (let i = S.log.length - 1; i >= 0 && lines.length < 6; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.unshift(l); }
+  if (p && !mine(p) && S.phase === 'play') for (let i = S.log.length - 1; i >= 0 && lines.length < 6; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.unshift(l); }
   $('ticker').innerHTML = lines.length ? `<div class="fh">${esc(FACTIONS[p.f].short)}'s turn</div>` + lines.map((l, i) => `<div class="${i === lines.length - 1 ? 'new' : ''}" style="opacity:${(0.45 + 0.55 * (i + 1) / lines.length).toFixed(2)}">${escT(l)}</div>`).join('') : '';
   $('ticker').classList.toggle('hidden', !lines.length);
-  $('btnRestart').disabled = !(p && p.human && turnSnap && S.phase === 'play');
-  $('btnUndo').disabled = !(p && p.human && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
+  $('btnRestart').disabled = !(p && mine(p) && turnSnap && S.phase === 'play');
+  $('btnUndo').disabled = !(p && mine(p) && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
   let gained = false;
   for (const q of S.players) if (lastVP[q.f] !== undefined && q.vp > lastVP[q.f]) gained = true;
   if (gained && animScale() > 0) play('score');
@@ -1103,7 +1114,7 @@ function nextScore(p) {
   return '';
 }
 function factionTip(p) {
-  const me = S.players.find((x) => x.human);
+  const me = S.players.find(mine);
   const bits = [`<b>${p.vp}</b> VP`, `${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand`];
   if (p.dominance) bits[0] = `${suitIc(p.dominance, 13)} dominance`;
   if (p.crafted.length) bits.push(`${p.crafted.length} Stone${p.crafted.length > 1 ? 's' : ''} in play`);
@@ -1152,11 +1163,11 @@ function piecesHTML(p) {
     h += `<div class="pc-row"><span>Items</span><span><b>${p.vb.items.length}</b> · ${ex} exhausted · ${dm} damaged</span></div>`;
     h += `<div class="pc-row"><span>Quests</span><span>${p.vb.done.length} done</span></div>`;
   }
-  h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${p.human ? '' : ' (hidden)'}</span></div>`;
+  h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${mine(p) ? '' : ' (hidden)'}</span></div>`;
   return h;
 }
 function popHTML(p) {
-  const me = S.players.find((x) => x.human);
+  const me = S.players.find(mine);
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
   h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
   h += `<div class="pp-sec">Points so far</div>${vpBar(p)}`;
@@ -1196,7 +1207,7 @@ const ACT_HELP = [
 ];
 // Why selling to the Witcher isn't on offer right now, if it isn't.
 function sellWhyNot() {
-  const me = S.players.find((p) => p.human); const v = S.players.find((p) => p.f === 'vagabond');
+  const me = S.players.find(mine); const v = S.players.find((p) => p.f === 'vagabond');
   if (!me || me.f === 'vagabond' || !v) return '';
   const why = !me.items.length ? 'you have no crafted items yet' : !v.hand.length ? 'the Witcher has no cards to pay with' : v.vb.rel[me.f] === 'hostile' ? 'the Witcher is hostile to you' : (S.ts.deals && S.ts.deals.sell) ? 'you have already sold to him this Day' : '';
   return why ? ` Selling to the Witcher isn't open now: ${why}.` : '';
@@ -1214,9 +1225,9 @@ const FAC_OF = (line) => { for (const p of S.players) { const n = FACTIONS[p.f].
 const KEY = /attack|revolt|build|craft|Turmoil|dominance|roost|base|explores|quest|Favor|favor|win/i;
 function renderRecap() {
   const el = $('recap');
-  const me = S.players.find((p) => p.human);
+  const me = S.players.find(mine);
   if (!recap || !me || S.players[S.cur] !== me) { el.innerHTML = ''; return; }
-  const gains = S.players.filter((p) => !p.human).map((p) => ({ p, d: p.vp - (recap.vp[p.f] ?? p.vp) }));
+  const gains = S.players.filter((p) => !mine(p)).map((p) => ({ p, d: p.vp - (recap.vp[p.f] ?? p.vp) }));
   const lines = recap.lines.filter((l) => !l.startsWith('—'));
   const key = lines.filter((l) => KEY.test(l));
   const shown = recapOpen ? lines : key.slice(-3);
@@ -1256,7 +1267,7 @@ async function seasonBanner(name, ms) {
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
-  document.body.classList.toggle('spectate', !S.players.some((p) => p.human));
+  document.body.classList.toggle('spectate', !S.players.some(mine));
   syncSeason();
   renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
@@ -1265,9 +1276,9 @@ function render() {
 // ---------------- Animation ----------------
 // 0 = skip (bots on Instant), otherwise a time multiplier.
 function animScale() {
-  if (!S || S.phase !== 'play' || replaying) return 0;
+  if (!S || S.phase !== 'play' || quiet()) return 0;
   const p = S.players[S.cur];
-  if (p && p.human) return 1;
+  if (p && mine(p)) return 1;
   if (delay === 0 || skipping) return 0;
   return delay < 200 ? 0.65 : 1.25;
 }
@@ -1415,15 +1426,15 @@ ctl.fx = async (s, e) => {
   }
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
-    if (p.human && camAuto) await camHome();
-    if (p.human) play('yourTurn'); else if (animScale() > 0) play('turn');
+    if (mine(p) && camAuto) await camHome();
+    if (mine(p)) play('yourTurn'); else if (animScale() > 0) play('turn');
     return;
   }
   const sc = animScale();
   if (!sc) return;
   // Fog of war: what happens out of your sight isn't shown.
   if (S.opts && S.opts.fog && e.f) {
-    const me = S.players.find((x) => x.human);
+    const me = S.players.find(mine);
     if (me && e.f !== me.f) {
       const vis = visibleTo(S, me.f);
       const at = [e.cid, e.from, e.to].filter((x) => typeof x === 'number');
@@ -1471,7 +1482,7 @@ async function fxBody(s, e, sc) {
   render();
   const ms = (b) => b * sc;
   // Follow the bots: frame what's about to happen before it plays.
-  if (!s.players[s.cur].human) {
+  if (!mine(s.players[s.cur])) {
     const glide = Math.max(260, ms(520));
     const C = (id) => [CLEARINGS[id].x, CLEARINGS[id].y];
     if (e.k === 'move') await camTo([C(e.from), C(e.to)], glide);
@@ -1614,7 +1625,7 @@ ctl.note = (s, e) => { cardQueue.push(e); };
 function center() { const r = $('mapWrap').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 function rectCentre(el) { if (!el) return center(); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 const oppEl = (f) => document.querySelector(`#opps .opp[data-f="${f}"]`);
-const isHumanF = (f) => S.players.some((p) => p.f === f && p.human);
+const isHumanF = (f) => S.players.some((p) => p.f === f && mine(p));
 const handEl = () => $('hand');
 const ownerEl = (f) => (isHumanF(f) ? handEl() : oppEl(f));
 const cardK = () => (isPhone() ? 0.62 : 1);
@@ -1689,7 +1700,7 @@ async function drainCards() {
     while (cardQueue.length) {
       const e = cardQueue.shift();
       const human = isHumanF(e.f);
-      const sc = replaying ? 0 : human ? 1 : animScale();
+      const sc = quiet() ? 0 : human ? 1 : animScale();
       if (!sc || !S || S.phase !== 'play') continue;
       render();
       await showCards(e, sc);
@@ -1786,7 +1797,7 @@ $('hand').addEventListener('click', (e) => {
   if (!c) { if (!e.target.closest('.fan-cap') && !(pending && handHot().size)) { fanUp = false; render(); } return; }
   const { hk } = hotSets();
   if (hk.has(+c.dataset.card)) { answer(hk.get(+c.dataset.card)); return; }
-  const me = S.players.find((p) => p.human);
+  const me = S.players.find(mine);
   const card = me && me.hand.find((k) => k.id === +c.dataset.card);
   if (card) previewCard(card);
 });
@@ -1820,7 +1831,8 @@ $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and
 // replaced with a fresh random one, so whatever you do next (a re-rolled attack, a draw) is a
 // new roll. The new seed is recorded with the answers so a later undo still replays correctly.
 let turnAnswers = []; let replaying = null; let reseed = false;
-ctl.askHuman = async (s, f, prompt) => {
+ctl.askHuman = (s, f, prompt) => (ONLINE ? askOnline(s, f, prompt) : askLocal(s, f, prompt));
+async function askLocal(s, f, prompt) {
   while (replaying && replaying.length) {
     const a = replaying.shift(); turnAnswers.push(a);
     if (!replaying.length) replaying = null;
@@ -1845,7 +1857,58 @@ ctl.askHuman = async (s, f, prompt) => {
     pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };
     render();
   });
-};
+}
+
+// ---------------- Online turns ----------------
+// Every human decision is move number ONLINE.seq. Ours: ask here, then post it. Someone else's: wait for it
+// to arrive (live, or by polling). Each move carries a checksum of the board; a mismatch means this browser
+// drifted, so it reloads and replays the whole log.
+async function askOnline(s, f, prompt) {
+  const O = ONLINE; const seq = O.seq; const hash = stateHash(s);
+  let m = O.inbox.get(seq);
+  if (!m && !MINE.has(f)) { O.waiting = f; render(); m = await waitForMove(seq); O.waiting = null; }
+  if (m) {
+    O.inbox.delete(seq); O.seq++;
+    const id = m.answer && m.answer.id;
+    if ((m.hash && m.hash !== hash) || !prompt.options.some((o) => String(o.id) === String(id))) return outOfSync(`move ${seq}`);
+    const opt = prompt.options.find((o) => String(o.id) === String(id));
+    return opt.id;
+  }
+  // Our decision.
+  if (document.hidden) document.title = `Your turn · ${THEME.title || 'Woodland'}`;
+  const id = await askLocal(s, f, prompt);
+  O.seq++;
+  const posted = await O.be.postMove(O.game.id, { seq, faction: f, answer: { id }, hash }).catch((e) => { toast(`Couldn't send your move: ${esc(e.message)}. Retrying…`, false); return null; });
+  if (posted === false) return outOfSync('a move clash');
+  if (posted === null) await retryPost(seq, f, id, hash);
+  return id;
+}
+async function retryPost(seq, f, id, hash) {
+  for (let i = 0; i < 20; i++) {
+    await sleep(3000);
+    try { const ok = await ONLINE.be.postMove(ONLINE.game.id, { seq, faction: f, answer: { id }, hash }); if (ok === false) return outOfSync('a move clash'); toast('Move sent.'); return; } catch (_) { /* keep trying */ }
+  }
+  outOfSync('lost connection');
+}
+function waitForMove(seq) {
+  return new Promise((res) => {
+    const O = ONLINE; O.wake = () => { const m = O.inbox.get(seq); if (m) { O.wake = null; res(m); } };
+    O.wake();
+  });
+}
+function takeMove(row) {
+  const O = ONLINE; if (!O || row.seq < O.seq || O.inbox.has(row.seq)) return;
+  O.inbox.set(row.seq, row);
+  if (O.wake) O.wake();
+}
+async function pollMoves() { const O = ONLINE; if (!O) return; try { for (const m of await O.be.moves(O.game.id, O.seq)) takeMove(m); } catch (_) { /* offline for now */ } }
+function outOfSync(why) {
+  console.warn('Out of sync:', why);
+  toast('Catching up with the other players…', false);
+  setTimeout(() => location.reload(), 900);
+  return new Promise(() => {}); // the reload takes over
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = THEME.title || 'Woodland'; pollMoves(); } });
 function undoPoint() {
   for (let i = turnAnswers.length - 1; i >= 0; i--) if (turnAnswers[i].top) return i;
   return -1;
@@ -1861,8 +1924,9 @@ $('btnUndo').addEventListener('click', () => {
 });
 ctl.onStep = async (s) => {
   await drainCards();
+  if (quiet()) return;
   const p = s.players[s.cur];
-  if (p && p.human) { render(); return; }
+  if (p && mine(p)) { render(); return; }
   if (skipping) { if (Math.random() < 0.1) render(); return; } // Skip to my turn: no pauses, few redraws
   if (delay > 0) { render(); await sleep(delay); }
 };
@@ -1916,10 +1980,10 @@ async function host(fresh) {
         turnStart: async (s) => {
           // Since your last turn: mark the log when your turn ends, and gather it when your next one starts.
           const n = s.players.length; const prev = s.players[(s.cur - 1 + n) % n];
-          if (prev.human && s.turn > 0) { s.mark = { log: s.log.length, vp: Object.fromEntries(s.players.map((p) => [p.f, p.vp])) }; }
-          if (s.players[s.cur].human && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
-          if (s.players.some((p) => p.human)) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
-          turnSnap = s.players[s.cur].human ? snapshot(s) : null;
+          if (mine(prev) && s.turn > 0) { s.mark = { log: s.log.length, vp: Object.fromEntries(s.players.map((p) => [p.f, p.vp])) }; }
+          if (mine(s.players[s.cur]) && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
+          if (s.players.some(mine) && !ONLINE) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
+          turnSnap = mine(s.players[s.cur]) && !ONLINE ? snapshot(s) : null; // no Undo online: others may already have seen it
           if (!replaying) turnAnswers = [];
           render();
         },
@@ -1939,23 +2003,25 @@ async function host(fresh) {
     }
   }
   render();
-  if (S.players.some((p) => p.human)) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
+  if (ONLINE) { if (ONLINE.game.host === ONLINE.be.uid) ONLINE.be.endGame(ONLINE.game.id); }
+  else if (S.players.some(mine)) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
   const w = S.players.find((p) => p.f === S.winner);
   play('win');
   const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
-  const youWon = w.human || (co && co.human);
-  const watching = !S.players.some((p) => p.human);
+  const youWon = mine(w) || (co && mine(co));
+  const watching = !S.players.some(mine);
   const rows = S.players.slice().sort((a, b) => b.vp - a.vp).map((p) => {
     const src = (S.vpSrc && S.vpSrc[p.f]) || {};
     const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const bar = parts.map(([k, v]) => `<span style="flex:${v};background:${SRC_C[k] || '#999'}" title="${k}: ${v} VP"></span>`).join('');
-    return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${p.human ? ' (you)' : ''}</b><span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
+    return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${mine(p) ? ' (you)' : ''}</b><span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}</div></div>`;
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
     <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button><button class="big" onclick="location.reload()">New setup</button></div>`);
-  $('btnAgain').addEventListener('click', () => {
+  if (ONLINE) { $('btnAgain').textContent = 'Back to the setup'; $('btnAgain').onclick = () => { location.href = location.pathname + (THEME.id === 'witcher' ? '?witcher' : ''); }; }
+  else $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
     useTheme(opts.ruleset || 'root');
@@ -1974,6 +2040,114 @@ $('btnStart').addEventListener('click', () => {
   render(); camHome(0); fitWoods();
   host(true);
 });
+// ---------------- Online: create, join, lobby ----------------
+const myName = () => { try { return localStorage.getItem('woodland-name') || ''; } catch (_) { return ''; } };
+const askName = () => { let n = myName(); if (!n) { n = (prompt('Your name, as the others will see it:') || '').trim().slice(0, 24) || 'Player'; try { localStorage.setItem('woodland-name', n); } catch (_) { /* ignore */ } } return n; };
+const joinLink = (code) => `${location.origin}${location.pathname}?join=${code}${new URLSearchParams(location.search).has('netlocal') ? '&netlocal' : ''}`;
+let lobby = null; // { be, game, seats, unsub, poll }
+async function online(fn) {
+  try { return await fn(await getBackend()); } catch (e) { console.error(e); alert(`Online play: ${e.message}`); return null; }
+}
+$('btnOnline').addEventListener('click', () => online(async (be) => {
+  await be.signIn(); const name = askName();
+  useTheme(pick.rules);
+  const order = ORDER.filter((f) => f === pick.me || pick.opp.has(f));
+  if (pick.me === 'spectate' || order.length < 2) throw new Error('Pick your faction and at least one other.');
+  const opts = { seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? lengthOpts(pick.len) : {}), order };
+  const game = await be.createGame({ code: newCode(), ruleset: THEME.id, opts }, order.map((f) => ({ faction: f, user_id: f === pick.me ? be.uid : null, name: f === pick.me ? name : null })));
+  history.replaceState(null, '', joinLink(game.code));
+  openLobby(be, game);
+}));
+$('btnJoin').addEventListener('click', () => { const c = $('joinCode').value.trim().toUpperCase(); if (c) joinByCode(c); });
+$('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
+function joinByCode(code) {
+  return online(async (be) => {
+    await be.signIn();
+    const game = await be.gameByCode(code);
+    if (!game) throw new Error(`No game with the code ${code}.`);
+    history.replaceState(null, '', joinLink(game.code));
+    if (game.status === 'playing') { const seats = await be.seats(game.id); return startOnline(be, game, seats); }
+    if (game.status === 'over') throw new Error('That game has finished.');
+    openLobby(be, game);
+  });
+}
+async function openLobby(be, game) {
+  if (lobby) { lobby.unsub(); clearInterval(lobby.poll); }
+  useTheme(game.ruleset);
+  lobby = { be, game, seats: await be.seats(game.id) };
+  const refresh = async () => {
+    const l0 = lobby; let g; let st;
+    try { g = await be.game(game.id); st = await be.seats(game.id); } catch (_) { return; }
+    if (lobby !== l0 || !lobby) return; // closed (or reopened) while we were asking
+    lobby.game = g; lobby.seats = st;
+    if (lobby.game.status === 'playing') { const l = lobby; closeLobby(); startOnline(l.be, l.game, l.seats); return; }
+    drawLobby();
+  };
+  lobby.unsub = be.subscribe(game.id, () => refresh());
+  lobby.poll = setInterval(refresh, 5000);
+  $('setup').classList.add('hidden'); $('lobby').classList.remove('hidden');
+  drawLobby();
+}
+function closeLobby() { if (!lobby) return; lobby.unsub(); clearInterval(lobby.poll); lobby = null; $('lobby').classList.add('hidden'); }
+function drawLobby() {
+  const { be, game, seats } = lobby; const isHost = game.host === be.uid;
+  const mySeat = seats.find((s) => s.user_id === be.uid);
+  const o = game.opts || {};
+  const order = (o.order || ORDER).filter((f) => seats.some((s) => s.faction === f));
+  const rows = order.map((f) => {
+    const s = seats.find((x) => x.faction === f);
+    const who = s.user_id ? `<b>${esc(s.name || 'Player')}</b>${s.user_id === be.uid ? ' (you)' : ''}` : '<span class="muted">Bot</span>';
+    const btn = !s.user_id ? `<button data-take="${f}">${mySeat ? 'Switch to this seat' : 'Take this seat'}</button>` : s.user_id === be.uid && !isHost ? '<button data-leave="1">Leave seat</button>' : '';
+    return `<div class="lb-seat"><span class="sw" style="background:${FACTIONS[f].color}"></span><span class="lb-f">${esc(FACTIONS[f].name)}</span><span class="lb-who">${who}</span>${btn}</div>`;
+  }).join('');
+  const humans = seats.filter((s) => s.user_id).length;
+  $('lobbyBody').innerHTML = txH(`<h1>Online game</h1>
+    <p class="sub">${game.ruleset === 'witcher' ? `The Witcher${o.winVP ? `, ${o.winVP} VP` : ''}` : 'Root'}. Share this link (or the code) with your friends; empty seats are played by bots.</p>
+    <div class="lb-link"><input readonly value="${esc(joinLink(game.code))}"><button id="lbCopy">Copy link</button><span class="lb-code">${esc(game.code)}</span></div>
+    <div class="lb-seats">${rows}</div>
+    ${isHost ? `<button id="lbStart" class="primary big">Start the game${humans > 1 ? ` with ${humans} players` : ' (you and bots)'}</button>` : `<p class="sub">${mySeat ? `You'll play ${esc(FACTIONS[mySeat.faction].name)}. ` : 'Take a seat. '}Waiting for the host to start…</p>`}
+    <button id="lbBack" class="linkish">Back to the setup</button>`);
+  $('lbCopy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(joinLink(game.code)); $('lbCopy').textContent = 'Copied'; };
+  $('lbBack').onclick = () => { closeLobby(); history.replaceState(null, '', location.pathname + (THEME.id === 'witcher' ? '?witcher' : '')); $('setup').classList.remove('hidden'); drawSetup(); };
+  $('lobbyBody').querySelectorAll('[data-take]').forEach((b) => { b.onclick = () => online(async () => { await be.takeSeat(game.id, b.dataset.take, askName()); lobby.seats = await be.seats(game.id); drawLobby(); }); });
+  $('lobbyBody').querySelectorAll('[data-leave]').forEach((b) => { b.onclick = () => online(async () => { await be.leaveSeat(game.id); lobby.seats = await be.seats(game.id); drawLobby(); }); });
+  if (isHost) $('lbStart').onclick = () => online(async () => {
+    const seats2 = await be.seats(game.id);
+    const factions = (o.order || ORDER).filter((f) => seats2.some((s) => s.faction === f)).map((f) => ({ f, human: !!seats2.find((s) => s.faction === f).user_id }));
+    const opts = { ...o, factions };
+    await be.startGame(game.id, opts);
+    const l = lobby; closeLobby(); startOnline(l.be, { ...game, opts, status: 'playing' }, seats2);
+  });
+}
+async function startOnline(be, game, seats) {
+  useTheme(game.ruleset);
+  MINE = new Set(seats.filter((s) => s.user_id === be.uid).map((s) => s.faction));
+  const moves = await be.moves(game.id);
+  ONLINE = { be, game, seats, seq: 0, inbox: new Map(moves.map((m) => [m.seq, m])), known: moves.length, wake: null, waiting: null };
+  ONLINE.unsub = be.subscribe(game.id, (t, row) => {
+    if (t === 'move' && row) takeMove(row);
+    if (t === 'game' && row && row.status) ONLINE.game = { ...ONLINE.game, status: row.status };
+  });
+  setInterval(pollMoves, 15000); // in case a live update goes missing
+  S = createGame(game.opts);
+  $('setup').classList.add('hidden'); $('lobby').classList.add('hidden');
+  if (!MINE.size) toast('You have no seat in this game, so you are watching.');
+  render(); camHome(0); fitWoods();
+  host(true);
+}
+// The setup screen lists your unfinished online games, and ?join=CODE opens one straight away.
+async function listMyGames() {
+  const el = $('myGames'); el.innerHTML = '';
+  if (!QS0.has('netlocal') && !(() => { try { return localStorage.getItem('woodland-auth'); } catch (_) { return null; } })()) return; // never been online here: don't load anything
+  await online(async (be) => {
+    await be.signIn();
+    const gs = await be.myGames(); if (!gs.length) return;
+    el.innerHTML = txH(`<div class="mg-h">Your online games</div>${gs.map((g) => `<button class="mg" data-code="${esc(g.code)}">${esc(FACTIONS[g.faction] ? FACTIONS[g.faction].name : g.faction)} · ${g.ruleset === 'witcher' ? 'Witcher' : 'Root'} · ${g.status === 'lobby' ? 'in the lobby' : 'under way'} <span class="muted">${esc(g.code)}</span></button>`).join('')}`);
+    el.querySelectorAll('[data-code]').forEach((b) => { b.onclick = () => joinByCode(b.dataset.code); });
+  });
+}
+const QS0 = new URLSearchParams(location.search);
+if (QS0.get('join')) setTimeout(() => joinByCode(QS0.get('join').toUpperCase()), 0); else setTimeout(listMyGames, 0);
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
   useTheme((S.opts && S.opts.ruleset) || 'root');
@@ -2035,7 +2209,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(pick.rules); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; } };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S) };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {

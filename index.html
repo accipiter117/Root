@@ -78,10 +78,17 @@
         <h3>Vagabond character</h3>
         <div id="pickChar" class="chips"></div>
       </div>
-      <button id="btnStart" class="primary big">Start game</button>
+      <div class="start-row"><button id="btnStart" class="primary big">Start game</button><button id="btnOnline" class="big">Play online with friends</button></div>
+      <div id="onlineRow" class="online-row">
+        <div class="join-line"><input id="joinCode" maxlength="5" placeholder="Code" autocomplete="off" spellcheck="false"><button id="btnJoin">Join a game</button></div>
+        <div id="myGames"></div>
+      </div>
       <p class="fine">Fan-made rules implementation for personal play. Root is designed by Cole Wehrle and published by Leder Games. The Witcher setting comes from Andrzej Sapkowski's books and CD Projekt Red's games; this fan version uses original art.</p>
     </div>
   </div>
+
+  <!-- Online lobby: seats, the share link, and Start for the host -->
+  <div id="lobby" class="overlay hidden"><div class="dialog" id="lobbyBody"></div></div>
 
   <div id="guide" class="overlay hidden"><div class="dialog gd" id="guideBody"></div></div>
 
