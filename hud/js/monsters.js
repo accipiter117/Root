@@ -100,6 +100,9 @@ export async function monstersTurnStart(s, f) {
     const lost = f === 'vagabond' ? 0 : before - warriors(s, cid, f);
     const per = s.opts?.monsterLoss ?? 1;
     if (lost > 0 && per) addVP(s, f, -lost * per, `lost ${lost} soldier${lost > 1 ? 's' : ''} to a monster`);
+    // The Witcher answers (test option witcherLoss: 0 to turn it off) for every soldier the realm loses to monsters.
+    const wl = s.opts?.witcherLoss ?? 1; // monsters only exist in the Witcher ruleset
+    if (lost > 0 && wl && s.players.some((x) => x.f === 'vagabond' && !x.coalition)) addVP(s, 'vagabond', -lost * wl, `lost ${lost * wl} VP: the realm suffers monsters`);
     await step(s);
   }
 }

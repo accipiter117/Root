@@ -79,7 +79,8 @@ async function turmoil(s) {
   const p = P(s, 'eyrie'); const e = p.ey;
   const birds = decreeCards(s).filter((c) => c.suit === 'bird').length;
   log(s, 'The Eyrie fall into Turmoil!');
-  if (birds) addVP(s, 'eyrie', -birds, 'Turmoil');
+  const loss = s.opts && s.opts.unrestCap ? Math.min(birds, s.opts.unrestCap) : birds; // test option: cap the VP lost
+  if (loss) addVP(s, 'eyrie', -loss, 'Turmoil');
   for (const k of COLS) { for (const c of e.decree[k]) if (!c.vizier) discard(s, c); e.decree[k] = []; }
   await chooseLeader(s);
 }
