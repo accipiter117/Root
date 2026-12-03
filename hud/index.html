@@ -21,9 +21,9 @@
   <!-- The HUD: slim see-through bars over a full-screen map. -->
   <div id="hud">
     <div id="hudTL">
-      <button id="btnMenu" class="glass rnd" title="Menu" aria-label="Menu"></button>
-      <button id="btnUndo" class="glass rnd" title="Undo your last action this turn" aria-label="Undo"></button>
-      <button id="btnRestart" class="glass rnd" title="Undo everything you did this turn" aria-label="Restart turn"></button>
+      <button id="btnMenu" class="glass rnd" data-tip="b" data-n="Menu" data-t="AI speed, sound, camera, the faction guides, the game log and a new game." aria-label="Menu"></button>
+      <button id="btnUndo" class="glass rnd" data-tip="b" data-n="Undo" data-t="Take back your last action this turn. Dice for a re-made attack are rolled again." aria-label="Undo"></button>
+      <button id="btnRestart" class="glass rnd" data-tip="b" data-n="Restart turn" data-t="Undo everything you did this turn and start it again." aria-label="Restart turn"></button>
     </div>
     <div id="hudRound" class="glass"></div>
     <aside id="rbar"><div id="opps"></div><div id="recap"></div><div id="ticker"></div></aside>
@@ -38,17 +38,16 @@
   <div id="stones"></div>
   <div id="menuPop" class="glass hidden">
     <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
-    <label class="mrow">AI speed
-      <select id="speed">
-        <option value="0">Instant</option>
-        <option value="120" selected>Fast</option>
-        <option value="450">Watch</option>
-      </select>
-    </label>
+    <div class="mrow msp"><span>AI speed</span><div id="mSpeed"></div></div>
+    <select id="speed" class="hidden" aria-hidden="true">
+      <option value="0">Instant</option>
+      <option value="120" selected>Fast</option>
+      <option value="450">Watch</option>
+    </select>
     <div class="mrow mbtns">
-      <button id="btnSound" class="ghost" title="Sound effects on or off"></button>
-      <button id="btnCam" class="ghost" title="Camera follows the bots as they play (on or off)"></button>
-      <button id="btnAmb" class="ghost" title="Ambience on or off"></button>
+      <button id="btnSound" class="ghost" data-tip="b" data-n="Sound effects" data-t="Turn the sound effects on or off."></button>
+      <button id="btnCam" class="ghost" data-tip="b" data-n="Camera" data-t="Follow the bots as they play, and frame your own moves. Turn it off to keep the map still."></button>
+      <button id="btnAmb" class="ghost" data-tip="b" data-n="Ambience" data-t="Background birdsong (crows and bells in the Witcher ruleset), on or off."></button>
     </div>
     <button id="btnGuide" class="ghost wide hidden" title="How to play each faction">Faction guide</button>
     <button id="btnLog" class="ghost wide">Game log</button>
