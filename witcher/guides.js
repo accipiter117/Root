@@ -94,7 +94,7 @@ export const GUIDES = {
     who: 'Elven and dwarven rebels who hide among the people, stir up insurgency, then rise up in force.',
     setup: ['Draw 3 cards as your Refugees.', '15 soldiers and 15 insurgency tokens. Dol Blathanna, the elves\' valley, is a fine place to start.'],
     score: [
-      'Each insurgency token you place (0, 1, 1, 1, 2, 2, 3, 4, 4, 4, then 4 or 5 each up to 15).',
+      'Each insurgency token you place (0, 1, 1, 1, 2, 2, 2, 3, 3, 3, then 4 or 5 each up to 15).',
       'Crafting.',
     ],
     rules: [
