@@ -840,14 +840,14 @@ function placeRing() {
   const L = $('bbar').getBoundingClientRect().right + 8; const R = $('rbar').getBoundingClientRect().left - 8;
   const maxW = Math.max(...pills.map((p) => p.offsetWidth));
   const right = cx + rad + maxW < R || cx - rad - maxW < L;
-  const gap = 38; const span = (n - 1) * gap;
+  const gap = Math.max(...pills.map((p) => p.offsetHeight)) + 7; const span = (n - 1) * gap;
   pills.forEach((p, i) => {
     const dy = -span / 2 + i * gap; // spread top to bottom
     const bend = Math.sqrt(Math.max(0, rad * rad - Math.min(rad, Math.abs(dy) * 0.6) ** 2)); // a gentle arc round the glade
     let x = right ? cx + bend : cx - bend - p.offsetWidth;
     x = Math.max(L, Math.min(R - p.offsetWidth, x));
     const y = Math.max(8, Math.min(window.innerHeight - p.offsetHeight - 8, cy + dy - p.offsetHeight / 2));
-    p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) rotate(${i % 2 ? 1 : -1.2}deg)`; // slips, slightly askew
   });
 }
 
@@ -1466,6 +1466,8 @@ function artFor(c) {
 const ROOT_SUITD = { fox: '#9e3a28', rabbit: '#9a7413', mouse: '#a3541a', bird: '#2f6299' };
 const SUITD = { ...ROOT_SUITD };
 drawIconDefs();
+// Parchment for the choice slips (the pop-up buttons).
+document.documentElement.style.setProperty('--slip', `url(${paperTexture()})`);
 function bigCardHTML(c) {
   const info = CARD_INFO[c.key]; const d = cardInfo(c);
   const pip = (x) => `<span class="bc-pip" style="background:${x === 'any' ? '#7a6a4a' : SUITC[x]}">${ic(x === 'any' ? 'any' : x, '#fff', 15)}</span>`;
