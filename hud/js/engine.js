@@ -404,6 +404,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   const t = c.tok.splice(idx, 1)[0];
   log(s, `${fname(t.f)} ${t.t === 'symp' ? 'sympathy' : t.t} in ${cname(cid)} is removed.`);
   if (t.f && by && by !== t.f && s.opts?.loseOnRemove && t.t !== 'wood') addVP(s, t.f, -s.opts.loseOnRemove, `lost ${t.t === 'symp' ? 'sympathy' : `a ${t.t}`}`);
+  if (t.t === 'symp' && by && by !== 'alliance' && (s.opts?.sympLost ?? s.opts?.ruleset === 'witcher')) { const al = P(s, 'alliance').al; al.lost = (al.lost || 0) + 1; }
   if (t.t === 'symp' && by && by !== 'alliance' && !(s.opts && s.opts.noReprisalOnRemove)) await outrage(s, by, cid);
   return t;
 }
