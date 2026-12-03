@@ -1,5 +1,11 @@
 # Witcher war sprites (from the Sprite Forge)
 
+Updated build (replaces the earlier zip): every soldier has the tapered build (widest at the
+shoulders, a narrow waist, no flare at the hips) and thin stick legs with a gap between them;
+the witchers' second sword stands straight up behind the back shoulder with a straight
+crossguard; Mira has a white braid. Unit ids, sizes and functions are unchanged, so the new
+files drop in over the old ones.
+
 Four armies, three soldiers each, in the same sprites.js format as the Woodland sprites
 (cat, bird, raccoon, woodlander). Every soldier has idle (16 frames), walk (4), attack (8)
 and hurt (4).
@@ -18,8 +24,9 @@ and hurt (4).
 - redania (red, silver trim): infantry, crossbowman, knight
 - nilfgaard (black, gold trim): heavy, archer, officer
 - scoiatael (green, yellow trim): archer, skirmisher, swordfighter
-- witchers (black and brown): veteran (Aldric), young (Mira), elder (Hollis); each has a
-  sword in hand and a second on the back, and yellow cat eyes
+- witchers (black and brown): veteran (Aldric), young (Mira, white braid), elder (Hollis);
+  each has a sword in hand and a second standing straight up behind the back shoulder, and
+  yellow cat eyes
 
 ## Size: check this first
 

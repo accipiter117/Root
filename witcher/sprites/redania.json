@@ -41,7 +41,9 @@
     "f": "#aeb1c5",
     "g": "#d2d6de",
     "h": "#f0f2f4",
-    "i": "#f1f3f4"
+    "i": "#f1f3f4",
+    "U": "#e6e3dc",
+    "u": "#a9a6a0"
   },
   "flat": "KsWwyq",
   "keep": "swq",
@@ -161,6 +163,132 @@
         {"legs":"a","body":[1,0],"strike":{"hand":[2,-1],"deg":0,"fly":15}},
         {"legs":"stand","strike":{"hand":[0,0],"deg":0,"fly":0,"empty":true}}
       ]
+    },
+    "rifle-fire": {
+      "name": "Rifle: aim and fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,-1],"deg":-30}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-1,-3],"deg":-4,"fire":2}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[-2,-2],"deg":-8,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":-20}}
+      ]
+    },
+    "sniper-fire": {
+      "name": "Sniper: long aim, one shot",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-1,-3],"deg":-3,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[-1,-2],"deg":0,"smoke":3}}
+      ]
+    },
+    "lmg-burst": {
+      "name": "Machine gun: burst",
+      "kind": "attack",
+      "frames": [
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":-2}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":-2,"smoke":1}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":1,"smoke":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":10}}
+      ]
+    },
+    "smg-burst": {
+      "name": "Submachine gun: burst",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-3}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-4}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":20}}
+      ]
+    },
+    "pistol-fire": {
+      "name": "Pistol: aim and fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":30}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[1,-5],"deg":-15,"fire":1}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[1,-5],"deg":-15,"fire":1,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":30}}
+      ]
+    },
+    "grenade-throw": {
+      "name": "Grenade: throw",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,-2],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-5,-8],"deg":0}},
+        {"legs":"stand","body":[-2,0],"strike":{"hand":[-6,-9],"deg":0}},
+        {"legs":"a","body":[1,0],"strike":{"hand":[2,-8],"deg":0,"fly":2,"lift":1}},
+        {"legs":"a","body":[1,0],"strike":{"hand":[3,-5],"deg":0,"fly":7,"lift":6}},
+        {"legs":"a","strike":{"hand":[2,-2],"deg":0,"fly":13,"lift":6}},
+        {"legs":"a","strike":{"hand":[2,0],"deg":0,"fly":18,"lift":-4}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":0,"boom":20,"drop":12}}
+      ]
+    },
+    "rocket-fire": {
+      "name": "Rocket launcher: fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-15}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0}},
+        {"legs":"stand","body":[-2,0],"strike":{"hand":[-1,-4],"deg":0,"fire":2,"backblast":true}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-4],"deg":0,"shot":5,"backblast":true}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0,"shot":10,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0,"shot":15,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-10}}
+      ]
+    },
+    "flame": {
+      "name": "Flamethrower: burn",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"flame":4}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":9,"flicker":1}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":14}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":16,"flicker":1}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":16,"flicker":2}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"flame":10,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"smoke":3}}
+      ]
+    },
+    "bayonet": {
+      "name": "Bayonet charge",
+      "kind": "charge",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,0],"deg":-10,"bayonet":true}},
+        {"legs":"a","bob":-1,"strike":{"hand":[0,0],"deg":0,"bayonet":true}},
+        {"legs":"b","strike":{"hand":[1,0],"deg":0,"bayonet":true}},
+        {"legs":"a","bob":-1,"body":[1,0],"strike":{"hand":[2,0],"deg":0,"bayonet":true}},
+        {"legs":"a","body":[3,0],"strike":{"hand":[4,-1],"deg":-3,"bayonet":true,"lines":4}},
+        {"legs":"a","body":[3,0],"strike":{"hand":[4,-1],"deg":-2,"bayonet":true,"spark":true}},
+        {"legs":"a","body":[2,0],"strike":{"hand":[4,-1],"deg":0,"bayonet":true}},
+        {"legs":"stand","body":[1,0],"strike":{"hand":[0,0],"deg":-10,"bayonet":true}}
+      ]
     }
   },
   "units": {
@@ -187,37 +315,37 @@
           "stand": {
             "y": 24,
             "rows": [
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K~~KbbK........",
-              ".........K~~~KbbbK......",
-              ".........KKKKKKKKK......"
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K~K..KbK.......",
+              ".........K~~K.KbbK......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K66K77K........",
-              "........K66K.K77K.......",
-              "........K66K..K77K......",
-              ".......K66K....K77K.....",
-              ".......K~~K....KbbK.....",
-              ".......K~~~K...KbbbK....",
-              ".......KKKKK...KKKKK...."
+              ".........K6K..K7K.......",
+              "........K6K....K7K......",
+              "........K6K....K7K......",
+              ".......K6K......K7K.....",
+              ".......K~K......KbK.....",
+              "......K~~K......KbbK....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K77K66K........",
-              "........K77K.K66K.......",
-              "........K77K..K66K......",
-              ".......K77K....K66K.....",
-              ".......KbbK....K~~K.....",
-              ".......KbbbK...K~~~K....",
-              ".......KKKKK...KKKKK...."
+              ".........K7K..K6K.......",
+              "........K7K....K6K......",
+              "........K7K....K6K......",
+              ".......K7K......K6K.....",
+              ".......KbK......K~K.....",
+              "......KbbK......K~~K....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -236,19 +364,19 @@
             "..........K12222K.......",
             "...........KKKKK........",
             "..........K777K.........",
-            ".........K=gggg?K.......",
-            "........K=?77777?K......",
-            ".......K=?K%77%K=?K.....",
-            ".......K?=K%%%%K?=K.....",
-            ".......K=?K7%%66K?=K....",
-            "......K12K77%776K=22K...",
-            "......K11K7%7%76KK21K...",
-            ".......KKK777776K.KK....",
+            ".......KKK=gggg?KKK.....",
+            "......K=?=777777?=K.....",
+            "......K?=K7%77%7K?=K....",
+            "......K=?K7%%%%7K=?K....",
+            "......K?=K77%%76K?=?K...",
+            ".....K12KK77%776K=22K...",
+            ".....K11KK7%7%76KK21K...",
+            "......KK.K777776K.KK....",
             ".........K777776K.......",
             ".........KbbgbbbK.......",
-            "........K77777777K......",
-            "........K77777777K......",
-            "........KgggggggKK......"
+            ".........K777777K.......",
+            ".........K777777K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "shield": {
@@ -328,37 +456,37 @@
           "stand": {
             "y": 24,
             "rows": [
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K66K77K........",
-              ".........K~~KbbK........",
-              ".........K~~~KbbbK......",
-              ".........KKKKKKKKK......"
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K6K..K7K.......",
+              ".........K~K..KbK.......",
+              ".........K~~K.KbbK......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K66K77K........",
-              "........K66K.K77K.......",
-              "........K66K..K77K......",
-              ".......K66K....K77K.....",
-              ".......K~~K....KbbK.....",
-              ".......K~~~K...KbbbK....",
-              ".......KKKKK...KKKKK...."
+              ".........K6K..K7K.......",
+              "........K6K....K7K......",
+              "........K6K....K7K......",
+              ".......K6K......K7K.....",
+              ".......K~K......KbK.....",
+              "......K~~K......KbbK....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K77K66K........",
-              "........K77K.K66K.......",
-              "........K77K..K66K......",
-              ".......K77K....K66K.....",
-              ".......KbbK....K~~K.....",
-              ".......KbbbK...K~~~K....",
-              ".......KKKKK...KKKKK...."
+              ".........K7K..K6K.......",
+              "........K7K....K6K......",
+              "........K7K....K6K......",
+              ".......K7K......K6K.....",
+              ".......KbK......K~K.....",
+              "......KbbK......K~~K....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -376,19 +504,19 @@
             "..........K12121K.......",
             "...........KKKKK........",
             "..........K777K.........",
-            ".........K=gggg?K.......",
-            "........K=?77777?K......",
-            ".......K=?K%77%K=?K.....",
-            ".......K?=K%%%%K?=K.....",
-            ".......K=?K7%%66K?=K....",
-            "......K12K77%776K=22K...",
-            "......K11K7%7%76KK21K...",
-            ".......KKK777776K.KK....",
+            ".......KKK=gggg?KKK.....",
+            "......K=?=777777?=K.....",
+            "......K?=K7%77%7K?=K....",
+            "......K=?K7%%%%7K=?K....",
+            "......K?=K77%%76K?=?K...",
+            ".....K12KK77%776K=22K...",
+            ".....K11KK7%7%76KK21K...",
+            "......KK.K777776K.KK....",
             ".........K777776K.......",
             ".........KbbgbbbK.......",
-            "........K77777777K......",
-            "........K77777777K......",
-            "........KgggggggKK......"
+            ".........K777777K.......",
+            ".........K777777K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "shield": {
@@ -474,37 +602,37 @@
           "stand": {
             "y": 24,
             "rows": [
-              ".........K==K@@K........",
-              ".........K==K@@K........",
-              ".........K==K@@K........",
-              ".........K==K@@K........",
-              ".........K++K??K........",
-              ".........K+++K???K......",
-              ".........KKKKKKKKK......"
+              ".........K=K..K@K.......",
+              ".........K=K..K@K.......",
+              ".........K=K..K@K.......",
+              ".........K=K..K@K.......",
+              ".........K+K..K?K.......",
+              ".........K++K.K??K......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K==K@@K........",
-              "........K==K.K@@K.......",
-              "........K==K..K@@K......",
-              ".......K==K....K@@K.....",
-              ".......K++K....K??K.....",
-              ".......K+++K...K???K....",
-              ".......KKKKK...KKKKK...."
+              ".........K=K..K@K.......",
+              "........K=K....K@K......",
+              "........K=K....K@K......",
+              ".......K=K......K@K.....",
+              ".......K+K......K?K.....",
+              "......K++K......K??K....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K@@K==K........",
-              "........K@@K.K==K.......",
-              "........K@@K..K==K......",
-              ".......K@@K....K==K.....",
-              ".......K??K....K++K.....",
-              ".......K???K...K+++K....",
-              ".......KKKKK...KKKKK...."
+              ".........K@K..K=K.......",
+              "........K@K....K=K......",
+              "........K@K....K=K......",
+              ".......K@K......K=K.....",
+              ".......K?K......K+K.....",
+              "......K??K......K++K....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -521,19 +649,19 @@
             ".........K=???K?==K.....",
             ".........K========K.....",
             "..........KKKKKKKK......",
-            ".........K=&&&&?K.......",
-            "........K=?&7&&&?K......",
-            ".......K=?K&7&&K=?K.....",
-            ".......K?=K777&K?=K.....",
-            ".......K=?K&7&%%K?=K....",
-            "......K12K&&7&&%K=22K...",
-            "......K11K&&7&&%KK21K...",
-            ".......KKK&&&&&%K.KK....",
+            ".......KKK=&&&&?KKK.....",
+            "......K=?=&&7&&&?=K.....",
+            "......K?=K&&7&&&K?=K....",
+            "......K=?K&777&&K=?K....",
+            "......K?=K&&7&&%K?=?K...",
+            ".....K12KK&&7&&%K=22K...",
+            ".....K11KK&&7&&%KK21K...",
+            "......KK.K&&&&&%K.KK....",
             ".........K&&&&&%K.......",
             ".........KbbgbbbK.......",
-            "........K&&&7&&&&K......",
-            "........K&&&7&&&&K......",
-            "........KKKKKKKKKK......"
+            ".........K&&7&&&K.......",
+            ".........K&&7&&&K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "shield": {

@@ -831,6 +831,7 @@ function renderPrompt() {
     let a = ''; let e = '';
     for (const o of barOpts) {
       if (o.hidden || mapOnly(o, barOpts)) continue;
+      if (!top && o.tone !== 'end' && prompt.options.some((x) => String(x.id) === String(o.id))) continue; // already round the settlement you picked
       const on = !top && lastTop.picked === o.id;
       const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
       if (o.tone === 'end') e += `<button class="endb" ${attr} data-tip="act" data-l="${esc(o.label)}">${esc(btnWord(o.label, true))}</button>`;

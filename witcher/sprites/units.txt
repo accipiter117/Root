@@ -6,12 +6,3 @@
   Credits: Scoia'tael: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Scoia'tael: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
 - witchers/: Witchers. Units (id: name): veteran: Aldric, veteran witcher; young: Mira, young witcher; elder: Hollis, elder witcher.
   Credits: Witchers: Drawn for the Sprite Forge (accipiter117/Atlas) (Original art by the owner of Atlas, MIT) | Witchers: Drawn for the Sprite Forge (accipiter117/Atlas); faction colours for a Witcher fan setting, original designs (Original art by the owner of Atlas, MIT)
-Monsters (sprites.js): five units. Sizes in art pixels; the game draws PX = 8 map units per art pixel.
-
-nekker: Nekker. Body 20 x 24, frame 45 x 34 (body offset OX 5, OY 10); screen 360 x 272. Animations: idle 16, walk 4, attack 8, hurt 4, death 6.
-ghoul: Ghoul. Body 24 x 32, frame 52 x 44 (body offset OX 6, OY 12); screen 416 x 352. Animations: idle 16, walk 4, attack 8, hurt 4, death 6.
-drowner: Drowner. Body 24 x 32, frame 52 x 44 (body offset OX 6, OY 12); screen 416 x 352. Animations: idle 16, walk 4, attack 8, hurt 4, death 6.
-hag: Water hag. Body 28 x 34, frame 59 x 46 (body offset OX 7, OY 12); screen 472 x 368. Animations: idle 16, walk 4, attack 8, hurt 4, death 6.
-fleder: Fleder. Body 28 x 34, frame 59 x 46 (body offset OX 7, OY 12); screen 472 x 368. Animations: idle 16, walk 4, attack 8, hurt 4, death 6.
-
-Credits: original art by the owner of Atlas, MIT. Drawn for the Sprite Forge (accipiter117/Atlas); original designs inspired by folklore, not copies of any book, game or artwork.

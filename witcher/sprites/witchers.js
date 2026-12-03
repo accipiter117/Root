@@ -46,7 +46,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
     "f": "#a7a9b7",
     "g": "#c9ccd2",
     "h": "#ebecee",
-    "i": "#f1f3f3"
+    "i": "#f1f3f3",
+    "U": "#e6e3dc",
+    "u": "#a9a6a0"
   },
   "flat": "KsWwyq",
   "keep": "swq",
@@ -166,6 +168,132 @@ const PROJECT = /* FORGE-PROJECT-START */{
         {"legs":"a","body":[1,0],"strike":{"hand":[2,-1],"deg":0,"fly":15}},
         {"legs":"stand","strike":{"hand":[0,0],"deg":0,"fly":0,"empty":true}}
       ]
+    },
+    "rifle-fire": {
+      "name": "Rifle: aim and fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,-1],"deg":-30}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-1,-3],"deg":-4,"fire":2}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[-2,-2],"deg":-8,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":-20}}
+      ]
+    },
+    "sniper-fire": {
+      "name": "Sniper: long aim, one shot",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-1,-3],"deg":-3,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-3],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[-1,-2],"deg":0,"smoke":3}}
+      ]
+    },
+    "lmg-burst": {
+      "name": "Machine gun: burst",
+      "kind": "attack",
+      "frames": [
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":-2}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":-2,"smoke":1}},
+        {"legs":"a","body":[-1,0],"strike":{"hand":[0,-1],"deg":0,"fire":1,"smoke":2}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":10}}
+      ]
+    },
+    "smg-burst": {
+      "name": "Submachine gun: burst",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-3}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-4}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-2],"deg":0,"fire":1,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":0,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":20}}
+      ]
+    },
+    "pistol-fire": {
+      "name": "Pistol: aim and fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":30}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[1,-5],"deg":-15,"fire":1}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0,"smoke":1}},
+        {"legs":"stand","strike":{"hand":[1,-5],"deg":-15,"fire":1,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[2,-4],"deg":0,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":30}}
+      ]
+    },
+    "grenade-throw": {
+      "name": "Grenade: throw",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,-2],"deg":0}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[-5,-8],"deg":0}},
+        {"legs":"stand","body":[-2,0],"strike":{"hand":[-6,-9],"deg":0}},
+        {"legs":"a","body":[1,0],"strike":{"hand":[2,-8],"deg":0,"fly":2,"lift":1}},
+        {"legs":"a","body":[1,0],"strike":{"hand":[3,-5],"deg":0,"fly":7,"lift":6}},
+        {"legs":"a","strike":{"hand":[2,-2],"deg":0,"fly":13,"lift":6}},
+        {"legs":"a","strike":{"hand":[2,0],"deg":0,"fly":18,"lift":-4}},
+        {"legs":"stand","strike":{"hand":[0,0],"deg":0,"boom":20,"drop":12}}
+      ]
+    },
+    "rocket-fire": {
+      "name": "Rocket launcher: fire",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-15}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0}},
+        {"legs":"stand","body":[-2,0],"strike":{"hand":[-1,-4],"deg":0,"fire":2,"backblast":true}},
+        {"legs":"stand","body":[-1,0],"strike":{"hand":[0,-4],"deg":0,"shot":5,"backblast":true}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0,"shot":10,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,-4],"deg":0,"shot":15,"smoke":3}},
+        {"legs":"stand","strike":{"hand":[0,-2],"deg":-10}}
+      ]
+    },
+    "flame": {
+      "name": "Flamethrower: burn",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"flame":4}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":9,"flicker":1}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":14}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":16,"flicker":1}},
+        {"legs":"a","strike":{"hand":[0,-1],"deg":0,"flame":16,"flicker":2}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"flame":10,"smoke":2}},
+        {"legs":"stand","strike":{"hand":[0,-1],"deg":0,"smoke":3}}
+      ]
+    },
+    "bayonet": {
+      "name": "Bayonet charge",
+      "kind": "charge",
+      "frames": [
+        {"legs":"stand","strike":{"hand":[-1,0],"deg":-10,"bayonet":true}},
+        {"legs":"a","bob":-1,"strike":{"hand":[0,0],"deg":0,"bayonet":true}},
+        {"legs":"b","strike":{"hand":[1,0],"deg":0,"bayonet":true}},
+        {"legs":"a","bob":-1,"body":[1,0],"strike":{"hand":[2,0],"deg":0,"bayonet":true}},
+        {"legs":"a","body":[3,0],"strike":{"hand":[4,-1],"deg":-3,"bayonet":true,"lines":4}},
+        {"legs":"a","body":[3,0],"strike":{"hand":[4,-1],"deg":-2,"bayonet":true,"spark":true}},
+        {"legs":"a","body":[2,0],"strike":{"hand":[4,-1],"deg":0,"bayonet":true}},
+        {"legs":"stand","body":[1,0],"strike":{"hand":[0,0],"deg":-10,"bayonet":true}}
+      ]
     }
   },
   "units": {
@@ -190,55 +318,64 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "back": {
-          "y": 2,
+          "y": 1,
           "rows": [
-            ".......K................",
-            "......KgK...............",
-            ".......KaK..............",
-            ".......KaK..............",
-            "......KgggK.............",
-            ".......K%$K.............",
-            "........K%$K............",
-            ".........K%$K...........",
-            "..........K%K...........",
-            "...........K............"
+            ".....KKK................",
+            ".....KgK................",
+            ".....KaK................",
+            ".....KbK................",
+            ".....KaK................",
+            ".....KbK................",
+            "...KKKKKKK..............",
+            "...KgggggK..............",
+            "...KKK%KKK..............",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            "......K................."
           ]
         },
         "legs": {
           "stand": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........KaaKbbK........",
-              ".........KaaaKbbbK......",
-              ".........KKKKKKKKK......"
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........KaK..KbK.......",
+              ".........KaaK.KbbK......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              "........K$$K.K%%K.......",
-              "........K$$K..K%%K......",
-              ".......K$$K....K%%K.....",
-              ".......KaaK....KbbK.....",
-              ".......KaaaK...KbbbK....",
-              ".......KKKKK...KKKKK...."
+              ".........K$K..K%K.......",
+              "........K$K....K%K......",
+              "........K$K....K%K......",
+              ".......K$K......K%K.....",
+              ".......KaK......KbK.....",
+              "......KaaK......KbbK....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K%%K$$K........",
-              "........K%%K.K$$K.......",
-              "........K%%K..K$$K......",
-              ".......K%%K....K$$K.....",
-              ".......KbbK....KaaK.....",
-              ".......KbbbK...KaaaK....",
-              ".......KKKKK...KKKKK...."
+              ".........K%K..K$K.......",
+              "........K%K....K$K......",
+              "........K%K....K$K......",
+              ".......K%K......K$K.....",
+              ".......KbK......KaK.....",
+              "......KbbK......KaaK....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -255,19 +392,19 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "..........KKaaaaK.......",
             "...........KK~~K........",
             "..........K777K.........",
-            ".........K77777bK.......",
-            "........K677h7b77K......",
-            ".......K66K7Kg7K77K.....",
-            ".......K66K7b77K77K.....",
-            ".......K66Kb7766K77K....",
-            "......K12Kb777g6K622K...",
-            "......K11Ka77776KK21K...",
-            ".......KKK7g7g76K.KK....",
+            ".......KKK77777bKKK.....",
+            "......K67777h7b777K.....",
+            "......K66K77Kg77K77K....",
+            "......K66K77b777K77K....",
+            "......K66K7b7776K777K...",
+            ".....K12KKb777g6K622K...",
+            ".....K11KKa77776KK21K...",
+            "......KK.K7g7g76K.KK....",
             ".........K777776K.......",
             ".........K%%g%%%K.......",
-            "........K%%%%%%%%K......",
-            "........K%%%%%%%%K......",
-            "........KKKKKKKKKK......"
+            ".........K%%%%%%K.......",
+            ".........K%%%%%%K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "weapon": {
@@ -320,18 +457,27 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "back": {
-          "y": 2,
+          "y": 1,
           "rows": [
-            ".......K................",
-            "......KgK...............",
-            ".......KaK..............",
-            ".......KaK..............",
-            "......KgggK.............",
-            ".......K%$K.............",
-            "........K%$K............",
-            ".........K%$K...........",
-            "..........K%K...........",
-            "...........K............"
+            ".....KKK................",
+            ".....KgK................",
+            ".....KaK................",
+            ".....KbK................",
+            ".....KaK................",
+            ".....KbK................",
+            "...KKKKKKK..............",
+            "...KgggggK..............",
+            "...KKK%KKK..............",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            "......K................."
           ]
         },
         "tail": {
@@ -350,37 +496,37 @@ const PROJECT = /* FORGE-PROJECT-START */{
           "stand": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........KaaKbbK........",
-              ".........KaaaKbbbK......",
-              ".........KKKKKKKKK......"
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........KaK..KbK.......",
+              ".........KaaK.KbbK......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              "........K$$K.K%%K.......",
-              "........K$$K..K%%K......",
-              ".......K$$K....K%%K.....",
-              ".......KaaK....KbbK.....",
-              ".......KaaaK...KbbbK....",
-              ".......KKKKK...KKKKK...."
+              ".........K$K..K%K.......",
+              "........K$K....K%K......",
+              "........K$K....K%K......",
+              ".......K$K......K%K.....",
+              ".......KaK......KbK.....",
+              "......KaaK......KbbK....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K%%K$$K........",
-              "........K%%K.K$$K.......",
-              "........K%%K..K$$K......",
-              ".......K%%K....K$$K.....",
-              ".......KbbK....KaaK.....",
-              ".......KbbbK...KaaaK....",
-              ".......KKKKK...KKKKK...."
+              ".........K%K..K$K.......",
+              "........K%K....K$K......",
+              "........K%K....K$K......",
+              ".......K%K......K$K.....",
+              ".......KbK......KaK.....",
+              "......KbbK......KaaK....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -388,28 +534,28 @@ const PROJECT = /* FORGE-PROJECT-START */{
           "y": 1,
           "rows": [
             "...........KKKKK........",
-            "..........KaaaaaK.......",
-            ".........KaaabaaaK......",
-            "........Kaa~aaKK2K......",
-            "........Ka~K22E22K......",
-            ".......Ka~K2222232K.....",
-            ".......KaK1122212K......",
-            ".......K~KK11222K.......",
-            ".......KaK.KKKKK........",
-            ".......K~KK777K.........",
-            ".......KaK%7777bK.......",
-            "........K$%7h7b7%K......",
-            ".......K$$K7Kg7K%%K.....",
-            ".......K$$K7b77K%%K.....",
-            ".......K$$Kb7K66K%%K....",
-            "......K12Kb777%6K$22K...",
-            "......K11Ka77K76KK21K...",
-            ".......KKK7777%6K.KK....",
+            "..........KUUUUUK.......",
+            ".........KUUUUUUUK......",
+            "........KUUuUUKK2K......",
+            "........KUuK22E22K......",
+            ".......KUuK2222232K.....",
+            ".......KUK1122212K......",
+            ".......KuKK11222K.......",
+            ".......KUK.KKKKK........",
+            ".......KuKK777K.........",
+            ".......KUK%7777bKKK.....",
+            "......K$K%77h7b7%%K.....",
+            "......K$$K77Kg77K%%K....",
+            "......K$$K77b777K%%K....",
+            "......K$$K7b7K76K%%%K...",
+            ".....K12KKb777%6K$22K...",
+            ".....K11KKa77K76KK21K...",
+            "......KK.K7777%6K.KK....",
             ".........K777776K.......",
             ".........K%%g%%%K.......",
-            "........K77777777K......",
-            "........K77777777K......",
-            "........KKKKKKKKKK......"
+            ".........K777777K.......",
+            ".........K777777K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "weapon": {
@@ -439,7 +585,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         }
       },
-      "parts": {"shadow":"shadow","back":"back-sword","tail":"extra-scarf","legs":"legs-boots","torso":"body-witcher-light","head":"head-witcher-young","hair":"hair-long-braid","weapon":"weapon-witcher"}
+      "parts": {"shadow":"shadow","back":"back-sword","tail":"extra-scarf","legs":"legs-boots","torso":"body-witcher-light","head":"head-witcher-young","hair":"hair-long-braid-white","weapon":"weapon-witcher"}
     },
     "elder": {
       "name": "Hollis, elder witcher",
@@ -462,55 +608,64 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "back": {
-          "y": 2,
+          "y": 1,
           "rows": [
-            ".......K................",
-            "......KgK...............",
-            ".......KaK..............",
-            ".......KaK..............",
-            "......KgggK.............",
-            ".......K%$K.............",
-            "........K%$K............",
-            ".........K%$K...........",
-            "..........K%K...........",
-            "...........K............"
+            ".....KKK................",
+            ".....KgK................",
+            ".....KaK................",
+            ".....KbK................",
+            ".....KaK................",
+            ".....KbK................",
+            "...KKKKKKK..............",
+            "...KgggggK..............",
+            "...KKK%KKK..............",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            ".....K$K................",
+            ".....K%K................",
+            "......K................."
           ]
         },
         "legs": {
           "stand": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........K$$K%%K........",
-              ".........KaaKbbK........",
-              ".........KaaaKbbbK......",
-              ".........KKKKKKKKK......"
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........K$K..K%K.......",
+              ".........KaK..KbK.......",
+              ".........KaaK.KbbK......",
+              ".........KKKK.KKKK......"
             ]
           },
           "a": {
             "y": 24,
             "rows": [
-              ".........K$$K%%K........",
-              "........K$$K.K%%K.......",
-              "........K$$K..K%%K......",
-              ".......K$$K....K%%K.....",
-              ".......KaaK....KbbK.....",
-              ".......KaaaK...KbbbK....",
-              ".......KKKKK...KKKKK...."
+              ".........K$K..K%K.......",
+              "........K$K....K%K......",
+              "........K$K....K%K......",
+              ".......K$K......K%K.....",
+              ".......KaK......KbK.....",
+              "......KaaK......KbbK....",
+              "......KKKK......KKKK...."
             ]
           },
           "b": {
             "y": 24,
             "rows": [
-              ".........K%%K$$K........",
-              "........K%%K.K$$K.......",
-              "........K%%K..K$$K......",
-              ".......K%%K....K$$K.....",
-              ".......KbbK....KaaK.....",
-              ".......KbbbK...KaaaK....",
-              ".......KKKKK...KKKKK...."
+              ".........K%K..K$K.......",
+              "........K%K....K$K......",
+              "........K%K....K$K......",
+              ".......K%K......K$K.....",
+              ".......KbK......KaK.....",
+              "......KbbK......KaaK....",
+              "......KKKK......KKKK...."
             ]
           }
         },
@@ -526,19 +681,19 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "..........K1@@=@K.......",
             "...........KKKKK........",
             "..........K%K@K@K.......",
-            ".........K7%K@K=K.......",
-            "........K67%hKbK7K......",
-            ".......K66K%Kg%K77K.....",
-            ".......K66K%b%%K77K.....",
-            ".......K66Kb%%$$K77K....",
-            "......K12Kb%%%%$K622K...",
-            "......K11Ka%%%$$KK21K...",
-            ".......KKK%$%$%$K.KK....",
+            ".......KKK7%K@K=KKK.....",
+            "......K677%%hKbK77K.....",
+            "......K66K%%Kg%%K77K....",
+            "......K66K%%b%%%K77K....",
+            "......K66K%b%%%$K777K...",
+            ".....K12KKb%%%%$K622K...",
+            ".....K11KKa%%%$$KK21K...",
+            "......KK.K%$%$%$K.KK....",
             ".........K%%%%%$K.......",
             ".........K77g777K.......",
-            "........K%%%%%%%%K......",
-            "........K$%$%$%%%K......",
-            "........KKKKKKKKKK......"
+            ".........K%%%%%%K.......",
+            ".........K%$%$%%K.......",
+            ".........KKKKKKKK......."
           ]
         },
         "weapon": {
@@ -584,9 +739,14 @@ const PROJECT = /* FORGE-PROJECT-START */{
 const ENGINE_ORDER = ['shadow', 'back', 'tail', 'legs', 'body', 'shield', 'weapon'];
 const STRIKE_COLOURS = { blade: 'M', edge: 'W', guard: 'Y', grip: 'B', shaft: 'P', tip: 'M', point: 'W', pennant: 'R' };
 
+// A unit may have its own body grid (size and margins), so one set can mix small beasts and big monsters.
+function gridOf(p, unitId) {
+  const u = unitId && p.units[unitId];
+  return u && u.grid ? { ...p.grid, ...u.grid } : p.grid;
+}
 // Frame size: the body plus the margins around it, so swings and jabs can reach outside the body.
-function frameSize(p) {
-  const g = p.grid;
+function frameSize(p, unitId) {
+  const g = gridOf(p, unitId);
   return { cw: g.w + g.ox + g.right, ch: g.h + g.oy + (g.bottom || 0) };
 }
 
@@ -614,7 +774,7 @@ function stamp(c, layer, o = {}) {
       if (ch === 'E') ch = o.lid || o.eye || c.outline;
       let y = layer.y + k + (o.dy || 0) + c.oy;
       if (o.earUp && o.ear && layer.y + k <= o.ear.maxRow && x >= o.ear.minX) y -= 1;
-      const X = x + rowDx + c.ox;
+      const X = x + (layer.x || 0) + rowDx + c.ox;
       if (y < 0 || y >= c.ch || X < 0 || X >= c.cw) { c.clipped++; continue; }
       c.grid[y][X] = ch;
     }
@@ -724,6 +884,84 @@ function javelin(c, hx, hy, deg, st, col) {
   if (st.fly) { arrow(c, jx, jy, deg, -4, 11, { ...col, edge: col.shaft }); return; }
   spear(c, jx, jy, deg, false, col, 6, 4);
 }
+// Firearms: a gun along the aim (u forward, v across), stock behind the hand, barrel ahead.
+// Each kind has a default build; the unit's strike.gun can change it (length, scope, drum and so on).
+const GUNS = {
+  rifle: { back: 4, wood: 6, len: 13, support: 5 },
+  lmg: { back: 4, wood: 4, len: 13, support: 4, mag: 'top', bipod: true, thick: true },
+  smg: { back: 3, wood: 2, len: 8, support: 3, mag: 'below' },
+  pistol: { back: 0, wood: 1, len: 3, support: 0, grip: true },
+  rocket: { back: 6, wood: 0, len: 9, support: 3, tube: true },
+  flamer: { back: 2, wood: 2, len: 8, support: 3, nozzle: true },
+};
+function gun(c, hx, hy, deg, st, s, col) {
+  const g = { ...GUNS[s.kind], ...(s.gun || {}) };
+  const P = (u, v) => aim(hx, hy, deg, u, v);
+  const body = [];
+  if (g.tube) {
+    for (let u = -g.back; u <= g.len; u++) body.push([P(u, 0), col.tube || col.blade], [P(u, -1), col.tube || col.blade]);
+  } else {
+    for (let u = -g.back; u <= g.len; u++) body.push([P(u, 0), u <= g.wood ? col.shaft : col.blade]);
+    for (let u = -g.back; u < 0; u++) body.push([P(u, 1), col.shaft]); // the butt is two pixels deep
+    if (g.thick) for (let u = 0; u <= g.wood + 3; u++) body.push([P(u, -1), col.blade]);
+    if (g.grip) body.push([P(0, 1), col.grip], [P(0, 2), col.grip]);
+    if (g.mag === 'below') body.push([P(3, 1), col.blade], [P(3, 2), col.blade], [P(4, 1), col.blade]);
+    if (g.mag === 'top') body.push([P(2, -2), col.blade], [P(3, -2), col.blade], [P(3, -3), col.blade]);
+    if (g.mag === 'drum') for (const [u, v] of [[2, 1], [3, 1], [2, 2], [3, 2]]) body.push([P(u, v), col.blade]);
+    if (g.mag === 'side') body.push([P(3, -1), col.blade], [P(3, -2), col.blade]);
+    if (g.scope) for (let u = 0; u <= 4; u++) body.push([P(u, -1), col.blade]);
+    if (g.bipod) body.push([P(g.len - 2, 1), col.blade], [P(g.len - 1, 2), col.blade]);
+    if (g.nozzle) body.push([P(g.len, -1), col.blade], [P(g.len, 1), col.blade]);
+    if (g.bayonet || st.bayonet) for (let u = g.len + 1; u <= g.len + 4; u++) body.push([P(u, 0), u === g.len + 4 ? col.edge : col.blade]);
+  }
+  for (const [[x, y]] of body) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(c, x + dx, y + dy, c.outline, true);
+  for (const [[x, y], ch] of body) put(c, x, y, ch);
+  if (g.support) { const [x, y] = P(g.support, 1); put(c, x, y, c.skin); }
+  const tip = g.len + (g.bayonet || st.bayonet ? 4 : 0);
+  // Muzzle flash, then smoke drifting up and forward.
+  if (st.fire) {
+    const [mx, my] = P(g.len + 2, 0);
+    const big = st.fire > 1;
+    for (const [u, v, ch] of [[0, 0, 'y'], [1, 0, 'y'], [2, 0, 'q'], [0, -1, 'q'], [0, 1, 'q'], ...(big ? [[3, 0, 'q'], [1, -1, 'q'], [1, 1, 'q'], [-1, -1, 'y'], [-1, 1, 'y']] : [])]) {
+      const [x, y] = aim(mx, my, deg, u, v); put(c, x, y, ch);
+    }
+  }
+  if (st.smoke) {
+    const k = st.smoke; const [mx, my] = P(g.len + 2, 0);
+    for (const [dx, dy] of [[k, -k], [k + 1, -k], [k, -k - 1], [k + 2, -k - 1], [k - 1, -k + 1]]) put(c, mx + dx, my + dy, col.smoke || 'w', true);
+  }
+  // A rocket in flight with a smoke trail; the backblast behind the tube.
+  if (st.shot) {
+    for (let u = 0; u < 3; u++) { const [x, y] = P(g.len + st.shot + u, 0); put(c, x, y, u === 2 ? col.edge : col.blade); }
+    for (let u = 1; u <= 3; u++) { const [x, y] = P(g.len + st.shot - u, u % 2 ? -1 : 0); put(c, x, y, u === 1 ? 'y' : col.smoke || 'w', true); }
+  }
+  if (st.backblast) for (const [u, v, ch] of [[-g.back - 1, 0, 'y'], [-g.back - 2, 0, 'q'], [-g.back - 2, -1, col.smoke || 'w'], [-g.back - 3, 1, col.smoke || 'w'], [-g.back - 4, 0, col.smoke || 'w'], [-g.back - 3, -2, col.smoke || 'w']]) { const [x, y] = P(u, v); put(c, x, y, ch); }
+  // A flamethrower's stream: flickering fire along the aim, widening as it goes.
+  if (st.flame) {
+    for (let u = 1; u <= st.flame; u++) {
+      const spread = Math.floor(u / 5);
+      for (let v = -spread; v <= spread; v++) {
+        if ((u + v + (st.flicker || 0)) % 3 === 0 && Math.abs(v) === spread && spread) continue;
+        const [x, y] = P(g.len + u, v + (u > 6 ? Math.round(Math.sin(u + (st.flicker || 0)) * 0.6) : 0));
+        put(c, x, y, Math.abs(v) === spread && spread ? col.flame2 || 'q' : u % 3 === 0 ? 'y' : col.flame || 'y');
+      }
+    }
+  }
+  return tip;
+}
+// A hand grenade: in the hand, or thrown (fly: distance ahead of the hand, lift: height), then the burst.
+function grenade(c, hx, hy, st, s, col) {
+  const stick = s.gun && s.gun.stick;
+  if (st.boom) {
+    const x0 = hx + st.boom; const y0 = hy + (st.drop || 0);
+    for (const [dx, dy, ch] of [[0, 0, 'y'], [1, 0, 'y'], [-1, 0, 'y'], [0, -1, 'y'], [0, 1, 'q'], [2, -1, 'q'], [-2, -1, 'q'], [1, -2, 'q'], [-1, -2, 'q'], [0, -3, col.smoke || 'w'], [2, -3, col.smoke || 'w'], [-2, -3, col.smoke || 'w'], [3, 0, 'q'], [-3, 0, 'q'], [1, -4, col.smoke || 'w'], [-1, -4, col.smoke || 'w']]) put(c, x0 + dx, y0 + dy, ch);
+    return;
+  }
+  const x = hx + (st.fly || 0); const y = hy - (st.lift || 0) - 1;
+  const pts = stick ? [[x, y, col.blade], [x, y + 1, col.shaft], [x, y + 2, col.shaft]] : [[x, y, col.blade], [x + 1, y, col.blade], [x, y + 1, col.blade], [x + 1, y + 1, col.blade]];
+  for (const [px, py] of pts) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) put(c, px + dx, py + dy, c.outline, true);
+  for (const [px, py, ch] of pts) put(c, px, py, ch);
+}
 // Swoosh: a faint arc of light pixels along the path the weapon tip just travelled.
 function smearArc(c, hx, hy, from, to, r) {
   for (let d = Math.min(from, to); d <= Math.max(from, to); d += 6) {
@@ -753,6 +991,8 @@ function drawStrike(c, u, pose) {
   else if (s.kind === 'bow') bow(c, hx, hy, st.deg, st, col);
   else if (s.kind === 'crossbow') crossbow(c, hx, hy, st.deg, st, col);
   else if (s.kind === 'javelin') javelin(c, hx, hy, st.deg, st, col);
+  else if (GUNS[s.kind]) gun(c, hx, hy, st.deg, st, s, col);
+  else if (s.kind === 'grenade') grenade(c, hx, hy, st, s, col);
   else sword(c, hx, hy, st.deg, col);
   for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) put(c, hx + dx - 1, hy + dy - 1, dx + dy === 0 ? c.outline : skin);
   put(c, hx, hy, skin);
@@ -777,10 +1017,15 @@ function layerShift(u, name, pose, k = 0, n = 1) {
 // Stamp every layer of a unit in its draw order. hidden: layer names the editor has switched off.
 function composeGrid(p, unitId, pose, hidden) {
   const u = p.units[unitId];
-  const { cw, ch } = frameSize(p);
-  const c = { grid: Array.from({ length: ch }, () => Array(cw).fill('.')), cw, ch, ox: p.grid.ox, oy: p.grid.oy, outline: p.outline || 'K', clipped: 0 };
-  const L = u.layers; const bob = pose.bob || 0; const [bx, by] = pose.body || [0, 0];
-  const off = (name) => hidden && hidden.includes(name);
+  const g = gridOf(p, unitId);
+  const { cw, ch } = frameSize(p, unitId);
+  const c = { grid: Array.from({ length: ch }, () => Array(cw).fill('.')), cw, ch, ox: g.ox, oy: g.oy, outline: p.outline || 'K', clipped: 0 };
+  // A pose can swap a layer for one of the unit's alternative drawings (pose.alt: { body: 'open' })
+  // and hide layers for a frame (pose.hide), so claws can rise, wings open and a body can fall.
+  const L = pose.alt && u.alt ? { ...u.layers } : u.layers;
+  if (L !== u.layers) for (const [name, key] of Object.entries(pose.alt)) if (u.alt[name] && u.alt[name][key]) L[name] = u.alt[name][key];
+  const bob = pose.bob || 0; const [bx, by] = pose.body || [0, 0];
+  const off = (name) => (hidden && hidden.includes(name)) || (pose.hide && pose.hide.includes(name));
   for (const name of u.order || ENGINE_ORDER) {
     if (off(name)) continue;
     if (name === 'legs') {
@@ -799,6 +1044,8 @@ function composeGrid(p, unitId, pose, hidden) {
       const [dx, dy] = layerShift(u, name, pose); stamp(c, L[name], { dx, dy });
     }
   }
+  // Effect pixels for this frame (drips, splashes, sparks, a thrown glob), in body space.
+  if (pose.fx) for (const [x, y, ch2] of pose.fx) put(c, x, y, ch2);
   return c;
 }
 
@@ -846,9 +1093,10 @@ export const IDLE_LEN = 16; export const WALK_LEN = 4;
 export const ATTACK_LEN = 8; export const HURT_LEN = 4;
 
 function toUrl(colours) {
-  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const h = colours.length; const w = colours[0].length;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
-  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const col = colours[y][x];
     if (col) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
   }
@@ -859,7 +1107,8 @@ const FRAMES = {};
 export function buildSprites() {
   for (const f of Object.keys(PROJECT.units)) {
     FRAMES[f] = {};
-    for (const anim of ['idle', 'walk', 'attack', 'hurt']) {
+    for (const anim of ['idle', 'walk', 'attack', 'hurt', 'death', 'charge']) {
+      if ((anim === 'death' || anim === 'charge') && !PROJECT.timelines[PROJECT.units[f].anims[anim]]) continue;
       FRAMES[f][anim] = framesOf(PROJECT, f, anim).map((pose) => toUrl(colourGrid(PROJECT, composeGrid(PROJECT, f, pose).grid, pose.flash)));
     }
   }
@@ -876,3 +1125,10 @@ export function idleHref(f, step) { return at(built()[f].idle, step); }
 export function walkHref(f, i) { return at(built()[f].walk, i); }
 export function attackHref(f, i) { const a = built()[f].attack; return a[Math.min(i, a.length - 1)]; }
 export function hurtHref(f, i) { const a = built()[f].hurt; return a[Math.min(i, a.length - 1)]; }
+/** Any animation by name: idle and walk loop, the others hold on their last frame. */
+export function animHref(f, anim, i) { const a = built()[f][anim]; if (!a) return null; return anim === 'idle' || anim === 'walk' ? at(a, i) : a[Math.min(i, a.length - 1)]; }
+/** One unit's frame size in screen pixels and where its body sits (units can differ in size). */
+export function dims(f) {
+  const g = gridOf(PROJECT, f); const s = frameSize(PROJECT, f);
+  return { w: s.cw * g.px, h: s.ch * g.px, ox: g.ox, oy: g.oy, px: g.px, bodyW: g.w, bodyH: g.h };
+}
