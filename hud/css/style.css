@@ -610,3 +610,19 @@ body.m .dcol svg { width: 10px; height: 10px; }
 #me:has(.dmini) { width: auto; max-width: 380px; }
 body.m #me:has(.dmini) { max-width: 230px; }
 #prompt.over-fan { z-index: 5; } /* its options (Done, Skip...) sit above the raised hand and its dimmed backdrop */
+
+/* Bottom bar without its panel: the map runs to the bottom edge and only the controls float over it */
+#bbar.glass { background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+#bbar > * { pointer-events: auto; }
+#bmid { pointer-events: none; } #bmid > * { pointer-events: auto; }
+#cam, body.m #cam { bottom: 0; }
+#me { background: rgba(18,14,9,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(201,178,122,.38); border-radius: 12px; padding: 4px 12px 4px 6px; width: auto; max-width: 380px; }
+#phasebar { background: rgba(18,14,9,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(201,178,122,.3); border-radius: 10px; padding: 1px 6px; }
+#phasebar:empty { display: none; }
+.act { background: rgba(18,14,9,.80); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-color: rgba(239,228,198,.42); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.act:hover:not(:disabled) { background: rgba(60,48,28,.92); border-color: #e6c86a; }
+.endb { box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+#acts .watch { background: rgba(18,14,9,.78); border: 1px solid rgba(201,178,122,.3); border-radius: 10px; padding: 3px 10px; }
+#bend .speed, #bend > div { background: rgba(18,14,9,.78); border-radius: 10px; }
+body.m #me { padding: 2px 8px 2px 4px; max-width: 230px; }
+body.m #phasebar { align-self: center; }
