@@ -134,7 +134,9 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     for (const a of pool) {
       const node = a.path[depth];
       let v = vals.find((x) => x.id === node.v);
-      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone, bySuit: node.bySuit }; vals.push(v); }
+      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone, bySuit: node.bySuit, onMap: true }; vals.push(v); }
+      // Can every action under this choice be reached by tapping a clearing? Then the UI may leave it to the map.
+      if (!a.path.some((n) => n.clearing !== undefined)) v.onMap = false;
       // Battles under this choice, for the UI's preview (only when the choice is about where or whom to fight).
       if (a.type === 'battle' && (node.clearing !== undefined || a.path.length === depth + 1)) (v.battle || (v.battle = [])).push({ att: f, def: a.def, cid: a.cid });
     }

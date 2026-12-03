@@ -949,3 +949,44 @@ body.m #hud #acts { width: 100%; }
 /* Phone Edict table: room between the column names. */
 body.m #opps .opp .dtab { gap: 4px; padding-right: 14px; }
 body.m #opps .opp .dt-h { font-size: 6.5px; letter-spacing: 0; overflow: hidden; text-overflow: clip; }
+
+/* ---- Left column = your turn (phases, your Edict, prompt, actions, End); right column = factions and score. ---- */
+/* The Decree table, used on the left (your own) and in the faction screen (anyone's). */
+#edict:empty { display: none; }
+#edict, #oppPop .dtab-wrap { background: rgba(18, 14, 9, .78); border: 1px solid rgba(201, 178, 122, .3); border-radius: 10px; padding: 5px 6px; }
+#edict .dtab, #oppPop .dtab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100%; }
+#edict .dt-col, #oppPop .dt-col { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,.06); border-radius: 4px; padding: 1px 0 3px; min-width: 0; }
+#edict .dt-h, #oppPop .dt-h { font-size: 10px; text-transform: capitalize; color: #c9b27a; line-height: 1.3; white-space: nowrap; overflow: hidden; max-width: 100%; }
+#edict .dt-c, #oppPop .dt-c { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; min-height: 15px; }
+#edict .dt-c i, #oppPop .dt-c i { font-style: normal; opacity: .4; font-size: 10px; }
+body.m #edict { padding: 3px 4px; border-radius: 8px; }
+body.m #edict .dt-h { font-size: 7.5px; }
+body.m #edict .dt-c svg { width: 11px; height: 11px; }
+
+/* End, Resolve, Stop marching: straight under the actions, not down in the corner. */
+#hud #bmid > #bend { margin-top: 2px; }
+
+/* Actions: one word on a parchment slip, two to a row. Actions you start from a clearing are on the map. */
+#hud #acts { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px 6px; overflow: visible; }
+#hud #acts .act, body.m #hud #acts .act {
+  position: relative; isolation: isolate; background: none; border: 0; box-shadow: none; border-radius: 0; width: auto; min-width: 0;
+  height: auto; padding: 5px 4px 6px; display: flex; align-items: center; justify-content: center; flex-direction: row;
+  color: #22170c; text-shadow: 0 1px 0 rgba(255, 248, 230, .45); font: 400 13px 'Fell SC', Georgia, serif; letter-spacing: .02em;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .55)) drop-shadow(0 0 1px rgba(60, 40, 15, .6));
+}
+#hud #acts .act::before { content: ''; position: absolute; inset: -1px -2px; z-index: -1;
+  background: var(--slip) center/220px, radial-gradient(ellipse at 50% 45%, #f3e7c8 40%, #e0cb9c 85%, #c9ad78);
+  background-blend-mode: multiply; clip-path: var(--tear1); }
+#hud #acts .act:nth-child(4n+2)::before { clip-path: var(--tear2); }
+#hud #acts .act:nth-child(4n+3)::before { clip-path: var(--tear3); }
+#hud #acts .act:nth-child(4n+4)::before { clip-path: var(--tear4); }
+#hud #acts .act:hover::before { filter: brightness(1.08); }
+#hud #acts .act.on::before { filter: sepia(.4) brightness(1.1) saturate(1.4); }
+#hud #acts .act:disabled { opacity: .55; }
+#hud #acts .act span, body.m #hud #acts .act span { display: inline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud #acts .act .aico { display: none; }
+#hud #acts .watch { grid-column: span 2; }
+body.m #hud #acts { gap: 4px 5px; }
+body.m #hud #acts .act { font-size: 11px; padding: 4px 3px 5px; }
+body.m #hud #acts { grid-template-columns: 1fr 1fr; }
+body.m #hud #prompt.hint .cap { display: block; font-size: 10.5px; padding: 4px 7px; }

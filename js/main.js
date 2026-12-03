@@ -594,7 +594,7 @@ function renderOpps() {
   const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -624,6 +624,12 @@ function decreeMini(p) {
   }).join('') + '</div>';
 }
 // The Decree as a small table in the Eyrie's tile: the four columns, and under each the suit of every card.
+// Your own Decree sits on the left under the phases; everyone can open it from the Eyrie's tile.
+function renderEdict() {
+  const el = $('edict'); if (!el) return;
+  const me = S.players.find(mine);
+  el.innerHTML = me && me.f === 'eyrie' && me.ey && S.phase === 'play' ? txH(decreeTable(me)) : '';
+}
 function decreeTable(p) {
   return `<span class="dtab" data-tip="edict" data-f="${p.f}">${EYRIE.columns.map((k) => `<span class="dt-col"><span class="dt-h">${k}</span><span class="dt-c">${p.ey.decree[k].length ? p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 13) : suitIc(c.suit, 13))).join('') : '<i>–</i>'}</span></span>`).join('')}</span>`;
 }
@@ -792,6 +798,10 @@ function promptTitle(prompt) {
   if (m) return `Decree: ${decreeWhere(m[1], m[2])}.`;
   return cap1(prompt.text || 'Choose');
 }
+// Actions you start by tapping a clearing (March, Battle, Build...) live on the map, not in the bar:
+// the glowing clearings are your options. Only actions with no clearing (Craft, Recruit at every
+// recruiter, Deals...) keep a button. Needs the hidden clearing options to be there to tap.
+const mapOnly = (o, opts) => !!o.onMap && o.tone !== 'end' && opts.some((x) => x.hidden && String(x.id).startsWith('__c'));
 function renderPrompt() {
   const el = $('prompt'); const acts = $('acts'); const bend = $('bend');
   const cur = S.players[S.cur];
@@ -804,7 +814,7 @@ function renderPrompt() {
     if (S.phase === 'play' && cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
-      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''} ${hasActIcon(o.label) ? '' : 'txt'}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`).join(''));
+      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end' && !mapOnly(o, lastTop.options)).map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}"><span>${esc(btnWord(o.label))}</span></button>`).join(''));
       const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${esc(btnWord(end.label, true))}</button>`);
     }
     return;
@@ -820,18 +830,18 @@ function renderPrompt() {
   if (barOpts) {
     let a = ''; let e = '';
     for (const o of barOpts) {
-      if (o.hidden) continue;
+      if (o.hidden || mapOnly(o, barOpts)) continue;
       const on = !top && lastTop.picked === o.id;
       const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
       if (o.tone === 'end') e += `<button class="endb" ${attr} data-tip="act" data-l="${esc(o.label)}">${esc(btnWord(o.label, true))}</button>`;
-      else a += `<button class="act ${on ? 'on' : ''} ${hasActIcon(o.label) ? '' : 'txt'}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`;
+      else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}"><span>${esc(btnWord(o.label))}</span></button>`;
     }
     acts.innerHTML = txH(a); bend.innerHTML = txH(e);
   } else if (cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
   // Above the bar: the choice in front of you.
   if (top) {
     el.className = 'hint';
-    el.innerHTML = txH(prompt.mapHint && prompt.options.some((o) => o.hidden) ? '<div class="cap">Pick an action, or tap a glowing clearing to see what you can do there.</div>' : '');
+    el.innerHTML = txH(prompt.mapHint && prompt.options.some((o) => o.hidden) ? '<div class="cap">Tap a glowing clearing to act there.</div>' : '');
     return;
   }
   const perC = {};
@@ -1182,6 +1192,7 @@ function popHTML(p) {
   h += `<div class="pp-sec">Points so far</div>${vpBar(p)}`;
   h += `<div class="pp-sec">Pieces</div>${piecesHTML(p)}`;
   if (p.f !== 'marquise') h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`; // Nilfgaard's board is all in Pieces
+  if (p.f === 'eyrie' && p.ey) h += `<div class="pp-sec">Decree</div>${decreeTable(p)}`;
   if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) h += `<div class="row muted">${escT(EYRIE.leaders[p.ey.leader].text)}</div>`;
   if (p.f === 'vagabond' && p.vb) h += `<div class="row muted">${escT(VAGABOND.characters[p.vb.char].special)}</div>`;
   h += stoneRows(p) + pactRows(p.f) + bountyRows(p.f);
@@ -1287,7 +1298,7 @@ function render() {
   syncHudIdle();
   syncSeason();
   renderRecap();
-  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
+  renderMap(); renderPhase(); renderEdict(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
 }
 
 // ---------------- Animation ----------------
