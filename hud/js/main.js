@@ -575,7 +575,7 @@ function renderOpps() {
   const me = S.players.find((p) => p.human);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${p.human ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span></button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${p.human ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `<span class="t-g" data-guide="${p.f}" data-tip="b" data-n="${esc(tx('Faction guide'))}" data-t="${esc(tx(`How ${FACTIONS[p.f].name} play: setup, scoring, special rules.`))}">?</span>` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -603,6 +603,10 @@ function decreeMini(p) {
     const cs = p.ey.decree[k];
     return `<span class="dcol ${cs.length ? '' : 'empty'}"><i>${k}</i>${cs.length ? cs.map((c) => (c.vizier ? `<b class="viz">${ic('crown', '#e6c86a', 13)}</b>` : suitIc(c.suit, 13))).join('') : '<em>–</em>'}</span>`;
   }).join('') + '</div>';
+}
+// The Decree as a small table in the Eyrie's tile: the four columns, and under each the suit of every card.
+function decreeTable(p) {
+  return `<span class="dtab" data-tip="edict" data-f="${p.f}">${EYRIE.columns.map((k) => `<span class="dt-col"><span class="dt-h">${k}</span><span class="dt-c">${p.ey.decree[k].length ? p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 13) : suitIc(c.suit, 13))).join('') : '<i>–</i>'}</span></span>`).join('')}</span>`;
 }
 function edictTip(p) {
   const name = (c) => (c.vizier ? 'Loyal Vizier' : `${CARD_INFO[c.key] ? CARD_INFO[c.key].name : 'card'} (${c.suit})`);
@@ -1164,7 +1168,7 @@ const ACT_HELP = [
   [/^recruit/i, (f) => (f === 'marquise' ? `Place a warrior at each recruiter (${countOnMap(S, 'marquise', 'recruiter')} now). Once per turn.` : f === 'eyrie' ? 'Place a warrior at a roost in a clearing matching the card.' : f === 'alliance' ? 'Place a warrior in a clearing with a base.' : 'Place warriors.')],
   [/^overwork|forced labour/i, () => 'Spend a card matching a sawmill\'s clearing to put one wood there.'],
   [/^craft/i, (f) => `Spend crafting pieces (${{ marquise: 'workshops', eyrie: 'roosts', alliance: 'sympathy', vagabond: 'hammers' }[f] || 'crafting pieces'}) in clearings matching a card's cost. Items score points; Stones stay in play for good.`],
-  [/^deals?/i, () => 'Trade with the others: sell an item to the Witcher, post a bounty or a monster contract, or agree a truce. Each kind once per Day.'],
+  [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract, or agree a truce. Each kind once per Day.${sellWhyNot()}`],
   [/spread sympathy/i, () => { const p = S.players.find((x) => x.f === 'alliance'); return `Spend supporters matching a clearing next to your sympathy to place a token there. ${p ? nextScore(p) : ''}`; }],
   [/^revolt|uprising/i, () => 'Spend two supporters matching a sympathetic clearing: remove every enemy piece there, build a base and place warriors.'],
   [/^mobili/i, () => 'Add a card from your hand to your supporters.'],
@@ -1180,6 +1184,13 @@ const ACT_HELP = [
   [/coalition|sides/i, () => 'Give up scoring and join the player in last place: you win if they win.'],
   [/^end|^done|^finish|^stop/i, () => 'Finish this phase and move on.'],
 ];
+// Why selling to the Witcher isn't on offer right now, if it isn't.
+function sellWhyNot() {
+  const me = S.players.find((p) => p.human); const v = S.players.find((p) => p.f === 'vagabond');
+  if (!me || me.f === 'vagabond' || !v) return '';
+  const why = !me.items.length ? 'you have no crafted items yet' : !v.hand.length ? 'the Witcher has no cards to pay with' : v.vb.rel[me.f] === 'hostile' ? 'the Witcher is hostile to you' : (S.ts.deals && S.ts.deals.sell) ? 'you have already sold to him this Day' : '';
+  return why ? ` Selling to the Witcher isn't open now: ${why}.` : '';
+}
 function actTip(label) {
   const f = S.players[S.cur] && S.players[S.cur].f;
   const plain = String(label).replace(/^spend an? /i, (m) => m);
@@ -1749,7 +1760,7 @@ $('mSpeed').addEventListener('click', (e) => {
 });
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
-$('opps').addEventListener('click', (e) => { const b = e.target.closest('.opp'); if (!b) return; popFor = popFor === b.dataset.f ? null : b.dataset.f; render(); });
+$('opps').addEventListener('click', (e) => { const g = e.target.closest('[data-guide]'); if (g) { e.stopPropagation(); openGuide(g.dataset.guide); return; } const b = e.target.closest('.opp'); if (!b) return; popFor = popFor === b.dataset.f ? null : b.dataset.f; render(); });
 $('oppPop').addEventListener('click', (e) => { if (e.target.closest('.pp-x')) { popFor = null; render(); } });
 document.addEventListener('pointerdown', (e) => { if (popFor && !e.target.closest('#oppPop, .opp, .crest')) { popFor = null; render(); } });
 function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); $('btnAmb').innerHTML = ic('birdsong', ambienceOn() ? '#f3ead7' : '#6f7d70', 16); $('btnAmb').classList.toggle('off', !ambienceOn()); }

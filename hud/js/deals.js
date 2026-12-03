@@ -59,7 +59,7 @@ export function dealActions(s, f) {
   const vc = vbHere(s);
   if (f !== 'vagabond') {
     // Sell a crafted item to the Witcher.
-    if (!s.opts.noSell && v && vc !== null && !done.sell && piecesAt(s, vc, f) && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') {
+    if (!s.opts.noSell && v && !done.sell && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') { // anywhere on the map: a rider carries it to him
       for (const t of [...new Set(p.items)]) acts.push({ type: 'dealSell', item: t, cid: vc, path: [{ v: 'Deal', label: 'Deals' }, { v: 'sell', label: 'Sell an item to the Witcher' }, { v: t, label: `Offer your ${t}` }] });
     }
     // Post a bounty.
