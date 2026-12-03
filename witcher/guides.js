@@ -147,6 +147,7 @@ export const GUIDES = {
     rules: [
       ['Witcher\'s Path', 'You move anywhere, whoever rules it, and you never rule settlements yourself.'],
       ['Roach', 'Once a turn, ride to a neighbouring settlement without exhausting a horse.'],
+      ['The realm\'s protector', 'Every soldier anyone loses to a monster costs you 1 VP. Keep the monster count down, and take the contracts the factions post.'],
       ['Gear', 'Items are ready, exhausted or damaged. Hits on you damage items. Your hits are capped by undamaged swords; with none you\'re defenceless and take an extra hit. Each satchel lets you carry 2 more items, on top of 6.'],
       ['Reputation', 'Working for a faction moves you along their reputation track, scoring as you go. At the top you\'re Allied: you move and fight with their soldiers. Remove one of their soldiers and they turn Hostile: you score off them in battle, but entering settlements they rule costs an extra horse.'],
       ['New ruins', 'When a building is destroyed, there\'s a 1 in 5 chance it falls to ruin, with an item to find in the rubble.'],
@@ -194,7 +195,7 @@ export const MONSTER_GUIDE = [
   ['What they do', 'At the start of your turn, each monster where you have soldiers attacks: nekkers, ghouls and drowners kill one soldier, a water hag or fleder kills two. Every soldier a monster kills costs you 1 VP. Monsters only kill soldiers, never buildings.'],
   ['Slaying them', 'Attack a monster with your normal battle action. You roll two dice as usual and keep the higher; the monster deals the lower, up to 1 (or 2 for a hag or fleder). A nekker, ghoul or drowner takes 1 hit to kill and is worth 1 VP; a water hag or fleder takes 2 and is worth 2 VP. Hits on a big one stay until it dies.'],
   ['Seasons', 'The year turns every 2 rounds: spring, summer, autumn, winter, then spring again. The banner and the turn bar say which it is. In autumn and winter the nights are long and monsters come twice as often, from fallen soldiers and from ruins alike.'],
-  ['The Witcher', 'This is his trade: every monster hit aimed at him is one fewer, so a common monster can\'t hurt him at all. Soldiers he kills never draw monsters.'],
+  ['The Witcher', 'This is his trade: every monster hit aimed at him is one fewer, so a common monster can\'t hurt him at all. Soldiers he kills never draw monsters. But the realm holds him to account: every soldier anyone loses to a monster costs the Witcher 1 VP as well.'],
 ];
 
 // How the game is won, shown at the top of every guide.
