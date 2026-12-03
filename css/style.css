@@ -755,3 +755,12 @@ body.m.witcher #hud .act { font-size: 10.5px; }
 body.m.witcher #hud .pill, body.m.witcher #ring .pill { font-size: 12px; }
 body.m.witcher #hud #prompt .cap, body.m.witcher #hud .mstat { font-size: 11.5px; }
 body.witcher #hud .pchip { white-space: nowrap; }
+/* Spending cards for their suit */
+#hand.bysuit .fc .bc-text, #hand.bysuit .fc .bc-head, #hand.bysuit .fc .bc-ribbon, #hand.bysuit .fc .bc-art { opacity: .28; }
+.suit-badge { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none; }
+.suit-badge svg { background: var(--suit); border-radius: 50%; padding: 18px; box-shadow: 0 0 0 5px rgba(255,255,255,.85), 0 6px 18px rgba(0,0,0,.5); box-sizing: content-box; }
+.suit-badge span { font: 400 30px 'Fell SC', Georgia, serif; color: #fff; text-shadow: 0 2px 6px #000, 0 0 2px #000; }
+.bc.suitface { background: radial-gradient(circle at 50% 40%, var(--suit), var(--suitd)); display: flex; align-items: center; justify-content: center; }
+.bc.suitface .sf-in { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; }
+.bc.suitface b { font: 400 40px 'Fell SC', Georgia, serif; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.bc.suitface small { font: 400 18px 'Fell SC', Georgia, serif; opacity: .85; }

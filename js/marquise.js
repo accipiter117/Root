@@ -86,7 +86,7 @@ function daylightActions(s, st) {
     if (woodSupply(s) > 0) {
       for (const c of s.board) {
         if (!buildingsOf(s, c.id, 'marquise').some((b) => b.t === 'sawmill')) continue;
-        for (const card of p.hand.filter((k) => matches(k, suitOf(c.id)))) acts.push({ type: 'overwork', cid: c.id, card: card.id, path: [{ v: 'Overwork', label: 'Overwork' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + card.id, label: `Spend ${cardLabel(card)}`, card: card.id }] });
+        for (const card of p.hand.filter((k) => matches(k, suitOf(c.id)))) acts.push({ type: 'overwork', cid: c.id, card: card.id, path: [{ v: 'Overwork', label: 'Overwork' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + card.id, label: `Spend ${cardLabel(card)}`, card: card.id, bySuit: true }] });
       }
     }
   }
