@@ -1537,6 +1537,20 @@ function artFor(c) {
 const ROOT_SUITD = { fox: '#9e3a28', rabbit: '#9a7413', mouse: '#a3541a', bird: '#2f6299' };
 const SUITD = { ...ROOT_SUITD };
 drawIconDefs();
+// Worn card edges: the same idea as the slips, finer (a card is bigger), with a nick or two in each.
+{
+  let seed = 31; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  for (let v = 1; v <= 4; v++) {
+    const pts = []; const j = (a) => (r() * a).toFixed(2);
+    const nick = (edge) => r() < 0.7 ? 10 + r() * 80 : -1; // where along each edge a nick goes (or none)
+    const nt = nick(); const nb = nick(); const nl = nick(); const nr = nick();
+    for (let x = 0; x <= 100; x += 2 + r() * 3) { if (nt >= 0 && Math.abs(x - nt) < 2) { pts.push(`${(nt - 1.2).toFixed(1)}% ${j(.6)}%`, `${nt.toFixed(1)}% ${(1.6 + r() * 1.2).toFixed(1)}%`, `${(nt + 1.2).toFixed(1)}% ${j(.6)}%`); x = nt + 1.5; continue; } pts.push(`${Math.min(100, x).toFixed(1)}% ${j(.8)}%`); }
+    for (let y = 0; y <= 100; y += 2 + r() * 3) { if (nr >= 0 && Math.abs(y - nr) < 2) { pts.push(`${(100 - +j(.6)).toFixed(1)}% ${(nr - 1).toFixed(1)}%`, `${(97.6 - r() * 1.2).toFixed(1)}% ${nr.toFixed(1)}%`, `${(100 - +j(.6)).toFixed(1)}% ${(nr + 1).toFixed(1)}%`); y = nr + 1.2; continue; } pts.push(`${(100 - +j(1.2)).toFixed(1)}% ${Math.min(100, y).toFixed(1)}%`); }
+    for (let x = 100; x >= 0; x -= 2 + r() * 3) { if (nb >= 0 && Math.abs(x - nb) < 2) { pts.push(`${(nb + 1.2).toFixed(1)}% ${(100 - +j(.6)).toFixed(1)}%`, `${nb.toFixed(1)}% ${(98.2 - r() * 1).toFixed(1)}%`, `${(nb - 1.2).toFixed(1)}% ${(100 - +j(.6)).toFixed(1)}%`); x = nb - 1.5; continue; } pts.push(`${Math.max(0, x).toFixed(1)}% ${(100 - +j(.8)).toFixed(1)}%`); }
+    for (let y = 100; y >= 0; y -= 2 + r() * 3) { if (nl >= 0 && Math.abs(y - nl) < 2) { pts.push(`${j(.6)}% ${(nl + 1).toFixed(1)}%`, `${(2.4 + r() * 1.2).toFixed(1)}% ${nl.toFixed(1)}%`, `${j(.6)}% ${(nl - 1).toFixed(1)}%`); y = nl - 1.2; continue; } pts.push(`${j(1.2)}% ${Math.max(0, y).toFixed(1)}%`); }
+    document.documentElement.style.setProperty(`--ctear${v}`, `polygon(${pts.join(', ')})`);
+  }
+}
 // Torn edges for the slips: a few ragged outlines (with a small nick or two), handed out in turn.
 {
   let seed = 7; const r = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -1563,7 +1577,8 @@ function bigCardHTML(c) {
   const pip = (x) => `<span class="bc-pip" style="background:${x === 'any' ? '#7a6a4a' : SUITC[x]}">${ic(x === 'any' ? 'any' : x, '#fff', 15)}</span>`;
   const cost = c.cost ? c.cost.map(pip).join('') : '';
   const stone = info.kind === 'persistent';
-  return `<div class="bc bc2" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
+  const wear = [...c.key].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 4 + 1; // each card keeps its own tears
+  return `<div class="bc bc2 worn${wear}" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
     <div class="bc-head"><span class="bc-emb">${ic(c.suit, '#fff', 18)}</span><span class="bc-name">${esc(info.name)}</span></div>
     <div class="bc-art" style="background-image:url(${sceneFor(c.suit)})">
       <div class="bc-medal">${ic(artFor(c), SUITD[c.suit], 58)}</div>

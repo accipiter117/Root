@@ -11,7 +11,7 @@ function shade(hex, amount) {
   const f = (v) => Math.max(0, Math.min(255, Math.round(v + 255 * amount)));
   return `#${((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1)}`;
 }
-const TINT = { rabbit: '#7f8c4a', fox: '#b27a35', mouse: '#7d5a8c', bird: '#a3332b' };
+const TINT = { rabbit: '#7f8c4a', fox: '#b27a35', mouse: '#7d5a8c', bird: '#6b1014' };
 
 function pine(ctx, x, y, h, snow) {
   ctx.fillStyle = 'rgba(10,8,6,.3)'; ctx.fillRect(x - 1, y + 1, 4, 1);

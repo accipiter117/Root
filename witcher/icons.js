@@ -8,7 +8,7 @@ export const SUIT_ICONS = {
   mouse: '<path d="M5 29 V11 H8 V7 H12 V11 H14 V7 H18 V11 H20 V7 H24 V11 H27 V29 Z"/><path d="M13 29 V22 Q16 18 19 22 V29 Z M10 15 H12 V18 H10 Z M20 15 H22 V18 H20 Z" fill="#1d1710" opacity=".55"/><path d="M16 7 V1 L22 3 L16 5" />',
   bird: '<path d="M6 3 Q9 14 5 29 Q12 18 10 3 Z"/><path d="M14 2 Q18 15 13 30 Q21 17 18 2 Z"/><path d="M22 4 Q25 14 22 28 Q29 17 26 4 Z"/>',
 };
-export const SUIT_COLOURS = { rabbit: '#7f8c4a', fox: '#b27a35', mouse: '#7d5a8c', bird: '#a3332b' };
+export const SUIT_COLOURS = { rabbit: '#7f8c4a', fox: '#b27a35', mouse: '#7d5a8c', bird: '#6b1014' };
 export const WITCHER_ICON_SYMBOLS = Object.entries(SUIT_ICONS).map(([k, body]) => `<symbol id="w-${k}" viewBox="0 0 32 32">${body}</symbol>`).join('');
 
 // Other icons the Witcher ruleset draws differently: Geralt's horse (a horseshoe), potions,
