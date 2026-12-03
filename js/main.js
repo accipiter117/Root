@@ -1114,17 +1114,26 @@ $('btnSound').addEventListener('click', () => { setMuted(!isMuted()); drawSound(
 drawSound();
 $('btnRestart').addEventListener('click', () => {
   if (!pending || !turnSnap) return;
+  reseed = true;
   const rej = pending.reject; pending = null; rej(new Restart());
 });
 $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and start a new one?')) { try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ } location.reload(); } });
 
 // Undo: every answer you give in a turn is recorded. Undo restarts the turn and replays your
-// answers instantly up to the start of your last action (the dice and bots repeat exactly,
-// since the random seed is restored), then hands control back.
-let turnAnswers = []; let replaying = null;
+// answers instantly up to the start of your last action (everything up to there repeats exactly,
+// since the random seed is restored), then hands control back. At that point the seed is
+// replaced with a fresh random one, so whatever you do next (a re-rolled attack, a draw) is a
+// new roll. The new seed is recorded with the answers so a later undo still replays correctly.
+let turnAnswers = []; let replaying = null; let reseed = false;
 ctl.askHuman = async (s, f, prompt) => {
-  if (replaying && replaying.length) { const a = replaying.shift(); turnAnswers.push(a); if (!replaying.length) replaying = null; return a.id; }
+  while (replaying && replaying.length) {
+    const a = replaying.shift(); turnAnswers.push(a);
+    if (!replaying.length) replaying = null;
+    if ('rng' in a) { s.rng = a.rng; continue; }
+    return a.id;
+  }
   replaying = null;
+  if (reseed) { reseed = false; const r = (Math.random() * 2 ** 31) | 0; s.rng = r; turnAnswers.push({ rng: r }); }
   await drainCards();
   if (camAuto) await camHome();
   return new Promise((resolve, reject) => {
@@ -1142,6 +1151,7 @@ $('btnUndo').addEventListener('click', () => {
   const cut = undoPoint();
   if (cut < 0) return;
   undoTo = turnAnswers.slice(0, cut);
+  reseed = true;
   const rej = pending.reject; pending = null; rej(new Restart());
 });
 ctl.onStep = async (s) => {
