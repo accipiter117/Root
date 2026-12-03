@@ -515,11 +515,14 @@ function renderHand() {
   const auto = !!(pending && hk.size);
   const up = fanUp || auto;
   const cards = human.hand; const n = cards.length;
-  let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}</div></div>`).join('');
+  // Spending a card for its suit (Decree, supporters, Overwork, Train, Outrage...): its name and ability
+  // don't matter, so each card wears a big suit badge and the text fades back.
+  const bySuit = !!(pending && hk.size && (pending.prompt.bySuit || pending.prompt.options.some((o) => o.bySuit)));
+  let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}${bySuit ? `<div class="suit-badge" style="--suit:${SUITC[c.suit]}">${ic(c.suit, '#fff', 54)}<span>${SUITNAME[c.suit]}</span></div>` : ''}</div></div>`).join('');
   if (!n) h = '<div class="fan-empty">No cards</div>';
-  if (up) h += `<div class="fan-cap">${auto ? 'Glowing cards are your choices. Tap one to pick it, or another to read it.' : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
+  if (up) h += `<div class="fan-cap">${auto ? (bySuit ? 'Only the suit counts here. Pick a glowing card by its suit.' : 'Glowing cards are your choices. Tap one to pick it, or another to read it.') : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
   else h += `<div class="fan-n">${n}</div>`;
-  el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''}`;
+  el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''} ${bySuit ? 'bysuit' : ''}`;
   el.innerHTML = txH(h);
 }
 
@@ -1480,6 +1483,10 @@ function bigCardHTML(c) {
     <div class="bc-shine"></div>
   </div>`;
 }
+// A card spent for its suit alone: the suit, large, and nothing else.
+function suitCardHTML(c) {
+  return `<div class="bc suitface" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]}"><div class="sf-in">${ic(c.suit, '#fff', 110)}<b>${SUITNAME[c.suit]}</b><small>${c.suit === 'bird' ? 'Wild: matches any column' : 'card'}</small></div></div>`;
+}
 const backHTML = () => `<div class="bc back"><div class="bk-in">${ic(THEME.id === 'witcher' ? 'battle' : 'tree', '#9cc58a', 64)}<span>${THEME.title}</span><div class="bk-suits">${['fox', 'rabbit', 'mouse', 'bird'].map((k) => ic(k, SUITC[k], 16)).join('')}</div></div></div>`;
 
 const cardQueue = [];
@@ -1530,7 +1537,8 @@ async function showCards(e, sc) {
   play('card');
   const n = cards.length; const gap = Math.min(260, 900 / n) * cardK();
   const els = cards.map((c, i) => {
-    const el = makeCard(`<div class="face front">${bigCardHTML(c)}</div><div class="face backface">${backHTML()}</div>`, from);
+    const face = e.verb === 'decree' ? suitCardHTML(c) : bigCardHTML(c); // the Decree only cares about suit
+    const el = makeCard(`<div class="face front">${face}</div><div class="face backface">${backHTML()}</div>`, from);
     const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
     el.animate([{ transform: 'scale(.2) rotateY(180deg) rotate(-25deg)' }, { transform: `translate(${tx}px, ${ty}px) scale(1) rotateY(0deg) rotate(${tilt}deg)` }],
       { duration: 520 * sc, delay: i * 110 * sc, easing: 'cubic-bezier(.2,.8,.25,1.1)', fill: 'forwards' });

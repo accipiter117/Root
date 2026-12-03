@@ -104,10 +104,10 @@ export async function turn(s) {
     if (!cards.length) break;
     const opts = cards.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id }));
     if (added >= 1) opts.push({ id: 'done', label: 'Done adding' });
-    const cid = await ask(s, 'eyrie', { type: 'decreeCard', n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to ${EYRIE.decreeMax}).`, options: opts });
+    const cid = await ask(s, 'eyrie', { type: 'decreeCard', bySuit: true, n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to ${EYRIE.decreeMax}).`, options: opts });
     if (cid === 'done') break;
     const card = p.hand.find((c) => c.id === cid);
-    const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add ${cardLabel(card)} to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
+    const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add the ${card.vizier ? 'vizier' : card.suit} card to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
     takeFromHand(s, 'eyrie', cid);
     note(s, { k: 'play', f: 'eyrie', card: { id: card.id, key: card.key, suit: card.suit, cost: card.cost }, verb: 'decree', col });
     e.decree[col].push(card);

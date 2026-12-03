@@ -134,7 +134,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     for (const a of pool) {
       const node = a.path[depth];
       let v = vals.find((x) => x.id === node.v);
-      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone }; vals.push(v); }
+      if (!v) { v = { id: node.v, label: node.label, clearing: node.clearing, card: node.card, forest: node.forest, tone: node.tone, bySuit: node.bySuit }; vals.push(v); }
       // Battles under this choice, for the UI's preview (only when the choice is about where or whom to fight).
       if (a.type === 'battle' && (node.clearing !== undefined || a.path.length === depth + 1)) (v.battle || (v.battle = [])).push({ att: f, def: a.def, cid: a.cid });
     }
@@ -357,7 +357,7 @@ export async function outrage(s, f, cid) {
   const opts = p.hand.filter((c) => matches(c, suit));
   const al = P(s, 'alliance');
   if (opts.length) {
-    const id = await ask(s, f, { type: 'outrage', text: `Outrage! Give a ${suit} card to the Alliance's supporters.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
+    const id = await ask(s, f, { type: 'outrage', bySuit: true, text: `Outrage! Give a ${suit} card to the Alliance's supporters.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
     const card = takeFromHand(s, f, id);
     addSupporter(s, card);
     log(s, `Outrage: ${fname(f)} gives a card to the Alliance supporters.`);
@@ -465,7 +465,7 @@ async function fieldHospitals(s, cid, n) {
   const suit = suitOf(cid);
   const opts = p.hand.filter((c) => matches(c, suit));
   if (!opts.length) return;
-  const id = await ask(s, 'marquise', { type: 'fieldHospital', n, text: `Field Hospitals: spend a ${suit} card to return ${n} warrior${n > 1 ? 's' : ''} to the Keep?`, options: [...opts.map((c) => ({ id: c.id, label: `Spend ${cardLabel(c)}`, card: c.id })), { id: 'no', label: 'No' }] });
+  const id = await ask(s, 'marquise', { type: 'fieldHospital', bySuit: true, n, text: `Field Hospitals: spend a ${suit} card to return ${n} warrior${n > 1 ? 's' : ''} to the Keep?`, options: [...opts.map((c) => ({ id: c.id, label: `Spend ${cardLabel(c)}`, card: c.id })), { id: 'no', label: 'No' }] });
   if (id === 'no') return;
   spend(s, 'marquise', id);
   keep.w.marquise = (keep.w.marquise || 0) + n;

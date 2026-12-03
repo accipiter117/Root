@@ -121,9 +121,9 @@ export async function turn(s) {
   await commandWarren(s, 'alliance');
   for (let g = 0; g < 40; g++) {
     const acts = [...craftActions(s, 'alliance')];
-    for (const c of p.hand) acts.push({ type: 'mobilize', card: c.id, path: [{ v: 'Mobilize', label: 'Mobilize (add supporter)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id }] });
+    for (const c of p.hand) acts.push({ type: 'mobilize', card: c.id, path: [{ v: 'Mobilize', label: 'Mobilize (add supporter)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id, bySuit: true }] });
     if (supply(s) > 0) {
-      for (const c of p.hand) if (baseClearings(s).some((b) => matches(c, suitOf(b)))) acts.push({ type: 'train', card: c.id, path: [{ v: 'Train', label: 'Train (gain officer)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id }] });
+      for (const c of p.hand) if (baseClearings(s).some((b) => matches(c, suitOf(b)))) acts.push({ type: 'train', card: c.id, path: [{ v: 'Train', label: 'Train (gain officer)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id, bySuit: true }] });
     }
     acts.push(...commonDaylightActions(s, 'alliance'));
     acts.push(endAction('End Daylight'));
