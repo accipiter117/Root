@@ -647,3 +647,7 @@ body.m .rnd { width: 32px; height: 32px; }
 #mSpeed { justify-content: flex-start; }
 #mSpeed .spb { flex: 1; }
 #hudTL { z-index: 5; } /* menu, Undo and Restart stay usable while the hand is raised */
+
+/* Spectate: nothing of yours to show */
+body.spectate #btnUndo, body.spectate #btnRestart, body.spectate #hand, body.spectate #recap { display: none !important; }
+#pickFaction .spec { font-style: italic; }

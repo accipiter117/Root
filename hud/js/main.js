@@ -144,7 +144,7 @@ $('guide').addEventListener('click', (e) => {
   else if (e.target.id === 'guide') $('guide').classList.add('hidden');
 });
 $('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find((p) => p.human); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
-$('btnGuideSetup').addEventListener('click', () => openGuide(pick.me || 'marquise'));
+$('btnGuideSetup').addEventListener('click', () => openGuide(pick.me && pick.me !== 'spectate' ? pick.me : 'marquise'));
 const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
@@ -559,7 +559,7 @@ function renderOpps() {
   const active = S.players[S.cur];
   const me = S.players.find((p) => p.human);
   const shown = barFaction();
-  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${esc(tileSub(p, me))}</span></button>`).join('')
+  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span></button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -729,7 +729,7 @@ function watchHTML(cur) {
 const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
   const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
-  return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`;
+  return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some((p) => p.human) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
 }
 function drawMenuSpeed() { $('mSpeed').innerHTML = speedHTML(); }
 // The prompt's line, said simply. A Decree card reads "Decree: Battle with a bird card." rather than "Decree: battle (bird)".
@@ -1130,6 +1130,7 @@ async function seasonBanner(name, ms) {
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
+  document.body.classList.toggle('spectate', !S.players.some((p) => p.human));
   syncSeason();
   renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
@@ -1651,16 +1652,22 @@ function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
   $('vbRow').querySelector('h3').textContent = pick.rules === 'witcher' ? 'Which witcher' : 'Vagabond character';
   $('setupSub').textContent = pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
-  $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
+  $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('')
+    + `<button data-f="spectate" class="spec ${pick.me === 'spectate' ? 'on' : ''}" title="Watch the bots play each other">Spectate</button>`;
+  $('oppHead').textContent = pick.me === 'spectate' ? 'Factions (all AI)' : 'Opponents (AI)';
   $('pickOpp').innerHTML = ORDER.filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
   $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
-  $('btnStart').disabled = pick.opp.size === 0;
+  $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
+  $('btnStart').textContent = pick.me === 'spectate' ? 'Start watching' : 'Start game';
 }
-$('pickFaction').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.me = b.dataset.f; pick.opp.delete(pick.me); if (!pick.opp.size) ORDER.filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); drawSetup(); });
+$('pickFaction').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const wasSpec = pick.me === 'spectate'; pick.me = b.dataset.f;
+  if (pick.me === 'spectate') { pick.opp = new Set(ORDER); drawSetup(); return; }
+  if (wasSpec) pick.opp = new Set(ORDER.filter((f) => f !== pick.me).slice(0, 3));
+  pick.opp.delete(pick.me); if (!pick.opp.size) ORDER.filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); drawSetup(); });
 $('pickOpp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f; if (pick.opp.has(f)) pick.opp.delete(f); else pick.opp.add(f); drawSetup(); });
 $('pickRules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1681,7 +1688,7 @@ async function host(fresh) {
           const n = s.players.length; const prev = s.players[(s.cur - 1 + n) % n];
           if (prev.human && s.turn > 0) { s.mark = { log: s.log.length, vp: Object.fromEntries(s.players.map((p) => [p.f, p.vp])) }; }
           if (s.players[s.cur].human && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
-          try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ }
+          if (s.players.some((p) => p.human)) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
           turnSnap = s.players[s.cur].human ? snapshot(s) : null;
           if (!replaying) turnAnswers = [];
           render();
@@ -1702,11 +1709,12 @@ async function host(fresh) {
     }
   }
   render();
-  try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
+  if (S.players.some((p) => p.human)) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
   const w = S.players.find((p) => p.f === S.winner);
   play('win');
   const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
   const youWon = w.human || (co && co.human);
+  const watching = !S.players.some((p) => p.human);
   const rows = S.players.slice().sort((a, b) => b.vp - a.vp).map((p) => {
     const src = (S.vpSrc && S.vpSrc[p.f]) || {};
     const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -1716,7 +1724,7 @@ async function host(fresh) {
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}</div></div>`;
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
-    <div class="eg-btns"><button class="primary big" id="btnAgain">Play again with the same factions</button><button class="big" onclick="location.reload()">New setup</button></div>`);
+    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button><button class="big" onclick="location.reload()">New setup</button></div>`);
   $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
@@ -1728,7 +1736,8 @@ async function host(fresh) {
 }
 
 $('btnStart').addEventListener('click', () => {
-  const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
+  // Spectate: every faction is a bot and you just watch.
+  const factions = pick.me === 'spectate' ? ORDER.filter((f) => pick.opp.has(f)).map((f) => ({ f, human: false })) : [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(pick.rules);
   S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? { winVP: pick.len } : {}), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
