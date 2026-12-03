@@ -651,3 +651,90 @@ body.m .rnd { width: 32px; height: 32px; }
 /* Spectate: nothing of yours to show */
 body.spectate #btnUndo, body.spectate #btnRestart, body.spectate #hand, body.spectate #recap { display: none !important; }
 #pickFaction .spec { font-style: italic; }
+
+/* ================= Pass 4: everything in two side columns, the map framed between them =================
+   Left (over the sea): menu, you, the phase, the choice in front of you, your actions, End.
+   Right (over the mountains): round, opponents, what's happening, your hand. */
+:root { --lw: 196px; --rw: 196px; }
+#cam, body.m #cam { bottom: 0; }
+#hud #hudTL { left: 12px; top: 12px; }
+#hud #bbar { position: absolute; left: 12px; top: 58px; bottom: 12px; right: auto; width: var(--lw); min-height: 0; max-height: none; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; pointer-events: none; z-index: 5; overflow: visible; }
+#hud #bbar > * { pointer-events: auto; }
+#hud #me { width: auto; max-width: none; flex: none; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 12px; flex-wrap: wrap; }
+#hud #me .crest { width: 34px; height: 34px; }
+#hud #me .mtxt { flex: 1; min-width: 0; }
+#hud #me .mname { flex-wrap: wrap; gap: 2px 6px; white-space: normal; }
+#hud #me .mname .fell { font-size: 15px; }
+#hud #me .mname .vp { font-size: 20px; }
+#hud #me .dmini { flex-wrap: wrap; width: 100%; }
+#hud #bmid { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; pointer-events: none; }
+#hud #bmid > * { pointer-events: auto; }
+#hud #phasebar { align-self: flex-start; }
+#hud #prompt { position: static; transform: none; width: auto; bottom: auto; left: auto; align-items: stretch; gap: 5px; max-height: 46vh; overflow-y: auto; scrollbar-width: none; z-index: auto; }
+#hud #prompt::-webkit-scrollbar { display: none; }
+#hud #prompt:empty { display: none; }
+#hud #prompt .cap { text-align: left; font-size: 12.5px; padding: 6px 10px; border-radius: 10px; }
+#hud #prompt .pills { flex-direction: column; flex-wrap: nowrap; align-items: stretch; max-height: none; overflow: visible; gap: 4px; }
+#hud #prompt .pill { justify-content: flex-start; padding: 7px 10px; font-size: 13px; background: rgba(18,14,9,.82); }
+#hud #prompt .pill.back { justify-content: center; }
+#hud #acts { flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow-x: visible; overflow-y: auto; max-width: none; gap: 4px; scrollbar-width: none; min-height: 0; }
+#hud #acts .act { width: 100%; justify-content: flex-start; height: 32px; }
+#hud #acts .watch { white-space: normal; text-align: left; }
+#hud #bend { flex: none; display: flex; flex-direction: column; gap: 4px; }
+#hud #bend .endb { width: 100%; }
+#hud #rbar { top: 12px; right: 12px; bottom: 12px; width: var(--rw); max-height: none; }
+#hud #hudRound { position: static; transform: none; text-align: center; font-size: 15px; padding: 4px 10px; border-radius: 12px; flex: none; }
+#hud #recap, body.spectate #recap { display: none !important; }
+#hud #ticker { flex: none; max-height: 30vh; overflow: hidden; }
+/* Collapsed hand: the bottom of the right column */
+#hud #hand { right: 12px; bottom: 10px; width: var(--rw); height: 104px; }
+#hud #hand .fc { transform: translateX(calc(var(--i) * 24px)) rotate(calc(var(--i) * 7deg)) scale(.3); }
+#hud #rbar { padding-bottom: 116px; }
+/* Things beside the columns */
+#hud ~ #oppPop, #oppPop { right: calc(var(--rw) + 22px); top: 12px; }
+#logPanel { right: calc(var(--rw) + 22px); bottom: 12px; }
+#camReset { left: calc(var(--lw) + 24px); bottom: 12px; }
+#toast { top: 14px; }
+/* Phone (sideways): narrower columns */
+body.m { --lw: 142px; --rw: 128px; }
+body.m #hud #hudTL { left: calc(6px + env(safe-area-inset-left)); top: 6px; }
+body.m #hud #bbar { left: calc(6px + env(safe-area-inset-left)); top: 44px; bottom: 6px; gap: 4px; }
+body.m #hud #me { padding: 4px 6px; gap: 5px; }
+body.m #hud #me .crest { width: 24px; height: 24px; }
+body.m #hud #me .mname .vp { font-size: 16px; }
+body.m #hud #prompt .cap { font-size: 10.5px; padding: 4px 7px; }
+body.m #hud #prompt .pill { font-size: 11px; padding: 5px 7px; }
+body.m #hud #acts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+body.m #hud #acts .act { height: 36px; flex-direction: column; justify-content: center; align-items: center; padding: 0 2px; font-size: 9px; }
+body.m #hud #acts .watch { grid-column: span 2; font-size: 10px; }
+body.m #hud #bend .endb { height: 32px; font-size: 11.5px; }
+body.m #hud #rbar { right: calc(6px + env(safe-area-inset-right)); top: 6px; bottom: 6px; padding-bottom: 80px; }
+body.m #hud #hudRound { font-size: 11px; padding: 2px 6px; }
+body.m #hud #hand { right: calc(6px + env(safe-area-inset-right)); bottom: 4px; height: 76px; }
+body.m #hud #hand .fc { transform: translateX(calc(var(--i) * 14px)) rotate(calc(var(--i) * 7deg)) scale(.2); }
+body.m #oppPop { right: calc(var(--rw) + 14px); }
+body.m #camReset { left: calc(var(--lw) + 14px); bottom: 6px; }
+#hud #hand.up { left: 50%; right: auto; width: 0; height: 0; bottom: 70px; }
+body.m #hud #hand.up { bottom: 40px; }
+#cam #map { position: absolute; max-height: none; }
+/* Wide screens: past the painted scenery, carry on the sea (west) and the mountains (east) behind the columns */
+body.witcher #mapWrap { background: linear-gradient(90deg, #1f3f53 0 50%, #5b574e 50% 100%); }
+#hud #hand .fan-empty { right: 34px; bottom: 8px; white-space: nowrap; }
+/* Choices around the clearing you picked */
+#ring { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+#ring.hidden { display: none; }
+#ring .pill { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; background: rgba(18,14,9,.86); box-shadow: 0 3px 10px rgba(0,0,0,.45); padding: 6px 12px; font-size: 13px; animation: ringIn .18s ease-out; }
+#ring .pill.back { opacity: .9; }
+@keyframes ringIn { from { opacity: 0; } to { opacity: 1; } }
+body.m #ring .pill { font-size: 11px; padding: 4px 8px; }
+#hud #bmid { overflow: hidden; }
+#hud #acts { flex: 0 1 auto; min-height: 0; }
+#hud #prompt { flex: none; }
+body.m #hud #prompt { max-height: 30vh; }
+body.m #hud #phasebar .pchip.now { white-space: nowrap; }
+/* One-word pop-ups over the pieces */
+#floats { pointer-events: none; }
+.floatw { font: 700 108px 'Fell SC', Georgia, serif; text-anchor: middle; paint-order: stroke; stroke: rgba(14,10,6,.85); stroke-width: 22px; stroke-linejoin: round; letter-spacing: 2px;
+  transform-box: fill-box; transform-origin: center; animation: floatUp 1.6s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes floatUp { 0% { opacity: 0; transform: translateY(40px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.05); } 30% { transform: translateY(-10px) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-110px); } }
