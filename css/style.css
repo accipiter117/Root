@@ -573,3 +573,29 @@ body.m #prompt .odds { font-size: 10px; grid-template-columns: auto; }
 body.m #prompt { bottom: calc(var(--bbh, 54px) + 6px); }
 #prompt.over-fan { bottom: max(410px, calc(var(--bbh, 58px) + 8px)); }
 body.m #prompt.over-fan { bottom: max(230px, calc(var(--bbh, 54px) + 6px)); }
+
+/* Tooltips and pop-outs (HUD) */
+#tip { background: rgba(18,14,9,.92); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #efe4c6; border: 1px solid rgba(201,178,122,.45); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 8px 11px; font: 12.5px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; max-width: 300px; z-index: 9; }
+#tip > div + div { margin-top: 3px; }
+#tip .tip-h { font-weight: 700; color: #e6c86a; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#tip .muted, #oppPop .muted { color: #b9ad90; }
+#tip .tip-k { font-size: 11px; color: #b9ad90; font-style: italic; margin-top: 5px; }
+#tip .sw, #oppPop .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+#tip.pinned { pointer-events: auto; border-color: #e6c86a; }
+@media (hover: none) { #tip { display: block; } #tip.hidden { display: none; } }
+.vbar { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin: 6px 0 3px; background: rgba(255,255,255,.08); }
+.vparts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: #d6caa9; }
+.vparts i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
+#oppPop { background: rgba(18,14,9,.92); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #efe4c6; border: 1px solid rgba(201,178,122,.45); box-shadow: 0 10px 30px rgba(0,0,0,.5); cursor: default; max-height: calc(100% - 90px); overflow-y: auto; scrollbar-width: thin; }
+#oppPop .hd { font-size: 14px; }
+#oppPop .hd b { font-family: 'Fell SC', Georgia, serif; font-weight: 400; font-size: 16px; letter-spacing: .02em; }
+#oppPop .pp-vp { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: #e6c86a; font-weight: 700; }
+#oppPop .pp-x { background: none; border: 0; color: #cfc3a6; font-size: 20px; line-height: 1; padding: 0 2px 0 8px; cursor: pointer; }
+#oppPop .pp-sec { margin: 9px 0 3px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #c9b27a; border-top: 1px solid rgba(201,178,122,.22); padding-top: 6px; }
+#oppPop .row { margin: 3px 0; }
+#oppPop .pill { background: rgba(255,255,255,.08); border-color: rgba(239,228,198,.25); font-size: 11.5px; padding: 2px 6px; color: #efe4c6; }
+#oppPop .decree .h { font-size: 10.5px; text-transform: capitalize; color: #c9b27a; }
+#oppPop .stone { margin: 3px 0; font-size: 12px; }
+#oppPop .decree div { background: rgba(255,255,255,.07); color: #efe4c6; }
+#oppPop .decree .h { color: #c9b27a; }
+#oppPop .decree .h { background: none; min-height: 0; padding: 0; }
