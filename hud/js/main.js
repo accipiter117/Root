@@ -518,9 +518,9 @@ function renderHand() {
   // Spending a card for its suit (Decree, supporters, Overwork, Train, Outrage...): its name and ability
   // don't matter, so each card wears a big suit badge and the text fades back.
   const bySuit = !!(pending && hk.size && (pending.prompt.bySuit || pending.prompt.options.some((o) => o.bySuit)));
-  let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}${bySuit ? `<div class="suit-badge" style="--suit:${SUITC[c.suit]}">${ic(c.suit, '#fff', 54)}<span>${SUITNAME[c.suit]}</span></div>` : ''}</div></div>`).join('');
+  let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}</div></div>`).join('');
   if (!n) h = '<div class="fan-empty">No cards</div>';
-  if (up) h += `<div class="fan-cap">${auto ? (bySuit ? 'Only the suit counts here. Pick a glowing card by its suit.' : 'Glowing cards are your choices. Tap one to pick it, or another to read it.') : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
+  if (up) h += `<div class="fan-cap">${auto ? (bySuit ? 'Only the suit counts here: tap a glowing card, or pick a suit on the left.' : 'Glowing cards are your choices. Tap one to pick it, or another to read it.') : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
   else h += `<div class="fan-n">${n}</div>`;
   el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''} ${bySuit ? 'bysuit' : ''}`;
   el.innerHTML = txH(h);
@@ -624,9 +624,6 @@ function renderMe() {
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
     <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
-  // Lasting (Stone) cards in play: a chip each, tap to read it.
-  const stones = p.craftedCards || [];
-  if (stones.length) h += `<div class="mstones">${stones.map((c) => `<button class="stn" data-stone="${c.key}" data-tip="b" data-n="${esc(CARD_INFO[c.key].name)}" data-t="${esc(tx(CARD_INFO[c.key].text || ''))}">${esc(CARD_INFO[c.key].name)}</button>`).join('')}</div>`;
   $('me').innerHTML = txH(h);
   // Tell you when a building bonus kicks in (or is lost).
   if (me && S.phase === 'play' && !replaying) {
@@ -657,18 +654,25 @@ function tuckSlot(i, n) {
   const step = Math.min(h + 8, n > 1 ? (avail - h) / (n - 1) : h);
   return { left: side.right - TUCK_TAB(), top: top + i * step, w, h, k };
 }
+// Your Lasting (Stone) cards tuck in at the bottom of the left column, below the screen's edge with only
+// their title strips showing, stacked one above another. Hover one to pull it up; click to read it.
+const STRIP = () => (isPhone() ? 20 : 27);
 function renderStones() {
   const el = $('stones');
   const p = S && S.players.find((x) => x.human);
-  if (!p || !p.craftedCards || !p.craftedCards.length) { el.innerHTML = ''; return; }
-  const cards = p.craftedCards;
+  const cards = (p && p.craftedCards) || [];
+  document.documentElement.style.setProperty('--stones', `${cards.length ? cards.length * STRIP() + 6 : 0}px`);
+  if (!cards.length) { el.innerHTML = ''; return; }
   const have = [...el.children].map((c) => c.dataset.key).join();
-  if (have !== cards.map((c) => c.key).join()) el.innerHTML = cards.map((c) => `<div class="tuck" data-key="${c.key}" title="${esc(CARD_INFO[c.key].name)}"><div class="tuck-in">${bigCardHTML(c)}</div></div>`).join('');
-  [...el.children].forEach((t, i) => {
-    const s = tuckSlot(i, cards.length);
-    t.style.left = `${s.left}px`; t.style.top = `${s.top}px`; t.style.width = `${s.w}px`; t.style.height = `${s.h}px`;
-    t.firstElementChild.style.transform = `translate(0, ${s.h}px) rotate(-90deg) scale(${s.k})`;
-    if (pendingTuck === t.dataset.key) { pendingTuck = null; t.animate([{ transform: `translateX(${-(s.w - TUCK_TAB())}px)` }, { transform: 'translateX(0)' }], { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)' }); }
+  if (have !== cards.map((c) => c.key).join()) el.innerHTML = cards.map((c) => `<div class="tuck" data-key="${c.key}"><div class="tuck-in">${bigCardHTML(c)}</div></div>`).join('');
+  const L = $('bbar').getBoundingClientRect(); const w = L.width || 196; const k = w / 250; const H = 364 * k;
+  [...el.children].forEach((tk, i) => {
+    // i = 0 is the lowest strip and sits in front; each one above peeks out a strip higher.
+    tk.style.left = `${L.left}px`; tk.style.width = `${w}px`; tk.style.height = `${H}px`;
+    tk.style.top = `${window.innerHeight - (i + 1) * STRIP()}px`; tk.style.zIndex = String(10 - i);
+    tk.style.setProperty('--lift', `${-(H - (i + 1) * STRIP()) - 8}px`);
+    tk.firstElementChild.style.transform = `scale(${k})`;
+    if (pendingTuck === tk.dataset.key) { pendingTuck = null; tk.animate([{ transform: 'translateY(-160px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
   });
 }
 $('stones').addEventListener('click', (e) => {
@@ -801,8 +805,20 @@ function renderPrompt() {
   for (const o of prompt.options) if (o.clearing !== undefined && o.clearing !== null) perC[o.clearing] = (perC[o.clearing] || 0) + 1;
   let pills = ''; let tapped = 0; let back = '';
   const hk = handHot();
+  // Spending a card for its suit: one simple slip per suit ("Town card") as well as the glowing cards in the hand.
+  const bySuit = prompt.bySuit || prompt.options.some((o) => o.bySuit);
+  const me = S.players.find((p) => p.human); const seenSuit = new Set();
   for (const o of prompt.options) {
     if (o.hidden) continue;
+    if (bySuit && o.card !== undefined && o.card !== null && me) {
+      const c = me.hand.find((k) => k.id === o.card);
+      if (c && !seenSuit.has(c.suit)) {
+        seenSuit.add(c.suit);
+        const n = prompt.options.filter((x) => !x.hidden && me.hand.some((k) => k.id === x.card && k.suit === c.suit)).length;
+        pills += `<button data-opt="${esc(o.id)}" class="pill">${suitIc(c.suit, 15)} ${THEME.id === 'witcher' ? { fox: 'Town', rabbit: 'Village', mouse: 'City', bird: 'Monster' }[c.suit] : SUITNAME[c.suit]} card${n > 1 ? ` <small>(${n})</small>` : ''}</button>`;
+      }
+      if (c) continue;
+    }
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
     if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
@@ -1539,7 +1555,7 @@ async function showCards(e, sc) {
   play('card');
   const n = cards.length; const gap = Math.min(260, 900 / n) * cardK();
   const els = cards.map((c, i) => {
-    const face = e.verb === 'decree' ? suitCardHTML(c) : bigCardHTML(c); // the Decree only cares about suit
+    const face = bigCardHTML(c);
     const el = makeCard(`<div class="face front">${face}</div><div class="face backface">${backHTML()}</div>`, from);
     const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
     el.animate([{ transform: 'scale(.2) rotateY(180deg) rotate(-25deg)' }, { transform: `translate(${tx}px, ${ty}px) scale(1) rotateY(0deg) rotate(${tilt}deg)` }],
@@ -1552,15 +1568,13 @@ async function showCards(e, sc) {
   await new Promise((res) => { skipHold = res; setTimeout(res, (human && e.k === 'draw' ? 1100 : 1300) * sc + n * 250); });
   skipHold = null;
   cap.remove();
-  const stone = false; // Lasting cards now show as chips on your faction card (the old tuck beside the side panel is gone)
+  const stone = human && e.verb === 'craft' && CARD_INFO[cards[0].key].kind === 'persistent';
   if (stone) {
-    // Turn on its side and slide in just left of the panel, then tuck behind it.
-    const p = S.players.find((x) => x.human); const have = (p.craftedCards || []).length;
-    const sl = tuckSlot(have, have + 1); const el = els[0];
-    const k = sl.k; const ck = cardK();
-    const tx = sl.left - (sl.w - TUCK_TAB()) + sl.w / 2 - from[0]; const ty = sl.top + sl.h / 2 - from[1];
+    // Drop down into the tray at the bottom of the left column.
+    const L = $('bbar').getBoundingClientRect(); const ck = cardK();
+    const tx = L.left + L.width / 2 - from[0]; const ty = window.innerHeight + 40 - from[1]; const el = els[0];
     await el.animate([{ transform: `translate(${el.dataset.tx}px, ${el.dataset.ty}px) scale(1) rotate(${el.dataset.tilt}deg)` },
-      { transform: `translate(${tx}px, ${ty}px) scale(${k / ck}) rotate(-90deg)` }], { duration: 520 * sc, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }).finished;
+      { transform: `translate(${tx}px, ${ty}px) scale(${(L.width / 250) / ck})` }], { duration: 560 * sc, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }).finished;
     el.remove(); stage.classList.remove('on');
     pendingTuck = cards[0].key;
     return;
