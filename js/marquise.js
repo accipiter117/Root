@@ -1,6 +1,6 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { PALACE, NILF_START } from '../witcher/map.js';
-import { MARQUISE, ADJ, CLEARINGS } from './data.js';
+import { MARQUISE, ADJ, CLEARINGS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
   moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
@@ -192,6 +192,15 @@ export const ai = {
       const moves = actions.filter((a) => a.type === 'move');
       const { best, value } = bestMove(s, 'marquise', moves);
       return value > 0.3 ? best : actions.find((a) => a.end);
+    }
+    // Crafting comes before the first action and doesn't use one, so it's free points: craft every
+    // item first (most VP first), and Stone or favour cards worth having (test option oldCraft).
+    if (!(s.opts && s.opts.oldCraft)) {
+      const crafts = actions.filter((a) => a.type === 'craft').map((a) => [a, p.hand.find((k) => k.id === a.card)]).filter(([, c]) => c);
+      const worth = (c) => { const info = CARD_INFO[c.key]; return info.kind === 'item' ? 10 + info.vp : info.kind === 'favor' ? 2 : info.kind === 'persistent' ? 1.5 : 0; };
+      const keep = (c) => c.suit === 'bird' && p.hand.filter((k) => k.suit === 'bird').length === 1 && CARD_INFO[c.key].kind !== 'item'; // a lone bird is an extra action
+      const best = crafts.filter(([, c]) => worth(c) >= 1.5 && !keep(c)).sort((x, y) => worth(y[1]) - worth(x[1]))[0];
+      if (best) return best[0];
     }
     const scored = [];
     for (const a of actions) {
