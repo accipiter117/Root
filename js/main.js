@@ -732,6 +732,12 @@ function speedHTML() {
   return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`;
 }
 function drawMenuSpeed() { $('mSpeed').innerHTML = speedHTML(); }
+// The prompt's line, said simply. A Decree card reads "Decree: Battle with a bird card." rather than "Decree: battle (bird)".
+function promptTitle(prompt) {
+  const m = prompt.decree && /^Decree: (\w+) \((\w+)\)$/.exec(prompt.text || '');
+  if (m) return `Decree: ${cap1(m[1])} with ${m[2] === 'bird' ? 'a bird' : `a ${m[2]}`} card.`;
+  return cap1(prompt.text || 'Choose');
+}
 function renderPrompt() {
   const el = $('prompt'); const acts = $('acts'); const bend = $('bend');
   const cur = S.players[S.cur];
@@ -781,17 +787,12 @@ function renderPrompt() {
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
     if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
-    const b = (o.battle || [])[0];
-    const odds = b ? battleOdds(b) : '';
-    const tip = b ? esc(tx(plainText((o.battle || []).slice(0, 3).map(battlePreview).join('')))) : '';
-    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}" ${tip ? `title="${tip}"` : ''}>${escT(cap1(o.label))}${odds ? `<small>${esc(odds)}</small>` : ''}</button>`;
+    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(o.label))}</button>`;
   }
   let h = '';
-  // Targets you tap on the map: one short line of odds each, instead of a card per battle.
-  const tapOdds = prompt.options.filter((o) => !o.hidden && o.battle && o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1)
-    .flatMap((o) => o.battle).slice(0, 6);
-  if (tapOdds.length) h += `<div class="odds">${tapOdds.map((b) => `<div><b>${esc(cap1(cname(b.cid)))}</b> <span style="color:${b.def === 'monster' ? '#e07a6a' : FACTIONS[b.def].color === '#2e2d35' ? '#c9c4d4' : FACTIONS[b.def].color}">${b.def === 'monster' ? esc(monsterName(monsterAt(S, b.cid) || { t: 'nekker' })) : esc(FACTIONS[b.def].short)}</span> · ${esc(battleOdds(b))}</div>`).join('')}</div>`;
-  h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(cap1(prompt.text || 'Choose'))}${tapped ? ' <span class="muted">Tap a glowing clearing on the map.</span>' : ''}</div>`;
+  const attack = prompt.options.some((o) => !o.hidden && o.battle && o.battle.length);
+  const tapHint = tapped ? ` <span class="muted">Tap a glowing clearing${attack ? ' to attack there' : ''}.</span>` : '';
+  h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(promptTitle(prompt))}${tapHint}</div>`;
   h += `<div class="pills">${pills}${back}</div>`;
   el.className = `choose ${hk.size ? 'over-fan' : ''}`;
   el.innerHTML = txH(h);
@@ -903,17 +904,6 @@ function clearingTipSeen(cid) {
   const mon = monsterAt(S, cid);
   if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: deals ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. Slay it for ${MONSTERS[mon.t].rare ? 2 : 1} VP${mon.hp < monsterPower(mon) ? ' (wounded)' : ''}.</div>`);
   for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
-  // If you attacked here now: rough odds against each enemy (and any monster).
-  const me = S.players.find((x) => x.human);
-  if (me && S.phase === 'play') {
-    const here = me.f === 'vagabond' ? (vl && vl.k === 'c' && vl.id === cid) : (st.w[me.f] || 0) > 0;
-    if (here) {
-      const foes = ORDER.filter((f) => f !== me.f && S.players.some((p) => p.f === f) && ((st.w[f] || 0) > 0 || st.b.some((b) => b && b.f === f) || st.tok.some((x) => x.f === f) || (f === 'vagabond' && vl && vl.k === 'c' && vl.id === cid)));
-      const odds = foes.map((f) => `<span style="color:${onDark(f)}">${FACTIONS[f].short}</span>: ${esc(battleOdds({ att: me.f, def: f, cid }))}`);
-      if (mon) odds.push(`<span style="color:#e07a6a">${monsterName(mon)}</span>: ${esc(battleOdds({ att: me.f, def: 'monster', cid }))}`);
-      if (odds.length) rows.push(`<div class="tip-odds"><span class="muted">If you attack:</span> ${odds.join(' · ')}</div>`);
-    }
-  }
   return rows.join('');
 }
 // ---- Tooltips and pop-outs ----
@@ -1006,6 +996,8 @@ document.addEventListener('mouseover', (e) => {
   document.addEventListener('contextmenu', (e) => { if (e.target.closest('#hud [data-tip], #map') && matchMedia('(hover: none)').matches) e.preventDefault(); });
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(true); });
+// A click on a button puts its tooltip away (it would otherwise sit over the next choice).
+document.addEventListener('click', (e) => { if (!tipPinned && e.target.closest && e.target.closest('#hud button, #menuPop button')) hideTip(true); });
 
 // ---- What a faction is up to, in brief (hover) and in full (pinned) ----
 const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', Oathbreaking: '#555', Other: '#b0a387' };
