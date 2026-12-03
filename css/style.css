@@ -832,3 +832,11 @@ body.m #opps .opp .dtab { display: grid; }
 body.m #opps .opp .dt-h { font-size: 7.5px; }
 body.m #opps .opp .dt-c svg { width: 10px; height: 10px; }
 body.m #opps .opp .t-g { right: 22px; top: 4px; width: 13px; height: 13px; font-size: 9px; line-height: 12px; }
+/* Simplified cards: suit frame, name, crafting cost, ability. Lasting = stone, everything else = parchment. */
+.bc2 .bc-art { height: 150px; }
+.bc2 .bc-emb { width: 26px; height: 26px; }
+.bc2 .bc-text { margin-top: 7px; padding: 10px 12px; }
+.bc2 .bc-text p { font-size: 15.5px; line-height: 1.4; color: #22170c; }
+.bc2 .bc-text.stone { background: linear-gradient(160deg, #7b7f86, #5c6067 55%, #4d5157); border-color: #2a2c30; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12), inset 0 0 18px rgba(0,0,0,.35); }
+.bc2 .bc-text.stone p { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+#hand .bc-shine, #stones .bc-shine { display: none; }

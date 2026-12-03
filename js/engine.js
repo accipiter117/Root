@@ -357,7 +357,7 @@ export async function outrage(s, f, cid) {
   const opts = p.hand.filter((c) => matches(c, suit));
   const al = P(s, 'alliance');
   if (opts.length) {
-    const id = await ask(s, f, { type: 'outrage', bySuit: true, text: `Outrage! Give a ${suit} card to the Alliance's supporters.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
+    const id = await ask(s, f, { type: 'outrage', bySuit: true, text: `Outrage: give the Alliance a ${suit} card.`, options: opts.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id })) });
     const card = takeFromHand(s, f, id);
     addSupporter(s, card);
     log(s, `Outrage: ${fname(f)} gives a card to the Alliance supporters.`);

@@ -158,11 +158,19 @@ function sideInsets() {
   if (!L || !R || !S || !W.width) return { l: 0, r: 0 };
   return { l: Math.max(0, L.getBoundingClientRect().right - W.left + 8), r: Math.max(0, W.right - R.getBoundingClientRect().left + 8) };
 }
+// The Witcher map fills the screen: the scenery (board plus the sea, mountains and snow round it) covers the
+// frame and the HUD columns sit over the coast and the mountains, with the whole board still in view.
+// Root has no such margin, so its board is fitted between the columns instead.
 function mapBox() {
   const cam = $('cam'); const cw = cam.clientWidth; const ch = cam.clientHeight;
   const { l, r } = sideInsets(); const vw = Math.max(100, cw - l - r);
+  if (THEME.id === 'witcher') {
+    const WW = MAP_W + 2 * WPAD.x; const WH = MAP_H + 2 * WPAD.y;
+    const sc = Math.min(Math.max(cw / WW, ch / WH), Math.min(cw / MAP_W, ch / MAP_H) * 1.03); // may trim a sliver of the board's top and bottom on very wide screens
+    return { cw, ch, sc, ox: (cw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, px: WPAD.x, py: WPAD.y };
+  }
   const sc = Math.min(vw / MAP_W, ch / MAP_H);
-  return { cw, ch, sc, ox: l + (vw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw };
+  return { cw, ch, sc, ox: l + (vw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, px: 0, py: 0 };
 }
 function fitWoods() {
   const { sc, ox, oy } = mapBox();
@@ -188,16 +196,17 @@ try { camOn = localStorage.getItem('woodland-cam') !== '0'; } catch (_) { /* ign
 let cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 }; // zoom and the map point at the centre of the view
 let camAuto = false; // true when the bots moved the camera, false when you did
 function camTransform(v) {
-  const { ch, sc, ox, oy, vl, vw } = mapBox();
+  const { cw, ch, sc, ox, oy, vl, vw, px, py } = mapBox();
   const z = v.z;
-  // The view is the strip between the columns (v0..v0+view); keep the board in it.
-  const fit = (v0, view, off, len, c) => {
-    const lo = z * off; const span = z * len * sc;
-    if (span <= view) return v0 + (view - span) / 2 - lo; // smaller than the view: keep it centred
-    const t = v0 + view / 2 - z * (off + c * sc);
-    return Math.min(v0 - lo, Math.max(v0 + view - lo - span, t)); // never show past the board's edge
+  // Aim at the middle of the strip between the columns, but only keep the edge of the world (the scenery,
+  // or Root's board) from coming into the frame, so the camera can bring any settlement out from under the HUD.
+  const fit = (v0, view, aim, off, len, c, pad) => {
+    const wOff = off - pad * sc; const wLen = len + 2 * pad; const lo = z * wOff; const span = z * wLen * sc;
+    if (span <= view) return v0 + (view - span) / 2 - lo; // smaller than the frame: keep it centred
+    const t = aim - z * (off + c * sc);
+    return Math.min(v0 - lo, Math.max(v0 + view - lo - span, t));
   };
-  return { tx: fit(vl, vw, ox, MAP_W, v.cx), ty: fit(0, ch, oy, MAP_H, v.cy), z };
+  return { tx: fit(0, cw, vl + vw / 2, ox, MAP_W, v.cx, px), ty: fit(0, ch, ch / 2, oy, MAP_H, v.cy, py), z };
 }
 function camApply(glideMs) {
   const el = $('cam');
@@ -743,7 +752,7 @@ const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) r
 const shortLabel0 = (l) => cap1(String(l).replace(/\s*\((boot|sword|crossbow|torch|hammer|tea|coin|bag|sign|horse|potion|purse|satchel|toolkit)\)\s*$/i, ''));
 // The fewest words that still say it, in the ruleset's own terms (the tooltip has the full label).
 const WORDS = [[/^forced labour$/i, 'Labour'], [/^spread (sympathy|insurgency)$/i, 'Spread'], [/^resolve the (decree|edict)$/i, 'Resolve'], [/^take a dominance card$/i, 'Dominance'],
-  [/^post a (bounty|contract)/i, 'Bounty'], [/^(end|finish) (the )?/i, 'End '], [/^done (crafting|adding)$/i, 'Done'], [/^work for/i, 'Work for'], [/^extra action$/i, '+1 action']];
+  [/^post a (bounty|contract)/i, 'Bounty'], [/^(end|finish) (the )?/i, 'End '], [/^done (crafting|adding)$/i, 'Done'], [/^work for/i, 'Work for'], [/^extra action$/i, '+1 action'], [/^spend an? (bird|monster)( card)? for \+1 action$/i, '+1 action']];
 function btnWord(label, end = false) {
   let w = tx(end ? cap1(label) : shortLabel(label));
   for (const [re, r] of WORDS) if (re.test(w)) { w = w.replace(re, r); break; }
@@ -1546,20 +1555,21 @@ drawIconDefs();
 }
 // Parchment for the choice slips (the pop-up buttons).
 document.documentElement.style.setProperty('--slip', `url(${paperTexture()})`);
+// A card: its suit (the frame's colour, and one emblem for small sizes and colour-blind eyes), its name,
+// its crafting cost and its ability. A Lasting card's ability is cut in stone (white on grey); everything
+// else is written on parchment (black on cream). Nothing else: the rest was saying the same thing again.
 function bigCardHTML(c) {
   const info = CARD_INFO[c.key]; const d = cardInfo(c);
   const pip = (x) => `<span class="bc-pip" style="background:${x === 'any' ? '#7a6a4a' : SUITC[x]}">${ic(x === 'any' ? 'any' : x, '#fff', 15)}</span>`;
   const cost = c.cost ? c.cost.map(pip).join('') : '';
-  return `<div class="bc" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
-    <div class="bc-head"><span class="bc-emb">${ic(c.suit, '#fff', 20)}</span><span class="bc-name">${esc(info.name)}</span></div>
+  const stone = info.kind === 'persistent';
+  return `<div class="bc bc2" style="--suit:${SUITC[c.suit]};--suitd:${SUITD[c.suit]};--paper:url(${paperTexture()})">
+    <div class="bc-head"><span class="bc-emb">${ic(c.suit, '#fff', 18)}</span><span class="bc-name">${esc(info.name)}</span></div>
     <div class="bc-art" style="background-image:url(${sceneFor(c.suit)})">
       <div class="bc-medal">${ic(artFor(c), SUITD[c.suit], 58)}</div>
-      ${info.kind === 'item' ? `<div class="bc-vp"><b>${info.vp}</b><small>VP</small></div>` : ''}
       ${cost ? `<div class="bc-cost" title="Crafting cost">${cost}</div>` : ''}
     </div>
-    <div class="bc-ribbon ${d.cls}"><span>${d.tag}</span><i>${d.kindName}</i></div>
-    <div class="bc-text"><p>${escT(d.text)}</p><p class="bc-note">${escT(d.note)}</p></div>
-    <div class="bc-foot"><span>${ic(c.suit, SUITC[c.suit], 14)} ${SUITNAME[c.suit]}</span><span>${c.suit === 'bird' ? 'Wild when spent' : `Spends as ${SUITNAME[c.suit].toLowerCase()}`}</span></div>
+    <div class="bc-text ${stone ? 'stone' : ''}"><p>${escT(d.text)}</p></div>
     <div class="bc-shine"></div>
   </div>`;
 }
