@@ -244,14 +244,93 @@ function camp(p, suit) {
   R(8, 27, 2, 6, WOOD.deep); P(8, 26, '#d6d2c8'); P(9, 25, '#d6d2c8');
 }
 
+// ---------- Symbol style: a faction-coloured shield (buildings) or disc (tokens) with a clear emblem ----------
+const SHIELD = { marquise: [NIL.body, NIL.gold, NIL.goldL], eyrie: [RED.red, RED.white, '#ffffff'], alliance: [SCO.dark, SCO.pale, '#d8ecb4'], none: [STONE.deep, STONE.light, STONE.pale] };
+function shield(p, f) {
+  const { R } = p; const [fill, rim] = SHIELD[f];
+  for (let y = 0; y < 34; y++) { const half = y < 18 ? 14 : Math.max(1, Math.round(14 - ((y - 18) / 16) * 13)); R(20 - half, 3 + y, half * 2, 1, rim); }
+  for (let y = 2; y < 32; y++) { const half = y < 18 ? 12 : Math.max(0, Math.round(12 - ((y - 18) / 14) * 12)); if (half) R(20 - half, 3 + y, half * 2, 1, fill); }
+  R(8, 5, 24, 1, '#ffffff22');
+}
+function disc(p, f) { const { D } = p; const [fill, rim] = SHIELD[f]; D(20, 20, 17, rim); D(20, 20, 15, fill); }
+const SYMBOL = {
+  sawmill(p) { // a two-man saw over a log
+    const { R, P, D } = p; const [, g, gl] = SHIELD.marquise;
+    shield(p, 'marquise');
+    R(9, 12, 22, 4, g); R(9, 12, 22, 1, gl); for (let x = 9; x < 31; x += 2) P(x, 16, g);
+    R(7, 9, 2, 9, NIL.goldD); R(31, 9, 2, 9, NIL.goldD); R(7, 9, 2, 1, gl); R(31, 9, 2, 1, gl);
+    R(11, 22, 17, 6, NIL.goldD); R(11, 22, 17, 1, g); D(28, 25, 3.2, g); D(28, 25, 1.8, NIL.goldD); P(28, 25, g);
+  },
+  workshop(p) { // an anvil and a hammer, with sparks
+    const { R, P, line } = p; const [, g, gl] = SHIELD.marquise;
+    shield(p, 'marquise');
+    R(11, 19, 18, 3, g); R(11, 19, 18, 1, gl); R(8, 19, 3, 2, g); P(7, 19, g);
+    R(16, 22, 8, 4, NIL.goldD); R(13, 26, 14, 3, g);
+    line(15, 17, 22, 10, NIL.goldD); line(16, 17, 23, 10, g); R(21, 7, 7, 4, g); R(21, 7, 7, 1, gl);
+    for (const [x, y] of [[29, 14], [31, 11], [27, 16], [12, 14]]) P(x, y, FIRE.yellow);
+  },
+  recruiter(p) { // crossed spears behind a round shield
+    const { R, P, D, line } = p; const [, g, gl] = SHIELD.marquise;
+    shield(p, 'marquise');
+    line(10, 31, 28, 11, g); line(11, 31, 29, 11, NIL.goldD); line(30, 31, 12, 11, g); line(29, 31, 11, 11, NIL.goldD);
+    for (const [x, y, d] of [[29, 10, 1], [11, 10, -1]]) { D(x, y, 2, gl); P(x + d * 2, y - 2, gl); }
+    D(20, 21, 5, g); D(20, 21, 3.6, NIL.body); D(20, 21, 1.6, g); P(19, 20, gl);
+  },
+  keep(p) { // a gold tower on black
+    const { R, P } = p; const [, g, gl] = SHIELD.marquise;
+    disc(p, 'marquise');
+    R(14, 14, 12, 15, g); R(14, 14, 12, 1, gl); for (let x = 14; x < 26; x += 3) R(x, 11, 2, 3, g);
+    R(18, 22, 4, 7, NIL.dark); R(19, 21, 2, 1, NIL.dark); P(16, 17, NIL.dark); P(23, 17, NIL.dark); R(11, 29, 18, 2, NIL.goldD);
+  },
+  wood(p) { // three log ends on black
+    const { logEnd } = p; disc(p, 'marquise');
+    logEnd(15, 24, 4.2); logEnd(25, 24, 4.2); logEnd(20, 15, 4.2);
+  },
+  roost(p) { // a white watchtower on red
+    const { R, P, line } = p; const w = RED.white;
+    shield(p, 'eyrie');
+    R(14, 18, 2, 12, w); R(24, 18, 2, 12, w); line(15, 20, 25, 28, w); line(25, 20, 15, 28, w);
+    R(11, 15, 18, 3, w); R(14, 11, 12, 4, w); R(17, 12, 6, 2, RED.dark);
+    for (let k = 0; k < 4; k++) R(20 - 3 - k * 2, 7 + k, 6 + k * 4, 1, w); P(20, 6, w);
+  },
+  symp(p) { // a pitchfork and torch crossed, on green
+    const { R, P, D, line } = p;
+    disc(p, 'alliance');
+    for (const d of [0, 1, 2]) line(29 + d, 31, 15 + d, 14, d === 1 ? WOOD.light : WOOD.mid);
+    R(13, 10, 5, 5, '#5a4632'); R(14, 11, 3, 3, '#3d2f22');
+    D(15, 7, 3.4, FIRE.red); D(15, 7, 2.4, FIRE.orange); D(15, 8, 1.2, FIRE.yellow); P(14, 3, FIRE.orange); P(16, 2, FIRE.red); P(15, 4, FIRE.yellow);
+    for (const d of [0, 1, 2]) line(9 + d, 31, 22 + d, 16, d === 1 ? WOOD.light : WOOD.mid);
+    line(20, 15, 28, 22, STEEL.dark); line(21, 15, 29, 22, STEEL.mid);
+    for (const [x, y] of [[20, 15], [24, 18], [28, 22]]) { line(x, y, x + 5, y - 6, STEEL.mid); line(x + 1, y, x + 6, y - 6, STEEL.light); }
+    R(16, 22, 8, 3, SCO.pale); R(16, 22, 8, 1, '#ffffff');
+  },
+  ruin(p) { // a broken arch in pale stone
+    const { R, P } = p; const s1 = STONE.pale;
+    disc(p, 'none');
+    R(11, 14, 5, 16, s1); R(24, 19, 5, 11, s1); for (let i = 0; i < 6; i++) R(13 + i * 1.6, 13 - Math.round(Math.sin((i / 6) * 1.6) * 3), 2, 2, s1);
+    R(10, 29, 20, 2, STONE.light); P(12, 16, STONE.mid); P(26, 22, STONE.mid);
+  },
+};
+// A Scoia'tael camp as a symbol: a pale tent on a green shield, with a pennant in the settlement type's colour.
+function campSymbol(p, suit) {
+  const { R, line } = p; const pale = SCO.pale;
+  shield(p, 'alliance');
+  for (let k = 0; k < 11; k++) R(20 - k, 14 + k, k * 2 + 1, 1, k % 3 === 1 ? '#c4dd96' : pale);
+  for (let k = 0; k < 6; k++) R(20 - Math.ceil(k / 2), 19 + k, Math.ceil(k / 2) * 2 + 1, 1, '#22331a');
+  line(17, 11, 23, 17, WOOD.light); line(23, 11, 17, 17, WOOD.light); R(9, 25, 22, 1, pale);
+  line(20, 11, 20, 5, WOOD.light); R(21, 5, 7, 4, SUIT_COLOURS[suit] || SCO.light); R(21, 9, 4, 1, SUIT_COLOURS[suit] || SCO.light);
+}
+
 /** A data URL for a map piece: a building type (sawmill, workshop, recruiter, roost, base),
  *  a token (wood, symp, keep), 'ruin' or an empty 'slot'. Bases take the settlement type. */
-export function pieceHref(t, suit) {
-  const key = t === 'base' ? `base-${suit}` : t;
+export function pieceHref(t, suit, style = 'buildings') {
+  const sym = style === 'symbols' && t !== 'slot';
+  const key = `${sym ? 's:' : ''}${t === 'base' ? `base-${suit}` : t}`;
   if (cache[key]) return cache[key];
   const c = document.createElement('canvas'); c.width = N; c.height = N;
   const p = painter(c.getContext('2d'), key.length * 97 + key.charCodeAt(0));
-  if (t === 'base') camp(p, suit);
+  if (t === 'base') (sym ? campSymbol : camp)(p, suit);
+  else if (sym && SYMBOL[t]) SYMBOL[t](p);
   else if (DRAW[t]) DRAW[t](p);
   else return null;
   cache[key] = finish(c, { shadow: !['slot', 'wood'].includes(t), outline: t !== 'slot' });

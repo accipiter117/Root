@@ -3,5 +3,5 @@
 <script type="module">
 import { pieceHref } from '../witcher/pieces.js';
 const list = [['sawmill', 'Lumber camp'], ['workshop', 'Forge'], ['recruiter', 'Barracks'], ['keep', 'Imperial Palace'], ['wood', 'Timber'], ['roost', 'Outpost'], ['base:rabbit', 'Camp (village)'], ['base:fox', 'Camp (town)'], ['base:mouse', 'Camp (city)'], ['symp', 'Insurgency'], ['ruin', 'Ruin'], ['slot', 'Empty plot']];
-for (const [k, n] of list) { const [t, s] = k.split(':'); document.body.insertAdjacentHTML('beforeend', `<figure><img src="${pieceHref(t, s)}"><figcaption>${n}</figcaption></figure>`); }
+for (const style of ['buildings', 'symbols']) for (const [k, n] of list) { const [t, s] = k.split(':'); document.body.insertAdjacentHTML('beforeend', `<figure><img src="${pieceHref(t, s, style)}"><figcaption>${n}</figcaption></figure>`); }
 </script>
