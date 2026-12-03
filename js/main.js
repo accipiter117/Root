@@ -1471,8 +1471,8 @@ const fcol = (f) => (f && FACTIONS[f] ? (FACTIONS[f].color === '#2e2d35' ? '#d9d
 function floatFor(e) {
   const fw = (f) => ({ marquise: 'Build', eyrie: 'Roost', alliance: 'Revolt!', vagabond: 'Build' }[f] || 'Build');
   switch (e.k) {
-    case 'move': floatWord(...overUnits(e.to), 'March', fcol(e.f)); break;
-    case 'vbmove': if (e.to && e.to.k === 'c') floatWord(...overUnits(e.to.id), 'Travel', fcol('vagabond')); break;
+    case 'move': floatWord(...overUnits(e.from), 'March', fcol(e.f)); break;
+    case 'vbmove': if (e.from) { const [x, y] = locXY(e.from); floatWord(x, y - 40, 'Travel', fcol('vagabond')); } break;
     case 'battle': floatWord(...overUnits(e.cid), e.def === 'monster' ? 'Hunt!' : 'Attack!', fcol(e.att)); break;
     case 'ambush': floatWord(...overUnits(e.cid), 'Ambush!', fcol(e.f)); break;
     case 'hit': floatWord(...overBuildings(e.cid), 'Hit!', FLOAT_C.hit); break;
@@ -1497,14 +1497,13 @@ async function fxBody(s, e, sc) {
     else if (e.k === 'recruit') await camTo(e.cids.map(C), glide);
     else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place', 'monster', 'monsterStrike'].includes(e.k)) await camTo([C(e.cid)], glide);
   }
-  if (e.k !== 'move' && e.k !== 'vbmove') floatFor(e); // moves pop up when they arrive
+  floatFor(e); // moves pop up over the soldiers as they set off
   switch (e.k) {
     case 'move': {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
       const route = pathBetween(e.from, e.to);
       await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(950), route && route.map(([x, y]) => [x, y + 110]));
-      floatFor(e);
       break;
     }
     case 'vbmove': {
@@ -1512,7 +1511,6 @@ async function fxBody(s, e, sc) {
       play('step');
       const p1 = locXY(e.from); const p2 = locXY(e.to);
       await walkSquad('vagabond', 1, [p1[0], p1[1] + 110], [p2[0], p2[1] + 110], ms(650));
-      floatFor(e);
       break;
     }
     case 'battle':
@@ -1673,7 +1671,7 @@ async function showCards(e, sc) {
   play('card');
   const n = cards.length; const gap = Math.min(260, 900 / n) * cardK();
   const els = cards.map((c, i) => {
-    const face = bigCardHTML(c);
+    const face = !human && (e.verb === 'bounty' || e.verb === 'contract') ? backHTML() : bigCardHTML(c); // paid from a hidden hand
     const el = makeCard(`<div class="face front">${face}</div><div class="face backface">${backHTML()}</div>`, from);
     const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
     el.animate([{ transform: 'scale(.2) rotateY(180deg) rotate(-25deg)' }, { transform: `translate(${tx}px, ${ty}px) scale(1) rotateY(0deg) rotate(${tilt}deg)` }],
