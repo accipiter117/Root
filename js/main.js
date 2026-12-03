@@ -13,6 +13,7 @@ import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE } from '../w
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
+import { decreeWhere } from './eyrie.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, MONSTERS, seasonOf } from './monsters.js';
@@ -759,10 +760,10 @@ function speedHTML() {
   return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some((p) => p.human) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
 }
 function drawMenuSpeed() { $('mSpeed').innerHTML = speedHTML(); }
-// The prompt's line, said simply. A Decree card reads "Decree: Battle with a bird card." rather than "Decree: battle (bird)".
+// The prompt's line, said simply. A Decree card reads "Decree: Battle in a fox clearing." rather than "Decree: battle (fox)".
 function promptTitle(prompt) {
   const m = prompt.decree && /^Decree: (\w+) \((\w+)\)$/.exec(prompt.text || '');
-  if (m) return `Decree: ${cap1(m[1])} with ${m[2] === 'bird' ? 'a bird' : `a ${m[2]}`} card.`;
+  if (m) return `Decree: ${decreeWhere(m[1], m[2])}.`;
   return cap1(prompt.text || 'Choose');
 }
 function renderPrompt() {
