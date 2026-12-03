@@ -609,3 +609,4 @@ body.m .dcol { font-size: 9px; padding: 0 3px; }
 body.m .dcol svg { width: 10px; height: 10px; }
 #me:has(.dmini) { width: auto; max-width: 380px; }
 body.m #me:has(.dmini) { max-width: 230px; }
+#prompt.over-fan { z-index: 5; } /* its options (Done, Skip...) sit above the raised hand and its dimmed backdrop */
