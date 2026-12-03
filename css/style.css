@@ -400,8 +400,6 @@ body.m .season-banner { top: 10%; min-width: 220px; padding: 8px 18px 10px; } bo
 .mname small { font-size: 12px; opacity: .7; }
 .mstat { font-size: 12px; opacity: .85; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .mstat .it { display: inline-flex; padding: 1px; } .mstat .it.x { opacity: .4; } .mstat .it.d { opacity: .25; }
-.dmini { display: inline-flex; gap: 8px; margin-left: 6px; }
-.dmini i { font-style: normal; font-size: 10px; opacity: .65; margin-right: 2px; text-transform: capitalize; }
 #bmid { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
 #phasebar { display: flex; align-items: center; gap: 6px; font-size: 12px; margin: 0; }
 .pchip { opacity: .55; } .pchip.done { opacity: .4; }
@@ -471,7 +469,6 @@ body.m .mname .fell { display: none; }
 body.m .mname .vp { font-size: 20px; }
 body.m .mname small { font-size: 9.5px; }
 body.m .mstat { font-size: 9.5px; }
-body.m .dmini { display: none; }
 body.m #bmid { gap: 2px; }
 body.m #phasebar { font-size: 9.5px; gap: 3px; }
 body.m .act { height: 42px; min-width: 46px; padding: 0 5px; flex-direction: column; justify-content: center; gap: 1px; font-size: 9.5px; }
@@ -599,3 +596,16 @@ body.m #prompt.over-fan { bottom: max(230px, calc(var(--bbh, 54px) + 6px)); }
 #oppPop .decree div { background: rgba(255,255,255,.07); color: #efe4c6; }
 #oppPop .decree .h { color: #c9b27a; }
 #oppPop .decree .h { background: none; min-height: 0; padding: 0; }
+
+/* The Decree (Edict) on the bar: a row of column chips */
+.dmini { display: flex; gap: 4px; margin-top: 3px; cursor: help; }
+.dcol { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; background: rgba(255,255,255,.07); border: 1px solid rgba(239,228,198,.16); border-radius: 6px; padding: 1px 6px 1px 5px; font-size: 11px; }
+.dcol i { font-style: normal; color: #c9b27a; margin-right: 3px; text-transform: capitalize; }
+.dcol .viz { display: inline-flex; }
+.dcol em { font-style: normal; opacity: .4; }
+.dcol.empty { opacity: .55; }
+body.m .dmini { gap: 2px; margin-top: 1px; }
+body.m .dcol { font-size: 9px; padding: 0 3px; }
+body.m .dcol svg { width: 10px; height: 10px; }
+#me:has(.dmini) { width: auto; max-width: 380px; }
+body.m #me:has(.dmini) { max-width: 230px; }

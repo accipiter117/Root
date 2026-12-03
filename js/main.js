@@ -563,7 +563,19 @@ function drawCount(p) {
 const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins' };
 // The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
 const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find((x) => x.human); return c && !c.human && S.phase === 'play' ? c.f : me ? me.f : null; };
-function decreeMini(p) { return '<span class="dmini">' + EYRIE.columns.map((k) => `<span><i>${k}</i>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 12) : suitIc(c.suit, 12))).join('')}</span>`).join('') + '</span>'; }
+// The Decree (Edict) on the bar: one chip per column, the column's name then its cards in order.
+// Advisors (viziers) are gold crowns; an empty column shows a dash. Hover for the card names.
+function decreeMini(p) {
+  return `<div class="dmini" data-tip="edict" data-f="${p.f}">` + EYRIE.columns.map((k) => {
+    const cs = p.ey.decree[k];
+    return `<span class="dcol ${cs.length ? '' : 'empty'}"><i>${k}</i>${cs.length ? cs.map((c) => (c.vizier ? `<b class="viz">${ic('crown', '#e6c86a', 13)}</b>` : suitIc(c.suit, 13))).join('') : '<em>–</em>'}</span>`;
+  }).join('') + '</div>';
+}
+function edictTip(p) {
+  const name = (c) => (c.vizier ? 'Loyal Vizier' : `${CARD_INFO[c.key] ? CARD_INFO[c.key].name : 'card'} (${c.suit})`);
+  return `<div class="tip-h">Decree, carried out left to right</div>` + EYRIE.columns.map((k) => `<div><b style="text-transform:capitalize">${k}:</b> ${p.ey.decree[k].length ? p.ey.decree[k].map((c) => `${c.vizier ? ic('crown', '#e6c86a', 12) : suitIc(c.suit, 12)} ${esc(name(c))}`).join(', ') : '<span class="muted">nothing</span>'}</div>`).join('')
+    + '<div class="tip-k">Each card needs a matching clearing (birds match any). If one can\'t be done, you fall into turmoil.</div>';
+}
 function renderMe() {
   const me = S.players.find((x) => x.human);
   const f = barFaction();
@@ -579,7 +591,7 @@ function renderMe() {
   const who = mine ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
     <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${RULES.winVP} VP` : 'VP'}</small></div>
-    <div class="mstat">${bits.join(' · ')}${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div></div>`;
+    <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
   $('me').innerHTML = txH(h);
   // Tell you when a building bonus kicks in (or is lost).
   if (me && S.phase === 'play' && !replaying) {
@@ -926,6 +938,7 @@ function hudTip(el) {
   const k = el.dataset.tip;
   if (k === 'f') { const p = S.players.find((x) => x.f === el.dataset.f); return p ? factionTip(p) : ''; }
   if (k === 'act') return actTip(el.dataset.l || '');
+  if (k === 'edict') { const p = S.players.find((x) => x.f === el.dataset.f); return p && p.ey ? edictTip(p) : ''; }
   if (k === 'phase') return el.dataset.h ? `<div class="tip-h">${esc(el.dataset.n || '')}</div><div>${esc(el.dataset.h)}</div>` : '';
   if (k === 'deck') return `<div class="tip-h">The deck</div><div>${S.deck.length} cards left to draw, ${S.discard ? S.discard.length : 0} in the discard pile.${S.domAvail.length ? ' Dominance cards in the discard can be taken by spending a matching card.' : ''}</div>`;
   return '';
