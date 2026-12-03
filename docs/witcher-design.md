@@ -92,3 +92,17 @@ Later idea, parked for now: turn the VP track into a measure of Chaos across the
 - Armies about 1.5 times Root's; 35 VP to win; Dominance needs 4 settlements.
 - Nilfgaard holds everything south of the Pontar at the start; Redania holds Tretogor, Rinde, Oxenfurt and Ard Carraigh. Novigrad is a free city.
 - The Witcher stays solo, with Roach (a free move each turn), a 1 VP fee per contract and 2 VP bounties.
+
+## Monsters (agreed on paper, 3 Dec 2026, not built yet)
+Waiting on the monster sprites from the Sprite Forge (a `monsters/` zip in the same format as `witcher/sprites/`). The per-kill chance below replaces the Chaos track, which stays parked.
+
+Why these numbers: 200 bot games on the 20-settlement map showed only about 7 soldiers die a game, in about 6 fights across 3 or 4 settlements, and about 70% of those deaths come in rounds 5 to 7 (games end around round 7.6). The bloodiest places are Vizima, La Valette, Rinde, Gors Velen and Ellander. The Witcher kills about 1.6 soldiers a game himself.
+
+- Spawning: each soldier killed in a battle between two armies has a 35% chance (`opts.monsterChance`) of leaving a monster in that settlement. Soldiers killed by monsters or by the Witcher never spawn one, so there's no snowball and no farming. From round 3, each settlement with a ruin also rolls once at the start of every round (`opts.ruinSpawn`, start at 15%) so monsters show up before the late game. Aim: about 4 a game.
+- Limits: one monster per settlement, at most 5 on the map at once.
+- Types: 4 in 5 spawns are common (drowner by water, ghoul where soldiers fell, nekker anywhere); 1 in 5 are rare (water hag in river or swamp settlements, fleder where there's a ruin).
+- Effect: hits only. At the start of each faction's turn, a monster deals 1 hit to that faction's pieces in its settlement (2 for a hag or fleder). It doesn't stop building, recruiting or crafting.
+- Fighting: anyone can attack a monster as a battle. A common monster takes 1 hit to kill and deals at most 1 back; a rare one takes 2 and deals at most 2. The Witcher fights them more cheaply (exact edge to settle in testing, e.g. he ignores a common monster's hit back) and factions can post a contract on a monster through the existing bounty deal.
+- Reward: whoever kills it scores, 1 VP for a common monster and 2 VP for a rare one. This may also help Nilfgaard, which has soldiers everywhere and needs a lift.
+- Bots: avoid moving into monster settlements unless they can clear them, attack monsters when cheap, and post contracts on monsters sitting on their buildings.
+- Balance targets: 400-game sweeps of `monsterChance` (0.25, 0.35, 0.45) and `ruinSpawn`; no faction under 20%, Witcher not ahead of the armies, game length about the same.
