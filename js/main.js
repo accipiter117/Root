@@ -8,6 +8,7 @@ import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js
 import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
+import { pieceHref } from '../witcher/pieces.js';
 import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE } from '../witcher/guides.js';
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
@@ -361,6 +362,8 @@ function renderMapSeen() {
     st.b.forEach((b, i) => {
       // Witcher: buildings stand on the settlement's outskirts; Root: in a row above the pieces
       const x = spots[i] ? spots[i].x - sw / 2 : x0 + i * (sw + 24); const y = spots[i] ? spots[i].y - sw / 2 : c.y - 235;
+      // Witcher: pixel-art pieces, a little bigger than the plot so they stand up off the ground
+      if (W2) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit); const k = 1.25; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
       if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
@@ -386,6 +389,11 @@ function renderMapSeen() {
     const tl = Object.entries(toks);
     tl.forEach(([t, k], i) => {
       const x = W2 ? c.x + core * 0.75 + i * 170 : c.x - ((tl.length - 1) * 200) / 2 + i * 200; const y = W2 ? c.y - core * 0.55 : c.y + 225;
+      if (W2 && pieceHref(t)) {
+        const z = 190; h += `<image class="px" href="${pieceHref(t)}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"/>`;
+        if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
+        return;
+      }
       const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
       h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
