@@ -535,7 +535,7 @@ function tileSub(p, me) {
   if (me && p.f !== 'vagabond' && me.f === 'vagabond' && me.vb && relWord(me.vb.rel[p.f])) bits.push(relWord(me.vb.rel[p.f]));
   const pact = ((S.deals && S.deals.pacts) || []).find((x) => x.a === p.f || x.b === p.f);
   if (pact) bits.push(`truce with ${FACTIONS[pact.a === p.f ? pact.b : pact.a].short}`);
-  return bits.join(' · ');
+  return bits.slice(0, 2).join(' · ');
 }
 function renderOpps() {
   const active = S.players[S.cur];
@@ -680,7 +680,7 @@ const ACT_IC = [
 ];
 const actIcon = (label) => { const m = ACT_IC.find(([re]) => re.test(label)); return `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${m ? m[1] : '<circle cx="12" cy="12" r="3"/>'}</svg>`; };
 const SHORT = [[/^spend an? (bird|monster)( card)? for \+1 action$/i, 'Extra action'], [/^take a dominance card$/i, 'Dominance'], [/^form a coalition|^take sides/i, 'Take sides']];
-const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) return s[1]; const o = shortLabel0(l); return phoneOn ? o.replace(/\s*\(.*\)\s*$/, '') : o; };
+const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) return s[1]; return shortLabel0(l).replace(/\s*\(.*\)\s*$/, ''); };
 const shortLabel0 = (l) => cap1(String(l).replace(/\s*\((boot|sword|crossbow|torch|hammer|tea|coin|bag|sign|horse|potion|purse|satchel|toolkit)\)\s*$/i, ''));
 function watchHTML(cur) {
   // The latest thing the bot did, under the phase chips.
@@ -739,11 +739,16 @@ function renderPrompt() {
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
     if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
-    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(o.label))}</button>`;
+    const b = (o.battle || [])[0];
+    const odds = b ? battleOdds(b) : '';
+    const tip = b ? esc(tx(plainText((o.battle || []).slice(0, 3).map(battlePreview).join('')))) : '';
+    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}" ${tip ? `title="${tip}"` : ''}>${escT(cap1(o.label))}${odds ? `<small>${esc(odds)}</small>` : ''}</button>`;
   }
-  const battles = prompt.options.flatMap((o) => o.battle || []);
   let h = '';
-  if (battles.length) h += `<div class="bps">${battles.slice(0, 4).map(battlePreview).join('')}</div>`;
+  // Targets you tap on the map: one short line of odds each, instead of a card per battle.
+  const tapOdds = prompt.options.filter((o) => !o.hidden && o.battle && o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1)
+    .flatMap((o) => o.battle).slice(0, 6);
+  if (tapOdds.length) h += `<div class="odds">${tapOdds.map((b) => `<div><b>${esc(cap1(cname(b.cid)))}</b> <span style="color:${b.def === 'monster' ? '#e07a6a' : FACTIONS[b.def].color === '#2e2d35' ? '#c9c4d4' : FACTIONS[b.def].color}">${b.def === 'monster' ? esc(monsterName(monsterAt(S, b.cid) || { t: 'nekker' })) : esc(FACTIONS[b.def].short)}</span> · ${esc(battleOdds(b))}</div>`).join('')}</div>`;
   h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(cap1(prompt.text || 'Choose'))}${tapped ? ' <span class="muted">Tap a glowing clearing on the map.</span>' : ''}</div>`;
   h += `<div class="pills">${pills}${back}</div>`;
   el.className = `choose ${hk.size ? 'over-fan' : ''}`;
@@ -799,6 +804,22 @@ function battlePreview({ att, def, cid }) {
     <div class="muted">${risk}</div></div>`;
 }
 
+// One short line of odds for a choice button: "you ~2.1, them ~0.6" (the full preview is its tooltip).
+function battleOdds({ att, def, cid }) {
+  if (def === 'monster') {
+    const m = monsterAt(S, cid); if (!m) return '';
+    const a = sideStrength(att, cid); let kill = 0;
+    for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) if (Math.min(Math.max(x, y), a) >= m.hp) kill += 1 / 16;
+    return `${Math.round(kill * 100)}% to slay`;
+  }
+  const a = sideStrength(att, cid); const d = sideStrength(def, cid);
+  let ea = 0; let ed = 0;
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const hi = Math.max(x, y); const lo = Math.min(x, y); ea += Math.min(def === 'alliance' ? lo : hi, a) / 16; ed += Math.min(def === 'alliance' ? hi : lo, d) / 16; }
+  if (d === 0) ea += 1;
+  if (att === 'eyrie' && S.players.find((p) => p.f === 'eyrie').ey.leader === 'commander') ea += 1;
+  return `you ~${ea.toFixed(1)}, them ~${ed.toFixed(1)}`;
+}
+const plainText = (h) => { const d = document.createElement('div'); d.innerHTML = h.replace(/<\/div>/g, '\n'); return d.textContent.replace(/\n\s*/g, '\n').trim(); };
 function monsterPreview(att, cid) {
   const m = monsterAt(S, cid); if (!m) return '';
   const a = sideStrength(att, cid); const pw = monsterPower(m); const dodge = att === 'vagabond' ? 1 : 0;
@@ -862,7 +883,7 @@ function renderRecap() {
   const gains = S.players.filter((p) => !p.human).map((p) => ({ p, d: p.vp - (recap.vp[p.f] ?? p.vp) }));
   const lines = recap.lines.filter((l) => !l.startsWith('—'));
   const key = lines.filter((l) => KEY.test(l));
-  const shown = recapOpen ? lines : key.slice(-8);
+  const shown = recapOpen ? lines : key.slice(-3);
   el.innerHTML = txH(`<div class="rc"><div class="rc-h"><b>Since your last turn</b><button class="rc-x" title="Hide">×</button></div>
     <div class="rc-vp">${gains.map(({ p, d }) => `<span style="--fc:${FACTIONS[p.f].color}"><i></i>${FACTIONS[p.f].short} <b>${d > 0 ? '+' : ''}${d}</b> VP</span>`).join('')}</div>
     <div class="rc-l">${shown.map((l) => { const f = FAC_OF(l); return `<div style="--fc:${f ? FACTIONS[f].color : '#b0a387'}">${escT(l)}</div>`; }).join('') || '<div class="muted">Nothing much happened.</div>'}</div>
