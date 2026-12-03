@@ -104,7 +104,7 @@ export async function turn(s) {
   await step(s);
   s.ts.phase = 'Daylight';
   await commandWarren(s, 'marquise');
-  const st = { left: 3, acted: false, recruited: false };
+  const st = { left: MARQUISE.actions, acted: false, recruited: false };
   s.ts.mq = st;
   for (let guard = 0; guard < 60; guard++) {
     const acts = daylightActions(s, st);

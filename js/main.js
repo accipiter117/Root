@@ -577,8 +577,8 @@ window.addEventListener('resize', () => { if (S) renderStones(); });
 // The three-phase turn, like Risk's deploy, attack, fortify.
 const PHASES = ['Birdsong', 'Daylight', 'Evening'];
 const PHASE_HINT = {
-  marquise: ['Wood appears at every sawmill.', 'Craft at workshops, then 3 actions: battle, march, recruit, build or overwork. Spend birds for more.', 'Draw cards, discard down to 5.'],
-  eyrie: ['Add one or two cards to the Decree.', 'Craft at roosts, then carry out the Decree left to right, or fall into turmoil.', 'Score your roosts, draw, discard down to 5.'],
+  marquise: ['Wood appears at every sawmill.', 'Craft at workshops, then {A} actions: battle, march, recruit, build or overwork. Spend birds for more.', 'Draw cards, discard down to 5.'],
+  eyrie: ['Add one to {E} cards to the Decree (at most one bird).', 'Craft at roosts, then carry out the Decree left to right, or fall into turmoil.', 'Score your roosts, draw, discard down to 5.'],
   alliance: ['Revolt and spread sympathy using supporters.', 'Craft at sympathy, mobilize supporters, train officers.', 'One military operation per officer, then draw.'],
   vagabond: ['Refresh items and slip to a neighbouring clearing or forest.', 'Exhaust items to move, battle, explore, aid, quest and more.', 'Rest in a forest to repair everything, then draw.'],
 };
@@ -587,7 +587,7 @@ function renderPhase() {
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = `<div class="ph-who">${S.phase === 'setup' ? 'Setting up' : ''}</div>`; return; }
   const cur = PHASES.indexOf(S.ts.phase);
   const steps = PHASES.map((ph, i) => `<div class="ph ${i === cur ? 'now' : i < cur ? 'done' : ''}" style="--fc:${FACTIONS[p.f].color}"><span>${i + 1}</span>${ph}</div>`).join('');
-  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur])}</div>` : ''}`);
+  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax))}</div>` : ''}`);
 }
 
 function renderPrompt() {

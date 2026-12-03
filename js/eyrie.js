@@ -89,12 +89,12 @@ export async function turn(s) {
   if (!p.hand.length) { draw(s, 'eyrie', 1); log(s, 'Eyrie issue emergency orders (draw a card).'); }
   // Add to decree
   let added = 0; let birdAdded = false;
-  while (added < 2 && p.hand.length) {
+  while (added < EYRIE.decreeMax && p.hand.length) {
     const cards = p.hand.filter((c) => !(birdAdded && c.suit === 'bird'));
     if (!cards.length) break;
     const opts = cards.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id }));
-    if (added === 1) opts.push({ id: 'done', label: 'Done adding' });
-    const cid = await ask(s, 'eyrie', { type: 'decreeCard', n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to 2).`, options: opts });
+    if (added >= 1) opts.push({ id: 'done', label: 'Done adding' });
+    const cid = await ask(s, 'eyrie', { type: 'decreeCard', n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to ${EYRIE.decreeMax}).`, options: opts });
     if (cid === 'done') break;
     const card = p.hand.find((c) => c.id === cid);
     const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add ${cardLabel(card)} to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
@@ -285,8 +285,8 @@ export const ai = {
         }
         return 'done';
       }
-      if (prompt.n === 1 && p.hand.length <= 1) return 'done';
-      if (prompt.n === 1 && !prompt.options.some((o) => o.id === plan.card)) return 'done';
+      if (prompt.n >= 1 && p.hand.length <= 1) return 'done';
+      if (prompt.n >= 1 && !prompt.options.some((o) => o.id === plan.card)) return 'done';
       this.plan = plan;
       return plan.card;
     }

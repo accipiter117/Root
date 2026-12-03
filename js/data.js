@@ -121,11 +121,13 @@ export const MARQUISE = {
   vp: { sawmill: [0, 1, 2, 3, 4, 5], workshop: [0, 2, 2, 3, 4, 5], recruiter: [0, 1, 2, 3, 3, 4] },
   warriors: 25, wood: 8, max: 6, // max of each building; draw a card more at these many recruiters
   drawAt: [3, 5],
+  actions: 3, // Daylight actions before spending birds for more
 };
 
 export const EYRIE = {
   roostVP: [0, 0, 1, 2, 3, 4, 4, 5], // index = roosts on map
   warriors: 20, roosts: 7, drawAt: [3, 6],
+  decreeMax: 2, // cards added to the Decree each Birdsong (at least one, at most one bird)
   leaders: {
     builder: { name: 'Builder', viziers: ['recruit', 'move'], text: 'Crafted items score their full VP.' },
     charismatic: { name: 'Charismatic', viziers: ['recruit', 'battle'], text: 'Recruit places two warriors.' },

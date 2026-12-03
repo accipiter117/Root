@@ -24,7 +24,7 @@ export const GUIDES = {
       Dawn: ['Timber appears at every lumber camp.'],
       Day: [
         'Craft at your forges.',
-        'Then take up to 3 actions, plus one more for each monster card you spend:',
+        'Then take up to 4 actions, plus one more for each monster card you spend:',
         'Battle. March: up to two moves. Recruit: a soldier at every barracks (once a turn).',
         'Build where you rule, paying timber (0, 1, 2, 3, 3, 4, 4, 5) from connected settlements you rule.',
         'Forced Labour: spend a card matching a lumber camp\'s settlement for one more timber there.',
@@ -62,7 +62,7 @@ export const GUIDES = {
       ['A New Seat', 'If you have no outposts at Dawn, place one with 3 soldiers in the settlement with the fewest pieces.'],
     ],
     turn: {
-      Dawn: ['If your hand is empty, draw a card.', 'Add one or two cards to the Edict (at most one monster card).'],
+      Dawn: ['If your hand is empty, draw a card.', 'Add one to three cards to the Edict (at least one, at most one monster card).'],
       Day: [
         'Craft at your outposts.',
         'Carry out every Edict card, column by column, left to right, each in a settlement of the card\'s type (monster cards: anywhere):',
