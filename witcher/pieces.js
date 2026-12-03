@@ -1,7 +1,7 @@
 // Pixel-art map pieces for the Witcher ruleset, in the style of the scenery and the soldiers:
 // Nilfgaard's lumber camps, forges and barracks (black and gold), Redania's wooden watchtower
 // outposts (red and white), Scoia'tael camps (elven tents with a pennant in the settlement type's
-// colour), insurgency (a squirrel tail on a pole), timber, the Imperial Palace, ruins and empty
+// colour), insurgency (a pitchfork and torch crossed), timber, the Imperial Palace, ruins and empty
 // building plots. Each is drawn once on a 40 x 40 canvas (a little finer than the ground's
 // pixels), outlined and given a shadow, and cached as a data URL.
 
@@ -181,18 +181,25 @@ const DRAW = {
     R(34, 2, 4, 12, RED.red); R(34, 14, 1, 2, RED.red); R(37, 14, 1, 2, RED.red); R(37, 3, 1, 11, RED.dark);
     R(35, 5, 1, 6, RED.white); R(34, 7, 3, 1, RED.white); P(35, 4, RED.white);
   },
-  // Insurgency: a squirrel tail tied to a pole with a green ribbon, and a fletched arrow in the wood.
+  // Insurgency: a pitchfork and a burning torch crossed, bound with a green Scoia'tael ribbon.
   symp(p) {
     const { R, P, D, line } = p;
-    R(13, 4, 3, 32, WOOD.dark); R(13, 4, 1, 32, WOOD.mid); R(12, 35, 5, 1, WOOD.deep); P(14, 3, WOOD.light);
-    const T = '#b5602b'; const TL = '#e09a58'; const TD = '#7d3f1c'; const TP = '#f3c08a';
-    const tail = [[18, 7, 3.4], [22, 9, 4.2], [25, 13, 4.6], [25, 18, 4.6], [22, 22, 4], [19, 25, 3], [17, 27, 2.2]];
-    for (const [x, y, r] of tail) D(x, y, r, T);
-    for (const [x, y, r] of tail) D(x + 1.5, y + 1, r * 0.45, TD);
-    for (const [x, y] of [[17, 5], [20, 6], [22, 7], [24, 10], [26, 13], [27, 16], [26, 19], [23, 22], [20, 24]]) { P(x - 2, y, TL); P(x - 3, y + 1, TP); }
-    for (const [x, y] of [[29, 11], [30, 15], [29, 20], [26, 25]]) P(x, y, TD);
-    R(11, 9, 7, 3, SCO.green); R(11, 9, 7, 1, SCO.light); R(9, 12, 3, 5, SCO.green); R(16, 12, 2, 6, SCO.dark); P(9, 16, SCO.light);
-    line(4, 23, 13, 26, WOOD.light); R(2, 21, 3, 1, '#d6d2c8'); R(2, 24, 3, 1, '#d6d2c8'); P(3, 22, '#e8e4da'); P(3, 23, '#e8e4da');
+    const thick = (x0, y0, x1, y1, c, cl) => { line(x0, y0, x1, y1, c); line(x0 + 1, y0, x1 + 1, y1, c); line(x0, y0 + 1, x1, y1 + 1, cl || c); };
+    // torch: handle from bottom right up to the top left, a cloth wrap, then the flame
+    thick(33, 36, 13, 15, WOOD.dark, WOOD.mid);
+    R(11, 12, 5, 5, '#5a4632'); R(12, 13, 3, 3, '#3d2f22'); line(11, 15, 15, 12, '#7a6248');
+    // a teardrop flame licking upwards
+    D(12, 9, 3.4, FIRE.red); D(11, 6, 2.6, FIRE.red); D(10, 3, 1.6, FIRE.red); P(10, 1, FIRE.red); P(14, 4, FIRE.red);
+    D(12, 9, 2.4, FIRE.orange); D(11, 6, 1.7, FIRE.orange); P(10, 3, FIRE.orange);
+    D(12, 10, 1.3, FIRE.yellow); P(11, 7, FIRE.yellow); P(12, 10, FIRE.white);
+    for (const [x, y, c] of [[15, 2, FIRE.yellow], [7, 5, FIRE.orange], [16, 6, FIRE.red]]) P(x, y, c);
+    // pitchfork: shaft from bottom left up to the top right, a crossbar and three tines
+    thick(6, 36, 26, 15, WOOD.dark, WOOD.light);
+    line(23, 13, 30, 20, STEEL.dark); line(24, 13, 31, 20, STEEL.mid);
+    for (const [x, y] of [[23, 13], [27, 16], [31, 20]]) { line(x, y, x + 6, y - 7, STEEL.mid); line(x + 1, y, x + 7, y - 7, STEEL.light); }
+    // the binding where they cross
+    R(17, 22, 6, 3, SCO.green); R(17, 22, 6, 1, SCO.light); P(20, 23, SCO.dark);
+    line(18, 25, 15, 30, SCO.green); line(19, 25, 16, 30, SCO.light); line(22, 25, 24, 29, SCO.dark); line(21, 25, 23, 29, SCO.green);
   },
   // An empty building plot: stakes, a rope, cleared earth and a few stones (no outline).
   slot(p) {
@@ -247,6 +254,6 @@ export function pieceHref(t, suit) {
   if (t === 'base') camp(p, suit);
   else if (DRAW[t]) DRAW[t](p);
   else return null;
-  cache[key] = finish(c, { shadow: !['slot', 'wood', 'symp'].includes(t), outline: t !== 'slot' });
+  cache[key] = finish(c, { shadow: !['slot', 'wood'].includes(t), outline: t !== 'slot' });
   return cache[key];
 }
