@@ -250,6 +250,7 @@ async function camTo(pts, glide) {
 function promptPoints(prompt) {
   if (!prompt || isTop(prompt)) return [];
   const ids = new Set(prompt.focus || []);
+  if (prompt.cid !== undefined && prompt.cid !== null && CLEARINGS[prompt.cid]) ids.add(prompt.cid); // e.g. an ambush: where the attack is
   const withHidden = !!(prompt.focus && prompt.focus.length); // after tapping your warriors, every glowing glade counts
   for (const o of prompt.options) if ((withHidden || !o.hidden) && o.clearing !== undefined && o.clearing !== null) ids.add(o.clearing);
   if (!ids.size) return [];
@@ -766,6 +767,10 @@ function btnWord(label, end = false) {
   for (const [re, r] of WORDS) if (re.test(w)) { w = w.replace(re, r); break; }
   return cap1(w.trim());
 }
+// What another player is deciding when you're waiting on them during your own turn.
+const WAIT_WHAT = { ambush: 'to decide whether to spring an ambush', counterAmbush: 'to decide whether to counter the ambush', sappers: 'to decide whether to use Sappers',
+  armorers: 'to decide whether to use Armorers', brutal: 'to decide on Brutal Tactics', outrage: 'to pick the card they give', fieldHospital: 'to decide on Field Hospitals',
+  hitChoice: 'to choose which piece to lose', damage: 'to choose which item takes the hit', dealBuy: 'to answer your offer', dealTruce: 'to answer your offer', dealSafe: 'to answer your offer', discard: 'to discard' };
 const seatName = (f) => { const s = ONLINE && ONLINE.seats.find((x) => x.faction === f); return s && s.user_id ? s.name : null; };
 function watchHTML(cur) {
   // What the bot did shows over its pieces and in the feed on the right; here just a quiet note until it acts.
@@ -793,7 +798,7 @@ function renderPrompt() {
   setRing(null);
   if (!pending) {
     el.innerHTML = ''; el.className = '';
-    if (ONLINE && ONLINE.waiting && S.phase === 'play' && mine(cur)) { el.className = 'hint'; el.innerHTML = `<div class="cap">Waiting for ${esc(seatName(ONLINE.waiting) || 'another player')} (${esc(FACTIONS[ONLINE.waiting].name)}) to decide…</div>`; }
+    if (ONLINE && ONLINE.waiting && S.phase === 'play' && mine(cur)) { el.className = 'hint'; el.innerHTML = txH(`<div class="cap">Waiting for ${esc(seatName(ONLINE.waiting) || 'another player')} (${esc(FACTIONS[ONLINE.waiting].name)}) ${esc(WAIT_WHAT[ONLINE.waitType] || 'to decide')}…</div>`); }
     if (S.phase === 'play' && cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
@@ -1279,6 +1284,7 @@ function animScale() {
   if (!S || S.phase !== 'play' || quiet()) return 0;
   const p = S.players[S.cur];
   if (p && mine(p)) return 1;
+  if (ONLINE && p && p.human) return 1; // another player's turn: always shown in full, camera and all
   if (delay === 0 || skipping) return 0;
   return delay < 200 ? 0.65 : 1.25;
 }
@@ -1449,6 +1455,7 @@ let hold = null; // a squad on its way somewhere, hidden at the destination unti
 const FLOAT_C = { monster: '#e07a6a', hit: '#ff6b5b' };
 function floatWord(x, y, word, color) {
   if (!word) return;
+  window.__floats = (window.__floats || 0) + 1;
   const g = $('floats'); if (!g) return;
   const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
   t.setAttribute('x', Math.round(x)); t.setAttribute('y', Math.round(y)); t.setAttribute('class', 'floatw');
@@ -1866,7 +1873,7 @@ async function askLocal(s, f, prompt) {
 async function askOnline(s, f, prompt) {
   const O = ONLINE; const seq = O.seq; const hash = stateHash(s);
   let m = O.inbox.get(seq);
-  if (!m && !MINE.has(f)) { O.waiting = f; render(); m = await waitForMove(seq); O.waiting = null; }
+  if (!m && !MINE.has(f)) { O.waiting = f; O.waitType = prompt.type; render(); m = await waitForMove(seq); O.waiting = null; render(); }
   if (m) {
     O.inbox.delete(seq); O.seq++;
     const id = m.answer && m.answer.id;
@@ -1874,8 +1881,10 @@ async function askOnline(s, f, prompt) {
     const opt = prompt.options.find((o) => String(o.id) === String(id));
     return opt.id;
   }
-  // Our decision.
+  // Our decision. If it comes in someone else's turn (an ambush, a Reprisal card...), say so.
   if (document.hidden) document.title = `Your turn · ${THEME.title || 'Woodland'}`;
+  const cur = s.players[s.cur];
+  if (!quiet() && cur && !mine(cur) && O.lastAsk !== `${s.turn}:${prompt.type}`) { O.lastAsk = `${s.turn}:${prompt.type}`; play('yourTurn'); toast(txH(`${esc(FACTIONS[cur.f].short)}'s turn: you have a decision to make.`)); }
   const id = await askLocal(s, f, prompt);
   O.seq++;
   const posted = await O.be.postMove(O.game.id, { seq, faction: f, answer: { id }, hash }).catch((e) => { toast(`Couldn't send your move: ${esc(e.message)}. Retrying…`, false); return null; });
@@ -1985,6 +1994,7 @@ async function host(fresh) {
           if (s.players.some(mine) && !ONLINE) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
           turnSnap = mine(s.players[s.cur]) && !ONLINE ? snapshot(s) : null; // no Undo online: others may already have seen it
           if (!replaying) turnAnswers = [];
+          if (ONLINE && !quiet() && mine(s.players[s.cur]) && s.players.filter((p) => p.human).length > 1) toast(`Your turn${THEME.id === 'witcher' ? `, ${esc(FACTIONS[s.players[s.cur].f].short)}` : ''}.`);
           render();
         },
       });
