@@ -292,7 +292,8 @@ export function addVP(s, f, n, why) {
   const d = p.vp - before;
   if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
-  if (p.vp >= RULES.winVP && !s.winner) { setWinner(s, f, `${RULES.winVP} victory points`); throw new GameOver(f); }
+  const goal = (s.opts && s.opts.winVP) || RULES.winVP;
+  if (p.vp >= goal && !s.winner) { setWinner(s, f, `${goal} victory points`); throw new GameOver(f); }
 }
 // A Vagabond in a coalition wins alongside his partner.
 export function setWinner(s, f, reason) {

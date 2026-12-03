@@ -119,7 +119,7 @@ function guideHTML(f) {
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
   let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
-  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE)}</p>`;
+  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
   h += `<h4>Setup</h4>${li(g.setup)}`;
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
   h += `<h4>How you score</h4>${li(g.score)}<h4>Special rules</h4>${rules(g.rules)}`;
@@ -590,7 +590,7 @@ function renderMe() {
   if (mine) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
   const who = mine ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
-    <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${RULES.winVP} VP` : 'VP'}</small></div>
+    <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
   $('me').innerHTML = txH(h);
   // Tell you when a building bonus kicks in (or is lost).
@@ -1612,6 +1612,10 @@ ctl.onStep = async (s) => {
 let savedRules = 'root';
 try { savedRules = new URLSearchParams(location.search).has('witcher') ? 'witcher' : (localStorage.getItem('woodland-ruleset') || 'root'); } catch (_) { /* ignore */ }
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
+// Game length (Witcher ruleset): the VP needed to win.
+const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
+try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
+if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
   $('vbRow').querySelector('h3').textContent = pick.rules === 'witcher' ? 'Which witcher' : 'Vagabond character';
@@ -1619,6 +1623,8 @@ function drawSetup() {
   $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickOpp').innerHTML = ORDER.filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
+  $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
+  $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
   $('btnStart').disabled = pick.opp.size === 0;
@@ -1631,6 +1637,7 @@ $('pickRules').addEventListener('click', (e) => {
   try { localStorage.setItem('woodland-ruleset', pick.rules); } catch (_) { /* ignore */ }
   useTheme(pick.rules); drawSetup();
 });
+$('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
 
 async function host(fresh) {
@@ -1692,7 +1699,7 @@ async function host(fresh) {
 $('btnStart').addEventListener('click', () => {
   const factions = [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(pick.rules);
-  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
+  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? { winVP: pick.len } : {}), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(true);
