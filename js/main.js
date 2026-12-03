@@ -101,7 +101,7 @@ function mountScenery() {
 }
 function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); setSoundTheme(THEME.id);
   $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
-  for (const b of ['btnGuide', 'btnGuideSetup', 'btnPieces']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
+  for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
 // ---------- Faction guides ----------
 function guideHTML(f) {
@@ -318,15 +318,10 @@ const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); retur
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
 
 // Witcher map pieces: detailed buildings or symbol tokens (saved as woodland-pieces).
-let pieceStyle = 'buildings';
-try { pieceStyle = localStorage.getItem('woodland-pieces') || 'buildings'; } catch (_) { /* ignore */ }
-function drawPiecesBtn() { $('btnPieces').textContent = pieceStyle === 'symbols' ? 'Pieces: symbols' : 'Pieces: buildings'; }
-$('btnPieces').addEventListener('click', () => {
-  pieceStyle = pieceStyle === 'symbols' ? 'buildings' : 'symbols';
-  try { localStorage.setItem('woodland-pieces', pieceStyle); } catch (_) { /* ignore */ }
-  drawPiecesBtn(); if (S) render();
-});
-drawPiecesBtn();
+// Map pieces use the recoloured Root icons, which read best at a glance. The pixel-art sets in
+// witcher/pieces.js ('buildings' or 'symbols') are kept for later; set this to use one.
+const pieceStyle = 'icons';
+const pixelPieces = pieceStyle !== 'icons';
 
 // Fog of war (?fog): draw the board as your faction sees it, and shade what's out of sight.
 function fogMe() { if (!S || !S.opts || !S.opts.fog) return null; const me = S.players.find((p) => p.human); return me ? me.f : null; }
@@ -375,8 +370,8 @@ function renderMapSeen() {
       // Witcher: buildings stand on the settlement's outskirts; Root: in a row above the pieces
       const x = spots[i] ? spots[i].x - sw / 2 : x0 + i * (sw + 24); const y = spots[i] ? spots[i].y - sw / 2 : c.y - 235;
       // Witcher: pixel-art pieces, a little bigger than the plot so they stand up off the ground
-      if (W2) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit, pieceStyle); const k = 1.4; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
-      if (!b) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
+      if (W2 && pixelPieces) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit, pieceStyle); const k = 1.4; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
+      if (!b) h += W2 ? `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(20,16,10,.45)" stroke="#e8dcb8" stroke-width="10" stroke-dasharray="24 16" opacity=".85"/>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
         h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;
@@ -401,7 +396,7 @@ function renderMapSeen() {
     const tl = Object.entries(toks);
     tl.forEach(([t, k], i) => {
       const x = W2 ? c.x + core * 0.75 + i * 170 : c.x - ((tl.length - 1) * 200) / 2 + i * 200; const y = W2 ? c.y - core * 0.55 : c.y + 225;
-      if (W2 && pieceHref(t, null, pieceStyle)) {
+      if (W2 && pixelPieces && pieceHref(t, null, pieceStyle)) {
         const z = 210; h += `<image class="px" href="${pieceHref(t, null, pieceStyle)}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"/>`;
         if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
         return;
