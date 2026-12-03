@@ -84,6 +84,7 @@ async function revolt(s, cid) {
     let other = 0;
     for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }
     for (let i = cl.tok.length - 1; i >= 0; i--) if (cl.tok[i].f === g) { await removePieceAt(s, cid, 't', i, 'alliance'); other++; }
+    s.revoltLoss = (s.revoltLoss || 0) + other; // stat: enemy buildings and tokens lost to revolts
     if (w || other) await afterRemoval(s, g, cid, w, other, 'alliance', {});
   }
   const slot = cl.b.indexOf(null);

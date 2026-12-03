@@ -99,6 +99,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Guerrilla Warfare', 'When you defend, you use the higher die and the attacker the lower.'],
+      ['Lost camps', 'When an enemy destroys one of your camps you lose 1 VP, plus 1 for every insurgent settlement of that camp\'s type.'],
       ['Reprisal', 'When anyone removes your insurgency or moves soldiers into an insurgent settlement, they must give you a matching card as a Refugee (moving in pays once per settlement per turn, however many times they march in). If they can\'t, you draw one.'],
       ['Hidden Network', 'Until you have a camp, you can keep at most 5 Refugees.'],
       ['Losing a camp', 'Discard every Refugee of that camp\'s type (and monster cards), and lose half your Commandos, rounded up.'],
