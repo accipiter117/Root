@@ -1,3 +1,4 @@
+import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { REDANIA_GARRISON } from '../witcher/map.js';
 import { EYRIE, ADJ, CLEARINGS } from './data.js';
 import {
@@ -65,6 +66,7 @@ function optionsFor(s, col, suit) {
     for (const c of s.board) {
       if (!ok(c.id) || !warriors(s, c.id, 'eyrie')) continue;
       for (const d of enemiesIn(s, c.id, 'eyrie')) out.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+      const mt = monsterTarget(s, c.id); if (mt) out.push({ type: 'battle', cid: c.id, def: 'monster', path: [{ v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'monster', label: mt.label }] });
     }
   } else if (col === 'build') {
     if (roosts(s) >= EYRIE.roosts) return out;
@@ -219,7 +221,7 @@ function simulate(s, decree) {
       const c = C(sim, a.cid ?? a.from);
       if (a.type === 'recruit') { if (supply(sim) <= 0) return false; c.w.eyrie = (c.w.eyrie || 0) + Math.min(lead === 'charismatic' ? 2 : 1, supply(sim)); }
       else if (a.type === 'move') { c.w.eyrie -= a.n; C(sim, a.to).w.eyrie = (C(sim, a.to).w.eyrie || 0) + a.n; }
-      else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
+      else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond' && a.def !== 'monster') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
       else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
     }
   }

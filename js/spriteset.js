@@ -8,6 +8,7 @@ import * as NIL from '../witcher/sprites/nilfgaard.js';
 import * as RED from '../witcher/sprites/redania.js';
 import * as SCO from '../witcher/sprites/scoiatael.js';
 import * as WIT from '../witcher/sprites/witchers.js';
+import * as MON from '../witcher/sprites/monsters.js';
 import { THEME } from './theme.js';
 
 // Which soldier stands in each place of a squad (index into the army's list): all three in turn,
@@ -44,3 +45,9 @@ export function dims(f) {
 }
 // Both sets share these timings.
 export const { IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } = ROOT;
+
+// Monsters (Witcher ruleset): nekker, ghoul, drowner, hag, fleder. Each is its own size, so ask
+// monsterDims(t) for the frame size and where the body sits. Death plays once and holds the corpse.
+export const MONSTER_DEATH_MS = MON.DEATH_MS; export const MONSTER_DEATH_LEN = MON.DEATH_LEN;
+export function monsterHref(t, anim, i) { return MON.animHref(t, anim, i); }
+export function monsterDims(t) { return MON.dims(t); }

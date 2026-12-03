@@ -1,3 +1,4 @@
+import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { PALACE, NILF_START } from '../witcher/map.js';
 import { MARQUISE, ADJ, CLEARINGS } from './data.js';
 import {
@@ -76,6 +77,7 @@ function daylightActions(s, st) {
     for (const c of s.board) {
       if (!warriors(s, c.id, 'marquise')) continue;
       for (const d of enemiesIn(s, c.id, 'marquise')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+      const mt = monsterTarget(s, c.id); if (mt) acts.push({ type: 'battle', cid: c.id, def: 'monster', path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'monster', label: mt.label }] });
     }
     const mv = moveActions(s, 'marquise');
     if (mv.length) acts.push({ type: 'march', at: [...new Set(mv.flatMap((m) => [m.from, m.to]))], path: [{ v: 'March', label: 'March (2 moves)' }] });

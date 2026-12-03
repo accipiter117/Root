@@ -1,3 +1,4 @@
+import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { ALLIANCE, ADJ } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
@@ -134,6 +135,7 @@ export async function turn(s) {
     for (const c of s.board) {
       if (!warriors(s, c.id, 'alliance')) continue;
       for (const d of enemiesIn(s, c.id, 'alliance')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
+      const mt = monsterTarget(s, c.id); if (mt) acts.push({ type: 'battle', cid: c.id, def: 'monster', path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'monster', label: mt.label }] });
       if (!symp(s, c.id) && sympCount(s) < ALLIANCE.tokens && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
     }
     if (supply(s) > 0) for (const b of baseClearings(s)) acts.push({ type: 'recruit', cid: b, path: [{ v: 'Recruit', label: 'Recruit' }, { v: 'c' + b, label: cname(b), clearing: b }] });

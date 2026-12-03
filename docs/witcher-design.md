@@ -93,8 +93,8 @@ Later idea, parked for now: turn the VP track into a measure of Chaos across the
 - Nilfgaard holds everything south of the Pontar at the start; Redania holds Tretogor, Rinde, Oxenfurt and Ard Carraigh. Novigrad is a free city.
 - The Witcher stays solo, with Roach (a free move each turn), a 1 VP fee per contract and 2 VP bounties.
 
-## Monsters (agreed on paper, 3 Dec 2026, not built yet)
-Waiting on the monster sprites from the Sprite Forge (a `monsters/` zip in the same format as `witcher/sprites/`). The per-kill chance below replaces the Chaos track, which stays parked.
+## Monsters (agreed 3 Dec 2026, built the same day)
+Built with Matthew's Sprite Forge monsters (`witcher/sprites/monsters.js`). Ruins roll 20% a round rather than 15%, which brought the count to about 4 a game; monsters kill soldiers only, never buildings, and the Witcher takes one hit fewer from them. Implementation notes are in CLAUDE.md. The per-kill chance replaces the Chaos track, which stays parked.
 
 Why these numbers: 200 bot games on the 20-settlement map showed only about 7 soldiers die a game, in about 6 fights across 3 or 4 settlements, and about 70% of those deaths come in rounds 5 to 7 (games end around round 7.6). The bloodiest places are Vizima, La Valette, Rinde, Gors Velen and Ellander. The Witcher kills about 1.6 soldiers a game himself.
 

@@ -1,4 +1,5 @@
 // Core rules engine shared by all factions.
+import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES,
 } from './data.js';
@@ -81,7 +82,8 @@ export function fogView(s, f) {
     const w = {}; if (c.w[f]) w[f] = c.w[f];
     return { ...c, w, b: c.b.map((b) => (b && (b.f === f || b.t === 'ruin') ? b : null)), tok: c.tok.filter((t) => t.f === f || t.t === 'keep') };
   });
-  return { ...s, board, fogOf: f };
+  const monsters = s.monsters && Object.fromEntries(Object.entries(s.monsters).filter(([k]) => vis.has(+k)));
+  return { ...s, board, monsters, fogOf: f };
 }
 const botView = (s, f) => (s.opts && s.opts.fog ? fogView(s, f) : s);
 
@@ -277,6 +279,7 @@ export function vpSource(why = '') {
   if (/quest|exploring/.test(why)) return 'Quests and ruins';
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
+  if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath/.test(why)) return 'Oathbreaking';
   return 'Other';
@@ -480,7 +483,9 @@ export async function damageItems(s, n, cid = null, except = []) {
 export function canBeAttacked(s, cid, def) { return hasPieces(s, cid, def); }
 
 export async function battle(s, att, def, cid) {
+  if (def === 'monster') return fightMonster(s, att, cid);
   const suit = suitOf(cid);
+  let fallen = 0; // soldiers lost in a battle between armies may leave a monster behind (Witcher ruleset)
   const A = P(s, att); const D = P(s, def);
   log(s, `${fname(att)} attack ${fname(def)} in ${cname(cid)}.`);
   oathCheck(s, att, def);
@@ -505,9 +510,9 @@ export async function battle(s, att, def, cid) {
           if (cid2 !== 'no') { note(s, { k: 'play', f: att, card: cardCopy(A.hand.find((c) => c.id === cid2)), verb: 'counter' }); spend(s, att, cid2); cancelled = true; log(s, `${fname(att)} cancel the ambush.`); }
         }
         if (!cancelled) {
-          await applyHits(s, att, cid, 2, def, ctxDef);
+          fallen += (await applyHits(s, att, cid, 2, def, ctxDef)).w;
           await step(s);
-          if (att !== 'vagabond' && warriors(s, cid, att) === 0) { log(s, 'The attack is broken by the ambush.'); return; }
+          if (att !== 'vagabond' && warriors(s, cid, att) === 0) { log(s, 'The attack is broken by the ambush.'); if (att !== 'vagabond' && def !== 'vagabond') await spawnFromBattle(s, cid, fallen); return; }
         }
       }
     }
@@ -544,9 +549,10 @@ export async function battle(s, att, def, cid) {
     const a = await ask(s, def, { type: 'armorers', incoming: aRolled, text: `Discard Armorers to ignore ${aRolled} rolled hit(s)?`, options: [{ id: 'yes', label: 'Use Armorers' }, { id: 'no', label: 'No' }] });
     if (a === 'yes') { dropCrafted(s, def, 'armorers'); aRolled = 0; log(s, `${fname(def)} use Armorers.`); }
   }
-  await applyHits(s, def, cid, aRolled + aExtra, att, ctx);
-  await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef);
+  fallen += (await applyHits(s, def, cid, aRolled + aExtra, att, ctx)).w;
+  fallen += (await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef)).w;
   await step(s);
+  if (att !== 'vagabond' && def !== 'vagabond') await spawnFromBattle(s, cid, fallen);
 }
 
 export function dropCrafted(s, f, key) {

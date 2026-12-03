@@ -9,12 +9,13 @@ import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
 import { pieceHref } from '../witcher/pieces.js';
-import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE } from '../witcher/guides.js';
+import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE } from '../witcher/guides.js';
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
-import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } from './spriteset.js';
+import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
+import { monsterAt, monsterName, monsterPower, MONSTERS } from './monsters.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -56,6 +57,15 @@ let idleTick = 0;
 const acting = {}; // `${cid}:${f}` -> { kind: 'attack' | 'hurt', t0 }
 function frameFor(f, cid, o, now, u = 0) {
   const a = acting[`${cid}:${f}`];
+  if (f === 'monster') {
+    if (a) {
+      const el = now - a.t0;
+      if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return monsterHref(u, 'attack', Math.max(0, i)); }
+      else { const i = Math.floor(el / HURT_MS); if (i < 5) return monsterHref(u, 'hurt', Math.max(0, i)); }
+      if (el > 2000) delete acting[`${cid}:${f}`];
+    }
+    return monsterHref(u, 'idle', idleTick + o);
+  }
   if (a) {
     const el = now - a.t0;
     if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return attackHref(f, Math.max(0, i), u); }
@@ -68,7 +78,7 @@ function animateFigures(now) {
   idleTick = Math.floor(now / IDLE_MS);
   if (!document.hidden) {
     for (const im of document.querySelectorAll('#dyn image.spr')) {
-      const href = frameFor(im.dataset.f, +im.dataset.c, +im.dataset.o, now, +(im.dataset.u || 0));
+      const href = frameFor(im.dataset.f, +im.dataset.c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0));
       if (im.getAttribute('href') !== href) im.setAttribute('href', href);
     }
   }
@@ -118,6 +128,7 @@ function guideHTML(f) {
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
   h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
+  h += `<h4>Monsters</h4>${rules(MONSTER_GUIDE)}`;
   return h;
 }
 function openGuide(f) {
@@ -313,6 +324,18 @@ function squad(x, y, f, n, opts = {}) {
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
   return h;
 }
+// A monster standing in a settlement: feet at (x, y). Wounded ones show a red notch.
+function monsterFig(x, y, cid, m) {
+  const D = monsterDims(m.t);
+  const fx0 = x - (D.ox + D.bodyW / 2) * D.px; const fy0 = y - (D.oy + D.bodyH) * D.px;
+  const o = (cid * 7) % IDLE_LEN;
+  const k = 1.35; // a touch bigger than a soldier, so they read at a glance
+  let h = `<g class="mon" data-cid="${cid}"><g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})"><ellipse cx="${x}" cy="${y - 4}" rx="${D.bodyW * 5.2}" ry="40" fill="rgba(150,14,10,.55)" stroke="rgba(40,4,2,.7)" stroke-width="8"/>`;
+  h += `<image class="spr px" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/>`;
+  const max = monsterPower(m);
+  if (max > 1) for (let i = 0; i < max; i++) h += `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`;
+  return h + '</g></g>';
+}
 function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
@@ -391,6 +414,8 @@ function renderMapSeen() {
     const uy = W2 ? c.y + core * 0.62 : c.y + 110; // on the Witcher map they stand at the settlement's southern edge
     units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, uy, u.f, u.n, { scale, cid: c.id }); cx += w; });
     if (vbHere) h += squad(cx + (squadWidth(1) * scale) / 2, uy, 'vagabond', 1, { scale, cid: c.id });
+    const mon = monsterAt(S, c.id);
+    if (mon) h += monsterFig(c.x + (W2 ? core * 0.72 : R * 0.5), W2 ? c.y + core * 0.28 : c.y + 20, c.id, mon);
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
@@ -637,6 +662,7 @@ function sideStrength(f, cid) {
   return S.board[cid].w[f] || 0;
 }
 function battlePreview({ att, def, cid }) {
+  if (def === 'monster') return monsterPreview(att, cid);
   const a = sideStrength(att, cid); const d = sideStrength(def, cid);
   let ea = 0; let ed = 0; let ma = 0; let md = 0;
   for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
@@ -656,6 +682,20 @@ function battlePreview({ att, def, cid }) {
     <div>You deal <b>~${ea.toFixed(1)}</b> (up to ${ma}) · they deal <b>~${ed.toFixed(1)}</b> (up to ${md})</div>
     <div class="muted">${a} vs ${d} ${def === 'vagabond' || att === 'vagabond' ? 'fighters' : 'warriors'}${blds ? ` · ${blds} building${blds > 1 ? 's' : ''}/token${blds > 1 ? 's' : ''} to hit once warriors fall` : ''}${def === 'alliance' ? ' · the Alliance defend with the higher die' : ''}${extra.length ? ' · ' + extra.join(', ') : ''}</div>
     <div class="muted">${risk}</div></div>`;
+}
+
+function monsterPreview(att, cid) {
+  const m = monsterAt(S, cid); if (!m) return '';
+  const a = sideStrength(att, cid); const pw = monsterPower(m); const dodge = att === 'vagabond' ? 1 : 0;
+  let ea = 0; let ed = 0; let kill = 0;
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+    const hi = Math.max(x, y); const lo = Math.min(x, y);
+    const dealt = Math.min(hi, a); ea += dealt / 16; ed += Math.max(0, Math.min(lo, pw) - dodge) / 16; if (dealt >= m.hp) kill += 1 / 16;
+  }
+  const vp = MONSTERS[m.t].rare ? 2 : 1;
+  return `<div class="bp" style="--fc:${MONSTER_C}"><div class="bp-h">vs the ${monsterName(m).toLowerCase()} in ${cname(cid)}</div>
+    <div>You deal <b>~${ea.toFixed(1)}</b> · it deals <b>~${ed.toFixed(1)}</b> (up to ${Math.max(0, pw - dodge)})</div>
+    <div class="muted">${Math.round(kill * 100)}% chance to slay it for ${vp} VP · it has ${m.hp} hit${m.hp > 1 ? 's' : ''} left${dodge ? ' · the Witcher dodges one hit' : ''}</div></div>`;
 }
 
 // ---- Hover a clearing for its details ----
@@ -680,6 +720,8 @@ function clearingTipSeen(cid) {
   const tk = {}; for (const t of st.tok) tk[t.t === 'symp' ? 'sympathy' : t.t] = (tk[t.t === 'symp' ? 'sympathy' : t.t] || 0) + 1;
   if (Object.keys(tk).length) rows.push(`<div>Tokens: ${Object.entries(tk).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`).join(', ')}</div>`);
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
+  const mon = monsterAt(S, cid);
+  if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: deals ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. Slay it for ${MONSTERS[mon.t].rare ? 2 : 1} VP${mon.hp < monsterPower(mon) ? ' (wounded)' : ''}.</div>`);
   for (const b of bountiesAt(S, cid)) rows.push(`<div><b>Bounty</b> on ${FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
@@ -795,9 +837,10 @@ function dieSVG(v, edge, size = 185) {
 // Grognards-style roll: both dice tumble across the clearing, cycling faces with a little
 // turn and nudge, land one after the other with a settle, then each slides to the side
 // that keeps it and the hits appear.
+const MONSTER_C = '#7a1f1a';
 async function battleFx(e, ms) {
   const c = CLEARINGS[e.cid];
-  const attC = FACTIONS[e.att].color; const defC = FACTIONS[e.def].color;
+  const attC = FACTIONS[e.att].color; const defC = e.def === 'monster' ? MONSTER_C : FACTIONS[e.def].color;
   const g = fxEl('');
   const shade = `<circle cx="${c.x}" cy="${c.y}" r="${R - 16}" fill="rgba(30,20,10,.42)"/>`;
   const swords = useIcon('battle', c.x, c.y - 180, 170, '#fff');
@@ -844,6 +887,24 @@ async function battleFx(e, ms) {
   g.remove();
 }
 
+// A slain monster: hide the live figure, play the death over it, hold the corpse a moment, fade.
+async function monsterDeath(e) {
+  const live = document.querySelector(`#dyn g.mon[data-cid="${e.cid}"]`);
+  const img = live && live.querySelector('image');
+  if (!img) return;
+  const at = ['x', 'y', 'width', 'height'].map((k) => img.getAttribute(k));
+  const tf = img.parentNode.getAttribute('transform') || ''; // the same enlargement as the live figure
+  live.style.display = 'none';
+  play('shriek');
+  const g = fxEl('');
+  for (let i = 0; i < MONSTER_DEATH_LEN; i++) {
+    g.innerHTML = `<g transform="${tf}"><image class="px" href="${monsterHref(e.t, 'death', i)}" x="${at[0]}" y="${at[1]}" width="${at[2]}" height="${at[3]}"/></g>`;
+    await sleep(MONSTER_DEATH_MS);
+  }
+  await sleep(500);
+  await tween(400, (t) => { g.style.opacity = String(1 - t); });
+  g.remove();
+}
 ctl.fx = async (s, e) => {
   await drainCards();
   if (e.k === 'turn') {
@@ -877,7 +938,7 @@ async function fxBody(s, e, sc) {
     if (e.k === 'move') await camTo([C(e.from), C(e.to)], glide);
     else if (e.k === 'vbmove' && e.from) await camTo([locXY(e.from), locXY(e.to)], glide);
     else if (e.k === 'recruit') await camTo(e.cids.map(C), glide);
-    else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place'].includes(e.k)) await camTo([C(e.cid)], glide);
+    else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place', 'monster', 'monsterStrike'].includes(e.k)) await camTo([C(e.cid)], glide);
   }
   switch (e.k) {
     case 'move': {
@@ -896,11 +957,14 @@ async function fxBody(s, e, sc) {
     }
     case 'battle':
       // Both sides swing first (the defender a beat later), then the dice roll.
-      if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
+      if (e.def === 'monster') { play('growl'); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
       act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
       play('clash');
       await sleep(Math.max(ATTACK_MS * 8, 260 * sc + ATTACK_MS * 5));
       await battleFx(e, ms(1500)); break;
+    case 'monster': play('growl'); render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
+    case 'monsterStrike': play('growl'); act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
+    case 'monsterDie': await monsterDeath(e); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
     case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
     case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;

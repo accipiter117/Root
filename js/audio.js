@@ -24,6 +24,9 @@ const SOUNDS = {
     ]),
     noise: [0, 0.42, 0.62].map((at) => ({ at, dur: 0.12, gain: 0.35, filter: 160, type: 'lowpass' })),
   },
+  // Monsters: a low throaty growl, and a shriek that drops away when one dies.
+  growl: { tones: [{ type: 'sawtooth', freq: 92, to: 70, at: 0, dur: 0.5, gain: 0.16 }, { type: 'sawtooth', freq: 97, to: 64, at: 0.04, dur: 0.45, gain: 0.12 }, { type: 'square', freq: 48, to: 40, at: 0, dur: 0.5, gain: 0.06 }], noise: { at: 0, dur: 0.5, gain: 0.28, filter: 380, type: 'lowpass' } },
+  shriek: { tones: [{ type: 'sawtooth', freq: 820, to: 240, at: 0, dur: 0.45, gain: 0.12 }, { type: 'square', freq: 1240, to: 300, at: 0.02, dur: 0.35, gain: 0.05 }], noise: { at: 0, dur: 0.3, gain: 0.2, filter: 2400 } },
   win: { tones: [{ type: 'triangle', freq: 392, at: 0, dur: 0.2, gain: 0.18 }, { type: 'triangle', freq: 523, at: 0.15, dur: 0.2, gain: 0.18 }, { type: 'triangle', freq: 659, at: 0.3, dur: 0.2, gain: 0.18 }, { type: 'triangle', freq: 784, at: 0.45, dur: 0.6, gain: 0.2 }] },
 };
 

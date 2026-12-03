@@ -187,5 +187,13 @@ export const DEALS_GUIDE = [
   ['Oathbreaking', 'Attacking while a pact stands breaks it: the attacker loses 2 VP, and if the Witcher was part of it, that side turns Hostile.'],
 ];
 
+// Monsters: the same for every faction, shown after the deals.
+export const MONSTER_GUIDE = [
+  ['Where they come from', 'Every soldier who falls in a battle between two armies has about a one in three chance of drawing a monster to that settlement. From round 3, unexplored ruins can also breed one at the start of each round. There is never more than one monster in a settlement, or more than five on the map.'],
+  ['What they do', 'At the start of your turn, each monster where you have soldiers attacks: nekkers, ghouls and drowners kill one soldier, a water hag or fleder kills two. Monsters only kill soldiers, never buildings.'],
+  ['Slaying them', 'Attack a monster with your normal battle action. You roll two dice as usual and keep the higher; the monster deals the lower, up to 1 (or 2 for a hag or fleder). A nekker, ghoul or drowner takes 1 hit to kill and is worth 1 VP; a water hag or fleder takes 2 and is worth 2 VP. Hits on a big one stay until it dies.'],
+  ['The Witcher', 'This is his trade: every monster hit aimed at him is one fewer, so a common monster can\'t hurt him at all. Soldiers he kills never draw monsters.'],
+];
+
 // How the game is won, shown at the top of every guide.
 export const WIN_GUIDE = 'First to 35 VP wins. Or, at 10+ VP, play a Dominance card in your Day: you stop scoring, and win if you rule 4 settlements of its type (Monsters: two opposite corners) at the start of your Dawn.';

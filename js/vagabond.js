@@ -1,3 +1,4 @@
+import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import {
@@ -93,6 +94,7 @@ function daylightActions(s) {
     }
     // Battle
     if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });
+    const mt = monsterTarget(s, cid); if (mt && ready(s, 'sword').length) acts.push({ type: 'battle', cid, def: 'monster', path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: 'monster', label: mt.label }] });
     // Strike
     if (ready(s, 'crossbow').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'strike', cid, def: d, path: [{ v: 'Strike', label: 'Strike (crossbow)' }, { v: d, label: `Strike ${fname(d)}` }] });
     // Explore
@@ -289,6 +291,8 @@ function goalScore(s, cid) {
     if (v.rel[o.f] !== 'hostile') g += 0.5;
     if (warriors(s, cid, o.f) === 0) g += 0.8;
   }
+  const mon = monsterAt(s, cid);
+  if (mon && undamaged(s, 'sword').length >= mon.hp) g += 1.5 + monsterPower(mon);
   if (hostileWarriorsAt(s, cid)) g -= 1.5;
   return g;
 }

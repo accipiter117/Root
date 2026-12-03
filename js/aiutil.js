@@ -1,4 +1,5 @@
 // Shared heuristics for the bots.
+import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
 import { CARD_INFO, ADJ } from './data.js';
 import { pactBetween } from './deals.js';
 import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt } from './engine.js';
@@ -30,6 +31,7 @@ export function battleValue(s, att, def, cid) {
   return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0); // keep your word unless it's really worth it
 }
 function battleValueRaw(s, att, def, cid) {
+  if (def === 'monster') return monsterBattleValue(s, att, cid);
   const a = strength(s, cid, att); const d = strength(s, cid, def);
   if (att !== 'vagabond' && a === 0) return -99;
   let eHi = 2.125; let eLo = 0.875;
@@ -87,6 +89,9 @@ export function scoreMove(s, f, m) {
   let v = 0;
   // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
   if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 1.3;
+  // A monster bites whoever walks in, unless they come to kill it.
+  const mon = monsterAt(s, to);
+  if (mon) v -= n >= 2 ? 0.2 : 0.4 * monsterPower(mon);
   let enemyMax = 0; let enemyBld = 0;
   for (const p of s.players) {
     if (p.f === f || p.f === 'vagabond') continue;
