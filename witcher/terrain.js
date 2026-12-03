@@ -959,7 +959,6 @@ export function mountWitcherMap(canvas, season = 'summer') {
       CTRL.target = name;
       return new Promise((resolve) => {
         const run = () => {
-          if (CTRL.target !== name) { resolve(); return; } // changed again before we started: don't paint this one
           const set = get(name);
           if (CTRL.target !== name) { resolve(); return; } // changed again meanwhile
           prev = ms > 0 && !reduce ? cur : null; cur = set; use(cur);

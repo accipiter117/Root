@@ -1,4 +1,4 @@
-import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES } from './data.js';
+import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
 import { relLabel } from './vagabond.js';
@@ -143,7 +143,7 @@ $('guide').addEventListener('click', (e) => {
   if (b) { if (b.dataset.g === 'x') $('guide').classList.add('hidden'); else openGuide(b.dataset.g); }
   else if (e.target.id === 'guide') $('guide').classList.add('hidden');
 });
-$('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find((p) => p.human); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
+$('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find((p) => p.human); if (phoneOn) closeDrawers(); openGuide(me ? me.f : 'marquise'); });
 $('btnGuideSetup').addEventListener('click', () => openGuide(pick.me || 'marquise'));
 const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
@@ -291,11 +291,6 @@ function hotSets() {
     if (o.card !== undefined && o.card !== null) hk.set(o.card, o.id);
   }
   return { hc, hf, hk };
-}
-// Card choices that are cards in your hand (so the fan shows them).
-function handHot() {
-  const { hk } = hotSets(); const me = S && S.players.find((p) => p.human);
-  return new Map([...hk].filter(([id]) => me && me.hand.some((c) => c.id === id)));
 }
 
 function meeple(x, y, f, n, size = 190) {
@@ -473,23 +468,15 @@ function cardHTML(c, hot, me) {
   </div>`;
 }
 
-// Your hand: a fan of cards peeking up at the bottom right. Tap it to raise it; it rises by itself
-// when the choice in front of you is a card (craft, discard, ambush and so on).
-let fanUp = false;
 function renderHand() {
-  const el = $('hand');
   const human = S.players.find((p) => p.human);
-  if (!human || S.phase === 'over') { el.innerHTML = ''; el.className = ''; return; }
-  const hk = handHot();
-  const auto = !!(pending && hk.size);
-  const up = fanUp || auto;
-  const cards = human.hand; const n = cards.length;
-  let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}</div></div>`).join('');
-  if (!n) h = '<div class="fan-empty">No cards</div>';
-  if (up) h += `<div class="fan-cap">${auto ? 'Glowing cards are your choices. Tap one to pick it, or another to read it.' : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
-  else h += `<div class="fan-n">${n}</div>`;
-  el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''}`;
-  el.innerHTML = txH(h);
+  const { hk } = hotSets();
+  let h = '';
+  if (human) {
+    h += `<h4 title="Any card can be spent as its suit. Birds are wild.">Your hand · ${human.hand.length}</h4><div class="hcs">${human.hand.map((c) => cardHTML(c, hk.has(c.id), human)).join('') || '<i class="muted">Empty</i>'}</div>`;
+    if (human.f === 'alliance' && human.al) h += `<h4>Supporters · ${human.al.supporters.length}</h4><div class="chips">${human.al.supporters.map((c) => `<span class="mini" style="border-color:${SUITC[c.suit]}">${suitIc(c.suit, 13)} ${esc(cardName(c))}</span>`).join('') || '<i class="muted">None</i>'}</div>`;
+  }
+  $('hand').innerHTML = txH(h);
 }
 
 const BLDIC = (t) => ic(t, '#5a4a30', 15);
@@ -523,26 +510,12 @@ function vpHTML(p) {
   return `<span class="vp">${p.dominance ? ic('crown', '#b8860b', 16) + suitIc(p.dominance, 14) : p.coalition ? `${ic('crown', '#b8860b', 15)}<small style="color:${FACTIONS[p.coalition].color}">${FACTIONS[p.coalition].short}</small>` : p.vp}${delta > 0 ? `<span class="vpfloat">+${delta}</span>` : ''}</span>`;
 }
 
-// Opponents: tiles down the right-hand side (whoever is shown on the bottom bar is left out).
-// Tap one for its details.
+// Opponents live in the top bar as chips; click one for its details.
 let popFor = null;
-const relWord = (r) => (r === 'hostile' ? 'hostile' : r === 'allied' ? 'allied' : null);
-function tileSub(p, me) {
-  const bits = [`${p.hand.length} card${p.hand.length === 1 ? '' : 's'}`];
-  if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) bits.push(EYRIE.leaders[p.ey.leader].name);
-  if (p.f === 'alliance' && p.al) bits.push(`${countOnMap(S, 'alliance', 'symp')} sympathy`);
-  if (p.f === 'vagabond' && p.vb && me && relWord(p.vb.rel[me.f])) bits.push(`${relWord(p.vb.rel[me.f])} to you`);
-  if (me && p.f !== 'vagabond' && me.f === 'vagabond' && me.vb && relWord(me.vb.rel[p.f])) bits.push(relWord(me.vb.rel[p.f]));
-  const pact = ((S.deals && S.deals.pacts) || []).find((x) => x.a === p.f || x.b === p.f);
-  if (pact) bits.push(`truce with ${FACTIONS[pact.a === p.f ? pact.b : pact.a].short}`);
-  return bits.join(' · ');
-}
 function renderOpps() {
   const active = S.players[S.cur];
-  const me = S.players.find((p) => p.human);
-  const shown = barFaction();
-  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${FACTIONS[p.f].name}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${esc(tileSub(p, me))}</span></button>`).join('')
-    + `<div class="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
+  $('opps').innerHTML = S.players.filter((p) => !p.human).map((p) => `<button class="opp ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${FACTIONS[p.f].name}"><span class="sw" style="background:${FACTIONS[p.f].color}"></span>${FACTIONS[p.f].short} ${vpHTML(p)}<span class="muted">${ic('cards', '#cfc3a6', 13)}${p.hand.length}</span></button>`).join('')
+    + `<span class="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length}${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</span>`;
   const pop = $('oppPop');
   if (popFor) {
     const p = S.players.find((x) => x.f === popFor);
@@ -560,30 +533,24 @@ function drawCount(p) {
   return 1;
 }
 const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins' };
-// The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
-const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find((x) => x.human); return c && !c.human && S.phase === 'play' ? c.f : me ? me.f : null; };
-function decreeMini(p) { return '<span class="dmini">' + EYRIE.columns.map((k) => `<span><i>${k}</i>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 12) : suitIc(c.suit, 12))).join('')}</span>`).join('') + '</span>'; }
+// Your own board: just what the map doesn't already show.
 function renderMe() {
-  const me = S.players.find((x) => x.human);
-  const f = barFaction();
-  const p = f && S.players.find((x) => x.f === f);
+  const p = S.players.find((x) => x.human);
   if (!p) { $('me').innerHTML = ''; return; }
-  const mine = p === me;
+  const n = drawCount(p);
   const bits = [];
-  if (p.f === 'marquise') bits.push(`<b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> warriors`, `<b>${countOnMap(S, 'marquise', 'wood')}</b> wood`);
-  if (p.f === 'eyrie' && p.ey) { const L = EYRIE.leaders[p.ey.leader]; if (L) bits.push(L.name); bits.push(`<b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b> warriors`); }
-  if (p.f === 'alliance' && p.al) bits.push(`<b>${p.al.supporters.length}</b> supporters`, `<b>${p.al.officers}</b> officers`);
-  if (p.f === 'vagabond' && p.vb) bits.push(p.vb.items.map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
-  if (mine) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
-  const who = mine ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
-  let h = `<button class="crest" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${mine ? 'Your faction board' : FACTIONS[p.f].name}">${ic('meeple', '#fff', 24)}</button>
-    <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${RULES.winVP} VP` : 'VP'}</small></div>
-    <div class="mstat">${bits.join(' · ')}${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div></div>`;
-  $('me').innerHTML = txH(h);
+  if (p.f === 'marquise') bits.push(`Supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b>`, `Wood <b>${countOnMap(S, 'marquise', 'wood')}</b>`);
+  if (p.f === 'eyrie' && p.ey) { const L = EYRIE.leaders[p.ey.leader]; if (L) bits.push(`<b>${L.name}</b>`); bits.push(`Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b>`); }
+  if (p.f === 'alliance' && p.al) bits.push(`Supporters <b>${p.al.supporters.length}</b>`, `Officers <b>${p.al.officers}</b>`);
+  bits.push(`Draw <b>${n}</b>`);
+  let h = `<div class="mine"><div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${vpHTML(p)}<span class="muted">VP</span></div><div class="row">${bits.join(' · ')}</div>`;
+  if (p.items.length) h += `<div class="row">Items ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
+  if (p.f === 'eyrie' && p.ey) h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
+  if (p.f === 'vagabond' && p.vb) h += detailHTML(p).replace(/<div class="row">Stones:.*?<\/div>/, '');
+  $('me').innerHTML = txH(h + pactRows(p.f) + '</div>');
   // Tell you when a building bonus kicks in (or is lost).
-  if (me && S.phase === 'play' && !replaying) {
-    const n = drawCount(me);
-    if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[me.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
+  if (S.phase === 'play' && !replaying) {
+    if (lastDraw !== null && n !== lastDraw) toast(n > lastDraw ? `Bonus unlocked: you now draw <b>${n}</b> cards each Evening, thanks to your ${DRAW_WHY[p.f]}.` : `Bonus lost: you now draw <b>${n}</b> card${n === 1 ? '' : 's'} each Evening.`, n > lastDraw);
     lastDraw = n;
   } else lastDraw = null;
 }
@@ -600,19 +567,20 @@ $('toast').addEventListener('click', () => $('toast').classList.add('hidden'));
 
 // Your crafted Stone cards tuck behind the side panel with their titles peeking out.
 // Hover to slide one out a little; click to read it full size.
-const tuckK = () => (isPhone() ? 0.3 : 0.42);
+const tuckK = () => (isPhone() ? 0.36 : 0.5);
 const TUCK_TAB = () => (isPhone() ? 28 : 40);
 function tuckSlot(i, n) {
-  const side = $('rbar').getBoundingClientRect(); const bar = $('bbar').getBoundingClientRect();
+  const side = $('side').getBoundingClientRect();
   const k = tuckK(); const w = 364 * k; const h = 250 * k; // rotated: the card's height runs across
-  const top = side.bottom + 10; const avail = Math.max(h, bar.top - 10 - top);
+  const top = side.top + 70; const avail = side.height - 90;
   const step = Math.min(h + 8, n > 1 ? (avail - h) / (n - 1) : h);
-  return { left: side.right - TUCK_TAB(), top: top + i * step, w, h, k };
+  return { left: side.left - TUCK_TAB(), top: top + i * step, w, h, k };
 }
 function renderStones() {
   const el = $('stones');
   const p = S && S.players.find((x) => x.human);
-  if (!p || !p.craftedCards || !p.craftedCards.length) { el.innerHTML = ''; return; }
+  const side = $('side');
+  if (!p || !p.craftedCards || !p.craftedCards.length || side.offsetParent === null) { el.innerHTML = ''; return; }
   const cards = p.craftedCards;
   const have = [...el.children].map((c) => c.dataset.key).join();
   if (have !== cards.map((c) => c.key).join()) el.innerHTML = cards.map((c) => `<div class="tuck" data-key="${c.key}" title="${esc(CARD_INFO[c.key].name)}"><div class="tuck-in">${bigCardHTML(c)}</div></div>`).join('');
@@ -639,114 +607,34 @@ const PHASE_HINT = {
   alliance: ['Revolt and spread sympathy using supporters.', 'Craft at sympathy, mobilize supporters, train officers.', 'One military operation per officer, then draw.'],
   vagabond: ['Refresh items and slip to a neighbouring clearing or forest.', 'Exhaust items to move, battle, explore, aid, quest and more.', 'Rest in a forest to repair everything, then draw.'],
 };
-const PHASE_SHORT = { marquise: 'actions', eyrie: null, alliance: null, vagabond: null };
 function renderPhase() {
   const p = S.players[S.cur];
-  if (!p || S.phase !== 'play') { $('phasebar').innerHTML = S.phase === 'setup' ? '<span class="pchip now">Setting up</span>' : ''; return; }
+  if (!p || S.phase !== 'play') { $('phasebar').innerHTML = `<div class="ph-who">${S.phase === 'setup' ? 'Setting up' : ''}</div>`; return; }
   const cur = PHASES.indexOf(S.ts.phase);
-  const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} action${S.ts.mq.left === 1 ? '' : 's'} left` : '';
-  const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
-  $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" title="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
-}
-// Round and season, top centre.
-function renderRound() {
-  const s = curSeason();
-  $('hudRound').innerHTML = S.phase === 'play' ? `Round ${S.round}${s ? ` · <span class="s-${s}">${s[0].toUpperCase() + s.slice(1)}</span>` : ''}` : '';
-  $('hudRound').classList.toggle('hidden', S.phase !== 'play');
+  const steps = PHASES.map((ph, i) => `<div class="ph ${i === cur ? 'now' : i < cur ? 'done' : ''}" style="--fc:${FACTIONS[p.f].color}"><span>${i + 1}</span>${ph}</div>`).join('');
+  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}${curSeason() ? ` · <span class="ph-season s-${curSeason()}">${curSeason()[0].toUpperCase() + curSeason().slice(1)}</span>` : ''}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax))}</div>` : ''}`);
 }
 
-// The turn's actions sit in the bottom bar as buttons (End is the gold one). Choices inside an
-// action float above the bar as see-through buttons, with any battle previews. While a bot
-// plays, the bar shows what it's doing and the speed controls instead.
-let lastTop = null; // the top-level choice of your current phase, kept while you're inside an action
-let queuedTop = null; // an action tapped in the bar while inside another: taken once we're back out
-let skipping = false; // "Skip to my turn"
-const isTop = (pr) => pr.type === 'action' && pr.top && !(pr.focus && pr.focus.length);
-const ACT_IC = [
-  [/battle|strike|attack/i, '<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>'],
-  [/march|move|slip|roach|ride/i, '<path d="M5 12h14M13 6l6 6-6 6"/>'],
-  [/recruit|train|mobili/i, '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0114 0v2"/>'],
-  [/build|revolt|uprising/i, '<path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-6h4v6"/>'],
-  [/overwork|labour|labor/i, '<path d="M4 20L14 10M14 4l6 6-4 4-6-6z"/>'],
-  [/craft/i, '<path d="M4 14h12l4-4H8zM8 14v6M14 14v6"/>'],
-  [/deal/i, '<path d="M7 3h10v18l-5-3-5 3z"/>'],
-  [/explore|ruin/i, '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'],
-  [/aid|work for/i, '<path d="M12 21s-8-5-8-11a4.5 4.5 0 018-3 4.5 4.5 0 018 3c0 6-8 11-8 11z"/>'],
-  [/quest|contract/i, '<path d="M6 3h12v18l-6-4-6 4z"/><path d="M9 8h6M9 12h6"/>'],
-  [/spread|sympathy|insurgen|organi/i, '<path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 01-10 0C7 9.5 9 7 12 3z"/>'],
-  [/repair|meditat|hideout|rest/i, '<path d="M14 7l3-3 3 3-3 3M17 4L8 13l-4 1 1-4 9-9"/>'],
-  [/special|steal|day labo/i, '<path d="M12 3l2.5 6H21l-5 4 2 7-6-4-6 4 2-7-5-4h6.5z"/>'],
-  [/dominance|coalition|sides|crown/i, '<path d="M3 18h18L19 7l-4 4-3-6-3 6-4-4z"/>'],
-];
-const actIcon = (label) => { const m = ACT_IC.find(([re]) => re.test(label)); return `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${m ? m[1] : '<circle cx="12" cy="12" r="3"/>'}</svg>`; };
-const SHORT = [[/^spend an? (bird|monster)( card)? for \+1 action$/i, 'Extra action'], [/^take a dominance card$/i, 'Dominance'], [/^form a coalition|^take sides/i, 'Take sides']];
-const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) return s[1]; const o = shortLabel0(l); return phoneOn ? o.replace(/\s*\(.*\)\s*$/, '') : o; };
-const shortLabel0 = (l) => cap1(String(l).replace(/\s*\((boot|sword|crossbow|torch|hammer|tea|coin|bag|sign|horse|potion|purse|satchel|toolkit)\)\s*$/i, ''));
-function watchHTML(cur) {
-  // The latest thing the bot did, under the phase chips.
-  const lines = []; for (let i = S.log.length - 1; i >= 0 && lines.length < 1; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.push(l); }
-  return `<div class="watch">${lines.length ? escT(lines[0]) : `${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…`}</div>`;
-}
-function speedHTML() {
-  const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
-  return `<div class="speed"><span>Speed</span>${opts.map(([v, l]) => `<button class="act sm ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}">${l}</button>`).join('')}<button class="act sm ${skipping ? 'on' : ''}" data-skip="1">Skip to my turn</button></div>`;
-}
 function renderPrompt() {
-  const el = $('prompt'); const acts = $('acts'); const bend = $('bend');
-  const cur = S.players[S.cur];
-  const human = S.players.find((x) => x.human);
-  acts.innerHTML = ''; bend.innerHTML = '';
-  if (!pending) {
-    el.innerHTML = ''; el.className = '';
-    if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); bend.innerHTML = speedHTML(); }
-    else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
-      // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
-      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled>${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`).join(''));
-      const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${escT(cap1(end.label))}</button>`);
-    }
-    return;
-  }
+  const el = $('prompt');
+  if (!pending) { el.innerHTML = S.phase === 'play' ? '<div class="thinking">Thinking…</div>' : ''; return; }
   const { prompt, f } = pending;
-  const top = isTop(prompt);
-  const myTurn = cur && human && cur === human && f === human.f;
-  if (top) lastTop = { options: prompt.options, picked: null, turn: S.turn, phase: S.ts.phase };
-  else if (lastTop && (lastTop.turn !== S.turn || lastTop.phase !== S.ts.phase)) lastTop = null;
-  // The bar: this phase's actions.
-  const barOpts = myTurn && lastTop ? lastTop.options : null;
-  if (barOpts) {
-    let a = ''; let e = '';
-    for (const o of barOpts) {
-      if (o.hidden) continue;
-      const on = !top && lastTop.picked === o.id;
-      const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
-      if (o.tone === 'end') e += `<button class="endb" ${attr}>${escT(cap1(o.label))}</button>`;
-      else a += `<button class="act ${on ? 'on' : ''}" ${attr} title="${esc(tx(cap1(o.label)))}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`;
-    }
-    acts.innerHTML = txH(a); bend.innerHTML = txH(e);
-  } else if (cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
-  // Above the bar: the choice in front of you.
-  if (top) {
-    el.className = 'hint';
-    el.innerHTML = txH(prompt.mapHint && prompt.options.some((o) => o.hidden) ? '<div class="cap">Pick an action, or tap a glowing clearing to see what you can do there.</div>' : '');
-    return;
-  }
+  const human = S.players.find((x) => x.human);
+  let h = `${human && human.f !== f ? `<div class="who" style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</div>` : ''}<div class="txt">${escT(cap1(prompt.text || "Choose"))}</div><div class="opts">`;
+  // A clearing you can simply tap on the map needs no button (unless two options share it).
   const perC = {};
   for (const o of prompt.options) if (o.clearing !== undefined && o.clearing !== null) perC[o.clearing] = (perC[o.clearing] || 0) + 1;
-  let pills = ''; let tapped = 0; let back = '';
-  const hk = handHot();
+  let tapped = 0;
   for (const o of prompt.options) {
     if (o.hidden) continue;
-    if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
-    if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
-    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(o.label))}</button>`;
+    h += `<button data-opt="${esc(o.id)}" class="${o.tone || ''}">${escT(cap1(o.label))}</button>`;
   }
+  h += '</div>';
+  if (tapped) h += '<div class="maptap">Tap a highlighted clearing on the map.</div>';
   const battles = prompt.options.flatMap((o) => o.battle || []);
-  let h = '';
-  if (battles.length) h += `<div class="bps">${battles.slice(0, 4).map(battlePreview).join('')}</div>`;
-  h += `<div class="cap">${human && human.f !== f ? `<b style="color:${FACTIONS[f].color}">${esc(FACTIONS[f].name)}:</b> ` : ''}${escT(cap1(prompt.text || 'Choose'))}${tapped ? ' <span class="muted">Tap a glowing clearing on the map.</span>' : ''}</div>`;
-  h += `<div class="pills">${pills}${back}</div>`;
-  el.className = `choose ${hk.size ? 'over-fan' : ''}`;
+  if (battles.length) h += `<div class="bps">${battles.slice(0, 6).map(battlePreview).join('')}</div>`;
+  if (prompt.mapHint && prompt.options.some((o) => o.hidden)) h += '<div class="maphint">Or tap a glowing clearing on the map to see what you can do there.</div>';
   el.innerHTML = txH(h);
 }
 
@@ -758,11 +646,8 @@ function renderLog() {
 
 function renderStatus() {
   const p = S.players[S.cur];
-  // While a bot plays, the right bar shows its turn so far (newest last, in gold).
-  const lines = [];
-  if (p && !p.human && S.phase === 'play') for (let i = S.log.length - 1; i >= 0 && lines.length < 6; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.unshift(l); }
-  $('ticker').innerHTML = lines.length ? `<div class="fh">${esc(FACTIONS[p.f].short)}'s turn</div>` + lines.map((l, i) => `<div class="${i === lines.length - 1 ? 'new' : ''}" style="opacity:${(0.45 + 0.55 * (i + 1) / lines.length).toFixed(2)}">${escT(l)}</div>`).join('') : '';
-  $('ticker').classList.toggle('hidden', !lines.length);
+  const lines = S.log.filter((l) => !l.startsWith('—')).slice(-2);
+  $('ticker').innerHTML = lines.map((l) => `<div>${escT(l)}</div>`).join('');
   $('btnRestart').disabled = !(p && p.human && turnSnap && S.phase === 'play');
   $('btnUndo').disabled = !(p && p.human && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
   let gained = false;
@@ -901,7 +786,7 @@ function render() {
   if (!S) return;
   syncSeason();
   renderRecap();
-  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
+  renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile(); renderStones();
 }
 
 // ---------------- Animation ----------------
@@ -910,7 +795,7 @@ function animScale() {
   if (!S || S.phase !== 'play' || replaying) return 0;
   const p = S.players[S.cur];
   if (p && p.human) return 1;
-  if (delay === 0 || skipping) return 0;
+  if (delay === 0) return 0;
   return delay < 200 ? 0.65 : 1.25;
 }
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -1170,7 +1055,7 @@ function center() { const r = $('mapWrap').getBoundingClientRect(); return [r.le
 function rectCentre(el) { if (!el) return center(); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
 const oppEl = (f) => document.querySelector(`#opps .opp[data-f="${f}"]`);
 const isHumanF = (f) => S.players.some((p) => p.f === f && p.human);
-const handEl = () => $('hand');
+const handEl = () => (isPhone() ? $('railHand') : $('hand'));
 const ownerEl = (f) => (isHumanF(f) ? handEl() : oppEl(f));
 const cardK = () => (isPhone() ? 0.62 : 1);
 
@@ -1222,7 +1107,7 @@ async function showCards(e, sc) {
   await new Promise((res) => { skipHold = res; setTimeout(res, (human && e.k === 'draw' ? 1100 : 1300) * sc + n * 250); });
   skipHold = null;
   cap.remove();
-  const stone = human && e.verb === 'craft' && CARD_INFO[cards[0].key].kind === 'persistent' ;
+  const stone = human && e.verb === 'craft' && CARD_INFO[cards[0].key].kind === 'persistent' && $('side').offsetParent !== null;
   if (stone) {
     // Turn on its side and slide in just left of the panel, then tuck behind it.
     const p = S.players.find((x) => x.human); const have = (p.craftedCards || []).length;
@@ -1263,14 +1148,13 @@ document.addEventListener('keydown', (e) => {
     if (!$('guide').classList.contains('hidden')) { $('guide').classList.add('hidden'); return; }
     if (skipHold) { skipHold(); return; }
     if (popFor) { popFor = null; render(); return; }
-    if (fanUp) { fanUp = false; render(); return; }
-    const back = document.querySelector('#hud button.back'); if (back) back.click();
+    const back = document.querySelector('#prompt button.back'); if (back) back.click();
     return;
   }
   if (!pending) return;
-  const btns = [...document.querySelectorAll('#acts button[data-opt], #prompt button[data-opt], #bend button[data-opt]')].filter((b) => !b.classList.contains('back'));
+  const btns = [...document.querySelectorAll('#prompt button[data-opt]')].filter((b) => !b.classList.contains('back'));
   if (/^[1-9]$/.test(e.key)) { const b = btns[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; }
-  if (e.key === 'Enter') { const b = btns.find((x) => x.classList.contains('endb') || x.classList.contains('end')) || (btns.length === 1 ? btns[0] : btns.find((x) => x.classList.contains('primary'))); if (b) { e.preventDefault(); b.click(); } }
+  if (e.key === 'Enter') { const b = btns.find((x) => x.classList.contains('end')) || (btns.length === 1 ? btns[0] : btns.find((x) => x.classList.contains('primary'))); if (b) { e.preventDefault(); b.click(); } }
 });
 // Click any card in your hand (when it isn't a choice) to see it full size.
 async function previewCard(c) {
@@ -1288,26 +1172,14 @@ function answer(id) {
   if (!pending) return;
   const opt = pending.prompt.options.find((o) => String(o.id) === String(id));
   if (!opt) return;
-  if (isTop(pending.prompt) && lastTop) lastTop.picked = opt.id;
   const r = pending.resolve;
   pending = null;
-  fanUp = false; menuOpen(false);
+  closeDrawers();
   play('click');
   r(opt.id);
 }
 
-$('hud').addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-opt]');
-  if (b && !b.closest('#hand')) { answer(b.dataset.opt); return; }
-  // An action in the bar while you're inside another one: back out, then take it.
-  const tb = e.target.closest('button[data-top]');
-  if (tb && pending) { const back = pending.prompt.options.find((o) => o.id === '__back'); if (back) { queuedTop = tb.dataset.top; answer('__back'); } return; }
-  const sp = e.target.closest('button[data-speed]');
-  if (sp) { skipping = false; delay = +sp.dataset.speed; $('speed').value = sp.dataset.speed; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } render(); return; }
-  if (e.target.closest('button[data-skip]')) { skipping = !skipping; render(); return; }
-  const crest = e.target.closest('.crest');
-  if (crest) { popFor = popFor === crest.dataset.f ? null : crest.dataset.f; render(); }
-});
+$('prompt').addEventListener('click', (e) => { const b = e.target.closest('button[data-opt]'); if (b) answer(b.dataset.opt); });
 $('map').addEventListener('click', (e) => {
   if (!pending) return;
   const g = e.target.closest('[data-clearing],[data-forest]');
@@ -1317,11 +1189,8 @@ $('map').addEventListener('click', (e) => {
   else if (g.dataset.forest !== undefined && hf.has(+g.dataset.forest)) answer(hf.get(+g.dataset.forest));
 });
 $('hand').addEventListener('click', (e) => {
-  if (e.target.closest('.fan-x')) { fanUp = false; render(); return; }
-  const el = $('hand');
-  if (!el.classList.contains('up')) { fanUp = true; render(); return; }
   const c = e.target.closest('[data-card]');
-  if (!c) { if (!e.target.closest('.fan-cap') && !(pending && handHot().size)) { fanUp = false; render(); } return; }
+  if (!c) return;
   const { hk } = hotSets();
   if (hk.has(+c.dataset.card)) { answer(hk.get(+c.dataset.card)); return; }
   const me = S.players.find((p) => p.human);
@@ -1359,16 +1228,6 @@ ctl.askHuman = async (s, f, prompt) => {
   }
   replaying = null;
   if (reseed) { reseed = false; const r = (Math.random() * 2 ** 31) | 0; s.rng = r; turnAnswers.push({ rng: r }); }
-  skipping = false;
-  if (queuedTop !== null && isTop(prompt)) {
-    const q = queuedTop; queuedTop = null;
-    if (prompt.options.some((o) => String(o.id) === String(q))) {
-      turnAnswers.push({ id: q, top: true });
-      lastTop = { options: prompt.options, picked: q, turn: s.turn, phase: s.ts.phase };
-      return q;
-    }
-  }
-  queuedTop = null;
   await drainCards();
   if (camAuto) await camHome();
   return new Promise((resolve, reject) => {
@@ -1393,7 +1252,6 @@ ctl.onStep = async (s) => {
   await drainCards();
   const p = s.players[s.cur];
   if (p && p.human) { render(); return; }
-  if (skipping) { if (Math.random() < 0.1) render(); return; } // Skip to my turn: no pauses, few redraws
   if (delay > 0) { render(); await sleep(delay); }
 };
 
@@ -1495,35 +1353,60 @@ $('btnResume').addEventListener('click', () => {
   host(false);
 });
 
-// ---------------- Layout ----------------
-// One HUD for laptop and phone: phones (a touch screen whose short side is under 600px, or
-// ?mobile; ?desktop forces the laptop layout) get body.m, which makes everything smaller.
-// A phone held upright is asked to turn sideways.
+// ---------------- Phone layout ----------------
+// A phone held sideways gets the map almost full screen: a slim rail on the left (menu,
+// opponents, your hand, undo), the turn panel on the right (which can tuck away), and
+// everything else in drawers. ?mobile or ?desktop in the address forces either layout.
 const QS = new URLSearchParams(location.search);
 function isPhone() {
   if (QS.has('mobile')) return true;
   if (QS.has('desktop')) return false;
   return matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
 }
+const moved = []; // [el, parent, nextSibling] so the desktop layout can be put back
+function moveTo(el, parent, before = null) { moved.push([el, el.parentNode, el.nextSibling]); parent.insertBefore(el, before); }
+const RAIL_LABEL = { btnUndo: ['↶', 'Undo your last action'], btnRestart: ['↺', 'Restart your turn'] };
 let phoneOn = false;
 function applyLayout() {
   const want = isPhone();
   document.body.classList.toggle('m-port', want && innerHeight > innerWidth);
-  if (want !== phoneOn) { phoneOn = want; document.body.classList.toggle('m', want); if (S) render(); }
+  if (want === phoneOn) return;
+  phoneOn = want;
+  document.body.classList.toggle('m', want);
+  if (want) {
+    moveTo($('opps'), $('rail'), $('rail').querySelector('.sp'));
+    moveTo($('btnUndo'), $('rail')); moveTo($('btnRestart'), $('rail'));
+    for (const [id, [t, title]] of Object.entries(RAIL_LABEL)) { const b = $(id); b.dataset.label = b.innerHTML; b.textContent = t; b.title = title; }
+    moveTo($('topbar'), $('mDrawer'), $('mDrawer').querySelector('.dr-tip'));
+    moveTo($('me'), $('hDrawer')); moveTo($('hand'), $('hDrawer'));
+  } else {
+    closeDrawers();
+    for (const id of Object.keys(RAIL_LABEL)) { const b = $(id); if (b.dataset.label) b.innerHTML = b.dataset.label; }
+    while (moved.length) { const [el, parent, next] = moved.pop(); parent.insertBefore(el, next); }
+  }
+  if (S) render();
   fitWoods();
 }
-// The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
-const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-$('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
-$('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');
-$('btnRestart').innerHTML = SVG('<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/>');
-$('btnMenu').addEventListener('click', (e) => { e.stopPropagation(); menuOpen($('menuPop').classList.contains('hidden')); });
-document.addEventListener('click', (e) => { if (!e.target.closest('#menuPop, #btnMenu')) menuOpen(false); });
-$('btnLog').addEventListener('click', () => menuOpen(false));
-$('btnNew').addEventListener('click', () => menuOpen(false));
-// Tapping the map puts a raised hand away.
-$('mapWrap').addEventListener('click', () => { if (fanUp) { fanUp = false; render(); } }, true);
+function openDrawer(id) { closeDrawers(); $(id).classList.add('open'); $('scrim').classList.remove('hidden'); popFor = null; }
+function closeDrawers() { for (const id of ['mDrawer', 'hDrawer']) $(id).classList.remove('open'); $('scrim').classList.add('hidden'); }
+function renderMobile() {
+  if (!phoneOn || !S) return;
+  const human = S.players.find((p) => p.human);
+  const { hk } = hotSets();
+  $('railHand').innerHTML = `${ic('cards', '#f3ead7', 20)}${human ? `<span class="badge">${human.hand.length}</span>` : ''}`;
+  $('railHand').classList.toggle('glow', hk.size > 0);
+  if (human) $('railHand').style.borderColor = FACTIONS[human.f].color;
+  const tab = $('sideTab');
+  tab.textContent = tx(pending ? `« ${pending.prompt.text || 'Your move'}` : `« ${S.players[S.cur] ? (S.players[S.cur].human ? 'Your turn' : FACTIONS[S.players[S.cur].f].short + ' playing') : 'Turn panel'}`);
+  tab.classList.toggle('go', !!pending);
+}
+$('railMenu').addEventListener('click', () => openDrawer('mDrawer'));
+$('railHand').addEventListener('click', () => openDrawer('hDrawer'));
+$('scrim').addEventListener('click', closeDrawers);
+for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', closeDrawers);
+$('btnLog').addEventListener('click', () => { if (phoneOn) closeDrawers(); });
+$('sideMin').addEventListener('click', () => { document.body.classList.add('side-min'); fitWoods(); });
+$('sideTab').addEventListener('click', () => { document.body.classList.remove('side-min'); fitWoods(); });
 if (document.fullscreenEnabled) {
   $('btnFull').classList.remove('hidden');
   $('btnFull').addEventListener('click', async () => {
@@ -1531,7 +1414,7 @@ if (document.fullscreenEnabled) {
       if (document.fullscreenElement) await document.exitFullscreen();
       else { await document.documentElement.requestFullscreen(); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); }
     } catch (_) { /* ignore */ }
-    menuOpen(false);
+    closeDrawers();
   });
 }
 window.addEventListener('resize', applyLayout);
