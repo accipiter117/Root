@@ -385,8 +385,8 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     c.b[idx] = null;
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
     if (b.f && by && by !== b.f && s.opts?.loseOnRemove) addVP(s, b.f, -s.opts.loseOnRemove, `lost a ${b.t}`);
-    // Test option campLoss: losing a base costs the Alliance 1 VP, plus 1 for every sympathetic clearing of its suit.
-    if (b.t === 'base' && b.f === 'alliance' && by && by !== 'alliance' && s.opts?.campLoss) {
+    // Witcher ruleset (test option campLoss): losing a base costs the Alliance 1 VP, plus 1 for every sympathetic clearing of its suit.
+    if (b.t === 'base' && b.f === 'alliance' && by && by !== 'alliance' && (s.opts?.campLoss ?? s.opts?.ruleset === 'witcher')) {
       const su = b.suit || suitOf(cid); const n = 1 + s.board.filter((x) => suitOf(x.id) === su && x.tok.some((k) => k.f === 'alliance' && k.t === 'symp')).length;
       addVP(s, 'alliance', -n, `lost a base and ${n - 1} sympathetic clearing${n === 2 ? '' : 's'} with it`);
     }

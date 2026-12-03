@@ -1,6 +1,6 @@
 // Shared heuristics for the bots.
 import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
-import { CARD_INFO, ADJ, EYRIE, RULES } from './data.js';
+import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS } from './data.js';
 import { pactBetween } from './deals.js';
 import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap } from './engine.js';
 
@@ -75,9 +75,29 @@ function battleValueRaw(s, att, def, cid) {
     // Knocking out an outpost cuts Redania's income for every turn to come.
     if (def === 'eyrie' && !(oldThreat(s)) && c.b.some((b) => b && b.f === 'eyrie' && b.t === 'roost') && aHits > d) v += 0.4 * income(s, 'eyrie');
   }
+  if (def === 'alliance' && att !== 'alliance' && aHits > d) {
+    const sympHere = c.tok.some((t) => t.f === 'alliance' && t.t === 'symp');
+    // An insurgency token beside your own buildings is a revolt waiting to happen: it would wipe out
+    // every piece you have there. Clearing it is worth the Outrage card (test option revoltGuard: false).
+    const mine = att === 'vagabond' ? 0 : c.b.filter((b) => b && b.f === att).length;
+    if (sympHere && mine && revoltRisk(s) && !(s.opts && s.opts.revoltGuard === false)) v += 1.5 + mine * 1.2 + Math.min(warriors(s, cid, att), 4) * 0.2;
+    // When the Alliance lead, their bases are the target: each one also costs them points (campLoss).
+    if (campHunt(s) && c.b.some((b) => b && b.f === 'alliance' && b.t === 'base') && allianceLead(s) > 0) v += 1.5 + ((s.opts.campLoss ?? s.opts.ruleset === 'witcher') ? 0.5 * sympOfSuit(s, cid) : 0);
+  }
   if (att === 'vagabond' && P(s, 'vagabond').vb.rel[def] !== 'hostile' && d > 0) v -= 1.5;
   return v;
 }
+// Can the Alliance revolt soon? Two supporters (matching suit, unseen to others) is the price; count any two.
+function revoltRisk(s) { const a = s.players.find((p) => p.f === 'alliance'); return !!(a && a.al && a.al.supporters.length >= 2); }
+// Bots go after bases when the Alliance lead (Witcher ruleset; test option campHunt).
+export function campHunt(s) { return !!(s.opts && (s.opts.campHunt ?? s.opts.ruleset === 'witcher')); }
+export function allianceLead(s) {
+  if (!s.players.some((p) => p.f === 'alliance')) return -99;
+  const others = s.players.filter((p) => p.f !== 'alliance');
+  return threat(s, 'alliance') - Math.max(...others.map((p) => threat(s, p.f)));
+}
+function sympOfSuit(s, cid) { const su = C(s, cid).b.find((b) => b && b.f === 'alliance' && b.t === 'base')?.suit; return s.board.filter((x) => CLEARINGS_SUIT(x.id) === su && x.tok.some((k) => k.f === 'alliance' && k.t === 'symp')).length; }
+const CLEARINGS_SUIT = (id) => CLEARINGS[id].suit;
 
 export function bestBattle(s, f, actions) {
   let best = null; let bv = -Infinity;
@@ -101,7 +121,15 @@ export function scoreMove(s, f, m) {
   const tc = C(s, to);
   let v = 0;
   // Marching into a sympathetic clearing costs a card to the Alliance (Outrage).
-  if (f !== 'alliance' && tc.tok.some((t) => t.t === 'symp')) v -= 1.3;
+  const sympTo = f !== 'alliance' && tc.tok.some((t) => t.t === 'symp');
+  if (sympTo) v -= 1.3;
+  if (sympTo && f !== 'vagabond') {
+    // ...unless it's beside your own buildings, where a revolt would wipe them out: get warriors there to clear it.
+    const mineTo = tc.b.filter((b) => b && b.f === f).length;
+    if (mineTo && revoltRisk(s) && !(s.opts && s.opts.revoltGuard === false) && warriors(s, to, f) === 0) v += 1.6 + mineTo * 0.6;
+    // ...or a base, when the Alliance lead.
+    if (campHunt(s) && tc.b.some((b) => b && b.f === 'alliance' && b.t === 'base') && allianceLead(s) > 0 && warriors(s, to, f) + n > warriors(s, to, 'alliance')) v += 1.8;
+  }
   // A monster bites whoever walks in, unless they come to kill it.
   const mon = monsterAt(s, to);
   if (mon) v -= n >= 2 ? 0.2 : 0.4 * monsterPower(mon);

@@ -15,7 +15,7 @@ const hasRoost = (s, cid) => buildingsOf(s, cid, 'eyrie').some((b) => b.t === 'r
 const roostsIn = (s, cid) => buildingsOf(s, cid, 'eyrie').filter((b) => b.t === 'roost').length;
 // Test option multiRoost: several roosts (outposts) may share a clearing, and a recruit there places warriors at each.
 const multi = (s) => !!(s.opts && s.opts.multiRoost);
-const canRoost = (s, cid) => (multi(s) || !hasRoost(s, cid));
+const canRoost = (s, cid) => (multi(s) ? roostsIn(s, cid) < (s.opts.multiRoost === true ? 99 : s.opts.multiRoost) : !hasRoost(s, cid));
 const recruitN = (s, cid) => (P(s, 'eyrie').ey.leader === 'charismatic' ? 2 : 1) * (multi(s) ? Math.max(1, roostsIn(s, cid)) : 1);
 
 function placeViziers(s) {
