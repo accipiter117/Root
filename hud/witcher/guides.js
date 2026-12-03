@@ -54,15 +54,15 @@ export const GUIDES = {
     ],
     score: [
       'Every Dusk, by outposts on the map (0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6).',
-      'Crafting, but only 1 VP an item (see Wartime Exports).',
+      'Crafting, but only 2 VP an item (see Wartime Exports).',
     ],
     rules: [
       ['Crown\'s Authority', 'You win ties for rule wherever you have pieces.'],
-      ['Wartime Exports', 'Cheap Nilfgaardian goods flood the markets and undercut Redanian craft: your crafted items score only 1 VP each (King Vizimir excepted).'],
+      ['Wartime Exports', 'Cheap Nilfgaardian goods flood the markets and undercut Redanian craft: your crafted items score only 2 VP each (King Vizimir excepted).'],
       ['A New Seat', 'If you have no outposts at Dawn, place one with 3 soldiers in the settlement with the fewest pieces.'],
     ],
     turn: {
-      Dawn: ['If your hand is empty, draw a card.', 'Add one to three cards to the Edict (at least one, at most one monster card).'],
+      Dawn: ['If your hand is empty, draw a card.', 'Add one to three cards to the Edict (at least one; up to two monster cards, the second only alongside a town, village or city card).'],
       Day: [
         'Craft at your outposts.',
         'Carry out every Edict card, column by column, left to right, each in a settlement of the card\'s type (monster cards: anywhere):',
@@ -99,7 +99,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Guerrilla Warfare', 'When you defend, you use the higher die and the attacker the lower.'],
-      ['Reprisal', 'When anyone removes your insurgency or moves soldiers into an insurgent settlement, they must give you a matching card as a Refugee. If they can\'t, you draw one.'],
+      ['Reprisal', 'When anyone removes your insurgency or moves soldiers into an insurgent settlement, they must give you a matching card as a Refugee (moving in pays once per settlement per turn, however many times they march in). If they can\'t, you draw one.'],
       ['Hidden Network', 'Until you have a camp, you can keep at most 5 Refugees.'],
       ['Losing a camp', 'Discard every Refugee of that camp\'s type (and monster cards), and lose half your Commandos, rounded up.'],
     ],
@@ -191,7 +191,7 @@ export const DEALS_GUIDE = [
 // Monsters: the same for every faction, shown after the deals.
 export const MONSTER_GUIDE = [
   ['Where they come from', 'Every soldier who falls in a battle between two armies has about a one in three chance of drawing a monster to that settlement. From round 3, unexplored ruins can also breed one at the start of each round. There is never more than one monster in a settlement, or more than five on the map.'],
-  ['What they do', 'At the start of your turn, each monster where you have soldiers attacks: nekkers, ghouls and drowners kill one soldier, a water hag or fleder kills two. Monsters only kill soldiers, never buildings.'],
+  ['What they do', 'At the start of your turn, each monster where you have soldiers attacks: nekkers, ghouls and drowners kill one soldier, a water hag or fleder kills two. Every soldier a monster kills costs you 1 VP. Monsters only kill soldiers, never buildings.'],
   ['Slaying them', 'Attack a monster with your normal battle action. You roll two dice as usual and keep the higher; the monster deals the lower, up to 1 (or 2 for a hag or fleder). A nekker, ghoul or drowner takes 1 hit to kill and is worth 1 VP; a water hag or fleder takes 2 and is worth 2 VP. Hits on a big one stay until it dies.'],
   ['Seasons', 'The year turns every 2 rounds: spring, summer, autumn, winter, then spring again. The banner and the turn bar say which it is. In autumn and winter the nights are long and monsters come twice as often, from fallen soldiers and from ruins alike.'],
   ['The Witcher', 'This is his trade: every monster hit aimed at him is one fewer, so a common monster can\'t hurt him at all. Soldiers he kills never draw monsters.'],

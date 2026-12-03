@@ -665,7 +665,7 @@ window.addEventListener('resize', () => { if (S) renderStones(); });
 const PHASES = ['Birdsong', 'Daylight', 'Evening'];
 const PHASE_HINT = {
   marquise: ['Wood appears at every sawmill.', 'Craft at workshops, then {A} actions: battle, march, recruit, build or overwork. Spend birds for more.', 'Draw cards, discard down to 5.'],
-  eyrie: ['Add one to {E} cards to the Decree (at most one bird).', 'Craft at roosts, then carry out the Decree left to right, or fall into turmoil.', 'Score your roosts, draw, discard down to 5.'],
+  eyrie: ['Add one to {E} cards to the Decree ({B}).', 'Craft at roosts, then carry out the Decree left to right, or fall into turmoil.', 'Score your roosts, draw, discard down to 5.'],
   alliance: ['Revolt and spread sympathy using supporters.', 'Craft at sympathy, mobilize supporters, train officers.', 'One military operation per officer, then draw.'],
   vagabond: ['Refresh items and slip to a neighbouring clearing or forest.', 'Exhaust items to move, battle, explore, aid, quest and more.', 'Rest in a forest to repair everything, then draw.'],
 };
@@ -675,7 +675,7 @@ function renderPhase() {
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = S.phase === 'setup' ? '<span class="pchip now">Setting up</span>' : ''; return; }
   const cur = PHASES.indexOf(S.ts.phase);
   const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} action${S.ts.mq.left === 1 ? '' : 's'} left` : '';
-  const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
+  const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{B}', EYRIE.maxBirds > 1 ? 'up to two birds, the second only with a suited card' : 'at most one bird').replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
   $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
 }
 // Round and season, top centre.
@@ -1000,7 +1000,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(tr
 document.addEventListener('click', (e) => { if (!tipPinned && e.target.closest && e.target.closest('#hud button, #menuPop button')) hideTip(true); });
 
 // ---- What a faction is up to, in brief (hover) and in full (pinned) ----
-const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', Oathbreaking: '#555', Other: '#b0a387' };
+const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Losses: '#4a4440', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', Oathbreaking: '#555', Other: '#b0a387' };
 function vpBar(p) {
   const src = (S.vpSrc && S.vpSrc[p.f]) || {};
   const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);

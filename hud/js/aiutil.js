@@ -1,8 +1,8 @@
 // Shared heuristics for the bots.
 import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
-import { CARD_INFO, ADJ } from './data.js';
+import { CARD_INFO, ADJ, EYRIE, RULES } from './data.js';
 import { pactBetween } from './deals.js';
-import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt } from './engine.js';
+import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap } from './engine.js';
 
 export function cardValue(s, f, c) {
   const info = CARD_INFO[c.key];
@@ -27,6 +27,12 @@ export function strength(s, cid, f) {
 }
 
 // Expected value of attacking `def` in cid as `att` (rough).
+// The newer threat sense is Witcher-only for now, so Root's bot balance stays as it was (test option oldThreat).
+const oldThreat = (s) => !!(s.opts && (s.opts.oldThreat ?? s.opts.ruleset !== 'witcher'));
+// Points a faction scores every turn without doing anything (Redania's outposts each Dusk).
+export function income(s, f) { return f === 'eyrie' ? (EYRIE.roostVP[countOnMap(s, 'eyrie', 'roost')] || 0) : 0; }
+// How dangerous a faction looks: its score plus a couple of turns of income.
+export function threat(s, f) { const p = P(s, f); if (oldThreat(s)) return p.vp; return p.vp + 2.5 * income(s, f); }
 export function battleValue(s, att, def, cid) {
   return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0); // keep your word unless it's really worth it
 }
@@ -57,11 +63,18 @@ function battleValueRaw(s, att, def, cid) {
   }
   const loss = att === 'vagabond' ? dHits * 1.2 : dHits * 1.0;
   let v = gain - loss;
-  // Pile on whoever is running away with the game.
-  const others = s.players.filter((p) => p.f !== def);
-  const avg = others.reduce((t, p) => t + p.vp, 0) / Math.max(1, others.length);
-  const lead = P(s, def).vp - avg;
-  if (lead > 3 && gain > 0) v += Math.min(2.5, lead * 0.15);
+  // Pile on whoever is running away with the game, counting points they score every turn without
+  // lifting a finger (Redania's outposts) and how close they are to winning.
+  if (gain > 0) {
+    const others = s.players.filter((p) => p.f !== def);
+    const avg = others.reduce((t, p) => t + threat(s, p.f), 0) / Math.max(1, others.length);
+    const lead = threat(s, def) - avg;
+    if (lead > 2) v += Math.min(oldThreat(s) ? 2.5 : 3.5, lead * (oldThreat(s) ? 0.15 : 0.2));
+    const goal = (s.opts && s.opts.winVP) || RULES.winVP;
+    if (!(oldThreat(s)) && P(s, def).vp >= goal * 0.7) v += 1;
+    // Knocking out an outpost cuts Redania's income for every turn to come.
+    if (def === 'eyrie' && !(oldThreat(s)) && c.b.some((b) => b && b.f === 'eyrie' && b.t === 'roost') && aHits > d) v += 0.4 * income(s, 'eyrie');
+  }
   if (att === 'vagabond' && P(s, 'vagabond').vb.rel[def] !== 'hostile' && d > 0) v -= 1.5;
   return v;
 }
