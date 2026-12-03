@@ -18,6 +18,7 @@ export const GUIDES = {
       'Crafting.',
     ],
     rules: [
+      ['Short wars', 'In a Short game (40 VP) your buildings cost a little more timber: 0, 1, 2, 3, 4, 4, 5, 5.'],
       ['Imperial Palace', 'Only Nilfgaard may place pieces in Vizima. While the Palace stands, whenever you lose soldiers in a settlement you may spend a card of that settlement\'s type to send them back to Vizima. If the Palace is destroyed it never returns, and you lose this for the rest of the game.'],
     ],
     turn: {
@@ -99,6 +100,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Guerrilla Warfare', 'When you defend, you use the higher die and the attacker the lower.'],
+      ['Crushed insurgency', 'Every second insurgency token an enemy destroys is gone for good: your supply of 15 shrinks over a long war.'],
       ['Lost camps', 'When an enemy destroys one of your camps you lose 1 VP, plus 1 for every insurgent settlement of that camp\'s type.'],
       ['Reprisal', 'When anyone removes your insurgency or moves soldiers into an insurgent settlement, they must give you a matching card as a Refugee (moving in pays once per settlement per turn, however many times they march in). If they can\'t, you draw one.'],
       ['Hidden Network', 'Until you have a camp, you can keep at most 5 Refugees.'],
