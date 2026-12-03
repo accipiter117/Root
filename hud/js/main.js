@@ -494,11 +494,10 @@ function renderHand() {
   el.innerHTML = txH(h);
 }
 
-const BLDIC = (t) => ic(t, '#5a4a30', 15);
+const BLDIC = (t) => ic(t, '#e6dcc0', 15);
 function detailHTML(p) {
   let h = '';
-  if (p.crafted.length) h += `<div class="row">Stones: ${p.crafted.map((k) => `<span class="pill" title="${esc(CARD_INFO[k].text || '')}">${esc(CARD_INFO[k].name)}</span>`).join('')}</div>`;
-  if (p.items.length) h += `<div class="row">Items: ${p.items.map((i) => ic(i, '#5a4a30', 15)).join('')}</div>`;
+  if (p.items.length) h += `<div class="row">Items: ${p.items.map((i) => ic(i, '#e6dcc0', 15)).join('')}</div>`;
   if (p.f === 'marquise') {
     const parts = ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return `${BLDIC(t)} <b>${n}</b>/${MARQUISE.max}${n < MARQUISE.max ? ` <span class="muted">(${MARQUISE.cost[n]}${ic('wood', '#a8743f', 12)})</span>` : ''}`; });
     h += `<div class="row">${parts.join(' · ')}</div><div class="row">Supply <b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> · Wood <b>${countOnMap(S, 'marquise', 'wood')}</b></div>`;
@@ -506,16 +505,16 @@ function detailHTML(p) {
   if (p.f === 'eyrie' && p.ey) {
     const L = EYRIE.leaders[p.ey.leader];
     h += `<div class="row">${L ? `<b>${L.name}</b>` : ''} · Roosts <b>${countOnMap(S, 'eyrie', 'roost')}</b>/${EYRIE.roosts} · Supply <b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b></div>`;
-    h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#b8860b', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
+    h += '<div class="decree">' + EYRIE.columns.map((k) => `<div><div class="h">${k}</div>${p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 14) : suitIc(c.suit, 14))).join('')}</div>`).join('') + '</div>';
   }
   if (p.f === 'alliance' && p.al) {
     const bases = S.board.flatMap((c) => c.b.filter((b) => b && b.t === 'base').map((b) => suitIc(b.suit, 14)));
     h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/${ALLIANCE.tokens} · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
-    h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : cname(p.vb.loc.id)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#3d3324', 15)}</span>`).join('')}</div>`;
+    h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : cname(p.vb.loc.id)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#e6dcc0', 15)}</span>`).join('')}</div>`;
     h += `<div class="row">${Object.entries(p.vb.rel).map(([f, r]) => `${FACTIONS[f].short} <b>${relLabel(r)}</b>`).join(' · ')}</div>`;
-    h += `<div class="row">Quests ${p.vb.quests.map((q) => `<span class="pill">${suitIc(q.suit, 12)} ${q.req.map((t) => ic(t, '#3d3324', 12)).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
+    h += `<div class="row">Quests ${p.vb.quests.map((q) => `<span class="pill">${suitIc(q.suit, 12)} ${q.req.map((t) => ic(t, '#e6dcc0', 12)).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
   }
   return h;
 }
@@ -543,12 +542,12 @@ function renderOpps() {
   const active = S.players[S.cur];
   const me = S.players.find((p) => p.human);
   const shown = barFaction();
-  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${FACTIONS[p.f].name}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${esc(tileSub(p, me))}</span></button>`).join('')
-    + `<div class="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
+  $('opps').innerHTML = S.players.filter((p) => p.f !== shown).map((p) => `<button class="opp tile ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${p.human ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${esc(tileSub(p, me))}</span></button>`).join('')
+    + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
     const p = S.players.find((x) => x.f === popFor);
-    pop.innerHTML = txH(`<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b> ${vpHTML(p)} VP · ${p.hand.length} cards</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}${pactRows(p.f)}`);
+    pop.innerHTML = txH(popHTML(p)); hideTip(true);
     pop.classList.remove('hidden');
   } else pop.classList.add('hidden');
 }
@@ -578,7 +577,7 @@ function renderMe() {
   if (p.f === 'vagabond' && p.vb) bits.push(p.vb.items.map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
   if (mine) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
   const who = mine ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
-  let h = `<button class="crest" data-f="${p.f}" style="--fc:${FACTIONS[p.f].color}" title="${mine ? 'Your faction board' : FACTIONS[p.f].name}">${ic('meeple', '#fff', 24)}</button>
+  let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
     <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${mine ? `/ ${RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div></div>`;
   $('me').innerHTML = txH(h);
@@ -648,7 +647,7 @@ function renderPhase() {
   const cur = PHASES.indexOf(S.ts.phase);
   const left = p.human && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} action${S.ts.mq.left === 1 ? '' : 's'} left` : '';
   const hint = p.human && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
-  $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" title="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
+  $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
 }
 // Round and season, top centre.
 function renderRound() {
@@ -704,7 +703,7 @@ function renderPrompt() {
     if (S.phase === 'play' && cur && !cur.human) { acts.innerHTML = watchHTML(cur); bend.innerHTML = speedHTML(); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
-      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled>${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`).join(''));
+      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`).join(''));
       const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${escT(cap1(end.label))}</button>`);
     }
     return;
@@ -724,7 +723,7 @@ function renderPrompt() {
       const on = !top && lastTop.picked === o.id;
       const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
       if (o.tone === 'end') e += `<button class="endb" ${attr}>${escT(cap1(o.label))}</button>`;
-      else a += `<button class="act ${on ? 'on' : ''}" ${attr} title="${esc(tx(cap1(o.label)))}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`;
+      else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${escT(shortLabel(o.label))}</span></button>`;
     }
     acts.innerHTML = txH(a); bend.innerHTML = txH(e);
   } else if (cur && !cur.human) { acts.innerHTML = watchHTML(cur); }
@@ -839,10 +838,12 @@ function monsterPreview(att, cid) {
 }
 
 // ---- Hover a clearing for its details ----
+// Faction colours on the dark tooltips (Nilfgaard's near-black needs lifting).
+const onDark = (f) => (FACTIONS[f].color === '#2e2d35' ? '#c9c4d4' : FACTIONS[f].color);
 // Standing pacts for a faction (Witcher ruleset deals).
 function pactRows(f) {
   const ps = ((S.deals && S.deals.pacts) || []).filter((x) => x.a === f || x.b === f);
-  return ps.map((x) => { const o = x.a === f ? x.b : x.a; return `<div class="row">Pact with <b style="color:${FACTIONS[o].color}">${FACTIONS[o].short}</b> until ${FACTIONS[x.by].short}'s next turn</div>`; }).join('');
+  return ps.map((x) => { const o = x.a === f ? x.b : x.a; return `<div class="row">Pact with <b style="color:${onDark(o)}">${FACTIONS[o].short}</b> until ${FACTIONS[x.by].short}'s next turn</div>`; }).join('');
 }
 function clearingTip(cid) { return withFog(() => clearingTipSeen(cid)); }
 function clearingTipSeen(cid) {
@@ -850,8 +851,8 @@ function clearingTipSeen(cid) {
   const r = ruler(S, cid);
   const rows = [];
   rows.push(`<div class="tip-h">${suitIc(c.suit, 16)} ${cap1(cname(cid))} ${THEME.names ? `<span class="muted">${SUITNAME[c.suit]}</span>` : 'clearing'}</div>`);
-  rows.push(`<div>Ruled by <b style="color:${r ? FACTIONS[r].color : 'inherit'}">${r ? FACTIONS[r].short : 'nobody'}</b></div>`);
-  const ws = ORDER.filter((f) => st.w[f]).map((f) => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].short} ${st.w[f]}</span>`);
+  rows.push(`<div>Ruled by <b style="color:${r ? onDark(r) : 'inherit'}">${r ? FACTIONS[r].short : 'nobody'}</b></div>`);
+  const ws = ORDER.filter((f) => st.w[f]).map((f) => `<span style="color:${onDark(f)}">${FACTIONS[f].short} ${st.w[f]}</span>`);
   const vl = vbLoc(); if (vl && vl.k === 'c' && vl.id === cid) ws.push('<span>Vagabond</span>');
   rows.push(`<div>Warriors: ${ws.join(' · ') || 'none'}</div>`);
   const bl = st.b.map((b) => (b ? (b.t === 'ruin' ? 'ruin' : `${FACTIONS[b.f].short} ${b.t === 'base' ? `${b.suit} base` : b.t}`) : null)).filter(Boolean);
@@ -863,18 +864,189 @@ function clearingTipSeen(cid) {
   const mon = monsterAt(S, cid);
   if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: deals ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. Slay it for ${MONSTERS[mon.t].rare ? 2 : 1} VP${mon.hp < monsterPower(mon) ? ' (wounded)' : ''}.</div>`);
   for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
+  // If you attacked here now: rough odds against each enemy (and any monster).
+  const me = S.players.find((x) => x.human);
+  if (me && S.phase === 'play') {
+    const here = me.f === 'vagabond' ? (vl && vl.k === 'c' && vl.id === cid) : (st.w[me.f] || 0) > 0;
+    if (here) {
+      const foes = ORDER.filter((f) => f !== me.f && S.players.some((p) => p.f === f) && ((st.w[f] || 0) > 0 || st.b.some((b) => b && b.f === f) || st.tok.some((x) => x.f === f) || (f === 'vagabond' && vl && vl.k === 'c' && vl.id === cid)));
+      const odds = foes.map((f) => `<span style="color:${onDark(f)}">${FACTIONS[f].short}</span>: ${esc(battleOdds({ att: me.f, def: f, cid }))}`);
+      if (mon) odds.push(`<span style="color:#e07a6a">${monsterName(mon)}</span>: ${esc(battleOdds({ att: me.f, def: 'monster', cid }))}`);
+      if (odds.length) rows.push(`<div class="tip-odds"><span class="muted">If you attack:</span> ${odds.join(' · ')}</div>`);
+    }
+  }
   return rows.join('');
 }
-$('map').addEventListener('mousemove', (e) => {
-  const g = e.target.closest('[data-clearing]');
+// ---- Tooltips and pop-outs ----
+// Hover shows a tooltip on a laptop; on a phone, press and hold. Click a faction (tile or crest) to pin its full board.
+let tipPinned = false; let tipKey = null;
+function placeTip(x, y, anchor) {
+  const tip = $('tip'); const w = tip.offsetWidth; const h = tip.offsetHeight;
+  let L; let T;
+  if (anchor) { // under or above an element, kept on screen
+    const r = anchor.getBoundingClientRect();
+    L = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
+    if (anchor.closest('#rbar')) { L = Math.max(8, r.left - w - 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
+    else T = r.top - h - 10 > 8 ? r.top - h - 10 : Math.min(window.innerHeight - h - 8, r.bottom + 10);
+  } else {
+    L = Math.min(window.innerWidth - w - 10, x + 16); T = Math.min(window.innerHeight - h - 10, y + 16);
+    if (L < 8) L = 8; if (T < 8) T = 8;
+  }
+  tip.style.left = `${L}px`; tip.style.top = `${T}px`;
+}
+function showTip(html, x, y, anchor, pin = false) {
+  if (!html) { hideTip(true); return; }
   const tip = $('tip');
-  if (!g || !S) { tip.classList.add('hidden'); return; }
-  tip.innerHTML = txH(clearingTip(+g.dataset.clearing));
-  tip.classList.remove('hidden');
-  const x = Math.min(window.innerWidth - tip.offsetWidth - 10, e.clientX + 16); const y = Math.min(window.innerHeight - tip.offsetHeight - 10, e.clientY + 16);
-  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+  tip.innerHTML = txH(html); tip.classList.remove('hidden'); tip.classList.toggle('pinned', pin);
+  tipPinned = pin; placeTip(x, y, anchor);
+}
+function hideTip(force = false) { if (tipPinned && !force) return; tipPinned = false; tipKey = null; $('tip').classList.add('hidden'); $('tip').classList.remove('pinned'); }
+
+// The settlement under the pointer: its hit area, or failing that the nearest one (pieces can stand outside it).
+function clearingUnder(e) {
+  const g = e.target.closest && e.target.closest('[data-clearing]');
+  if (g) return +g.dataset.clearing;
+  const svg = $('map'); if (!svg.getScreenCTM) return null;
+  const m = svg.getScreenCTM(); if (!m) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  let best = null; let bd = 420;
+  for (const c of CLEARINGS) { const d = Math.hypot(c.x - pt.x, c.y - pt.y); if (d < bd) { bd = d; best = c.id; } }
+  return best;
+}
+$('map').addEventListener('mousemove', (e) => {
+  if (tipPinned || !S) return;
+  const cid = clearingUnder(e);
+  if (cid === null) { hideTip(); return; }
+  if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
 });
-$('map').addEventListener('mouseleave', () => $('tip').classList.add('hidden'));
+$('map').addEventListener('mouseleave', () => hideTip());
+
+// HUD pieces with data-tip: opponents, your crest, the phase chips, the action buttons.
+function hudTip(el) {
+  const k = el.dataset.tip;
+  if (k === 'f') { const p = S.players.find((x) => x.f === el.dataset.f); return p ? factionTip(p) : ''; }
+  if (k === 'act') return actTip(el.dataset.l || '');
+  if (k === 'phase') return el.dataset.h ? `<div class="tip-h">${esc(el.dataset.n || '')}</div><div>${esc(el.dataset.h)}</div>` : '';
+  if (k === 'deck') return `<div class="tip-h">The deck</div><div>${S.deck.length} cards left to draw, ${S.discard ? S.discard.length : 0} in the discard pile.${S.domAvail.length ? ' Dominance cards in the discard can be taken by spending a matching card.' : ''}</div>`;
+  return '';
+}
+document.addEventListener('mouseover', (e) => {
+  if (tipPinned || !S || matchMedia('(hover: none)').matches) return;
+  const el = e.target.closest && e.target.closest('#hud [data-tip]');
+  if (!el) { if (tipKey && tipKey.startsWith('h')) hideTip(); return; }
+  if (el.dataset.tip === 'f' && popFor === el.dataset.f) { hideTip(); return; }
+  const key = 'h' + el.dataset.tip + (el.dataset.f || '') + (el.dataset.l || '') + (el.dataset.n || '');
+  if (tipKey === key) return;
+  tipKey = key; showTip(hudTip(el), 0, 0, el);
+});
+// Press and hold on a phone: the same tooltip, pinned until the next tap.
+{
+  let hold = null; let held = false;
+  document.addEventListener('pointerdown', (e) => {
+    if (tipPinned && !e.target.closest('#tip')) { hideTip(true); if (e.pointerType !== 'mouse') held = true; }
+    if (e.pointerType === 'mouse' || !S) return;
+    const el = e.target.closest('#hud [data-tip]'); const onMap = !el && e.target.closest('#map');
+    if (!el && !onMap) return;
+    const x = e.clientX; const y = e.clientY;
+    clearTimeout(hold);
+    hold = setTimeout(() => {
+      hold = null;
+      const html = el ? hudTip(el) : (() => { const cid = clearingUnder({ target: e.target, clientX: x, clientY: y }); return cid === null ? '' : clearingTip(cid); })();
+      if (!html) return;
+      held = true; showTip(html, x, y - 40, el, true);
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) { /* ignore */ }
+    }, 450);
+    const cancel = (ev) => { if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x, ev.clientY - y) < 10) return; clearTimeout(hold); hold = null; document.removeEventListener('pointermove', cancel); document.removeEventListener('pointerup', cancel); document.removeEventListener('pointercancel', cancel); };
+    document.addEventListener('pointermove', cancel); document.addEventListener('pointerup', cancel); document.addEventListener('pointercancel', cancel);
+  }, true);
+  // The tap that ends a hold (or closes a pinned tooltip) doesn't also press what's underneath.
+  document.addEventListener('click', (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest('#hud [data-tip], #map') && matchMedia('(hover: none)').matches) e.preventDefault(); });
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(true); });
+
+// ---- What a faction is up to, in brief (hover) and in full (pinned) ----
+const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', Oathbreaking: '#555', Other: '#b0a387' };
+function vpBar(p) {
+  const src = (S.vpSrc && S.vpSrc[p.f]) || {};
+  const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  if (!parts.length) return '<div class="muted">No points yet.</div>';
+  return `<div class="vbar">${parts.map(([k, v]) => `<span style="flex:${v};background:${SRC_C[k] || '#999'}"></span>`).join('')}</div>
+    <div class="vparts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('')}</div>`;
+}
+// What scores next, so you can see where a faction is heading.
+function nextScore(p) {
+  if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${MARQUISE.cost[n]} wood, ${MARQUISE.vp[t][n]} VP`; }).join(' · ');
+  if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return `Scores ${EYRIE.roostVP[r] || 0} VP each Evening from ${r} roost${r === 1 ? '' : 's'}${r < EYRIE.roosts ? ` (${EYRIE.roostVP[r + 1]} with one more)` : ''}.`; }
+  if (p.f === 'alliance') { const n = countOnMap(S, 'alliance', 'symp'); return n >= ALLIANCE.tokens ? 'All sympathy placed.' : `Next sympathy costs ${ALLIANCE.sympCost[n]} supporter${ALLIANCE.sympCost[n] > 1 ? 's' : ''} and scores ${ALLIANCE.sympVP[n]} VP.`; }
+  if (p.f === 'vagabond' && p.vb) return `${p.vb.done.length} quest${p.vb.done.length === 1 ? '' : 's'} done · ${p.vb.items.filter((i) => i.x).length} item${p.vb.items.filter((i) => i.x).length === 1 ? '' : 's'} exhausted, ${p.vb.items.filter((i) => i.d).length} damaged.`;
+  return '';
+}
+function factionTip(p) {
+  const me = S.players.find((x) => x.human);
+  const bits = [`<b>${p.vp}</b> VP`, `${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand`];
+  if (p.dominance) bits[0] = `${suitIc(p.dominance, 13)} dominance`;
+  if (p.crafted.length) bits.push(`${p.crafted.length} Stone${p.crafted.length > 1 ? 's' : ''} in play`);
+  let h = `<div class="tip-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span>${esc(FACTIONS[p.f].name)}${p === me ? ' <span class="muted">(you)</span>' : ''}</div><div>${bits.join(' · ')}</div>`;
+  const ns = nextScore(p); if (ns) h += `<div class="muted">${ns}</div>`;
+  h += vpBar(p);
+  h += `<div class="tip-k">${matchMedia('(hover: none)').matches ? 'Tap' : 'Click'} for the full board.</div>`;
+  return h;
+}
+function stoneRows(p) {
+  const cards = p.craftedCards || p.crafted.map((k) => ({ key: k }));
+  if (!cards.length) return '';
+  return `<div class="pp-sec">Stones in play</div>${cards.map((c) => `<div class="stone"><b>${esc(CARD_INFO[c.key].name)}</b> <span class="muted">${escT(CARD_INFO[c.key].text || '')}</span></div>`).join('')}`;
+}
+function bountyRows(f) {
+  const bs = ((S.deals && S.deals.bounties) || []).filter((b) => b.by === f || b.target === f);
+  return bs.map((b) => `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' ? 'contract' : 'bounty'} on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
+}
+function popHTML(p) {
+  const me = S.players.find((x) => x.human);
+  let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
+  h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
+  h += `<div class="pp-sec">Points so far</div>${vpBar(p)}`;
+  const ns = nextScore(p); if (ns) h += `<div class="row muted">${ns}</div>`;
+  h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`;
+  if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) h += `<div class="row muted">${escT(EYRIE.leaders[p.ey.leader].text)}</div>`;
+  if (p.f === 'vagabond' && p.vb) h += `<div class="row muted">${escT(VAGABOND.characters[p.vb.char].special)}</div>`;
+  h += stoneRows(p) + pactRows(p.f) + bountyRows(p.f);
+  return h;
+}
+
+// ---- What each action does (hover an action button) ----
+const ACT_HELP = [
+  [/extra action|for \+1 action/i, () => 'Spend a bird card for one more action this Daylight.'],
+  [/^march/i, () => `Up to two moves. Each takes any number of warriors along a path; you must rule where you leave from or where you go.`],
+  [/^(move|slip|ride|roach)/i, (f) => (f === 'vagabond' ? 'Move along a path (exhaust a boot, two if the clearing you enter is hostile to you).' : 'Move any number of warriors along a path. You must rule where you leave from or where you go.')],
+  [/^battle|^attack/i, (f) => (f === 'vagabond' ? 'Exhaust a sword to fight a faction here. You deal hits up to your undamaged swords.' : 'Fight an enemy (or a monster) where you have warriors. Two dice: the attacker deals the high roll, the defender the low, each capped by their warriors. A side with no warriors takes an extra hit.')],
+  [/^build/i, (f) => (f === 'marquise' ? `Spend wood from connected clearings you rule to put up a sawmill, workshop or recruiter. ${nextScore(S.players.find((p) => p.f === 'marquise'))}` : f === 'eyrie' ? 'Put a roost in a clearing you rule that has none. Roosts score every Evening.' : 'Place a building.')],
+  [/^recruit/i, (f) => (f === 'marquise' ? `Place a warrior at each recruiter (${countOnMap(S, 'marquise', 'recruiter')} now). Once per turn.` : f === 'eyrie' ? 'Place a warrior at a roost in a clearing matching the card.' : f === 'alliance' ? 'Place a warrior in a clearing with a base.' : 'Place warriors.')],
+  [/^overwork|forced labour/i, () => 'Spend a card matching a sawmill\'s clearing to put one wood there.'],
+  [/^craft/i, (f) => `Spend crafting pieces (${{ marquise: 'workshops', eyrie: 'roosts', alliance: 'sympathy', vagabond: 'hammers' }[f] || 'crafting pieces'}) in clearings matching a card's cost. Items score points; Stones stay in play for good.`],
+  [/^deals?/i, () => 'Trade with the others: sell an item to the Witcher, post a bounty or a monster contract, or agree a truce. Each kind once per Day.'],
+  [/spread sympathy/i, () => { const p = S.players.find((x) => x.f === 'alliance'); return `Spend supporters matching a clearing next to your sympathy to place a token there. ${p ? nextScore(p) : ''}`; }],
+  [/^revolt|uprising/i, () => 'Spend two supporters matching a sympathetic clearing: remove every enemy piece there, build a base and place warriors.'],
+  [/^mobili/i, () => 'Add a card from your hand to your supporters.'],
+  [/^train/i, () => 'Spend a card matching one of your bases to gain an officer (one more operation each Evening).'],
+  [/^organi/i, () => 'Remove one of your warriors to place sympathy in its clearing, and score it.'],
+  [/^explore/i, () => 'Exhaust a torch to search the ruin here: take its item and score 1 VP.'],
+  [/^(aid|work for)/i, () => 'Exhaust an item and give a matching card to a faction here; take an item they crafted, and improve your standing with them.'],
+  [/^(quest|contract)/i, () => 'Exhaust the two items a quest asks for, then score its points or draw two cards.'],
+  [/^strike/i, () => 'Exhaust a crossbow to remove one enemy warrior here, or a building or token if they have none.'],
+  [/^repair/i, () => 'Exhaust a hammer to repair a damaged item.'],
+  [/steal|day labo|hideout|special/i, () => { const p = S.players.find((x) => x.f === 'vagabond'); return p && p.vb ? VAGABOND.characters[p.vb.char].special : 'Your character\'s special action.'; }],
+  [/dominance/i, () => 'Spend a matching card to take a dominance card from the discard pile.'],
+  [/coalition|sides/i, () => 'Give up scoring and join the player in last place: you win if they win.'],
+  [/^end|^done|^finish|^stop/i, () => 'Finish this phase and move on.'],
+];
+function actTip(label) {
+  const f = S.players[S.cur] && S.players[S.cur].f;
+  const plain = String(label).replace(/^spend an? /i, (m) => m);
+  const h = ACT_HELP.find(([re]) => re.test(plain));
+  return `<div class="tip-h">${escT(cap1(label))}</div>${h ? `<div>${escT(h[1](f))}</div>` : ''}`;
+}
 
 // ---- Since your last turn ----
 let recap = null; let recapOpen = false;
@@ -1356,7 +1528,8 @@ $('hand').addEventListener('click', (e) => {
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
 $('opps').addEventListener('click', (e) => { const b = e.target.closest('.opp'); if (!b) return; popFor = popFor === b.dataset.f ? null : b.dataset.f; render(); });
-$('oppPop').addEventListener('click', () => { popFor = null; render(); });
+$('oppPop').addEventListener('click', (e) => { if (e.target.closest('.pp-x')) { popFor = null; render(); } });
+document.addEventListener('pointerdown', (e) => { if (popFor && !e.target.closest('#oppPop, .opp, .crest')) { popFor = null; render(); } });
 function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); $('btnAmb').innerHTML = ic('birdsong', ambienceOn() ? '#f3ead7' : '#6f7d70', 16); $('btnAmb').classList.toggle('off', !ambienceOn()); }
 $('btnAmb').addEventListener('click', () => { setAmbience(!ambienceOn()); drawSound(); });
 startAmbience();
@@ -1483,7 +1656,6 @@ async function host(fresh) {
   play('win');
   const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
   const youWon = w.human || (co && co.human);
-  const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Crafting: '#b8860b', Battle: '#c0392b', 'Quests and ruins': '#8a5a33', Aid: '#7a7a7a', Turmoil: '#5e5a55', Other: '#b0a387' };
   const rows = S.players.slice().sort((a, b) => b.vp - a.vp).map((p) => {
     const src = (S.vpSrc && S.vpSrc[p.f]) || {};
     const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
