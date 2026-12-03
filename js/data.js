@@ -98,7 +98,7 @@ export const DECK_LIST = [
   [M, 'ambush', null], [M, 'mouse_in_a_sack', [M]], [M, 'root_tea', [M]], [M, 'travel_gear', [R]],
   [M, 'investments', [R, R]], [M, 'sword', [F, F]], [M, 'crossbow', [F]], [M, 'scouting_party', [M, M]],
   [M, 'scouting_party', [M, M]], [M, 'codebreakers', [M]], [M, 'codebreakers', [M]], [M, 'favor_of_the_mice', [M, M, M]],
-  [F, 'dominance', null], [R, 'dominance', null], [M, 'dominance', null], [B, 'dominance', null],
+  // Dominance cards were taken out of the deck (Dec 2026, Matthew's call): little used and wordy. The rules for them remain in engine.js.
 ];
 
 export const ITEM_SUPPLY = { bag: 2, boot: 2, crossbow: 1, hammer: 1, sword: 2, tea: 2, coin: 2 };

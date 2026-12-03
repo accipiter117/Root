@@ -795,7 +795,7 @@ body.m #hud #bbar { bottom: calc(6px + var(--stones, 0px)); }
 #hud #hand.up .fc { transform: translateX(calc(var(--i) * 178px)) rotate(calc(var(--i) * 3deg)) scale(.82); }
 #hud #hand.up .fc:hover .fc-in { transform: translateY(-30px) scale(1.08); }
 #hud #hand.up { bottom: 24px; }
-body.m #hud #hand.up .fc { transform: translateX(calc(var(--i) * 112px)) rotate(calc(var(--i) * 3deg)) scale(.5); }
+body.m #hud #hand.up .fc { transform: translateX(calc(var(--i) * 122px)) rotate(calc(var(--i) * 3deg)) scale(.5); }
 body.m #hud #hand.up { bottom: 14px; }
 #hud #hand .fan-cap { z-index: 1; }
 #hud #hand.up .fan-cap { bottom: 318px; }
@@ -909,3 +909,40 @@ body.m #opps .opp .t-g { right: 22px; top: 4px; width: 13px; height: 13px; font-
 .lb-seat .sw { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 .lb-seat .lb-f { font-weight: 700; min-width: 110px; }
 .lb-seat .lb-who { flex: 1; }
+
+/* ---- Lean HUD pass (Dec 2026): no bot feed, icon actions on phones, smaller round buttons, and the HUD
+   steps back while other factions play. ---- */
+#ticker { display: none !important; }
+#hud #rbar { padding-bottom: 116px; }
+#hudTL, #hud #bbar, #hud #rbar, #hud #hand, #stones { transition: opacity .5s ease; }
+body.hudIdle #hud #bbar, body.hudIdle #hud #hand, body.hudIdle #stones { opacity: 0; pointer-events: none; }
+body.hudIdle #hud #rbar { opacity: 0; pointer-events: none; }
+body.hudIdle #hudTL { opacity: .55; }
+body.hudIdle #hudTL:hover { opacity: 1; }
+
+/* Smaller menu, Undo and Restart. */
+#hud .rnd { width: 30px; height: 30px; border-radius: 15px; }
+#hud .rnd svg { width: 16px; height: 16px; }
+body.m #hud .rnd { width: 26px; height: 26px; border-radius: 13px; }
+body.m #hud .rnd svg { width: 14px; height: 14px; }
+#hud #bbar { top: 50px; }
+body.m #hud #bbar { top: 36px; }
+
+/* Phone: actions are icons only (press and hold for the name); a few with no icon keep a word. */
+body.m #hud #acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+body.m #hud #acts .act { height: 30px; padding: 0; justify-content: center; align-items: center; flex-direction: row; }
+body.m #hud #acts .act span { display: none; }
+body.m #hud #acts .act .aico { width: 18px; height: 18px; margin: 0; }
+body.m #hud #acts .act.txt { grid-column: span 2; }
+body.m #hud #acts .act.txt span { display: inline; font-size: 9.5px; }
+body.m #hud #acts .act.txt .aico { display: none; }
+body.m #hud #bend .endb { height: 28px; font-size: 11px; }
+body.m #hud #prompt .pill { font-size: 10.5px; padding: 4px 7px; }
+
+/* Cards: a short scene strip and the ability filling the rest of the card. */
+.bc2 .bc-art { height: 84px; flex: 0 0 auto; }
+.bc2 .bc-medal { transform: scale(.72); }
+.bc2 .bc-text { flex: 1 1 auto; margin-top: 6px; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; min-height: 0; overflow: hidden; }
+.bc2 .bc-text p { margin: 0; line-height: 1.22; text-align: center; }
+body.m #hud #acts .act { min-width: 0; width: auto; }
+body.m #hud #acts { width: 100%; }

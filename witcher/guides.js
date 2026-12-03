@@ -154,7 +154,6 @@ export const GUIDES = {
       ['Gear', 'Items are ready, exhausted or damaged. Hits on you damage items. Your hits are capped by undamaged swords; with none you\'re defenceless and take an extra hit. Each satchel lets you carry 2 more items, on top of 6.'],
       ['Reputation', 'Working for a faction moves you along their reputation track, scoring as you go. At the top you\'re Allied: you move and fight with their soldiers. Remove one of their soldiers and they turn Hostile: you score off them in battle, but entering settlements they rule costs an extra horse.'],
       ['New ruins', 'When a building is destroyed, there\'s a 1 in 5 chance it falls to ruin, with an item to find in the rubble.'],
-      ['Taking sides', 'At 10+ VP you can play a Dominance card to join the faction in last place. You stop scoring and win or lose with them.'],
     ],
     turn: {
       Dawn: ['Refresh 3 items, plus 2 more for each potion.', 'You may slip into a neighbouring space for free.'],
@@ -202,4 +201,4 @@ export const MONSTER_GUIDE = [
 ];
 
 // How the game is won, shown at the top of every guide.
-export const WIN_GUIDE = 'First to 35 VP wins. Or, at 10+ VP, play a Dominance card in your Day: you stop scoring, and win if you rule 4 settlements of its type (Monsters: two opposite corners) at the start of your Dawn.';
+export const WIN_GUIDE = 'First to 35 VP wins.';

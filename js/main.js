@@ -539,7 +539,7 @@ function renderHand() {
   const bySuit = !!(pending && hk.size && (pending.prompt.bySuit || pending.prompt.options.some((o) => o.bySuit)));
   let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}</div></div>`).join('');
   if (!n) h = '<div class="fan-empty">No cards</div>';
-  if (up) h += `<div class="fan-cap">${auto ? (bySuit ? 'Only the suit counts here: tap a glowing card, or pick a suit on the left.' : 'Glowing cards are your choices. Tap one to pick it, or another to read it.') : 'Tap a card to read it full size.'}${auto ? '' : ' <button class="fan-x">Put away</button>'}</div>`;
+  if (up && !auto) h += `<div class="fan-cap"><button class="fan-x">Put away</button></div>`;
   else h += `<div class="fan-n">${n}</div>`;
   el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''} ${bySuit ? 'bysuit' : ''}`;
   el.innerHTML = txH(h);
@@ -594,7 +594,7 @@ function renderOpps() {
   const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `<span class="t-g" data-guide="${p.f}" data-tip="b" data-n="${esc(tx('Faction guide'))}" data-t="${esc(tx(`How ${FACTIONS[p.f].name} play: setup, scoring, special rules.`))}">?</span>` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}${p.f === 'eyrie' && p.ey ? decreeTable(p) : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -753,8 +753,10 @@ const ACT_IC = [
   [/spread|sympathy|insurgen|organi/i, '<path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 01-10 0C7 9.5 9 7 12 3z"/>'],
   [/repair|meditat|hideout|rest/i, '<path d="M14 7l3-3 3 3-3 3M17 4L8 13l-4 1 1-4 9-9"/>'],
   [/special|steal|day labo/i, '<path d="M12 3l2.5 6H21l-5 4 2 7-6-4-6 4 2-7-5-4h6.5z"/>'],
+  [/extra action|\+1 action/i, '<path d="M12 5v14M5 12h14"/>'],
   [/dominance|coalition|sides|crown/i, '<path d="M3 18h18L19 7l-4 4-3-6-3 6-4-4z"/>'],
 ];
+const hasActIcon = (label) => ACT_IC.some(([re]) => re.test(label));
 const actIcon = (label) => { const m = ACT_IC.find(([re]) => re.test(label)); return `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${m ? m[1] : '<circle cx="12" cy="12" r="3"/>'}</svg>`; };
 const SHORT = [[/^spend an? (bird|monster)( card)? for \+1 action$/i, 'Extra action'], [/^take a dominance card$/i, 'Dominance'], [/^form a coalition|^take sides/i, 'Take sides']];
 const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) return s[1]; return shortLabel0(l).replace(/\s*\(.*\)\s*$/, ''); };
@@ -802,7 +804,7 @@ function renderPrompt() {
     if (S.phase === 'play' && cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
     else if (S.phase === 'play' && lastTop && lastTop.turn === S.turn && lastTop.phase === S.ts.phase) {
       // Your action is playing out: keep the bar as it was, dimmed, so nothing jumps about.
-      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`).join(''));
+      acts.innerHTML = txH(lastTop.options.filter((o) => !o.hidden && o.tone !== 'end').map((o) => `<button class="act ${lastTop.picked === o.id ? 'on' : ''} ${hasActIcon(o.label) ? '' : 'txt'}" disabled data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`).join(''));
       const end = lastTop.options.find((o) => o.tone === 'end'); if (end) bend.innerHTML = txH(`<button class="endb" disabled>${esc(btnWord(end.label, true))}</button>`);
     }
     return;
@@ -822,7 +824,7 @@ function renderPrompt() {
       const on = !top && lastTop.picked === o.id;
       const attr = top ? `data-opt="${esc(o.id)}"` : `data-top="${esc(o.id)}"`;
       if (o.tone === 'end') e += `<button class="endb" ${attr} data-tip="act" data-l="${esc(o.label)}">${esc(btnWord(o.label, true))}</button>`;
-      else a += `<button class="act ${on ? 'on' : ''}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`;
+      else a += `<button class="act ${on ? 'on' : ''} ${hasActIcon(o.label) ? '' : 'txt'}" ${attr} data-tip="act" data-l="${esc(o.label)}">${actIcon(o.label)}<span>${esc(btnWord(o.label))}</span></button>`;
     }
     acts.innerHTML = txH(a); bend.innerHTML = txH(e);
   } else if (cur && !mine(cur)) { acts.innerHTML = watchHTML(cur); }
@@ -905,6 +907,8 @@ function renderLog() {
 }
 
 function renderStatus() {
+  // The bot feed was scrapped (Matthew, Dec 2026): the map and the pop-ups over the pieces tell the story.
+  $('ticker').innerHTML = ''; $('ticker').classList.add('hidden'); return;
   const p = S.players[S.cur];
   // While a bot plays, the right bar shows its turn so far (newest last, in gold).
   const lines = [];
@@ -1269,10 +1273,18 @@ async function seasonBanner(name, ms) {
   $('mapWrap') ? $('mapWrap').appendChild(el) : document.body.appendChild(el);
   await sleep(ms); el.classList.add('out'); await sleep(600); el.remove();
 }
+// The HUD steps back while others play, so the map has the screen. It comes back for your turn and for
+// any decision asked of you in someone else's turn (an ambush, a Reprisal card, a deal).
+function syncHudIdle() {
+  const p = S && S.players[S.cur];
+  const idle = !!S && S.phase === 'play' && S.players.some(mine) && !pending && !(p && mine(p)) && !fanUp;
+  document.body.classList.toggle('hudIdle', idle);
+}
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
   document.body.classList.toggle('spectate', !S.players.some(mine));
+  syncHudIdle();
   syncSeason();
   renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
@@ -1601,6 +1613,8 @@ document.documentElement.style.setProperty('--slip', `url(${paperTexture()})`);
 // A card: its suit (the frame's colour, and one emblem for small sizes and colour-blind eyes), its name,
 // its crafting cost and its ability. A Lasting card's ability is cut in stone (white on grey); everything
 // else is written on parchment (black on cream). Nothing else: the rest was saying the same thing again.
+// The ability fills its parchment or stone: shorter text gets bigger letters.
+const cardFont = (txt) => { const n = String(txt || '').length; return n < 60 ? 29 : n < 95 ? 26 : n < 135 ? 23 : n < 175 ? 20.5 : 18.5; };
 function bigCardHTML(c) {
   const info = CARD_INFO[c.key]; const d = cardInfo(c);
   const pip = (x) => `<span class="bc-pip" style="background:${x === 'any' ? '#7a6a4a' : SUITC[x]}">${ic(x === 'any' ? 'any' : x, '#fff', 15)}</span>`;
@@ -1613,7 +1627,7 @@ function bigCardHTML(c) {
       <div class="bc-medal">${ic(artFor(c), SUITD[c.suit], 58)}</div>
       ${cost ? `<div class="bc-cost" title="Crafting cost">${cost}</div>` : ''}
     </div>
-    <div class="bc-text ${stone ? 'stone' : ''}"><p>${escT(d.text)}</p></div>
+    <div class="bc-text ${stone ? 'stone' : ''}"><p style="font-size:${cardFont(d.text)}px">${escT(d.text)}</p></div>
     <div class="bc-shine"></div>
   </div>`;
 }
