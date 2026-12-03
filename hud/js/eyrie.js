@@ -1,3 +1,4 @@
+import { THEME } from './theme.js';
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { REDANIA_GARRISON } from '../witcher/map.js';
 import { EYRIE, ADJ, CLEARINGS } from './data.js';
@@ -11,6 +12,11 @@ import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './
 const COLS = EYRIE.columns;
 const supply = (s) => EYRIE.warriors - countOnMap(s, 'eyrie', 'warrior');
 const roosts = (s) => countOnMap(s, 'eyrie', 'roost');
+// Where a Decree card lets you act, said plainly: "Recruit in a fox clearing", "Move from anywhere".
+export function decreeWhere(col, su) {
+  const C1 = col[0].toUpperCase() + col.slice(1); const prep = col === 'move' ? 'from' : 'in';
+  return su === 'bird' ? `${C1} ${col === 'move' ? 'from anywhere' : 'anywhere'}` : `${C1} ${prep} a ${su}${THEME.id === 'witcher' ? '' : ' clearing'}`; // "Recruit in a village" in the Witcher ruleset
+}
 const hasRoost = (s, cid) => buildingsOf(s, cid, 'eyrie').some((b) => b.t === 'roost');
 const roostsIn = (s, cid) => buildingsOf(s, cid, 'eyrie').filter((b) => b.t === 'roost').length;
 // Test option multiRoost: several roosts (outposts) may share a clearing, and a recruit there places warriors at each.
@@ -151,7 +157,7 @@ export async function turn(s) {
       let card = pending[0];
       // You choose the order within a column (bots resolve specific suits before birds).
       if (p.human && new Set(pending.map((c) => c.suit)).size > 1) {
-        const opts = [...new Set(pending.map((c) => c.suit))].map((su) => ({ id: su, label: `${col[0].toUpperCase() + col.slice(1)} with a ${su} card${su === 'bird' ? ' (any clearing)' : ''}` }));
+        const opts = [...new Set(pending.map((c) => c.suit))].map((su) => ({ id: su, label: decreeWhere(col, su) }));
         const su = await ask(s, 'eyrie', { type: 'decreeOrder', text: `Decree, ${col} column: which card next?`, options: opts });
         card = pending.find((c) => c.suit === su);
       }
