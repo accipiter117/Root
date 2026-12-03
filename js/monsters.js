@@ -5,6 +5,7 @@
 // Options: opts.monsters (false turns them off), monsterChance (0.35 per fallen soldier),
 // ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (5), monsterRare (0.2).
 
+import { settleMonsterContract } from './deals.js';
 import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged } from './engine.js';
 
 export const MONSTERS = {
@@ -17,6 +18,24 @@ export const MONSTERS = {
 // Settlements on the Pontar or in the Velen bogs, where drowners and water hags turn up:
 // Crow's Perch, Daevon, Novigrad, Oxenfurt, La Valette.
 const WATER = new Set([3, 7, 8, 9, 10]);
+
+// Seasons (Witcher ruleset): spring, summer, autumn, winter, each lasting opts.seasonLen rounds
+// (2), starting in spring. Monsters come twice as often in autumn and winter.
+export const SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+export function seasonOf(s) {
+  if (s.opts?.ruleset !== 'witcher' || s.opts.seasons === false) return null;
+  const len = s.opts.seasonLen ?? 2;
+  return SEASONS[Math.floor((Math.max(1, s.round) - 1) / len) % 4];
+}
+const seasonK = (s) => (['autumn', 'winter'].includes(seasonOf(s)) ? (s.opts.monsterSeasonK ?? 2) : 1);
+/** Once a round, before anything else: turn the season if it's time. */
+export async function seasonRoundStart(s) {
+  const now = seasonOf(s);
+  if (!now || s.season === now) return;
+  const first = !s.season;
+  s.season = now;
+  if (!first) { log(s, `${now[0].toUpperCase() + now.slice(1)} comes to the North.`); await fx(s, { k: 'season', season: now }); }
+}
 
 export const monstersOn = (s) => s.opts?.ruleset === 'witcher' && s.opts.monsters !== false;
 export const monsterAt = (s, cid) => (s.monsters && s.monsters[cid]) || null;
@@ -44,7 +63,7 @@ function spawn(s, cid, why) {
 /** After a battle between two armies: each fallen soldier may leave a monster behind. */
 export async function spawnFromBattle(s, cid, fallen) {
   if (!monstersOn(s) || fallen <= 0 || monsterAt(s, cid)) return;
-  const ch = s.opts.monsterChance ?? 0.35;
+  const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
   for (let i = 0; i < fallen; i++) {
     if (rand(s) < ch) { if (spawn(s, cid, 'battle')) await fx(s, { k: 'monster', cid }); return; }
   }
@@ -55,7 +74,7 @@ export async function monstersRoundStart(s) {
   if (!monstersOn(s) || s.cur !== s.first || s.monsterRound === s.round) return;
   s.monsterRound = s.round;
   if (s.round < (s.opts.monsterFrom ?? 3)) return;
-  const ch = s.opts.ruinSpawn ?? 0.2;
+  const ch = Math.min(0.9, (s.opts.ruinSpawn ?? 0.2) * seasonK(s));
   for (const c of s.board) {
     if (!c.b.some((b) => b && b.t === 'ruin') || monsterAt(s, c.id)) continue;
     if (rand(s) < ch && spawn(s, c.id, 'ruin')) await fx(s, { k: 'monster', cid: c.id });
@@ -104,6 +123,7 @@ export async function fightMonster(s, att, cid) {
     log(s, `The ${name} in ${cname(cid)} is slain.`);
     await fx(s, { k: 'monsterDie', cid, t: m.t });
     addVP(s, att, monsterVP(m), 'monster slain');
+    settleMonsterContract(s, cid, att);
   } else if (aHits) log(s, `The ${name} is wounded.`);
   if (mHits > 0) await applyHits(s, att, cid, mHits, null);
   await step(s);

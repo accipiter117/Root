@@ -141,7 +141,82 @@ function keepClear(x, y, pad = 0) {
   return false;
 }
 const nearGlade = (x, y, k = 1) => G.some((g) => Math.hypot(x - g.x, y - g.y) < g.core * k);
-const snowAt = (x, y) => Math.max(0, Math.min(1, (SNOWLINE / PX - y) / 22 + noise(x, y, 8) * 0.6 + 0.2));
+const snowLat = (x, y, shift = 0) => Math.max(0, Math.min(1, (SNOWLINE / PX + shift - y) / 22 + noise(x, y, 8) * 0.6 + 0.2));
+const snowAt = (x, y) => snowLat(x, y);
+
+// ---------------- Seasons ----------------
+// The map is painted once per season. Layout (where every tree, farm and house stands) never
+// changes: each painting step has its own random stream, and anything that differs by season
+// uses position noise (hash, fbm) rather than drawing from those streams.
+export const SEASON_NAMES = ['spring', 'summer', 'autumn', 'winter'];
+const SEASONS = {
+  spring: { id: 'spring', grass: ['#58693e', '#506238', '#5f7243', '#485a35'], fleck: ['#677d45', '#4a5f37'], flowers: 0.006,
+    leaves: ['#466c31', '#4f7535', '#41652d', '#547a39'], blossom: 0.035, fields: [['#6f8540', '#5e7236'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']],
+    hill: ['#62744a', '#556740', '#455535'], reeds: ['#6f7a3e', '#62703a'], earth: ['#6f6243', '#7a6c4a'],
+    clouds: 10, wet: 0.35, birds: 3, mist: 0.07 },
+  summer: { id: 'summer', grass: ['#5b6941', '#53613b', '#626f46', '#4d5a37'], fleck: ['#66734a', '#48553a'], flowers: 0,
+    leaves: ['#3a5a32', '#3a5a32', '#3a5a32', '#355330'], autumnal: 0.14, fields: [['#8a7a3c', '#6e6230'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']],
+    hill: ['#5f6b44', '#525d3b', '#434d31'], reeds: ['#7b7a3e', '#6a6a36'], earth: ['#6f6243', '#7a6c4a'],
+    clouds: 6, wet: 0, birds: 2, mist: 0.07 },
+  autumn: { id: 'autumn', grass: ['#646440', '#5a5a39', '#6c6b45', '#525233'], fleck: ['#7a6a3c', '#55502f'], flowers: 0,
+    leaves: ['#b5822a', '#a0521f', '#8a2e1c', '#6e4a24', '#c79a2e', '#93611f'], fields: [['#9a8448', '#7e6c3a'], ['#6b5a3a', '#57482e'], ['#6b5a3a', '#57482e']],
+    hill: ['#77703f', '#665f37', '#544e2e'], reeds: ['#8a6f3e', '#76603a'], earth: ['#665a3e', '#716345'],
+    clouds: 11, wet: 0.45, birds: 2, mist: 0.11 },
+  winter: { id: 'winter', grass: ['#5c6052', '#53574a', '#63675a', '#4b4f43'], fleck: ['#6b6e60', '#45493e'], flowers: 0,
+    leaves: null, fields: [['#6a6052', '#5a5246'], ['#6a6052', '#5a5246'], ['#6a6052', '#5a5246']],
+    hill: ['#e2e7eb', '#cfd6dc', '#b4bdc4'], reeds: ['#8a7a58', '#76694c'], earth: ['#6a6150', '#756b58'],
+    clouds: 8, wet: 0.6, birds: 1, mist: 0.05 },
+};
+let SEA = SEASONS.summer;
+// How far a point is from the nearest mountain range, in art pixels (0 inside one).
+function mtnDist(x, y) { if (GEO) { const i = gi(x, y); if (i >= 0) return GEO.md[i]; } return mtnDistRaw(x, y); }
+function mtnDistRaw(x, y) {
+  let d = 1e9;
+  for (const m of (MTN_ALL ||= MOUNTAINS.concat(PAD_MOUNTAINS))) {
+    const dx = Math.max(m.x1 / PX - x, 0, x - m.x2 / PX); const dy = Math.max(m.y1 / PX - y, 0, y - m.y2 / PX);
+    d = Math.min(d, Math.hypot(dx, dy));
+  }
+  return d;
+}
+// Chance (0 to 1) that the ground at a point lies under snow this season.
+function snowCover(x, y) {
+  if (SNOWG) { const i = gi(x, y); if (i >= 0) return SNOWG[i]; }
+  return snowCoverRaw(x, y, mtnDist(x, y), null);
+}
+function snowCoverRaw(x, y, md, wf) {
+  const nearM = (r, k) => (md < r ? ((r - md) / r) * k : 0);
+  switch (SEA.id) {
+    case 'spring': return Math.min(1, Math.max(snowLat(x, y, 26), nearM(14, 0.75)));
+    case 'autumn': return Math.min(1, Math.max(snowLat(x, y, 6), nearM(6, 0.5)));
+    case 'winter': {
+      // Blanketed across the north (Kaedwen, northern Redania), patchy further south.
+      const lat = 1 - y / H;
+      const v = 0.8 + lat * 0.8 + (wf ?? fbm(x * 1.4, y * 1.4, 21)) * 0.6 + nearM(30, 0.45);
+      return Math.max(0, Math.min(1, (v - 0.55) * 2.5));
+    }
+    default: return Math.min(1, Math.max(snowLat(x, y), nearM(3, 0.4)));
+  }
+}
+// Geometry that never changes with the season, worked out once per pixel and kept.
+let GEO = null;
+function geo() {
+  if (GEO) return GEO;
+  const FW = X1 - X0; const FH = Y1 - Y0; const n = FW * FH;
+  const sea = new Float32Array(n); const lake = new Float32Array(n); const bog = new Float32Array(n); const md = new Float32Array(n); const wf = new Float32Array(n);
+  for (let y = Y0, i = 0; y < Y1; y++) for (let x = X0; x < X1; x++, i++) {
+    sea[i] = seaDepth(x, y); lake[i] = lakeDepth(x, y); bog[i] = bogAt(x, y); md[i] = mtnDistRaw(x, y); wf[i] = fbm(x * 1.4, y * 1.4, 21);
+  }
+  GEO = { FW, FH, sea, lake, bog, md, wf };
+  return GEO;
+}
+const gi = (x, y) => { const ix = Math.round(x) - X0; const iy = Math.round(y) - Y0; return ix < 0 || iy < 0 || ix >= GEO.FW || iy >= GEO.FH ? -1 : iy * GEO.FW + ix; };
+// This season's snow cover, worked out once per pixel when the season is painted.
+let SNOWG = null;
+function snowGrid() {
+  geo(); const g = new Float32Array(GEO.FW * GEO.FH);
+  for (let y = Y0, i = 0; y < Y1; y++) for (let x = X0; x < X1; x++, i++) g[i] = snowCoverRaw(x, y, GEO.md[i], GEO.wf[i]);
+  SNOWG = g;
+}
 function lineMask(r) {
   const m = new Uint8Array(W * H);
   const mark = (pix, rr) => { for (const [x, y] of pix) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) { const X = Math.round(x) + dx; const Y = Math.round(y) + dy; if (X >= 0 && Y >= 0 && X < W && Y < H) m[Y * W + X] = 1; } };
@@ -150,15 +225,17 @@ function lineMask(r) {
 }
 
 // ---------------- Ground ----------------
-const GRASS = ['#5b6941', '#53613b', '#626f46', '#4d5a37'];
 function ground(ctx, rand0) {
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
     const rand = inBoard(x, y) ? rand0 : padRand;
     const n = noise(x, y) + noise(x * 2.3, y * 2.1, 4) * 0.4;
-    let c = n > 0.55 ? GRASS[3] : n > 0.15 ? GRASS[1] : n < -0.55 ? GRASS[2] : GRASS[0];
-    if (rand() < 0.08) c = rand() < 0.5 ? '#66734a' : '#48553a';
-    const sn = snowAt(x, y);
-    if (sn > 0 && rand() < sn) c = rand() < 0.75 ? '#c5ccd1' : '#b0b8bf';
+    const GR = SEA.grass;
+    let c = n > 0.55 ? GR[3] : n > 0.15 ? GR[1] : n < -0.55 ? GR[2] : GR[0];
+    if (rand() < 0.08) c = rand() < 0.5 ? SEA.fleck[0] : SEA.fleck[1];
+    const h1 = hash(x, y, 11); const h2 = hash(x, y, 12);
+    if (SEA.flowers && h1 < SEA.flowers) c = h2 < 0.4 ? '#d9c7e0' : h2 < 0.75 ? '#e6dc8a' : '#efece4';
+    const sn = snowCover(x, y);
+    if (sn > 0 && (SEA.id === 'winter' ? sn + (h1 - 0.5) * 0.5 > 0.55 : h1 < sn)) c = h2 < 0.75 ? (SEA.id === 'winter' ? '#dde3e8' : '#c5ccd1') : (SEA.id === 'winter' ? '#c9d1d8' : '#b0b8bf');
     px(ctx, x, y, c);
   }
 }
@@ -166,20 +243,21 @@ function waters(ctx, rand0) {
   let rand = rand0;
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
     rand = inBoard(x, y) ? rand0 : padRand;
-    const sd = seaDepth(x, y); const ld = sd > 0 ? -9 : lakeDepth(x, y);
+    const gix = gi(x, y); const sd = GEO.sea[gix]; const ld = sd > 0 ? -9 : GEO.lake[gix];
     if (sd > 0) {
       const d = sd + (rand() - 0.5) * 1.6; // dithered bands: surf, shallows, deep
       px(ctx, x, y, d < 1.2 ? '#8f8566' : d < 2.6 ? '#4f7f8c' : d < 7 ? '#3b6a7e' : d < 14 ? '#305d73' : '#284f66');
     } else if (ld > 0) {
       const d = ld + (rand() - 0.5) * 0.08;
-      px(ctx, x, y, d < 0.04 ? '#59563a' : d < 0.13 ? '#456b6c' : d < 0.35 ? '#3a6068' : '#30525c');
+      if (SEA.id === 'winter' && d < 0.3 + fbm(x * 3, y * 3, 41) * 0.25) px(ctx, x, y, hash(x, y, 13) < 0.12 ? '#e4ecf0' : d < 0.12 ? '#c3d2d9' : '#afc2cb'); // ice from the shore in
+      else px(ctx, x, y, d < 0.04 ? '#59563a' : d < 0.13 ? '#456b6c' : d < 0.35 ? '#3a6068' : '#30525c');
     } else if (sd > -2.5 && rand() < 0.6) px(ctx, x, y, rand() < 0.5 ? '#8a7f5e' : '#776d50'); // a strip of beach
     else if (ld > -0.12 && rand() < 0.55) px(ctx, x, y, rand() < 0.5 ? '#4d5235' : '#5a5a3c'); // muddy lake shore
   }
   rand = rand0;
   for (let i = 0; i < 700; i++) { // reeds round the lake and the odd rock in the shallows
     const x = Math.round(rand() * W); const y = Math.round(rand() * H); const ld = lakeDepth(x, y);
-    if (ld > -0.1 && ld < 0.06) { px(ctx, x, y, '#7c7a40'); px(ctx, x, y - 1, '#99944d'); if (rand() < 0.4) px(ctx, x + 1, y - 2, '#5a3b22'); }
+    if (ld > -0.1 && ld < 0.06) { px(ctx, x, y, SEA.reeds[0]); px(ctx, x, y - 1, SEA.reeds[1]); if (rand() < 0.4) px(ctx, x + 1, y - 2, '#5a3b22'); }
     else if (ld > 0.1 && ld < 0.2 && rand() < 0.15) { px(ctx, x, y, '#6f6a60'); px(ctx, x + 1, y, '#58544c'); }
   }
 }
@@ -192,10 +270,15 @@ function bogs(ctx, rand0) {
   const pool = (x, y) => { const v = bogAt(x, y); return v > 0.15 && noise(x * 1.7, y * 1.9, 2) + v * 0.9 > 0.95; };
   for (let y = Y0; y < Y1; y++) for (let x = X0; x < X1; x++) {
     rand = inBoard(x, y) ? rand0 : padRand;
-    const v = bogAt(x, y);
-    if (v <= 0 || wetLand(x, y) || keepClear(x, y, 2 + rand() * 7)) continue;
-    if (pool(x, y)) { px(ctx, x, y, noise(x * 1.7, y * 1.9, 2) + v > 1.25 ? '#26392f' : '#304538'); continue; }
-    if (v > 0.05) { const k = rand(); px(ctx, x, y, k < 0.35 ? '#4b4f33' : k < 0.6 ? '#55553a' : k < 0.8 ? '#45482f' : '#5d5c3e'); }
+    const gix = gi(x, y); const v = GEO.bog[gix];
+    if (v <= 0 || GEO.sea[gix] > 0 || GEO.lake[gix] > 0 || keepClear(x, y, 2 + rand() * 7)) continue;
+    if (pool(x, y)) { px(ctx, x, y, SEA.id === 'winter' ? (hash(x, y, 14) < 0.5 ? '#8fa3a8' : '#7d9196') : noise(x * 1.7, y * 1.9, 2) + v > 1.25 ? '#26392f' : '#304538'); continue; }
+    if (v > 0.05) {
+      const k = rand();
+      if (SEA.id === 'winter' && snowCover(x, y) + (hash(x, y, 15) - 0.5) * 0.5 > 0.6) { px(ctx, x, y, k < 0.6 ? '#d5dce1' : '#bfc8cf'); continue; }
+      const BC = SEA.id === 'autumn' ? ['#5a5233', '#655c3a', '#4f4a30', '#6b6040'] : SEA.id === 'spring' ? ['#4d5a35', '#56633b', '#46522f', '#5d6a40'] : SEA.id === 'winter' ? ['#55574a', '#5e6052', '#4d4f43', '#66675a'] : ['#4b4f33', '#55553a', '#45482f', '#5d5c3e'];
+      px(ctx, x, y, k < 0.35 ? BC[0] : k < 0.6 ? BC[1] : k < 0.8 ? BC[2] : BC[3]);
+    }
   }
   rand = rand0;
   for (let i = 0; i < 2600; i++) {
@@ -204,12 +287,12 @@ function bogs(ctx, rand0) {
     if (v < 0.08 || wetLand(x, y) || keepClear(x, y, 5)) continue;
     const k = rand();
     if (pool(x, y)) {
-      if (k < 0.25) { px(ctx, x, y, '#4f6b3a'); px(ctx, x + 1, y, '#5f7d44'); } // lily pads
+      if (k < 0.25) { if (SEA.id !== 'winter') { px(ctx, x, y, SEA.id === 'autumn' ? '#6b6a34' : '#4f6b3a'); px(ctx, x + 1, y, SEA.id === 'autumn' ? '#7a6f38' : '#5f7d44'); } } // lily pads
       else if (k < 0.3) px(ctx, x, y, '#4a6660');
       continue;
     }
     if (k < 0.55) { // a reed clump with cattails
-      for (let r = 0; r < 3 + Math.floor(rand() * 3); r++) { const rx = x + r - 1; const h = 2 + Math.floor(rand() * 3); rect(ctx, rx, y - h, 1, h, rand() < 0.5 ? '#7b7a3e' : '#6a6a36'); if (rand() < 0.4) rect(ctx, rx, y - h - 1, 1, 2, '#5a3b22'); }
+      for (let r = 0; r < 3 + Math.floor(rand() * 3); r++) { const rx = x + r - 1; const h = 2 + Math.floor(rand() * 3); rect(ctx, rx, y - h, 1, h, rand() < 0.5 ? SEA.reeds[0] : SEA.reeds[1]); if (rand() < 0.4) rect(ctx, rx, y - h - 1, 1, 2, '#5a3b22'); }
     } else if (k < 0.66) { // a dead tree
       const h = 5 + Math.floor(rand() * 5);
       rect(ctx, x, y - h, 1, h + 1, '#3e352b'); px(ctx, x + 1, y - h + 1, '#3e352b');
@@ -250,10 +333,11 @@ function mountain(ctx, x, y, h, rand, hill) {
     walk = Math.max(-3, Math.min(3, walk + (rand() - 0.5) * (hill ? 0.8 : 1.8)));
     cols.push(Math.max(1, Math.round(Math.max(f1, f2) + (hill ? walk * 0.3 : walk))));
   }
-  const [lit, mid, dark] = hill ? ['#5f6b44', '#525d3b', '#434d31'] : ROCK[Math.floor(rand() * ROCK.length)];
+  const [lit, mid, dark] = hill ? SEA.hill : ROCK[Math.floor(rand() * ROCK.length)];
   const peakH = Math.max(...cols);
   const north = y / HI < SNOWLINE / PX + 30;
-  const snow = !hill ? Math.round(peakH * ((north ? 0.4 : 0.22) + rand() * 0.15)) : 0;
+  const extra = { spring: 0.12, summer: 0, autumn: 0.06, winter: 0.32 }[SEA.id];
+  const snow = !hill ? Math.min(peakH, Math.round(peakH * ((north ? 0.4 : 0.22) + extra + rand() * 0.15))) : 0;
   const x0 = Math.round(x - w / 2);
   rect(ctx, x0 + 2, y + 1, w, 2, 'rgba(20,16,10,.3)');
   for (let i = 0; i < w; i++) {
@@ -267,7 +351,7 @@ function mountain(ctx, x, y, h, rand, hill) {
       if (snow && k > peakH - snowEdge && fromTop < snowEdge + 2) c = face === dark ? '#b9c1ca' : face === mid ? '#d7dde2' : '#f3f5f7';
       else if (!hill) {
         if ((k * 5 + i * 3) % 11 === 0) c = shade(c, -0.06); // strata
-        if (rand() < 0.05) c = shade(c, 0.06); // grit
+        if (hash(x0 + i, y - k, 3) < 0.05) c = shade(c, 0.06); // grit
         if (Math.abs(i - s1) < 1 && k > top * 0.4 && face !== dark) c = shade(c, -0.08); // a gully under the summit
       }
       px(ctx, x0 + i, y - k, c);
@@ -325,7 +409,8 @@ function paths(ctx) { for (const p of PATH_PIX) brush(ctx, p, 2.6, '#4e3e28'); f
 const widthAt = (c, x) => c.r + (c.delta ? Math.max(0, Math.min(4, (34 - x) / 4)) : 0); // the delta opens out to sea
 function river(ctx) {
   const pass = (k, extra, colour) => { ctx.fillStyle = colour; for (const c of CHANNELS) for (const [x, y] of c.pix) if (!inSea(x, y)) disc(ctx, x, y, widthAt(c, x) * k + extra); }; // the river ends at the shore
-  pass(1, 1, '#3d4d32'); pass(1, 0, '#2d5a73'); pass(0.45, 0, '#3a6e8a');
+  if (SEA.id === 'winter') { pass(1, 1, '#8d979c'); pass(1, 0, '#294f63'); pass(0.45, 0, '#33627a'); } // frosted banks
+  else { pass(1, 1, '#3d4d32'); pass(1, 0, '#2d5a73'); pass(0.45, 0, '#3a6e8a'); }
 }
 const BRIDGES = (() => {
   const wet = new Uint8Array(W * H);
@@ -464,11 +549,11 @@ function settlementGround(ctx, g, rand) {
     const d = Math.hypot(dx, dy); const a = Math.atan2(dy, dx); const x = g.x + dx; const y = g.y + dy;
     const e = edge(a); const core = g.core * 0.95 * (1 + 0.1 * Math.sin(3 * a + p1));
     let c = null;
-    if (d < core - 2 || (d < core + 2 && rand() < (core + 2 - d) / 4)) c = rand() < 0.15 ? '#6f6243' : '#7a6c4a'; // trodden earth, dithered at the edge
-    else if (island && d < e) c = rand() < 0.15 ? '#5e6b42' : '#5f6c43'; // island meadow
+    if (d < core - 2 || (d < core + 2 && rand() < (core + 2 - d) / 4)) c = rand() < 0.15 ? SEA.earth[0] : SEA.earth[1]; // trodden earth, dithered at the edge
+    else if (island && d < e) c = rand() < 0.15 ? SEA.grass[0] : SEA.grass[1]; // island meadow
     if (!c) continue;
-    const sn = snowAt(x, y);
-    if (sn > 0.2 && rand() < sn * 0.9) c = rand() < 0.7 ? '#c9d0d4' : '#b4bcc2';
+    const sn = snowCover(x, y);
+    if (sn > 0.2 && hash(x, y, 16) < sn * 0.9) c = hash(x, y, 17) < 0.7 ? '#c9d0d4' : '#b4bcc2';
     px(ctx, x, y, c);
   }
 }
@@ -488,7 +573,8 @@ function planFarms(g, rand, n) {
 }
 function drawFarms(ctx) {
   for (const { x, y, w, h, crop, crow } of FARMS) {
-    const c = [['#8a7a3c', '#6e6230'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']][crop]; // wheat, greens, ploughed earth
+    let c = SEA.fields[crop]; // wheat, greens, ploughed earth (by season)
+    if (SEA.id !== 'summer' && snowCover(x, y) > 0.4) c = ['#dce2e7', '#c9d1d8'];
     for (let k = 0; k < h; k++) rect(ctx, x - w / 2, y - h / 2 + k, w, 1, c[k % 2]);
     for (let k = 0; k <= w; k += 2) { px(ctx, x - w / 2 + k, y - h / 2 - 1, '#4a3220'); px(ctx, x - w / 2 + k, y + h / 2, '#4a3220'); }
     if (crow) { rect(ctx, x, y - 3, 1, 4, '#4a3220'); rect(ctx, x - 1, y - 2, 3, 1, '#6e5a3c'); px(ctx, x, y - 4, '#a88f42'); } // a scarecrow
@@ -517,7 +603,7 @@ const pickRoof = (rand, set) => ROOFS[set[Math.floor(rand() * set.length)]];
 const FLAGS = { redania: ['#a3262b', '#e6e0d4'], nilfgaard: ['#1b1b1d', '#c9a43a'], kaedwen: ['#c9a43a', '#2f4f94'], temeria: ['#2f4f94', '#e6e0d4'] };
 function settlement(ctx, g, rand) {
   const avoid = pathAngles(g.id);
-  const snow = snowAt(g.x, g.y) > 0.25;
+  const snow = snowCover(g.x, g.y) > 0.4;
   if (g.place.name === 'Kaer Morhen') { witcherKeep(ctx, g.x, g.y + 4, { snow: true }); return; }
   if (g.place.name === 'La Valette') { // the baron's castle on a rise, its village gathered below
     const list = [['well', {}], ['hut', { smoke: true }], ['hut', {}], ['cottage', { roof: ROOFS.shingle, smoke: true }], ['hut', { smoke: true }], ['long', { roof: ROOFS.thatch }], ['hay', {}], ['cart', {}]];
@@ -564,23 +650,49 @@ function suburbs(ctx, g, rand) {
     const n = 2 + Math.floor(rand() * 3);
     const spots = [];
     for (let i = 0; i < n; i++) spots.push([Math.round(cx + (i - n / 2) * 8 + (rand() - 0.5) * 3), Math.round(cy + (rand() - 0.5) * 5)]);
-    spots.sort((p, q) => p[1] - q[1]).forEach(([x, y]) => B[rand() < 0.5 ? 'house' : 'cottage'].draw(ctx, x, y, { roof: pickRoof(rand, ['tile', 'slate', 'shingle']), smoke: rand() < 0.4, snow: snowAt(x, y) > 0.25 }));
+    spots.sort((p, q) => p[1] - q[1]).forEach(([x, y]) => B[rand() < 0.5 ? 'house' : 'cottage'].draw(ctx, x, y, { roof: pickRoof(rand, ['tile', 'slate', 'shingle']), smoke: rand() < 0.4, snow: snowCover(x, y) > 0.4 }));
   }
 }
 
 // ---------------- Trees ----------------
-function tree(ctx, x, y, kind, tint, lean, snow) {
-  if (kind < 0.62) { // pine
+// Conifers stand round the mountains and across the cold north, and are green all year.
+// Everywhere else the woods are broadleaf: fresh green in spring, dark green with a little gold
+// in summer, all gold, rust and red in autumn, bare in winter.
+function isConifer(x, y, k) {
+  const md = mtnDist(x, y); const h = hash(x, y, 31);
+  if (md < 26) return h < 0.85 - md * 0.012;
+  if (y < SNOWLINE / PX + 70) return h < 0.6;
+  return h < 0.1 + Math.max(0, 0.25 - (y - SNOWLINE / PX - 70) / 400) || k < 0.04;
+}
+function tree(ctx, x, y, kind, tint, lean, snow, conifer) {
+  if (conifer) {
     const col = shade('#22402a', tint);
     const rows = [1, 3, 3, 5, 5, 7, 7];
     rect(ctx, x + 1, y + 1, 4, 1, 'rgba(14,10,6,.35)'); px(ctx, x, y, '#3a2a1a');
     rows.forEach((w, k) => { const r = y - rows.length + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, snow && k % 2 === 1 ? '#dfe4e8' : shade(col, 0.08)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.1)); });
-  } else { // oak or birch, some turning to rust and gold
-    const col = shade(kind > 0.93 ? '#7d5a2a' : kind > 0.86 ? '#857636' : '#3a5a32', tint);
-    const rows = [3, 5, 5, 5, 3];
-    rect(ctx, x + 1, y + 1, 4, 1, 'rgba(14,10,6,.35)'); rect(ctx, x, y - 1, 1, 2, '#3a2a1a');
-    rows.forEach((w, k) => { const r = y - rows.length - 1 + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const h = Math.ceil(w / 2); rect(ctx, x0, r, h, 1, snow && k === 0 ? '#dfe4e8' : shade(col, 0.08)); rect(ctx, x0 + h, r, w - h, 1, shade(col, -0.1)); });
+    return;
   }
+  rect(ctx, x + 1, y + 1, 4, 1, 'rgba(14,10,6,.35)');
+  if (!SEA.leaves) { // winter: bare branches, a little snow along them where it's lying
+    const bark = shade('#4a3b2d', tint); const twig = shade('#5c4b3a', tint); const l = lean;
+    rect(ctx, x, y - 4, 1, 5, bark);
+    for (const [dx, dy] of [[-1, -3], [-2, -4], [1, -4], [2, -5], [0, -5], [-1, -6], [1, -6], [-3, -5], [2, -3]]) px(ctx, x + dx + (dy < -4 ? l : 0), y + dy, twig);
+    if (snow) { px(ctx, x - 2 + l, y - 5, '#e6eaee'); px(ctx, x + 2 + l, y - 6, '#e6eaee'); px(ctx, x + l, y - 6, '#dfe4e8'); }
+    return;
+  }
+  let col;
+  const h = hash(x, y, 32);
+  if (SEA.id === 'summer') col = kind > 0.93 ? '#7d5a2a' : kind > 0.86 ? '#857636' : SEA.leaves[Math.floor(h * SEA.leaves.length)];
+  else col = SEA.leaves[Math.floor(h * SEA.leaves.length)];
+  col = shade(col, tint);
+  const bloom = SEA.blossom && hash(x, y, 33) < SEA.blossom ? (hash(x, y, 34) < 0.5 ? '#cfa9b6' : '#d9d2b8') : null;
+  const rows = [3, 5, 5, 5, 3];
+  rect(ctx, x, y - 1, 1, 2, '#3a2a1a');
+  rows.forEach((w, k) => {
+    const r = y - rows.length - 1 + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const hh = Math.ceil(w / 2);
+    const top = snow && k === 0 ? '#dfe4e8' : bloom && k < 2 ? bloom : shade(col, 0.08);
+    rect(ctx, x0, r, hh, 1, top); rect(ctx, x0 + hh, r, w - hh, 1, bloom && k === 0 ? shade(bloom, -0.1) : shade(col, -0.1));
+  });
 }
 function treeSpots(rand) {
   const lines = lineMask(4);
@@ -598,13 +710,16 @@ function treeSpots(rand) {
     if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
-    spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08, snowAt(x, y) > 0.35]);
+    spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08]);
   }
   return spots.sort((a, b) => a[1] - b[1]);
 }
 const LEAN = [0, 1, 0, -1];
 function drawTrees(ctx, spots, f) {
-  for (const [x, y, k, t, sn] of spots) tree(ctx, x, y, k, t, f === null ? 0 : LEAN[(f + Math.floor(x / 5) + (k > 0.62 ? 1 : 0)) % 4], sn);
+  for (const [x, y, k, t] of spots) {
+    const con = isConifer(x, y, k);
+    tree(ctx, x, y, k, t, f === null ? 0 : LEAN[(f + Math.floor(x / 5) + (con ? 1 : 0)) % 4], snowCover(x, y) > 0.35, con);
+  }
 }
 
 // ---------------- Moving things ----------------
@@ -618,8 +733,8 @@ function water(ctx, tick, rand) {
   });
   for (let k = 0; k < 8; k++) { const x = rand() * W; const y = rand() * H; if ((inSea(x, y) && inSea(x + 3, y)) || (inLake(x, y) && inLake(x + 3, y))) { px(ctx, x, y, 'rgba(220,230,235,.6)'); px(ctx, x + 1, y, 'rgba(220,230,235,.4)'); } }
 }
-function smoke(ctx, tick) {
-  SMOKE.forEach(([x, y], i) => {
+function smoke(ctx, tick, list) {
+  list.forEach(([x, y], i) => {
     for (let k = 0; k < 3; k++) {
       const t = ((tick + i * 7 + k * 9) % 27) / 27;
       ctx.fillStyle = `rgba(190,188,182,${(0.75 * (1 - t)).toFixed(2)})`;
@@ -628,16 +743,16 @@ function smoke(ctx, tick) {
     }
   });
 }
-function windmills(ctx, tick) {
-  for (const [x, y] of MILLS) {
+function windmills(ctx, tick, list) {
+  for (const [x, y] of list) {
     const a0 = ((tick % 16) / 16) * (Math.PI / 2);
     ctx.fillStyle = '#d6ccb4';
     for (let s = 0; s < 4; s++) { const a = a0 + (s * Math.PI) / 2; for (let r = 1; r <= 5; r++) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
     px(ctx, x, y, '#3a2a1a');
   }
 }
-function banners(ctx, tick) {
-  BANNERS.forEach(([x, y, [c1, c2], ragged], i) => {
+function banners(ctx, tick, list) {
+  list.forEach(([x, y, [c1, c2], ragged], i) => {
     const f = Math.floor(tick / 3 + i) % 3;
     const w = ragged ? 6 : 4; const h = ragged ? 5 : 3;
     for (let j = 0; j < w; j++) {
@@ -651,33 +766,64 @@ function banners(ctx, tick) {
     }
   });
 }
-function mist(ctx, tick) {
-  ctx.fillStyle = 'rgba(200,208,205,.07)';
-  for (const m of BOG_MIST) {
+function mist(ctx, tick, list, a) {
+  ctx.fillStyle = `rgba(200,208,205,${a})`;
+  for (const m of list) {
     const x = m.x + Math.sin(tick / 40 + m.ph) * 6; const y = m.y + Math.cos(tick / 55 + m.ph) * 2;
     disc(ctx, x, y, m.r); disc(ctx, x + m.r * 0.7, y + 1, m.r * 0.7);
   }
 }
-function cloudSprite(seed) {
+function cloudSprite(seed, dark) {
   const r = rng(seed); const w = 70 + Math.round(r() * 50); const h = 30 + Math.round(r() * 14);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d');
   const blobs = [];
   for (let i = 0; i < 9; i++) blobs.push([10 + r() * (w - 20), h * 0.55 + (r() - 0.5) * h * 0.35, 7 + r() * 9]);
-  g.fillStyle = '#a9b0b6'; for (const [x, y, rr] of blobs) disc(g, x, y + 2, rr);
-  g.fillStyle = '#d3d8dc'; for (const [x, y, rr] of blobs) disc(g, x - 1, y, rr - 1.5);
+  g.fillStyle = dark ? '#7f878e' : '#a9b0b6'; for (const [x, y, rr] of blobs) disc(g, x, y + 2, rr);
+  g.fillStyle = dark ? '#a3abb2' : '#d3d8dc'; for (const [x, y, rr] of blobs) disc(g, x - 1, y, rr - 1.5);
   const s = document.createElement('canvas'); s.width = w; s.height = h;
   const sg = s.getContext('2d'); sg.fillStyle = '#10140c'; for (const [x, y, rr] of blobs) disc(sg, x, y, rr);
   return { c, s, w, h };
 }
-function makeClouds() { const r = rng(77); return [0, 1, 2, 3, 4, 5].map((i) => ({ ...cloudSprite(300 + i), x: X0 + r() * (X1 - X0), y: Y0 + 10 + r() * (Y1 - Y0 - 80), v: 0.18 + r() * 0.14 })); }
-function drawClouds(ctx, clouds) {
-  for (const cl of clouds) {
-    cl.x += cl.v; if (cl.x > X1 + 10) { cl.x = X0 - cl.w - 10; cl.y = Y0 + 10 + Math.random() * (Y1 - Y0 - 80); }
-    ctx.globalAlpha = 0.2; ctx.drawImage(cl.s, Math.round(cl.x + 22), Math.round(cl.y + 46));
-    ctx.globalAlpha = 0.58; ctx.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
+// The cold north: snow falls from clouds over it in every season.
+const NORTH_Y = [Y0 + 4, SNOWLINE / PX + 26];
+function makeClouds(season) {
+  const r = rng(77 + SEASON_NAMES.indexOf(season.id) * 13);
+  const out = [];
+  for (let i = 0; i < season.clouds; i++) {
+    const wet = r() < season.wet ? (season.id === 'winter' ? 'snow' : 'rain') : null;
+    out.push({ ...cloudSprite(300 + i, !!wet), x: X0 + r() * (X1 - X0), y: Y0 + 10 + r() * (Y1 - Y0 - 80), v: (wet ? 0.12 : 0.18) + r() * 0.14, wet, seed: i * 31 });
   }
-  ctx.globalAlpha = 1;
+  for (let i = 0; i < 3; i++) out.push({ ...cloudSprite(400 + i, true), x: X0 + ((i + r() * 0.5) / 3) * (X1 - X0), y: NORTH_Y[0] + r() * (NORTH_Y[1] - NORTH_Y[0]), v: 0.08 + r() * 0.08, wet: 'snow', band: NORTH_Y, seed: 200 + i * 17 });
+  return out;
+}
+// Rain and snow fall from a wet cloud to the ground just beneath it.
+function precip(ctx, cl, tick) {
+  const n = cl.wet === 'rain' ? 26 : 30; const fall = cl.wet === 'rain' ? 34 : 44;
+  for (let i = 0; i < n; i++) {
+    const dx = 6 + ((i * 37 + cl.seed) % Math.max(1, cl.w - 12));
+    const ph = (i * 13 + cl.seed * 7) % fall;
+    const d = cl.wet === 'rain' ? (tick * 3.2 + ph) % fall : (tick * 0.8 + ph) % fall;
+    const fade = 1 - d / fall;
+    const x = cl.x + dx; const y = cl.y + cl.h * 0.62 + d;
+    if (cl.wet === 'rain') {
+      ctx.fillStyle = `rgba(170,190,205,${(0.6 * fade).toFixed(2)})`;
+      ctx.fillRect(Math.round(x - d * 0.25), Math.round(y), 1, 2);
+    } else {
+      ctx.fillStyle = `rgba(244,247,250,${(0.9 * Math.min(1, fade * 1.6)).toFixed(2)})`;
+      ctx.fillRect(Math.round(x + Math.sin(tick / 6 + i) * 1.6), Math.round(y), 1, 1);
+    }
+  }
+}
+function drawClouds(ctx, clouds, tick) {
+  for (const cl of clouds) {
+    cl.x += cl.v;
+    if (cl.x > X1 + 10) { cl.x = X0 - cl.w - 10; cl.y = cl.band ? cl.band[0] + Math.random() * (cl.band[1] - cl.band[0]) : Y0 + 10 + Math.random() * (Y1 - Y0 - 80); }
+    if (cl.wet) precip(ctx, cl, tick);
+    ctx.globalAlpha = 0.2; ctx.drawImage(cl.s, Math.round(cl.x + 22), Math.round(cl.y + 46));
+    ctx.globalAlpha = cl.wet ? 0.66 : 0.58; ctx.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
+    ctx.globalAlpha = 1;
+  }
 }
 function makeFlock(r) {
   const fromLeft = r() < 0.5; const n = 3 + Math.floor(r() * 4);
@@ -699,57 +845,135 @@ function drawBirds(ctx, flocks, tick, r) {
   }
 }
 
+// Paint the whole map for one season: the still picture plus the layers the gusts redraw.
+// Every step gets its own random stream so the layout is the same whatever the season. It's a
+// generator so the next season can be painted a step at a time while the game is quiet.
+function* seasonSteps(name) {
+  const FW = X1 - X0; const FH = Y1 - Y0;
+  const step = (k) => { padRand = rng(4321 + k * 97); return rng(1234 + k * 7919); };
+  geo(); snowGrid(); yield;
+  const base = document.createElement('canvas'); base.width = FW; base.height = FH;
+  const b = base.getContext('2d'); b.translate(PADX, PADY);
+  SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0;
+  FARMS.length = 0; HILL_SPOTS.length = 0;
+  let rand = step(1);
+  G.forEach((g) => { if (!ISLANDS[g.id] && g.place.name !== 'Kaer Morhen') planFarms(g, rand, g.place.suit === 'rabbit' ? 5 : g.place.suit === 'fox' ? 3 : 1); });
+  ground(b, step(2)); yield;
+  waters(b, step(3)); yield;
+  bogs(b, step(4)); yield;
+  drawFarms(b);
+  paths(b);
+  rand = step(5); G.forEach((g) => settlementGround(b, g, rand));
+  river(b); bridges(b);
+  rand = step(6); G.forEach((g) => suburbs(b, g, rand));
+  rand = step(7); G.forEach((g) => settlement(b, g, rand)); yield;
+  const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
+  const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
+  mountains(hctx, step(8)); yield;
+  const spots = treeSpots(step(9));
+  const treeLayer = (f) => {
+    const tc = document.createElement('canvas'); tc.width = FW; tc.height = FH;
+    const g = tc.getContext('2d'); g.translate(PADX, PADY); drawTrees(g, spots, f);
+    return tc;
+  };
+  const still = document.createElement('canvas'); still.width = FW * HI; still.height = FH * HI;
+  const sg = still.getContext('2d'); sg.imageSmoothingEnabled = false;
+  sg.drawImage(base, 0, 0, FW * HI, FH * HI); sg.drawImage(hills, 0, 0); sg.drawImage(treeLayer(null), 0, 0, FW * HI, FH * HI); yield;
+  const sway = [];
+  for (let f = 0; f < 4; f++) { sway.push(treeLayer(f)); if (f % 2) yield; }
+  return { name, sea: SEA, still, base, hills, sway, clouds: makeClouds(SEA), mills: MILLS.slice(), smoke: SMOKE.slice(), banners: BANNERS.slice(), mistSpots: BOG_MIST.slice() };
+}
+// Seasons being painted (at most one at a time, in the background) and ones that are ready.
+const JOBS = {};
+function runJob(name, all) {
+  for (const k of Object.keys(JOBS)) if (k !== name && !JOBS[k].set) delete JOBS[k]; // only one painting at a time
+  const j = (JOBS[name] ||= { it: null, set: null });
+  if (!j.it && !j.set) j.it = seasonSteps(name);
+  const keep = SEA; const keepSnow = SNOWG;
+  while (!j.set) {
+    SEA = SEASONS[name]; SNOWG = j.snow || SNOWG;
+    const r = j.it.next();
+    j.snow = SNOWG;
+    if (r.done) j.set = r.value;
+    if (!all) break;
+  }
+  SEA = keep; SNOWG = keepSnow;
+  return j.set;
+}
+
+let CTRL = null; // the map that's mounted now
+/** The season the map shows (or is fading to). */
+export function getWitcherSeason() { return CTRL ? CTRL.target : null; }
+/** Change the map's season: fade over ms (0 for straight away). Resolves once the change is done. */
+export function setWitcherSeason(name, ms = 0) {
+  if (!CTRL || !SEASONS[name] || CTRL.target === name) return Promise.resolve();
+  return CTRL.change(name, ms);
+}
+
 /** Draw the Witcher map into a canvas covering the whole map, and keep it moving. */
-export function mountWitcherMap(canvas) {
+export function mountWitcherMap(canvas, season = 'summer') {
   const FW = X1 - X0; const FH = Y1 - Y0; // the whole drawn area, in art pixels
   canvas.width = FW * HI; canvas.height = FH * HI;
   const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
-  const base = document.createElement('canvas'); base.width = FW; base.height = FH;
-  const b = base.getContext('2d'); b.translate(PADX, PADY);
-  const rand = rng(1234); padRand = rng(4321);
-  SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0;
-  FARMS.length = 0; HILL_SPOTS.length = 0;
-  G.forEach((g) => { if (!ISLANDS[g.id] && g.place.name !== 'Kaer Morhen') planFarms(g, rand, g.place.suit === 'rabbit' ? 5 : g.place.suit === 'fox' ? 3 : 1); });
-  ground(b, rand); waters(b, rand); bogs(b, rand);
-  drawFarms(b);
-  paths(b);
-  G.forEach((g) => settlementGround(b, g, rand));
-  river(b); bridges(b);
-  G.forEach((g) => suburbs(b, g, rand));
-  G.forEach((g) => settlement(b, g, rand));
-  const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
-  const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
-  mountains(hctx, rand);
-  const spots = treeSpots(rand);
-  const frameFor = (f) => {
-    const t = document.createElement('canvas'); t.width = FW; t.height = FH;
-    const tc = t.getContext('2d'); tc.translate(PADX, PADY); drawTrees(tc, spots, f);
-    const c = document.createElement('canvas'); c.width = FW * HI; c.height = FH * HI;
-    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.drawImage(base, 0, 0, FW * HI, FH * HI); g.drawImage(hills, 0, 0); g.drawImage(t, 0, 0, FW * HI, FH * HI);
-    return c;
+  if (!SEASONS[season]) season = 'summer';
+  let alive = true;
+  const get = (name) => runJob(name, true);
+  let cur = get(season); let prev = null; let fade = null;
+  const use = (set) => { SEA = set.sea; SNOWG = JOBS[set.name] && JOBS[set.name].snow; };
+  use(cur);
+  // Keep just the season showing and the one after it.
+  const tidy = () => { const nx = SEASON_NAMES[(SEASON_NAMES.indexOf(cur.name) + 1) % 4]; for (const k of Object.keys(JOBS)) if (k !== cur.name && k !== nx) delete JOBS[k]; };
+  // Paint the next season a step at a time, while nothing else is going on.
+  let pumpT = null;
+  const idle = window.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 4000 }) : (fn) => setTimeout(fn, 200);
+  const prepNext = (delay) => {
+    clearTimeout(pumpT);
+    const nx = SEASON_NAMES[(SEASON_NAMES.indexOf(cur.name) + 1) % 4];
+    const pump = () => { if (!alive || fade || CTRL?.target !== cur.name) return; if (!runJob(nx, false)) idle(pump); else use(cur); };
+    pumpT = setTimeout(() => idle(pump), delay);
   };
-  const still = frameFor(null);
-  const sway = [0, 1, 2, 3].map(frameFor);
-  const clouds = makeClouds();
   const r = rng(99);
-  const flocks = [makeFlock(r), makeFlock(r)];
+  let flocks = Array.from({ length: cur.sea.birds }, () => makeFlock(r));
   let tick = 0; let gust = null; let next = performance.now() + 1500; let swayTick = 0;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const frame = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(still, 0, 0);
-    if (gust) {
+    ctx.drawImage(cur.still, 0, 0);
+    if (gust && !fade) {
       swayTick++;
       ctx.save(); ctx.beginPath(); ctx.ellipse((gust.x + PADX) * HI, (gust.y + PADY) * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(sway[swayTick % 4], 0, 0); ctx.restore();
+      ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[swayTick % 4], 0, 0, FW * HI, FH * HI); ctx.restore();
+    }
+    if (fade && prev) {
+      const k = Math.min(1, (performance.now() - fade.t0) / fade.ms);
+      ctx.globalAlpha = 1 - k; ctx.drawImage(prev.still, 0, 0); ctx.globalAlpha = 1;
+      if (k >= 1) { fade.done(); fade = null; prev = null; tidy(); prepNext(4000); }
     }
     ctx.setTransform(HI, 0, 0, HI, PADX * HI, PADY * HI);
-    water(ctx, tick, r); mist(ctx, tick); smoke(ctx, tick); windmills(ctx, tick); banners(ctx, tick); drawBirds(ctx, flocks, tick, r); drawClouds(ctx, clouds);
+    water(ctx, tick, r); mist(ctx, tick, cur.mistSpots, cur.sea.mist); smoke(ctx, tick, cur.smoke); windmills(ctx, tick, cur.mills); banners(ctx, tick, cur.banners); drawBirds(ctx, flocks, tick, r); drawClouds(ctx, cur.clouds, tick);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   };
+  CTRL = {
+    target: cur.name,
+    change(name, ms) {
+      CTRL.target = name;
+      return new Promise((resolve) => {
+        const run = () => {
+          const set = get(name);
+          if (CTRL.target !== name) { resolve(); return; } // changed again meanwhile
+          prev = ms > 0 && !reduce ? cur : null; cur = set; use(cur);
+          flocks = Array.from({ length: cur.sea.birds }, () => makeFlock(r));
+          if (prev) fade = { t0: performance.now(), ms, done: resolve };
+          else { tidy(); prepNext(4000); resolve(); }
+          frame();
+        };
+        setTimeout(run, 30); // let the page paint the banner before the heavy painting starts
+      });
+    },
+  };
   frame();
-  if (reduce) return () => {};
+  prepNext(6000);
+  if (reduce) return () => { alive = false; CTRL = null; };
   const timer = setInterval(() => {
     if (document.hidden) return;
     const now = performance.now();
@@ -758,7 +982,10 @@ export function mountWitcherMap(canvas) {
     if (gust) { gust.x += gust.speed; if (gust.x - gust.r > X1) { gust = null; next = now + 1500 + r() * 3000; } }
     frame();
   }, 130);
-  return () => clearInterval(timer);
+  // A fade runs smoother than the 130 ms tick: step it every animation frame while it lasts.
+  const smooth = () => { if (!alive) return; if (fade) frame(); requestAnimationFrame(smooth); };
+  requestAnimationFrame(smooth);
+  return () => { alive = false; clearInterval(timer); CTRL = null; };
 }
 
 /** The winding road between two adjacent clearings on the Witcher map, from a to b, in map units. */

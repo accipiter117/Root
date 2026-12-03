@@ -4,7 +4,7 @@ import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
-import { mountWitcherMap, witcherPathBetween, WPAD } from '../witcher/terrain.js';
+import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
 import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
@@ -15,7 +15,7 @@ import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
-import { monsterAt, monsterName, monsterPower, MONSTERS } from './monsters.js';
+import { monsterAt, monsterName, monsterPower, MONSTERS, seasonOf } from './monsters.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -105,7 +105,7 @@ function mountScenery() {
   if (sceneryFor === THEME.id) return;
   if (stopScenery) stopScenery();
   const old = $('woods'); const fresh = old.cloneNode(false); old.replaceWith(fresh); // a clean canvas
-  stopScenery = (THEME.id === 'witcher' ? mountWitcherMap : mountTrees)(fresh) || null;
+  stopScenery = (THEME.id === 'witcher' ? (cv) => mountWitcherMap(cv, curSeason() || 'summer') : mountTrees)(fresh) || null;
   sceneryFor = THEME.id;
   drawGround(); fitWoods();
 }
@@ -330,8 +330,8 @@ function monsterFig(x, y, cid, m) {
   const fx0 = x - (D.ox + D.bodyW / 2) * D.px; const fy0 = y - (D.oy + D.bodyH) * D.px;
   const o = (cid * 7) % IDLE_LEN;
   const k = 1.35; // a touch bigger than a soldier, so they read at a glance
-  let h = `<g class="mon" data-cid="${cid}"><g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})"><ellipse cx="${x}" cy="${y - 4}" rx="${D.bodyW * 5.2}" ry="40" fill="rgba(150,14,10,.55)" stroke="rgba(40,4,2,.7)" stroke-width="8"/>`;
-  h += `<image class="spr px" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/>`;
+  let h = `<g class="mon" data-cid="${cid}"><g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">`;
+  h += `<image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/>`;
   const max = monsterPower(m);
   if (max > 1) for (let i = 0; i < max; i++) h += `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`;
   return h + '</g></g>';
@@ -436,7 +436,7 @@ function renderMapSeen() {
     if (bnt.length) {
       const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
-      h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
+      h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     if (S.ruinItems[c.id]?.length) h += W2 ? useIcon('question', c.x - core * 0.7, c.y - core * 0.6, 100, '#d6c9a4') : useIcon('question', c.x + R - 70, c.y + R - 70, 100, '#7a7466');
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
@@ -612,7 +612,7 @@ function renderPhase() {
   if (!p || S.phase !== 'play') { $('phasebar').innerHTML = `<div class="ph-who">${S.phase === 'setup' ? 'Setting up' : ''}</div>`; return; }
   const cur = PHASES.indexOf(S.ts.phase);
   const steps = PHASES.map((ph, i) => `<div class="ph ${i === cur ? 'now' : i < cur ? 'done' : ''}" style="--fc:${FACTIONS[p.f].color}"><span>${i + 1}</span>${ph}</div>`).join('');
-  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax))}</div>` : ''}`);
+  $('phasebar').innerHTML = txH(`<div class="ph-who" style="color:${FACTIONS[p.f].color}">${p.human ? 'Your turn' : `${FACTIONS[p.f].name}'s turn`} · round ${S.round}${curSeason() ? ` · <span class="ph-season s-${curSeason()}">${curSeason()[0].toUpperCase() + curSeason().slice(1)}</span>` : ''}</div><div class="phs">${steps}</div>${p.human && cur >= 0 ? `<div class="ph-hint">${escT(PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax))}</div>` : ''}`);
 }
 
 function renderPrompt() {
@@ -722,7 +722,7 @@ function clearingTipSeen(cid) {
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
   const mon = monsterAt(S, cid);
   if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: deals ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. Slay it for ${MONSTERS[mon.t].rare ? 2 : 1} VP${mon.hp < monsterPower(mon) ? ' (wounded)' : ''}.</div>`);
-  for (const b of bountiesAt(S, cid)) rows.push(`<div><b>Bounty</b> on ${FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
+  for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
 $('map').addEventListener('mousemove', (e) => {
@@ -759,9 +759,32 @@ $('recap').addEventListener('click', (e) => {
 });
 
 
+// Seasons (Witcher ruleset): the map follows the game's season. A turning season fades in with
+// a banner (fx 'season'); anything else (a new game, a resumed save, Undo) just switches.
+const curSeason = () => (S && S.opts && S.opts.ruleset === 'witcher' ? S.season || seasonOf(S) : null);
+let seasonTurning = false;
+function syncSeason() {
+  const want = curSeason();
+  if (!want || seasonTurning || THEME.id !== 'witcher' || !getWitcherSeason()) return;
+  if (getWitcherSeason() !== want) setWitcherSeason(want, 0);
+}
+const SEASON_LINE = {
+  spring: ['Spring', 'The thaw comes to the North.'],
+  summer: ['Summer', 'Long days and dusty roads.'],
+  autumn: ['Autumn', 'The nights draw in. Monsters stir: twice as many now.'],
+  winter: ['Winter', 'Snow grips the North. Monsters are bold: twice as many now.'],
+};
+async function seasonBanner(name, ms) {
+  const [t, sub] = SEASON_LINE[name];
+  const el = document.createElement('div'); el.className = `season-banner s-${name}`;
+  el.innerHTML = `<div class="sb-t">${t}</div><div class="sb-s">${esc(sub)}</div>`;
+  $('mapWrap') ? $('mapWrap').appendChild(el) : document.body.appendChild(el);
+  await sleep(ms); el.classList.add('out'); await sleep(600); el.remove();
+}
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
+  syncSeason();
   renderRecap();
   renderMap(); renderPhase(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderMobile(); renderStones();
 }
@@ -907,6 +930,16 @@ async function monsterDeath(e) {
 }
 ctl.fx = async (s, e) => {
   await drainCards();
+  if (e.k === 'season') {
+    if (THEME.id !== 'witcher') return;
+    const sc0 = animScale();
+    seasonTurning = true;
+    try {
+      if (sc0) { play('turn'); await Promise.all([seasonBanner(e.season, 2600), setWitcherSeason(e.season, 2200)]); }
+      else await setWitcherSeason(e.season, 0);
+    } finally { seasonTurning = false; }
+    return;
+  }
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
     if (p.human && camAuto) await camHome();
@@ -1034,7 +1067,7 @@ function makeCard(inner, [x, y]) {
   $('cardStage').appendChild(el);
   return el;
 }
-const VERB = { bounty: 'post a bounty', coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
+const VERB = { bounty: 'post a bounty', contract: 'post a monster contract', coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
 async function showCards(e, sc) {
   const stage = $('cardStage');
   const human = isHumanF(e.f);

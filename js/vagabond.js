@@ -284,7 +284,7 @@ function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;
   let g = 0;
   if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
-  for (const b of bountiesAt(s, cid)) if (warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
+  for (const b of bountiesAt(s, cid)) if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
   if (v.quests.some((q) => q.suit === suitOf(cid))) g += 1.2;
   for (const o of s.players) {
     if (o.f === 'vagabond' || !hasPieces(s, cid, o.f)) continue;

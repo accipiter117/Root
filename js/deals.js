@@ -7,6 +7,9 @@
 //    turn ends, he takes the cards and 1 VP, and the contract means they don't turn Hostile.
 //    Unclaimed bounties go back to the poster. A faction with a bounty on it can pay him off
 //    with a truce (breaking it to claim the bounty is oathbreaking).
+//  - Monster contracts: a faction pays a card to post a contract on a monster. If the Witcher
+//    slays it before his next turn ends, he takes the card, the monster's VP and 1 VP more.
+//    If anyone else kills it first, or he doesn't come, the card goes back.
 //  - Safe conduct: the Witcher gives a faction a card for a pact until his next turn.
 //  - Truces: one faction gives another a card for a pact until its own next turn.
 // Attacking while a pact stands is oathbreaking: -2 VP, and the Witcher's side turns Hostile.
@@ -16,6 +19,8 @@ import {
   P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy,
 } from './engine.js';
 import { ADJ } from './data.js';
+import { monsterAt, monsterName, monstersOn } from './monsters.js';
+const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : fname(b.target));
 
 export const dealsOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.deals !== false);
 const D = (s) => (s.deals ||= { pacts: [], bounties: [], n: 0 });
@@ -37,7 +42,7 @@ export function dealsTurnStart(s, f) {
   d.bounties = d.bounties.filter((b) => {
     if (b.seen >= 1) {
       P(s, b.by).hand.push(...b.cards);
-      log(s, `The bounty on ${fname(b.target)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
+      log(s, `The ${b.target === 'monster' ? 'contract' : 'bounty'} on ${tname(s, b)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
       return false;
     }
     return true;
@@ -58,7 +63,15 @@ export function dealActions(s, f) {
       for (const t of [...new Set(p.items)]) acts.push({ type: 'dealSell', item: t, cid: vc, path: [{ v: 'Deal', label: 'Deals' }, { v: 'sell', label: 'Sell an item to the Witcher' }, { v: t, label: `Offer your ${t}` }] });
     }
     // Post a bounty.
-    if (!s.opts.noBounty && v && !done.bounty && p.hand.length && !D(s).bounties.some((b) => b.by === f)) {
+    // Post a contract on a monster: one open at a time, once per Day.
+    if (!s.opts.noContract && v && monstersOn(s) && !done.contract && p.hand.length && !D(s).bounties.some((b) => b.by === f && b.target === 'monster')) {
+      for (const [k, m] of Object.entries(s.monsters || {})) {
+        const cid = +k;
+        if (D(s).bounties.some((b) => b.target === 'monster' && b.cid === cid)) continue;
+        for (const c of p.hand) acts.push({ type: 'dealContract', target: 'monster', cid, card: c.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'contract', label: 'Post a monster contract' }, { v: 'c' + cid, label: `The ${monsterName(m).toLowerCase()} in ${cname(cid)}`, clearing: cid }, { v: 'k' + c.id, label: `Pay ${cardLabel(c)}`, card: c.id }] });
+      }
+    }
+    if (!s.opts.noBounty && v && !done.bounty && p.hand.length && !D(s).bounties.some((b) => b.by === f && b.target !== 'monster')) {
       for (const o of s.players) {
         if (o.f === f || o.f === 'vagabond') continue;
         for (const c of s.board) {
@@ -119,6 +132,15 @@ export async function applyDeal(s, f, a) {
     log(s, `${fname(f)} post a bounty on ${fname(a.target)} in ${cname(a.cid)}.`);
     return true;
   }
+  if (a.type === 'dealContract') {
+    done.contract = true;
+    const m = monsterAt(s, a.cid);
+    const card = takeFromHand(s, f, a.card);
+    d.bounties.push({ id: ++d.n, by: f, target: 'monster', what: m ? monsterName(m).toLowerCase() : 'monster', cid: a.cid, cards: [card], seen: 0 });
+    note(s, { k: 'play', f, card: cardCopy(card), verb: 'contract' });
+    log(s, `${fname(f)} post a contract on the ${m ? monsterName(m).toLowerCase() : 'monster'} in ${cname(a.cid)}.`);
+    return true;
+  }
   if (a.type === 'dealTruce' || a.type === 'dealSafe') {
     if (a.type === 'dealTruce') done.truce = true; else done.safe = true;
     const what = a.type === 'dealSafe' ? 'safe conduct' : 'a truce';
@@ -166,6 +188,26 @@ export function claimBounty(s, f, cid) {
   return true;
 }
 
+/** A monster in cid has died. If the Witcher killed it, any contract on it pays: the cards and
+ *  1 VP on top of the kill. If someone else did, the payment goes back to whoever posted it. */
+export function settleMonsterContract(s, cid, killer) {
+  if (!dealsOn(s)) return;
+  const d = D(s);
+  const hit = d.bounties.filter((b) => b.target === 'monster' && b.cid === cid);
+  if (!hit.length) return;
+  d.bounties = d.bounties.filter((b) => !hit.includes(b));
+  for (const b of hit) {
+    if (killer === 'vagabond') {
+      P(s, 'vagabond').hand.push(...b.cards);
+      log(s, `The Witcher collects ${fname(b.by)}'s contract on the ${b.what}.`);
+      addVP(s, 'vagabond', s.opts.contractBonus ?? 1, 'bounty');
+    } else {
+      P(s, b.by).hand.push(...b.cards);
+      log(s, `The ${b.what} is dead before the Witcher came; ${fname(b.by)} take back the payment.`);
+    }
+  }
+}
+
 // ---------- Bots ----------
 const lead = (s, except) => Math.max(...s.players.filter((o) => o.f !== except).map((o) => o.vp));
 function cheapest(s, f, acts, cv) {
@@ -186,6 +228,13 @@ export function dealPick(s, f, actions, cv) {
     if (!cands.length) return null;
     const strongest = cands.sort((a, b) => warriors(s, vbHere(s), b.with) - warriors(s, vbHere(s), a.with))[0].with;
     return cheapest(s, f, cands.filter((a) => a.with === strongest), cv);
+  }
+  // Hire the Witcher for a monster sitting on our soldiers that we'd rather not fight ourselves.
+  const vcm = vbHere(s);
+  if (v && vcm !== null && p.hand.length >= 2) {
+    const near2 = (cid) => cid === vcm || ADJ[vcm].includes(cid) || ADJ[vcm].some((n) => ADJ[n].includes(cid));
+    const cs = acts.filter((a) => a.type === 'dealContract' && near2(a.cid) && warriors(s, a.cid, f) > 0 && (monsterAt(s, a.cid).hp > 1 || warriors(s, a.cid, f) <= 1));
+    if (cs.length) return cheapest(s, f, cs, cv);
   }
   // Sell to the Witcher while he isn't a threat.
   const sell = acts.find((a) => a.type === 'dealSell');

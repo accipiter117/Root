@@ -55,6 +55,8 @@ button:disabled { opacity: .45; cursor: default; }
 .cnt { font-weight: 800; font-size: 100px; fill: #fff; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0,0,0,.35); stroke-width: 10px; }
 .die { font-weight: 900; font-size: 140px; text-anchor: middle; dominant-baseline: central; }
 image.px { image-rendering: pixelated; image-rendering: crisp-edges; }
+/* Monsters: a faint pale halo so they read against dark ground without breaking the scene. */
+image.mfig { filter: drop-shadow(0 0 10px rgba(255, 250, 235, 0.45)); }
 .pc { filter: drop-shadow(0 12px 10px rgba(30,20,5,.35)); }
 .ic { vertical-align: -3px; display: inline-block; }
 .vp { position: relative; }
@@ -368,3 +370,16 @@ body.m .gd-body { padding: 10px 14px 14px; font-size: 13px; }
 body.m .gd-body h2 { font-size: 22px; }
 .linkish { border: 0; background: none; color: #2f6b4f; text-decoration: underline; font: inherit; text-transform: none; letter-spacing: 0; padding: 0 0 0 8px; cursor: pointer; font-size: 12px; }
 .fog { fill: rgba(12,14,10,.62); pointer-events: none; }
+
+/* Seasons (Witcher ruleset): a banner when the season turns, and the season in the turn bar. */
+.season-banner { position: absolute; z-index: 6; left: 50%; top: 18%; transform: translateX(-50%); min-width: 320px; padding: 14px 34px 16px; text-align: center; pointer-events: none;
+  background: rgba(22, 17, 11, .82); border: 2px solid #c9b27a; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.45); color: #efe4c6; animation: sbIn .7s ease-out; transition: opacity .6s; }
+.season-banner.out { opacity: 0; }
+.season-banner .sb-t { font: 52px/1.05 'Fell SC', Georgia, serif; letter-spacing: 4px; }
+.season-banner .sb-s { font: italic 15px Georgia, serif; opacity: .85; margin-top: 4px; }
+.season-banner.s-spring .sb-t { color: #b9d98f; } .season-banner.s-summer .sb-t { color: #e6c86a; }
+.season-banner.s-autumn .sb-t { color: #e0914a; } .season-banner.s-winter .sb-t { color: #dfe9f0; }
+@keyframes sbIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.ph-season { font-weight: 700; }
+.ph-season.s-spring { color: #5d8a35; } .ph-season.s-summer { color: #a8862a; } .ph-season.s-autumn { color: #b0592a; } .ph-season.s-winter { color: #5a7f99; }
+body.m .season-banner { top: 10%; min-width: 220px; padding: 8px 18px 10px; } body.m .season-banner .sb-t { font-size: 34px; }

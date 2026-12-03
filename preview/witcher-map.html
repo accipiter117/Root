@@ -43,7 +43,7 @@
 import { WCLEARINGS as CLEARINGS, PLACES, SUIT_NAMES, coreOf, slotSpots, ISLANDS } from '../witcher/map.js';
 import { WITCHER_ICON_SYMBOLS, SUIT_COLOURS } from '../witcher/icons.js';
 import { mountWitcherMap } from '../witcher/terrain.js';
-mountWitcherMap(document.getElementById('woods'));
+mountWitcherMap(document.getElementById('woods'), new URLSearchParams(location.search).get('season') || 'summer'); // ?season=spring, autumn or winter
 const sym = (k, size, x, y) => `<use href="#w-${k}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" fill="#efe4c6"/>`;
 let h = `<defs>${WITCHER_ICON_SYMBOLS}</defs>`;
 for (const c of CLEARINGS) {
