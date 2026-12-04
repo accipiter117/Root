@@ -398,6 +398,9 @@ function meeple(x, y, f, n, size = 190) {
 }
 // A group of walking warrior sprites. Up to 6 figures are drawn; bigger stacks get a count badge.
 const BODY_W = 160; const MAX_FIGS = 6; const GAP = 96; // spacing is the same for both sprite sets
+// Witcher figures are drawn smaller (Matthew, Dec 2026) so they don't hide the settlements: each
+// sprite pixel is 5 map units instead of 8, still at least a screen pixel on a laptop at full view.
+const figK = () => (THEME.id === 'witcher' ? 0.62 : 1);
 function figSpots(n) {
   const k = Math.min(n, MAX_FIGS);
   const back = k > 3 ? k - 3 : 0; const front = k - back;
@@ -428,7 +431,7 @@ function squad(x, y, f, n, opts = {}) {
 // right. A wounded rare one shows red pips.
 function monsterFig(x, y, cid, m) {
   const D = monsterDims(m.t);
-  const k = 1.35; // a touch bigger than a soldier, so they read at a glance
+  const k = 1.35 * figK(); // a touch bigger than a soldier, so they read at a glance
   const n = Math.min(4, monsterN(m));
   let h = `<g class="mon" data-cid="${cid}">`;
   for (let i = n - 1; i >= 0; i--) { // back ones first, so the front one is drawn last
@@ -442,7 +445,55 @@ function monsterFig(x, y, cid, m) {
   if (monsterN(m) > 1) h += `<g class="pc"><circle cx="${x - 120}" cy="${y - 260}" r="56" fill="#6b1014" stroke="#fff" stroke-width="10"/><text x="${x - 120}" y="${y - 258}" class="cnt" font-size="72">${monsterN(m)}</text></g>`;
   return h + '</g>';
 }
-function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1); }
+// ---------- The fallen (Witcher, looks only) ----------
+// Soldiers and monsters killed lie where they fell, with the splash from the ketchup bottles they all
+// carry (it breaks when they go down) on them and on the ground round them, until the season turns
+// (S.fallen, engine.js fell()). The bodies fade: grey the round they fall, brown the next, then
+// bleached white.
+const FALL_FILTERS = '<defs><filter id="fGrey" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".3 .5 .1 0 0  .3 .5 .1 0 0  .3 .5 .1 0 0  0 0 0 1 0"/></filter>'
+  + '<filter id="fBrown" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".34 .36 .08 0 .03  .24 .27 .06 0 .01  .14 .17 .04 0 0  0 0 0 1 0"/></filter>'
+  + '<filter id="fWhite" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".25 .35 .1 0 .5  .25 .35 .1 0 .48  .22 .32 .1 0 .42  0 0 0 1 0"/></filter></defs>';
+{ const m = $('map'); if (m && !m.querySelector('#fGrey')) m.insertAdjacentHTML('afterbegin', FALL_FILTERS); }
+const hashF = (a, b) => { let h = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const SPLASH = ['#6e0b10', '#8d1016', '#a8161c', '#c42024'];
+function splash(x, y, seed, px, spread) {
+  // A pool of square drops on the ground: thick in the middle, thinning out, a few flung further.
+  let h = '';
+  for (let i = 0; i < 26; i++) {
+    const a = hashF(seed, i) * Math.PI * 2; const r = Math.pow(hashF(seed, i + 40), 1.6) * spread * (i > 20 ? 1.7 : 1);
+    const sz = px * (i < 6 ? 2 : 1);
+    h += `<rect x="${Math.round(x + Math.cos(a) * r * 1.5)}" y="${Math.round(y + Math.sin(a) * r * 0.6)}" width="${sz}" height="${sz}" fill="${SPLASH[Math.floor(hashF(seed, i + 90) * 4)]}"/>`;
+  }
+  return h;
+}
+function fallenHTML(c, core) {
+  const L = (S && S.fallen) || []; if (!L.length || THEME.id !== 'witcher') return '';
+  const K = figK(); let h = '<g class="fallen">'; let j = 0;
+  for (const rec of L) {
+    if (rec.c !== c.id) continue;
+    const age = Math.max(0, S.round - rec.r); const filt = age === 0 ? 'fGrey' : age === 1 ? 'fBrown' : 'fWhite';
+    for (let k = 0; k < rec.n && j < 10; k++, j++) {
+      const seed = rec.r * 131 + j * 17 + c.id;
+      // scattered round the settlement's edge (mostly the near side, where the fighting stands), clear of its middle
+      const a = -0.25 + (((j * 0.618034 + hashF(seed, 1) * 0.2) % 1) * (Math.PI + 0.5)); const rad = core * (0.75 + hashF(seed, 2) * 0.45); // the sides and the near (south) side, never over the town
+      const x = Math.round(c.x + Math.cos(a) * rad * 1.15); const y = Math.round(c.y + core * 0.25 + Math.sin(a) * rad * 0.6);
+      const px = Math.round(8 * K);
+      h += splash(x, y, seed, px, 150 * K);
+      if (rec.f === 'monster') {
+        const D = monsterDims(rec.t); const kk = 1.35 * K;
+        h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', MONSTER_DEATH_LEN - 1)}" width="${D.w}" height="${D.h}"/></g>`;
+      } else if (hasSprite(rec.f)) {
+        const D = dims(rec.f); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
+        // the standing figure, laid on its side about its feet
+        h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+      }
+      // a few splashes on the body itself
+      for (let i = 0; i < 5; i++) h += `<rect x="${Math.round(x + (hashF(seed, 60 + i) - 0.5) * 120 * K)}" y="${Math.round(y - 30 * K + (hashF(seed, 70 + i) - 0.5) * 40 * K)}" width="${px}" height="${px}" fill="${SPLASH[1 + (i % 3)]}"/>`;
+    }
+  }
+  return h + '</g>';
+}
+function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1, { scale: figK() }); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
 
@@ -513,14 +564,16 @@ function renderMapSeen() {
     const units = ORDER.filter((f) => shown(f) > 0).map((f) => ({ f, n: shown(f) }));
     const vbHere = vl && vl.k === 'c' && vl.id === c.id && !(hold && hold.vb);
     const count = units.length + (vbHere ? 1 : 0);
-    const widths = units.map((u) => squadWidth(u.n));
-    if (vbHere) widths.push(squadWidth(1));
+    const K = figK();
+    const widths = units.map((u) => squadWidth(u.n) * K);
+    if (vbHere) widths.push(squadWidth(1) * K);
     const total = widths.reduce((a, b) => a + b, 0);
     const scale = Math.min(1, 620 / total);
+    h += fallenHTML(c, W2 ? core : R);
     let cx = c.x - (total * scale) / 2;
-    const uy = W2 ? c.y + core * 0.62 : c.y + 110; // on the Witcher map they stand at the settlement's southern edge
-    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, uy, u.f, u.n, { scale, cid: c.id }); cx += w; });
-    if (vbHere) h += squad(cx + (squadWidth(1) * scale) / 2, uy, 'vagabond', 1, { scale, cid: c.id });
+    const uy = W2 ? c.y + core * 0.72 : c.y + 110; // on the Witcher map they stand at the settlement's southern edge
+    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, uy, u.f, u.n, { scale: scale * K, cid: c.id }); cx += w; });
+    if (vbHere) h += squad(cx + (squadWidth(1) * K * scale) / 2, uy, 'vagabond', 1, { scale: scale * K, cid: c.id });
     const mon = monsterAt(S, c.id);
     if (mon) h += monsterFig(c.x + (W2 ? core * 0.72 : R * 0.5), W2 ? c.y + core * 0.28 : c.y + 20, c.id, mon);
     const toks = {};
@@ -1407,7 +1460,7 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null) {
     if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
     const [x, y, dx] = at(t * total);
     if (Math.abs(dx) > 4) flip = dx < 0;
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined });
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
   });
   g.remove();
 }
@@ -2110,7 +2163,7 @@ async function host(fresh) {
     const bar = parts.map(([k, v]) => `<span style="flex:${v};background:${SRC_C[k] || '#999'}" title="${k}: ${v} VP"></span>`).join('');
     return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${mine(p) ? ' (you)' : ''}</b><span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
-      <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}</div></div>`;
+      <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
     <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button><button class="big" onclick="location.reload()">New setup</button></div>`);

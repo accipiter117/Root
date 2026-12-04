@@ -422,13 +422,24 @@ async function baseRemoved(s, suit) {
   if (!countOnMap(s, 'alliance', 'base')) while (al.al.supporters.length > 5) discard(s, al.al.supporters.pop());
 }
 
+// The fallen (Witcher ruleset, looks only): soldiers and monsters killed lie where they fell until
+// the season changes (s.fallen, cleared in seasonRoundStart). r is the round they fell, for the
+// colour they fade through on the map. Kept in the game state so saves, Undo and online all agree.
+export function fell(s, cid, f, n, t) {
+  if (n <= 0 || !s.opts || s.opts.ruleset !== 'witcher') return;
+  const L = (s.fallen ||= []);
+  const same = L.find((x) => x.c === cid && x.f === f && x.r === s.round && x.t === t);
+  if (same) same.n += n; else L.push({ c: cid, f, n, r: s.round, ...(t !== undefined ? { t } : {}) });
+  if (L.length > 120) L.shift();
+}
+
 // Apply n hits to faction f in clearing cid, dealt by `by` (may be null).
 export async function applyHits(s, f, cid, n, by, ctx = {}) {
   if (n <= 0) return { w: 0, other: 0 };
   if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); return { w: 0, other: 0 }; }
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
-  c.w[f] = (c.w[f] || 0) - w;
+  c.w[f] = (c.w[f] || 0) - w; fell(s, cid, f, w);
   let left = n - w; let other = 0;
   if (w) log(s, `${fname(f)} lose ${w} warrior${w > 1 ? 's' : ''} in ${cname(cid)}.`);
   while (left > 0) {
@@ -666,7 +677,7 @@ async function favor(s, f, suit) {
       const g = p.f;
       if (g === f || g === 'vagabond') continue;
       const w = c.w[g] || 0;
-      c.w[g] = 0;
+      c.w[g] = 0; fell(s, c.id, g, w);
       let other = 0;
       for (let i = 0; i < c.b.length; i++) if (c.b[i] && c.b[i].f === g) { await removePieceAt(s, c.id, 'b', i, f); other++; }
       for (let i = c.tok.length - 1; i >= 0; i--) if (c.tok[i].f === g) { await removePieceAt(s, c.id, 't', i, f); other++; }
