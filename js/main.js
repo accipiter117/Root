@@ -1247,7 +1247,7 @@ function renderPrompt() {
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
     if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
-    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}">${escT(cap1(String(o.label).replace(/\s*\(\d+ moves?\)/, '')))}</button>`;
+    pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}" data-tip="act" data-l="${esc(o.label)}">${escT(cap1(String(o.label).replace(/\s*\(\d+ moves?\)/, '')))}</button>`;
   }
   let h = '';
   const attack = prompt.options.some((o) => !o.hidden && o.battle && o.battle.length);
@@ -1655,7 +1655,13 @@ function popHTML(p) {
 }
 
 // ---- What each action does (hover an action button) ----
+const RIFT_TAIL = ' Name it right and the rift closes for 1 VP. Name it wrong and the card is lost, but the rift shows everyone what it holds. Rifts open in winter, oldest first; unopened ones vanish in spring.';
 const ACT_HELP = [
+  [/^name it: raid/i, () => 'Raid: when it opens, 3 Red Riders appear here and 1 in each neighbouring region with no monster. They strike whoever stands with them and ride towards the Witcher each winter round.' + RIFT_TAIL],
+  [/^name it: white frost/i, () => 'White Frost: when it opens, this region freezes until spring. Nobody can move in or out.' + RIFT_TAIL],
+  [/^name it: abduction/i, () => 'Abduction: when it opens, every faction with soldiers here loses one soldier and a random card from its hand (not the Witcher).' + RIFT_TAIL],
+  [/^name it: naglfar/i, () => 'Naglfar: when it opens, every faction\'s soldiers here take 2 hits (not the Witcher).' + RIFT_TAIL],
+  [/^expose a rift/i, () => 'Spend a card of the rift region\'s type (or a monster card) and guess what the rift holds: Raid, White Frost, Abduction or Naglfar. A blind guess is a 1 in 4 chance. Right closes it for 1 VP; wrong loses the card but reveals it.'],
   [/extra action|for \+1 action/i, () => 'Spend a bird card for one more action this Daylight.'],
   [/^march/i, () => `Up to two moves. Each takes any number of warriors along a path; you must rule where you leave from or where you go.`],
   [/^(move|slip|ride|roach)/i, (f) => (f === 'vagabond' ? 'Move along a path (exhaust a boot, two if the clearing you enter is hostile to you).' : 'Move any number of warriors along a path. You must rule where you leave from or where you go.')],
