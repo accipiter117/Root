@@ -1824,7 +1824,6 @@ function shipHref(f, left, up) {
   if (!SHIPS[k]) { let c = shipSprite(f === 'skellige' ? 'longship' : f === 'vagabond' ? 'carrack' : 'cog', f === 'vagabond' ? '#d8d0bc' : FACTIONS[f].color, up); if (left) c = mirror(c); SHIPS[k] = c.toDataURL(); }
   return SHIPS[k];
 }
-// Marching pace: soldiers cover about 480 map units a second at normal speed (the given time is a floor,
 async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false) {
   { const pts0 = route && route.length > 1 ? route : [[x1, y1], [x2, y2]]; let d = 0; for (let i = 1; i < pts0.length; i++) d += Math.hypot(pts0[i][0] - pts0[i - 1][0], pts0[i][1] - pts0[i - 1][1]); ms = walkTime(d, ms); }
   if (ship) return sailSquad(f, n, route && route.length > 1 ? route : [[x1, y1], [x2, y2]], ms);
