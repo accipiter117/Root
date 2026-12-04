@@ -170,11 +170,13 @@ function guideHTML(f) {
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
   let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
-  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
-  h += `<h4>Setup</h4>${li(g.setup)}`;
+  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', CONT() ? `${RULES.winVP} VP (the campaign)` : `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
+  const cg = CONT() && g.campaign; // the campaign's own setup and scoring, where they differ
+  h += `<h4>Setup${cg && cg.setup ? ' (campaign)' : ''}</h4>${li((cg && cg.setup) || g.setup)}`;
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
-  h += `<h4>How you score</h4>${li(g.score)}<h4>Special rules</h4>${rules(g.rules)}`;
+  h += `<h4>How you score</h4>${li((cg && cg.score) || g.score)}<h4>Special rules</h4>${rules(CONT() ? g.rules.filter(([n]) => n !== 'Short wars') : g.rules)}`;
   h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
+  if (cg && cg.turn) h += `<h4>In the campaign</h4>${li(cg.turn)}`;
   if (g.unrest) h += `<h4>${THEME.id === 'witcher' ? 'Political Coup' : 'Unrest'}</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
