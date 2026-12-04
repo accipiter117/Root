@@ -1,5 +1,7 @@
 # Sprite Forge 3D sprites for the Witcher campaign
 
+Rebuilt in the rendered look: smooth shading, darker creases, edges in each colour's own shade, shadows cast on the ground, and cloaks, plumes and tails that swing as units move. The witchers, Redania's knight, Nilfgaard's officer and the Scoia'tael swordfighter now ride horses; their body boxes are about 32 x 38 to 42, so size them from `dims(id)` like everything else.
+
 Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `forge/voxel`). Original art, MIT.
 
 | Module | Unit ids |
@@ -41,4 +43,4 @@ Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `fo
 
 ## Size
 
-About 2.8 MB in all (the monsters are the biggest at 600 KB, Skellige 430 KB). Load a module only when its army is in the game, with `import()`, rather than all nine up front.
+About 3.2 MB in all (Skellige is the biggest at 490 KB, the monsters 450 KB, the Hunt 400 KB). The monsters, the hound, the boats store five facings and flip the other three (`rows` and `mirror` in their sheets); the module handles that. Load a module only when its army is in the game, with `import()`, rather than all ten up front.

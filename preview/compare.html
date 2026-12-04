@@ -16,14 +16,14 @@
   .name { font-size: 12px; margin-top: 2px; }
 </style></head>
 <body>
-<h1>Old 2D sprites (left) against the 3D Sprite Forge set (right)</h1>
-<p class="sub">Each pair shows the same unit standing at rest and mid attack, drawn at the same height.</p>
+<h1>Old 2D sprites (left) against the new 3D Sprite Forge set (right)</h1>
+<p class="sub">Each unit at rest and mid attack in both sets, then the 3D corpse (and a sea creature rising), trimmed to the same height.</p>
 <div id="out"></div>
 <script type="module">
 const ARMIES = [
   ['Nilfgaard', 'nilfgaard', 'nilfgaard'], ['Redania', 'redania', 'redania'], ["Scoia'tael", 'scoiatael', 'scoiatael'],
   ['The Witchers', 'witchers', 'witchers'], ['Novigrad Guilds', 'guilds', 'guilds'], ['Church of the Eternal Fire', 'church', 'church'],
-  ['Mahakam', 'mahakam', 'mahakam'], ['Skellige', 'skellige', 'skellige'], ['The Wild Hunt', 'hunt', 'hunt'],
+  ['Mahakam', 'mahakam', 'mahakam'], ['Skellige', 'skellige', 'skellige'], ['The Wild Hunt', 'hunt', 'hunt'], ['Monsters', 'monsters', 'monsters'],
 ];
 const out = document.getElementById('out');
 for (const [title, oldM, newM] of ARMIES) {
@@ -38,6 +38,8 @@ for (const [title, oldM, newM] of ARMIES) {
     h += `<div class="unit"><div class="pair">`;
     h += old ? `<div><img src="${O.idleHref(id, 0)}"><span class="tag">2D</span></div><div><img src="${O.attackHref(id, midO)}"><span class="tag">2D attack</span></div>` : `<div><span class="tag">no 2D sprite</span></div>`;
     h += `<div><img src="${N.idleHref(id, 0)}"><span class="tag">3D</span></div><div><img src="${N.attackHref(id, midN) || N.idleHref(id, 0)}"><span class="tag">3D attack</span></div>`;
+    const dl = N.animLen(id, 'death'); if (dl) h += `<div><img src="${N.deathHref(id, dl - 1)}"><span class="tag">3D fallen</span></div>`;
+    if (N.riseHref && N.riseHref(id, 0)) h += `<div><img src="${N.riseHref(id, 4)}"><span class="tag">rising</span></div>`;
     h += `</div><div class="name">${name}</div></div>`;
   }
   out.insertAdjacentHTML('beforeend', h + '</div></div>');
