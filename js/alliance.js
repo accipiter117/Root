@@ -7,7 +7,7 @@ import {
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
   spend, addSupporter, has, keepBlocks, fx, fell,
-  supplyOf,
+  supplyOf, palaceFixed,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -101,7 +101,7 @@ async function revolt(s, cid) {
     const w = cl.w[g] || 0; cl.w[g] = 0; fell(s, cid, g, w);
     let other = 0;
     for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }
-    for (let i = cl.tok.length - 1; i >= 0; i--) if (cl.tok[i].f === g) { await removePieceAt(s, cid, 't', i, 'alliance'); other++; }
+    for (let i = cl.tok.length - 1; i >= 0; i--) if (cl.tok[i].f === g && !palaceFixed(s, cl.tok[i])) { await removePieceAt(s, cid, 't', i, 'alliance'); other++; }
     s.revoltLoss = (s.revoltLoss || 0) + other; // stat: enemy buildings and tokens lost to revolts
     if (w || other) await afterRemoval(s, g, cid, w, other, 'alliance', {});
   }

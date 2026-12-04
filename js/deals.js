@@ -16,7 +16,7 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath,
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
@@ -97,7 +97,7 @@ export function dealActions(s, f) {
         if (o.f === f || o.f === 'vagabond') continue;
         for (const c of s.board) {
           // A contract is on something worth a witcher's while: a building or token, not a lone patrol.
-          const prize = C(s, c.id).b.some((x) => x && x.f === o.f) || C(s, c.id).tok.some((t) => t.f === o.f && t.t !== 'wood');
+          const prize = C(s, c.id).b.some((x) => x && x.f === o.f) || C(s, c.id).tok.some((t) => t.f === o.f && t.t !== 'wood' && !palaceFixed(s, t));
           if (!(s.opts.bountyAny ? piecesAt(s, c.id, o.f) : prize)) continue;
           for (const k of p.hand) acts.push({ type: 'dealBounty', target: o.f, cid: c.id, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'bounty', label: 'Post a bounty for the Witcher' }, { v: o.f, label: `On ${fname(o.f)}` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: `Pay ${cardLabel(k)}`, card: k.id }] });
         }

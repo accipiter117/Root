@@ -19,7 +19,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Short wars', 'In a Short game (40 VP) your buildings cost a little more timber: 0, 1, 2, 3, 4, 4, 5, 5.'],
-      ['Imperial Palace', 'Only Nilfgaard may place pieces in Vizima. While the Palace stands, whenever you lose soldiers in a settlement you may spend a card of that settlement\'s type to send them back to Vizima. If the Palace is destroyed it never returns, and you lose this for the rest of the game.'],
+      ['Imperial Palace', 'Only Nilfgaard may place pieces in Vizima. Whenever you lose soldiers in a settlement you may spend a card of that settlement\'s type to send them back to Vizima. The Palace is part of the city: it can never be destroyed, so this lasts all game.'],
     ],
     turn: {
       Dawn: ['Timber appears at every lumber camp.'],
@@ -35,13 +35,13 @@ export const GUIDES = {
     as: [
       'Keep a connected chain of settlements you rule, or timber can\'t reach where you want to build.',
       'Spread your building across all three types; each one costs more timber than the last.',
-      'Guard Vizima. Losing the Palace costs you your reinforcements for good.',
+      'The Palace can\'t fall, so Vizima is always yours to fall back on: lost soldiers keep coming home.',
     ],
     against: [
       'Break their chain of ruled settlements and timber stops flowing.',
       'Burn buildings: every one lost is points and production gone.',
       'Strike early, while they\'re spread thin. They get stronger every turn.',
-      'Take the Imperial Palace and they can no longer bring soldiers back.',
+      'The Imperial Palace can\'t be destroyed: Nilfgaard\'s lost soldiers will keep returning to Vizima, so make every kill count.',
     ],
   },
   eyrie: {

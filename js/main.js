@@ -2,7 +2,7 @@ import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
-import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath } from './engine.js';
+import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
@@ -221,7 +221,7 @@ function pieceTip(spec, cid) {
   if (t === 'fort') return `<div class="tip-h">${esc(FORT[f] || 'Fort')}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>Bought from the treasury: its defenders deal one hit more. It falls like any token once they are gone.</div>`;
   let [name, text] = PIECE_HELP[t] || [];
   if (!name) return '';
-  if (t === 'keep' && W2) { name = 'The Imperial Palace'; text = 'Nilfgaard\'s seat. Soldiers lost elsewhere can return here by spending a matching card, and nobody else can place pieces in this region.'; }
+  if (t === 'keep' && W2) { name = 'The Imperial Palace'; text = 'Nilfgaard\'s seat. Soldiers lost elsewhere can return here by spending a matching card, and nobody else can place pieces in this region.' + (S && S.opts && S.opts.palaceFixed ? ' Part of the city itself: it can never be destroyed.' : ''); }
   if (S && S.opts && S.opts.map === 'continent' && f === 'marquise' && (t === 'recruiter' || t === 'keep')) text += ' A fort: soldiers defending here deal one hit more.';
   void cid;
   return txH(`<div class="tip-h">${esc(name)}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>${esc(text)}</div>`);
@@ -1379,7 +1379,7 @@ function battlePreview({ att, def, cid }) {
   const defP = S.players.find((p) => p.f === def);
   const risk = crafted(S, att, 'scouting_party') ? 'Scouting Party: ambushes can\'t touch you.' : defP.hand.length ? `They hold ${defP.hand.length} card${defP.hand.length > 1 ? 's' : ''}: an ambush would deal 2 hits first.` : 'No cards in hand, so no ambush.';
   const c = S.board[cid];
-  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
+  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def && !palaceFixed(S, t)).length;
   return `<div class="bp" style="--fc:${FACTIONS[def].color}"><div class="bp-h">vs ${FACTIONS[def].short} in ${THEME.names ? '' : 'the '}${cname(cid)}</div>
     <div>You deal <b>~${ea.toFixed(1)}</b> (up to ${ma}) · they deal <b>~${ed.toFixed(1)}</b> (up to ${md})</div>
     <div class="muted">${a} vs ${d} ${def === 'vagabond' || att === 'vagabond' ? 'fighters' : 'warriors'}${blds ? ` · ${blds} building${blds > 1 ? 's' : ''}/token${blds > 1 ? 's' : ''} to hit once warriors fall` : ''}${def === 'alliance' ? ' · the Alliance defend with the higher die' : ''}${extra.length ? ' · ' + extra.join(', ') : ''}</div>
@@ -2731,7 +2731,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 // The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.

@@ -255,6 +255,15 @@ export function openSlots(s, cid) { return C(s, cid).b.filter((b) => b === null)
 export function warriors(s, cid, f) { return C(s, cid).w[f] || 0; }
 export function tokensOf(s, cid, f, t) { return C(s, cid).tok.filter((k) => k.f === f && (!t || k.t === t)); }
 export function vbAt(s, cid) { const v = P(s, 'vagabond'); return !!v && v.vb.loc.k === 'c' && v.vb.loc.id === cid; }
+// Vizima's Imperial Palace (the Keep, Witcher games from Dec 2026: opts.palaceFixed) is part of the city:
+// nothing can destroy it, so it can't take hits and doesn't by itself make Nilfgaard a target.
+export const palaceFixed = (s, t) => !!(t && t.t === 'keep' && s.opts && s.opts.palaceFixed);
+// Anything of f's here that a battle could hit.
+export function attackable(s, cid, f) {
+  if (f === 'vagabond') return vbAt(s, cid);
+  const c = C(s, cid);
+  return (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((k) => k.f === f && !palaceFixed(s, k));
+}
 export function hasPieces(s, cid, f) {
   if (f === 'vagabond') return vbAt(s, cid);
   const c = C(s, cid);
@@ -291,7 +300,7 @@ export function countOnMap(s, f, t) {
   return n;
 }
 export function clearingsWith(s, pred) { return s.board.filter((c) => pred(c)).map((c) => c.id); }
-export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && hasPieces(s, cid, g) && !swornAllies(s, f, g)); } // sworn allies never fight
+export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && attackable(s, cid, g) && !swornAllies(s, f, g)); } // sworn allies never fight
 
 // ---------- Scoring ----------
 // Where points came from, grouped for the end-of-game breakdown.
@@ -477,6 +486,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     for (const h of HOOKS.removed) await h(s, cid, b, by);
     return b;
   }
+  if (palaceFixed(s, c.tok[idx])) { log(s, `The Imperial Palace in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
   const t = c.tok.splice(idx, 1)[0];
   if (t.t === 'jarl') { // the Jarl can't be killed: he falls back to Kaer Trolde (or stays, if this is Kaer Trolde)
     const home = THEME.start && THEME.start.skelligeHome !== undefined ? THEME.start.skelligeHome : cid;
@@ -525,7 +535,7 @@ export async function applyHits(s, f, cid, n, by, ctx = {}) {
   while (left > 0) {
     const opts = [];
     c.b.forEach((b, i) => { if (b && b.f === f) opts.push({ id: 'b' + i, label: b.t === 'base' ? `${b.suit} base` : b.t }); });
-    c.tok.forEach((t, i) => { if (t.f === f) opts.push({ id: 't' + i, label: t.t === 'symp' ? 'sympathy' : t.t }); });
+    c.tok.forEach((t, i) => { if (t.f === f && !palaceFixed(s, t)) opts.push({ id: 't' + i, label: t.t === 'symp' ? 'sympathy' : t.t }); });
     if (!opts.length) break;
     let pick = opts[0].id;
     if (new Set(opts.map((o) => o.label)).size > 1) pick = await ask(s, f, { type: 'hitChoice', text: `Choose a piece to lose in ${cname(cid)}.`, options: opts, cid });
@@ -592,7 +602,7 @@ export async function damageItems(s, n, cid = null, except = []) {
 }
 
 // ---------- Battle ----------
-export function canBeAttacked(s, cid, def) { return hasPieces(s, cid, def); }
+export function canBeAttacked(s, cid, def) { return attackable(s, cid, def); }
 
 export async function battle(s, att, def, cid) {
   if (def === 'monster') return fightMonster(s, att, cid);
@@ -777,7 +787,7 @@ async function favor(s, f, suit) {
       c.w[g] = 0; fell(s, c.id, g, w);
       let other = 0;
       for (let i = 0; i < c.b.length; i++) if (c.b[i] && c.b[i].f === g) { await removePieceAt(s, c.id, 'b', i, f); other++; }
-      for (let i = c.tok.length - 1; i >= 0; i--) if (c.tok[i].f === g) { await removePieceAt(s, c.id, 't', i, f); other++; }
+      for (let i = c.tok.length - 1; i >= 0; i--) if (c.tok[i].f === g && !palaceFixed(s, c.tok[i])) { await removePieceAt(s, c.id, 't', i, f); other++; }
       if (w || other) await afterRemoval(s, g, c.id, w, other, f, {});
     }
   }

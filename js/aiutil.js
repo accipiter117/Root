@@ -5,7 +5,7 @@ import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS, GUILDS } from './data.js';
 import { THEME } from './theme.js';
 import { battleBonus } from './treasury.js';
 import { pactBetween } from './deals.js';
-import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards } from './engine.js';
+import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards, palaceFixed } from './engine.js';
 
 export function cardValue(s, f, c) {
   const info = CARD_INFO[c.key];
@@ -53,7 +53,7 @@ function battleValueRaw(s, att, def, cid) {
   { const tb = battleBonus(s, att, def, cid, true); aHits += tb.a; dHits += tb.d; } // forts and upgrades (treasury.js)
   if (def === 'guilds' && d > 0 && GUILDS.walls && THEME.start && cid === THEME.start.guildsHome) dHits += GUILDS.walls; // Novigrad's walls
   const c = C(s, cid);
-  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
+  const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def && !palaceFixed(s, t)).length;
   let gain = 0;
   if (def === 'vagabond') gain = Math.min(aHits, undamaged(s).length) * 0.9;
   else {
