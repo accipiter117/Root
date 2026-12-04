@@ -1,5 +1,6 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { THEME } from './theme.js';
+import { scenarioFor } from './scenario.js';
 import { MARQUISE, ADJ, CLEARINGS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
@@ -25,8 +26,13 @@ export async function setup(s) {
   if (W) for (const [c, n] of Object.entries(W.garrison.marquise)) C(s, +c).w.marquise = n;
   else for (const c of s.board) if (c.id !== opp) c.w.marquise = 1;
   // The campaign: a second set of buildings runs the other occupied kingdom (Aedirn, from Vengerberg).
-  for (const at of [k, ...(W && W.second !== undefined && s.opts.nilSecond !== false ? [W.second] : [])]) for (const t of TYPES) {
-    const opts = [at, ...ADJ[at]].filter((c) => openSlots(s, c) > 0 && (at === k || W.garrison.marquise[c]));
+  // The second set's buildings: all three, or those listed in opts.nilSecond (an array of types; false for none).
+  // The campaign's start scenario (js/scenario.js) may leave it out.
+  const sec = (s.opts && s.opts.nilSecond) ?? scenarioFor(s, 'marquise').second;
+  const second = Array.isArray(sec) ? sec : TYPES;
+  for (const at of [k, ...(W && W.second !== undefined && sec !== false ? [W.second] : [])]) for (const t of at === k ? TYPES : second) {
+    // Only where Nilfgaard has soldiers (in the campaign the Palace borders Pontaria, which it doesn't hold).
+    const opts = [at, ...ADJ[at]].filter((c) => openSlots(s, c) > 0 && (!W || c === k || W.garrison.marquise[c]));
     const cid = await ask(s, 'marquise', { type: 'setupBuilding', bt: t, text: `Marquise: place your starting ${t}${at === k ? '' : ` near ${cname(at)}`}.`, options: opts.map((c) => ({ id: c, label: cname(c), clearing: c })) });
     placeBuilding(s, cid, t);
   }

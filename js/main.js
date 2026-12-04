@@ -2134,7 +2134,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 // The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, ...(pick.prop ? { proposals: true } : {}) } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -2143,6 +2143,8 @@ function lengthOpts(len) { return { winVP: len, ...(len <= 40 ? { nilCost: [0, 1
 const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
 try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
+// Campaign rules: the standard rules, or with the proposed changes to the original factions (js/proposals.js).
+try { pick.prop = localStorage.getItem('woodland-proposals') === '1'; } catch (_) { pick.prop = false; }
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
   $('vbRow').querySelector('h3').textContent = pick.rules !== 'root' ? 'Which witcher' : 'Vagabond character';
@@ -2156,6 +2158,9 @@ function drawSetup() {
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
   $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher'); // the campaign is always 100 VP
+  $('pickProp').innerHTML = [[false, 'Standard'], [true, 'Proposed']].map(([v, n]) => `<button data-v="${v ? 1 : 0}" class="${pick.prop === v ? 'on' : ''}">${n}</button>`).join('');
+  $('propNote').textContent = pick.prop ? 'Trial changes for review: the Witcher no longer loses points for soldiers others lose to monsters, a Coup costs Redania at most 3 VP, and Nilfgaard\'s barracks and Palace are forts (defenders deal one hit more).' : '';
+  $('propRow').classList.toggle('hidden', pick.rules !== 'campaign');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
@@ -2173,6 +2178,7 @@ $('pickRules').addEventListener('click', (e) => {
   useTheme(...RULE(pick.rules)); drawSetup();
 });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
+$('pickProp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.prop = b.dataset.v === '1'; try { localStorage.setItem('woodland-proposals', pick.prop ? '1' : '0'); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
 
 async function host(fresh) {

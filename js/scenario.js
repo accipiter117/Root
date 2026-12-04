@@ -6,6 +6,7 @@
 //   build:    [[hub, type]] buildings placed in free spaces (skipped if the region is full)
 //   tokens:   [[hub, type]] tokens placed (wood, symp, raider...)
 //   cards:    n             cards drawn on top of the usual three
+//   second:   false or [types]  Nilfgaard's second set of buildings round Vengerberg (read by marquise.js setup)
 // Test option `opts.scenario` picks one by name, or gives a whole table; `opts.startAdd` merges more on top.
 import { CLEARINGS } from './data.js';
 import { THEME } from './theme.js';
@@ -17,25 +18,30 @@ export const SCENARIOS = {
     // Nilfgaard: a wood at the Imperial Palace, so the Empire can build on its first turn (tested in
     // docs/balance.md: one more soldier everywhere tipped it from 11% to 35% of bot games; a wood at
     // every lumber camp to 18%; this one wood to about 15%).
-    marquise: { tokens: [['Vizima', 'wood']] },
-    // Redania: the Crown already has an outpost in Ard Carraigh, Kaedwen's conquered capital, and every
-    // garrison is one stronger (two outposts and more soldiers won 20%; this 13%).
-    eyrie: { each: 1, build: [['Ard Carraigh', 'roost']] },
+    // Aedirn is held by garrisons alone: no second set of buildings round Vengerberg (with it Nilfgaard
+    // won 30% of bot games once its starting barracks stood in Vizima itself, not in Pontaria).
+    marquise: { tokens: [['Vizima', 'wood']], second: false },
+    // Redania: every garrison is one stronger (with outposts in Oxenfurt and Ard Carraigh as well it
+    // won 20% of bot games; this about 15%).
+    eyrie: { each: 1 },
   },
   // The regions' start alone (the first playable pass).
   plain: {},
 };
 
+/** The scenario's entry for faction f in this game (the named or given scenario, plus opts.startAdd). */
+export function scenarioFor(s, f) {
+  if (!s.opts || s.opts.map !== 'continent') return {};
+  const sc = s.opts.scenario; const base = typeof sc === 'object' && sc ? sc : SCENARIOS[sc || 'standard'] || {};
+  return { ...(base[f] || {}), ...((s.opts.startAdd || {})[f] || {}) };
+}
 const hubId = (name) => { const i = (THEME.names || []).indexOf(name); return i >= 0 ? i : CLEARINGS.findIndex((c) => c.hub === name); };
 
 /** Lay the chosen scenario on the board after every faction's own setup (campaign only). */
 export function applyScenario(s) {
   if (!s.opts || s.opts.map !== 'continent') return;
-  const sc = s.opts.scenario;
-  const base = typeof sc === 'object' && sc ? sc : SCENARIOS[sc || 'standard'] || {};
-  const add = s.opts.startAdd || {};
   for (const p of s.players) {
-    const f = p.f; const a = { ...(base[f] || {}), ...(add[f] || {}) };
+    const f = p.f; const a = scenarioFor(s, f);
     if (!Object.keys(a).length) continue;
     const put = (cid, n) => { n = Math.min(n, supplyOf(s, f)); if (cid >= 0 && n > 0) C(s, cid).w[f] = (C(s, cid).w[f] || 0) + n; };
     if (a.each) for (const c of s.board) if (c.w[f] > 0) put(c.id, a.each);
