@@ -1,0 +1,1362 @@
+{
+  "format": "sprite-forge/1",
+  "name": "trees",
+  "title": "Map trees",
+  "template": "scenery",
+  "pack": "witcher-trees",
+  "grid": {"w":32,"h":32,"ox":2,"oy":10,"right":2,"bottom":0,"px":8},
+  "palette": {
+    "K": "#1d1c15",
+    "s": "rgba(14,10,6,0.32)",
+    "W": "#eef2f5",
+    "U": "#d3dae0",
+    "T": "#4a3624",
+    "t": "#6a4c32",
+    "b": "#e6e2d6",
+    "c": "#2a2620",
+    "D": "#3e342c",
+    "d": "#55483c",
+    "A": "#5a8a3e",
+    "a": "#466c31",
+    "B": "#36552a",
+    "C": "#4a6e38",
+    "e": "#3a5a32",
+    "g": "#2c4628",
+    "F": "#d29a32",
+    "f": "#b56a24",
+    "G": "#8a3a1e",
+    "H": "#c0782a",
+    "h": "#9a4a20",
+    "I": "#6e3418",
+    "L": "#9aa040",
+    "l": "#7a8034",
+    "M": "#5a6028",
+    "N": "#2f5536",
+    "n": "#22402a",
+    "O": "#183022",
+    "P": "#d9b6c4",
+    "p": "#f0e8dc",
+    "Q": "#d8c35a",
+    "q": "#b8a240",
+    "R": "#6f7a4a",
+    "r": "#566038"
+  },
+  "flat": "KsWU",
+  "keep": "swq",
+  "open": "Ks",
+  "outline": "K",
+  "shading": true,
+  "speeds": {"idle":220,"walk":160,"attack":160,"hurt":120},
+  "timelines": {
+    "still": {
+      "name": "Sway",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0},
+        {"legs":"stand","tailPhase":0.8},
+        {"legs":"stand","tailPhase":1.6},
+        {"legs":"stand","tailPhase":2.4},
+        {"legs":"stand","tailPhase":3.1},
+        {"legs":"stand","tailPhase":2.4},
+        {"legs":"stand","tailPhase":1.6},
+        {"legs":"stand","tailPhase":0.8}
+      ]
+    },
+    "hold": {
+      "name": "Hold",
+      "kind": "walk",
+      "frames": [
+        {"legs":"stand"}
+      ]
+    },
+    "nudge": {
+      "name": "Nudge",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand"},
+        {"legs":"stand","bob":-1},
+        {"legs":"stand"}
+      ]
+    },
+    "knock": {
+      "name": "Knock",
+      "kind": "hurt",
+      "frames": [
+        {"legs":"stand","flash":true},
+        {"legs":"stand"}
+      ]
+    }
+  },
+  "units": {
+    "broad-0-spring": {
+      "name": "Broadleaf (spring)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 8,
+          "rows": [
+            "......KK......",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            ".......K.K....",
+            "...KKKKAKAKK..",
+            "..KAAAAAAaaaK.",
+            ".KAAAAAAaaaaK.",
+            ".KAAAApaapPaBK",
+            "KAAAAAaaaaaBBK",
+            "KAAAaaaaaaBBBK",
+            ".KAaaaaapBBBBK",
+            ".KaaaaaaBBBBBK",
+            "..KaaaaBBBBBBK",
+            "...KaaBBBBBKK.",
+            "....KKKBKKK...",
+            ".......K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-spring": {
+      "name": "Round broadleaf (spring)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 7,
+          "rows": [
+            ".....KK.....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "...KAAAKK...",
+            "..KKAAAAaKK.",
+            ".KAAAAAaaaaK",
+            ".KAPAAaaaaBK",
+            ".KApAaPaaBBK",
+            ".KAAaaaaaBBB",
+            ".KAaaaaaBpBB",
+            ".KaaaaaBBBBK",
+            "..KaaaBBBBBK",
+            "...KaBBBBBK.",
+            "...KBBBKBK..",
+            "....KKK.K..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "old-spring": {
+      "name": "Ancient tree (spring)",
+      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 14,
+          "rows": [
+            "..........KKK.........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            "........KttTTTK.......",
+            ".........KKKKK........"
+          ]
+        },
+        "tail": {
+          "y": 2,
+          "rows": [
+            "...........K..........",
+            ".......KKKKAKKKK......",
+            "....KKKAAAAAAAaaKK....",
+            "..KKAAAAAAAAAaaaaaK...",
+            ".KAAAAAAAAAAaaaaaaaK..",
+            "KAAAAAAAAAaaaaaaaaaaK.",
+            "KAAAAAAAAaaaaaaaaaBBBK",
+            "KAAAAAAAaaaaaaaaaBBBBB",
+            ".KAAAAaaaaPapaaaBBBBBB",
+            ".KAAAaaaaaaaaaPBBBBBBB",
+            ".KAAaaaaaaapaBBBBBBBBB",
+            "..KaaaaaaaaaBBBBBBBBBB",
+            "..KaaaaaaaBBBBBBBBBBBK",
+            "..KaaaaaaBBBBBBBBBBBK.",
+            "...KaaaaBBBBBBBBKKKK..",
+            "....KKKKKKKBKKKK......",
+            "...........K.........."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "birch-spring": {
+      "name": "Birch (spring)",
+      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 4,
+          "rows": [
+            ".....K....",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            ".....K...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KAK...",
+            "...KAAaK..",
+            "..KAAaaaK.",
+            ".KAAAaaaK.",
+            ".KAAaaaBBK",
+            ".KAaaaBBK.",
+            ".KaaaBBBK.",
+            "..KaaBBBK.",
+            "...KKBBK..",
+            ".....KK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "willow-spring": {
+      "name": "Swamp willow (spring)",
+      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 6,
+          "rows": [
+            ".......KK......",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            ".......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KKKKKKK....",
+            "...KRRRRRrrK...",
+            "..KRRRRRrrrrK..",
+            ".KRRRRrrrrrrBK.",
+            "KRRRrrrrrrBBBBK",
+            "KRrrrrrrBBBBBK.",
+            ".KBrBrBBBBBBBK.",
+            ".KrKrBrBrBrKrK.",
+            ".KBKBKBBBKBKBK.",
+            ".KrKrKrKrKrKrK.",
+            ".KBKBKKKBKBKK..",
+            ".KrKK..KrKK....",
+            "..K.....K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-0-summer": {
+      "name": "Broadleaf (summer)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 8,
+          "rows": [
+            "......KK......",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            ".......K.K....",
+            "...KKKKCKCKK..",
+            "..KCCCCCCeeeK.",
+            ".KCCCCCCeeeeK.",
+            ".KCCCCCeeeeegK",
+            "KCCCCCeeeeeggK",
+            "KCCCeeeeeegggK",
+            ".KCeeeeeeggggK",
+            ".KeeeeeegggggK",
+            "..KeeeeggggggK",
+            "...KeegggggKK.",
+            "....KKKgKKK...",
+            ".......K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-summer": {
+      "name": "Round broadleaf (summer)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 7,
+          "rows": [
+            ".....KK.....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "...KCCCKK...",
+            "..KKCCCCeKK.",
+            ".KCCCCCeeeeK",
+            ".KCCCCeeeegK",
+            ".KCCCeeeeggK",
+            ".KCCeeeeeggg",
+            ".KCeeeeegggg",
+            ".KeeeeeggggK",
+            "..KeeegggggK",
+            "...KegggggK.",
+            "...KgggKgK..",
+            "....KKK.K..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "old-summer": {
+      "name": "Ancient tree (summer)",
+      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 14,
+          "rows": [
+            "..........KKK.........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            "........KttTTTK.......",
+            ".........KKKKK........"
+          ]
+        },
+        "tail": {
+          "y": 2,
+          "rows": [
+            "...........K..........",
+            ".......KKKKCKKKK......",
+            "....KKKCCCCCCCeeKK....",
+            "..KKCCCCCCCCCeeeeeK...",
+            ".KCCCCCCCCCCeeeeeeeK..",
+            "KCCCCCCCCCeeeeeeeeeeK.",
+            "KCCCCCCCCeeeeeeeeegggK",
+            "KCCCCCCCeeeeeeeeeggggg",
+            ".KCCCCeeeeeeeeeegggggg",
+            ".KCCCeeeeeeeeegggggggg",
+            ".KCCeeeeeeeeeggggggggg",
+            "..Keeeeeeeeegggggggggg",
+            "..KeeeeeeegggggggggggK",
+            "..KeeeeeegggggggggggK.",
+            "...KeeeeggggggggKKKK..",
+            "....KKKKKKKgKKKK......",
+            "...........K.........."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "birch-summer": {
+      "name": "Birch (summer)",
+      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 4,
+          "rows": [
+            ".....K....",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            ".....K...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KCK...",
+            "...KCCeK..",
+            "..KCCeeeK.",
+            ".KCCCeeeK.",
+            ".KCCeeeggK",
+            ".KCeeeggK.",
+            ".KeeegggK.",
+            "..KeegggK.",
+            "...KKggK..",
+            ".....KK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "willow-summer": {
+      "name": "Swamp willow (summer)",
+      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 6,
+          "rows": [
+            ".......KK......",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            ".......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KKKKKKK....",
+            "...KRRRRRrrK...",
+            "..KRRRRRrrrrK..",
+            ".KRRRRrrrrrrBK.",
+            "KRRRrrrrrrBBBBK",
+            "KRrrrrrrBBBBBK.",
+            ".KBrBrBBBBBBBK.",
+            ".KrKrBrBrBrKrK.",
+            ".KBKBKBBBKBKBK.",
+            ".KrKrKrKrKrKrK.",
+            ".KBKBKKKBKBKK..",
+            ".KrKK..KrKK....",
+            "..K.....K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-0-autumn": {
+      "name": "Broadleaf (autumn)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 8,
+          "rows": [
+            "......KK......",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            ".......K.K....",
+            "...KKKKFKFKK..",
+            "..KFFFFFFfffK.",
+            ".KFFFFFFffffK.",
+            ".KFFFFFfffffGK",
+            "KFFFFFfffffGGK",
+            "KFFFffffffGGGK",
+            ".KFffffffGGGGK",
+            ".KffffffGGGGGK",
+            "..KffffGGGGGGK",
+            "...KffGGGGGKK.",
+            "....KKKGKKK...",
+            ".......K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-autumn": {
+      "name": "Round broadleaf (autumn)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 7,
+          "rows": [
+            ".....KK.....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "...KFFFKK...",
+            "..KKFFFFfKK.",
+            ".KFFFFFffffK",
+            ".KFFFFffffGK",
+            ".KFFFffffGGK",
+            ".KFFfffffGGG",
+            ".KFfffffGGGG",
+            ".KfffffGGGGK",
+            "..KfffGGGGGK",
+            "...KfGGGGGK.",
+            "...KGGGKGK..",
+            "....KKK.K..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "old-autumn": {
+      "name": "Ancient tree (autumn)",
+      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 14,
+          "rows": [
+            "..........KKK.........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            "........KttTTTK.......",
+            ".........KKKKK........"
+          ]
+        },
+        "tail": {
+          "y": 2,
+          "rows": [
+            "...........K..........",
+            ".......KKKKFKKKK......",
+            "....KKKFFFFFFFffKK....",
+            "..KKFFFFFFFFFfffffK...",
+            ".KFFFFFFFFFFfffffffK..",
+            "KFFFFFFFFFffffffffffK.",
+            "KFFFFFFFFfffffffffGGGK",
+            "KFFFFFFFfffffffffGGGGG",
+            ".KFFFFffffffffffGGGGGG",
+            ".KFFFfffffffffGGGGGGGG",
+            ".KFFfffffffffGGGGGGGGG",
+            "..KfffffffffGGGGGGGGGG",
+            "..KfffffffGGGGGGGGGGGK",
+            "..KffffffGGGGGGGGGGGK.",
+            "...KffffGGGGGGGGKKKK..",
+            "....KKKKKKKGKKKK......",
+            "...........K.........."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "birch-autumn": {
+      "name": "Birch (autumn)",
+      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 4,
+          "rows": [
+            ".....K....",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            ".....K...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KQK...",
+            "...KQQqK..",
+            "..KQQqqqK.",
+            ".KQQQqqqK.",
+            ".KQQqqqffK",
+            ".KQqqqffK.",
+            ".KqqqfffK.",
+            "..KqqfffK.",
+            "...KKffK..",
+            ".....KK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "willow-autumn": {
+      "name": "Swamp willow (autumn)",
+      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 6,
+          "rows": [
+            ".......KK......",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            ".......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....KKKKKKK....",
+            "...KLLLLLllK...",
+            "..KLLLLLllllK..",
+            ".KLLLLllllllMK.",
+            "KLLLllllllMMMMK",
+            "KLllllllMMMMMK.",
+            ".KMlMlMMMMMMMK.",
+            ".KlKlMlMlMlKlK.",
+            ".KMKMKMMMKMKMK.",
+            ".KlKlKlKlKlKlK.",
+            ".KMKMKKKMKMKK..",
+            ".KlKK..KlKK....",
+            "..K.....K......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-0-winter": {
+      "name": "Broadleaf (winter)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 0,
+          "rows": [
+            "......K..K....",
+            "....KKtKKWK...",
+            "...KtKtKKtWK..",
+            "...KtKtKKttK..",
+            "....KttKttK...",
+            ".....KtKtK....",
+            "......KtK.....",
+            "......KTK.....",
+            "......KTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-winter": {
+      "name": "Round broadleaf (winter)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 0,
+          "rows": [
+            "...KKWKtKK..",
+            "..KWKtKtKtK.",
+            "..KtKtKtttK.",
+            "...KttKtKK..",
+            "....KtKtK...",
+            ".....KtK....",
+            ".....KTK....",
+            ".....KTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "old-winter": {
+      "name": "Ancient tree (winter)",
+      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 2,
+          "rows": [
+            "........K.K..KK.......",
+            ".......KWKtKKWWK......",
+            "......KKtKtKKttK.K....",
+            ".....KWKttK.KttKKtK...",
+            "....KWtKKtK.KtK.KtK...",
+            "....KtttKtK.KtKKttK...",
+            ".....KKtttK.KtttttK...",
+            ".......KKKTKKTKKKK....",
+            ".........KTKTK........",
+            "..........KTTK........",
+            "..........KTK.........",
+            "..........KTK.........",
+            "..........KTK.........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            ".........KtTTK........",
+            "........KttTTTK.......",
+            ".........KKKKK........"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "birch-winter": {
+      "name": "Birch (winter)",
+      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 2,
+          "rows": [
+            ".....K.K..",
+            "...KKWKbK.",
+            "..KbKKbK..",
+            "...KbbKbK.",
+            "..KbKcbK..",
+            "...KbbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            "....KbK...",
+            "....KbK...",
+            "....KcK...",
+            ".....K...."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "willow-winter": {
+      "name": "Swamp willow (winter)",
+      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 3,
+          "rows": [
+            ".......W.......",
+            "..d.d.d.d.d.d..",
+            "..d.d.d.d.d.d..",
+            "..d.d.dKd.d.d..",
+            "..d.d.dTdKd.d..",
+            "..d.d.KTdKd....",
+            "..d...KTdK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
+            ".......KK......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-0-autumn-rust": {
+      "name": "Broadleaf (autumn, rust)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 8,
+          "rows": [
+            "......KK......",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            ".......K......",
+            "....KKKHKKKK..",
+            "...KHHHHHhhhK.",
+            "..KHHHHHhhhhhK",
+            ".KHHHHHhhhhhIK",
+            ".KHHHHhhhhhIIK",
+            "KHHHhhhhhhIIIK",
+            "KHHhhhhhhIIIIK",
+            ".KhhhhhhIIIIIK",
+            ".KhhhhhIIIIIK.",
+            "..KhhhIIIIIK..",
+            "...KKIIIKKK...",
+            ".....KKK......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-autumn-rust": {
+      "name": "Round broadleaf (autumn, rust)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 7,
+          "rows": [
+            ".....KK.....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "...KKKHKKK..",
+            "..KHHHHHhhK.",
+            ".KHHHHHhhhhK",
+            ".KHHHHhhhhIK",
+            ".KHHHhhhhIIK",
+            ".KHHhhhhhIIK",
+            ".KHhhhhhIIIK",
+            ".KhhhhhIIIIK",
+            ".KhhhhIIIIK.",
+            "..KhhIIIIK..",
+            "...KKIIIIK..",
+            ".....KKKK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-0-autumn-late": {
+      "name": "Broadleaf (autumn, late)",
+      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 8,
+          "rows": [
+            "......KK......",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            ".....KtTK.....",
+            "......KK......"
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            ".......K......",
+            "....KKKLKKKK..",
+            "...KLLLLLlllK.",
+            "..KLLLLLlllllK",
+            ".KLLLLLlllllMK",
+            ".KLLLLlllllMMK",
+            "KLLLllllllMMMK",
+            "KLLllllllMMMMK",
+            ".KllllllMMMMMK",
+            ".KlllllMMMMMK.",
+            "..KlllMMMMMK..",
+            "...KKMMMKKK...",
+            ".....KKK......"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "broad-1-autumn-late": {
+      "name": "Round broadleaf (autumn, late)",
+      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 7,
+          "rows": [
+            ".....KK.....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            "....KtTK....",
+            ".....KK....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "...KKKLKKK..",
+            "..KLLLLLllK.",
+            ".KLLLLLllllK",
+            ".KLLLLllllMK",
+            ".KLLLllllMMK",
+            ".KLLlllllMMK",
+            ".KLlllllMMMK",
+            ".KlllllMMMMK",
+            ".KllllMMMMK.",
+            "..KllMMMMK..",
+            "...KKMMMMK..",
+            ".....KKKK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "pine-0-green": {
+      "name": "Conifer (green)",
+      "grid": {"w":11,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 15,
+          "rows": [
+            ".....K.....",
+            "....KTK....",
+            "....KTK....",
+            ".....K....."
+          ]
+        },
+        "tail": {
+          "y": 1,
+          "rows": [
+            ".....K.....",
+            "....KNK....",
+            "...KNnK....",
+            "...KNNnK...",
+            "...KNNnK...",
+            "..KNNnnK...",
+            "..KNNNOOK..",
+            "..KNNnnK...",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            ".KNNNNOOOK.",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            "KNNNNnnnnK.",
+            "KNNNNNOOOOK",
+            ".KKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "pine-1-green": {
+      "name": "Tall conifer (green)",
+      "grid": {"w":11,"h":24,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 20,
+          "rows": [
+            ".....K.....",
+            "....KTK....",
+            "....KTK....",
+            ".....K....."
+          ]
+        },
+        "tail": {
+          "y": 2,
+          "rows": [
+            ".....K.....",
+            "....KNK....",
+            "....KNK....",
+            "...KNnK....",
+            "...KNnK....",
+            "...KNNnK...",
+            "...KNNOK...",
+            "...KNNnK...",
+            "...KNNnK...",
+            "..KNNnnK...",
+            "..KNNNOOK..",
+            "..KNNnnK...",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            ".KNNNNOOOK.",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            "KNNNNnnnnK.",
+            "KNNNNNOOOOK",
+            ".KKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "dead-green": {
+      "name": "Dead tree (green)",
+      "grid": {"w":16,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 3,
+          "rows": [
+            ".....KK.KK......",
+            "....KdDKDDK.....",
+            ".....KdDddK.....",
+            "......KKdDK.....",
+            ".....KdKDDK.....",
+            "......KDDK......",
+            "......KdDK......",
+            ".......KDK......",
+            ".......KdK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            "........K......."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "pine-0-snow": {
+      "name": "Conifer (snow)",
+      "grid": {"w":11,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 15,
+          "rows": [
+            ".....K.....",
+            "....KTK....",
+            "....KTK....",
+            ".....K....."
+          ]
+        },
+        "tail": {
+          "y": 1,
+          "rows": [
+            ".....K.....",
+            "....KWK....",
+            "...KNnK....",
+            "...KNNnK...",
+            "...KNNnK...",
+            "..KNNWnK...",
+            "..KNNNOOK..",
+            "..KNNnnK...",
+            "..KNNNnnK..",
+            ".KNNWnWnK..",
+            ".KNNNNOOOK.",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            "KNNWNWnWnK.",
+            "KNNNNNOOOOK",
+            ".KKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "pine-1-snow": {
+      "name": "Tall conifer (snow)",
+      "grid": {"w":11,"h":24,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 20,
+          "rows": [
+            ".....K.....",
+            "....KTK....",
+            "....KTK....",
+            ".....K....."
+          ]
+        },
+        "tail": {
+          "y": 2,
+          "rows": [
+            ".....K.....",
+            "....KWK....",
+            "....KNK....",
+            "...KNnK....",
+            "...KNnK....",
+            "...KNNnK...",
+            "...KNNOK...",
+            "...KNNnK...",
+            "...KNNnK...",
+            "..KNNWnK...",
+            "..KNNNOOK..",
+            "..KNNnnK...",
+            "..KNNNnnK..",
+            ".KNNWnWnK..",
+            ".KNNNNOOOK.",
+            "..KNNNnnK..",
+            ".KNNNnnnK..",
+            "KNNWNWnWnK.",
+            "KNNNNNOOOOK",
+            ".KKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "dead-snow": {
+      "name": "Dead tree (snow)",
+      "grid": {"w":16,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "back": {
+          "y": 2,
+          "rows": [
+            ".....K..KK......",
+            "....KWKKWWK.....",
+            "....KdDKDDK.....",
+            ".....KdDddK.....",
+            ".....KWKdDK.....",
+            ".....KdKDDK.....",
+            "......KDDK......",
+            "......KdWK......",
+            ".......KDK......",
+            ".......KdK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            ".......KDK......",
+            "........K......."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    }
+  }
+}
+

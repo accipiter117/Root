@@ -1,0 +1,4087 @@
+{
+  "format": "sprite-forge/1",
+  "name": "buildings",
+  "title": "Map buildings",
+  "template": "scenery",
+  "pack": "witcher-buildings",
+  "grid": {"w":32,"h":32,"ox":2,"oy":10,"right":2,"bottom":0,"px":8},
+  "palette": {
+    "K": "#231d16",
+    "s": "rgba(14,10,6,0.32)",
+    "w": "rgba(220,218,212,0.7)",
+    "q": "rgba(255,170,60,0.95)",
+    "y": "#ffd968",
+    "k": "#2b2520",
+    "d": "#3a2618",
+    "A": "#b3ab9e",
+    "a": "#8f887c",
+    "b": "#6e685e",
+    "X": "#ece6d8",
+    "x": "#cdc5b3",
+    "c": "#a9a08e",
+    "V": "#9aa0a8",
+    "v": "#7a8088",
+    "P": "#d6c8a6",
+    "p": "#b4a582",
+    "T": "#4a3220",
+    "t": "#6e4c2c",
+    "u": "#8a6a44",
+    "R": "#9a3d2c",
+    "r": "#702a1f",
+    "S": "#56657a",
+    "z": "#3a4656",
+    "H": "#a88a4c",
+    "h": "#7a6234",
+    "B": "#4a6ea8",
+    "n": "#2f4c7e",
+    "G": "#5f7c44",
+    "g": "#435a30",
+    "L": "#6e737c",
+    "l": "#4e535b",
+    "W": "#f2f5f7",
+    "U": "#d2dae0",
+    "F": "#a3262b",
+    "f": "#e6e0d4",
+    "O": "#3a2a1a",
+    "Y": "#d9b44a",
+    "M": "#787c82",
+    "m": "#55595f",
+    "N": "#9aa0a6",
+    "e": "#4f7a36",
+    "j": "#3a5e28",
+    "J": "#6e9a4a",
+    "i": "#6a4a2e",
+    "I": "#8e6c46"
+  },
+  "flat": "Ksyqwkd",
+  "keep": "swqy",
+  "open": "Ks",
+  "outline": "K",
+  "shading": true,
+  "speeds": {"idle":160,"walk":160,"attack":160,"hurt":120},
+  "timelines": {
+    "still": {
+      "name": "Sway",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0},
+        {"legs":"stand","tailPhase":0.8},
+        {"legs":"stand","tailPhase":1.6},
+        {"legs":"stand","tailPhase":2.4},
+        {"legs":"stand","tailPhase":3.1},
+        {"legs":"stand","tailPhase":2.4},
+        {"legs":"stand","tailPhase":1.6},
+        {"legs":"stand","tailPhase":0.8}
+      ]
+    },
+    "hold": {
+      "name": "Hold",
+      "kind": "walk",
+      "frames": [
+        {"legs":"stand"}
+      ]
+    },
+    "nudge": {
+      "name": "Nudge",
+      "kind": "attack",
+      "frames": [
+        {"legs":"stand"},
+        {"legs":"stand","bob":-1},
+        {"legs":"stand"}
+      ]
+    },
+    "knock": {
+      "name": "Knock",
+      "kind": "hurt",
+      "frames": [
+        {"legs":"stand","flash":true},
+        {"legs":"stand"}
+      ]
+    },
+    "capital-idle": {
+      "name": "Capital castle: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[40,16,"w"],[40,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,15,"w"],[40,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,14,"w"],[40,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[40,13,"w"],[40,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[39,12,"w"],[40,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,11,"w"],[40,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[40,10,"w"],[40,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,9,"w"],[40,12,"w"]]}
+      ]
+    },
+    "capital-snow-idle": {
+      "name": "Capital castle (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[40,16,"w"],[40,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,15,"w"],[40,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,14,"w"],[40,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[40,13,"w"],[40,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[39,12,"w"],[40,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,11,"w"],[40,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[40,10,"w"],[40,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,9,"w"],[40,12,"w"]]}
+      ]
+    },
+    "capital-red-idle": {
+      "name": "Capital castle, red roofs: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[37,16,"w"],[37,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[36,15,"w"],[37,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[36,14,"w"],[37,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[37,13,"w"],[37,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[36,12,"w"],[37,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[36,11,"w"],[37,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[37,10,"w"],[37,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[36,9,"w"],[37,12,"w"]]}
+      ]
+    },
+    "capital-red-snow-idle": {
+      "name": "Capital castle, red roofs (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[37,16,"w"],[37,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[36,15,"w"],[37,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[36,14,"w"],[37,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[37,13,"w"],[37,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[36,12,"w"],[37,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[36,11,"w"],[37,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[37,10,"w"],[37,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[36,9,"w"],[37,12,"w"]]}
+      ]
+    },
+    "capital-north-idle": {
+      "name": "Northern capital: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[40,16,"w"],[40,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,15,"w"],[40,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,14,"w"],[40,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[40,13,"w"],[40,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[39,12,"w"],[40,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,11,"w"],[40,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[40,10,"w"],[40,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,9,"w"],[40,12,"w"]]}
+      ]
+    },
+    "capital-north-snow-idle": {
+      "name": "Northern capital (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[40,16,"w"],[40,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,15,"w"],[40,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,14,"w"],[40,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[40,13,"w"],[40,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[39,12,"w"],[40,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,11,"w"],[40,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[40,10,"w"],[40,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[39,9,"w"],[40,12,"w"]]}
+      ]
+    },
+    "city-idle": {
+      "name": "City castle: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[31,11,"w"],[31,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[30,10,"w"],[31,5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[30,9,"w"],[31,4,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[31,8,"w"],[31,3,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[30,7,"w"],[31,10,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[30,6,"w"],[31,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[31,5,"w"],[31,8,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[30,4,"w"],[31,7,"w"]]}
+      ]
+    },
+    "city-snow-idle": {
+      "name": "City castle (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[31,11,"w"],[31,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[30,10,"w"],[31,5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[30,9,"w"],[31,4,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[31,8,"w"],[31,3,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[30,7,"w"],[31,10,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[30,6,"w"],[31,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[31,5,"w"],[31,8,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[30,4,"w"],[31,7,"w"]]}
+      ]
+    },
+    "city-red-idle": {
+      "name": "City castle, red roofs: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[33,11,"w"],[33,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[32,10,"w"],[33,5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[32,9,"w"],[33,4,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[33,8,"w"],[33,3,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[32,7,"w"],[33,10,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[32,6,"w"],[33,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[33,5,"w"],[33,8,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[32,4,"w"],[33,7,"w"]]}
+      ]
+    },
+    "city-red-snow-idle": {
+      "name": "City castle, red roofs (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[33,11,"w"],[33,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[32,10,"w"],[33,5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[32,9,"w"],[33,4,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[33,8,"w"],[33,3,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[32,7,"w"],[33,10,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[32,6,"w"],[33,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[33,5,"w"],[33,8,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[32,4,"w"],[33,7,"w"]]}
+      ]
+    },
+    "manor-idle": {
+      "name": "Baron's castle: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[16,10,"w"],[16,5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,9,"w"],[16,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[15,8,"w"],[16,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[16,7,"w"],[16,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[15,6,"w"],[16,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[15,5,"w"],[16,8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[16,4,"w"],[16,7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,3,"w"],[16,6,"w"]]}
+      ]
+    },
+    "manor-snow-idle": {
+      "name": "Baron's castle (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[16,10,"w"],[16,5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,9,"w"],[16,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[15,8,"w"],[16,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[16,7,"w"],[16,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[15,6,"w"],[16,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[15,5,"w"],[16,8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[16,4,"w"],[16,7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,3,"w"],[16,6,"w"]]}
+      ]
+    },
+    "mage-tower-idle": {
+      "name": "Mage tower: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[9,-2,"w"],[9,-7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,-3,"w"],[9,-8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[8,-4,"w"],[9,-9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[9,-5,"w"],[9,-10,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[8,-6,"w"],[9,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[8,-7,"w"],[9,-4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[9,-8,"w"],[9,-5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,-9,"w"],[9,-6,"w"]]}
+      ]
+    },
+    "mage-tower-snow-idle": {
+      "name": "Mage tower (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[9,-2,"w"],[9,-7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,-3,"w"],[9,-8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[8,-4,"w"],[9,-9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[9,-5,"w"],[9,-10,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[8,-6,"w"],[9,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[8,-7,"w"],[9,-4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[9,-8,"w"],[9,-5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,-9,"w"],[9,-6,"w"]]}
+      ]
+    },
+    "palace-idle": {
+      "name": "White palace: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[42,16,"w"],[42,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[41,15,"w"],[42,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[41,14,"w"],[42,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[42,13,"w"],[42,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[41,12,"w"],[42,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[41,11,"w"],[42,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[42,10,"w"],[42,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[41,9,"w"],[42,12,"w"]]}
+      ]
+    },
+    "palace-snow-idle": {
+      "name": "White palace (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[42,16,"w"],[42,11,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[41,15,"w"],[42,10,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[41,14,"w"],[42,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[42,13,"w"],[42,8,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[41,12,"w"],[42,15,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[41,11,"w"],[42,14,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[42,10,"w"],[42,13,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[41,9,"w"],[42,12,"w"]]}
+      ]
+    },
+    "villa-idle": {
+      "name": "Vineyard villa: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[7,9,"w"],[7,4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[6,8,"w"],[7,3,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,7,"w"],[7,2,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[7,6,"w"],[7,1,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[6,5,"w"],[7,8,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,4,"w"],[7,7,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[7,3,"w"],[7,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[6,2,"w"],[7,5,"w"]]}
+      ]
+    },
+    "villa-snow-idle": {
+      "name": "Vineyard villa (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[7,9,"w"],[7,4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[6,8,"w"],[7,3,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,7,"w"],[7,2,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[7,6,"w"],[7,1,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[6,5,"w"],[7,8,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,4,"w"],[7,7,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[7,3,"w"],[7,6,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[6,2,"w"],[7,5,"w"]]}
+      ]
+    },
+    "witcher-keep-idle": {
+      "name": "Ruined witcher keep: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[39,30,"w"],[39,25,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[38,29,"w"],[39,24,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[38,28,"w"],[39,23,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,27,"w"],[39,22,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[38,26,"w"],[39,29,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[38,25,"w"],[39,28,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,24,"w"],[39,27,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[38,23,"w"],[39,26,"w"]]}
+      ]
+    },
+    "witcher-keep-snow-idle": {
+      "name": "Ruined witcher keep (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[39,30,"w"],[39,25,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[38,29,"w"],[39,24,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[38,28,"w"],[39,23,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[39,27,"w"],[39,22,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[38,26,"w"],[39,29,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[38,25,"w"],[39,28,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[39,24,"w"],[39,27,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[38,23,"w"],[39,26,"w"]]}
+      ]
+    },
+    "dwarf-gate-idle": {
+      "name": "Dwarven gate: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[12,5,"w"],[12,0,"w"],[28,2,"w"],[29,-3,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[11,4,"w"],[12,-1,"w"],[28,1,"w"],[29,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[11,3,"w"],[12,-2,"w"],[29,0,"w"],[29,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[12,2,"w"],[12,-3,"w"],[28,-1,"w"],[29,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[11,1,"w"],[12,4,"w"],[28,-2,"w"],[29,1,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[11,0,"w"],[12,3,"w"],[29,5,"w"],[29,0,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[12,-1,"w"],[12,2,"w"],[28,4,"w"],[29,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[11,-2,"w"],[12,1,"w"],[28,3,"w"],[29,-2,"w"]]}
+      ]
+    },
+    "dwarf-gate-snow-idle": {
+      "name": "Dwarven gate (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[12,5,"w"],[12,0,"w"],[28,2,"w"],[29,-3,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[11,4,"w"],[12,-1,"w"],[28,1,"w"],[29,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[11,3,"w"],[12,-2,"w"],[29,0,"w"],[29,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[12,2,"w"],[12,-3,"w"],[28,-1,"w"],[29,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[11,1,"w"],[12,4,"w"],[28,-2,"w"],[29,1,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[11,0,"w"],[12,3,"w"],[29,5,"w"],[29,0,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[12,-1,"w"],[12,2,"w"],[28,4,"w"],[29,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[11,-2,"w"],[12,1,"w"],[28,3,"w"],[29,-2,"w"]]}
+      ]
+    },
+    "prison-idle": {
+      "name": "Prison camp: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[9,15,"w"],[9,10,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,14,"w"],[9,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[8,13,"w"],[9,8,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[9,12,"w"],[9,7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[8,11,"w"],[9,14,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[8,10,"w"],[9,13,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[9,9,"w"],[9,12,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,8,"w"],[9,11,"w"]]}
+      ]
+    },
+    "prison-snow-idle": {
+      "name": "Prison camp (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[9,15,"w"],[9,10,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,14,"w"],[9,9,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[8,13,"w"],[9,8,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[9,12,"w"],[9,7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[8,11,"w"],[9,14,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[8,10,"w"],[9,13,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[9,9,"w"],[9,12,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[8,8,"w"],[9,11,"w"]]}
+      ]
+    },
+    "sk-castle-idle": {
+      "name": "Island fortress: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[30,10,"w"],[30,5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[29,9,"w"],[30,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[29,8,"w"],[30,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[30,7,"w"],[30,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[29,6,"w"],[30,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[29,5,"w"],[30,8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[30,4,"w"],[30,7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[29,3,"w"],[30,6,"w"]]}
+      ]
+    },
+    "sk-castle-snow-idle": {
+      "name": "Island fortress (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[30,10,"w"],[30,5,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[29,9,"w"],[30,4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[29,8,"w"],[30,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[30,7,"w"],[30,2,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[29,6,"w"],[30,9,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[29,5,"w"],[30,8,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[30,4,"w"],[30,7,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[29,3,"w"],[30,6,"w"]]}
+      ]
+    },
+    "longhouse-idle": {
+      "name": "Longhouse: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[16,1,"w"],[16,-4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,0,"w"],[16,-5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[15,-1,"w"],[16,-6,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[16,-2,"w"],[16,-7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[15,-3,"w"],[16,0,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[15,-4,"w"],[16,-1,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[16,-5,"w"],[16,-2,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,-6,"w"],[16,-3,"w"]]}
+      ]
+    },
+    "longhouse-snow-idle": {
+      "name": "Longhouse (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[16,1,"w"],[16,-4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,0,"w"],[16,-5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[15,-1,"w"],[16,-6,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[16,-2,"w"],[16,-7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[15,-3,"w"],[16,0,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[15,-4,"w"],[16,-1,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[16,-5,"w"],[16,-2,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[15,-6,"w"],[16,-3,"w"]]}
+      ]
+    },
+    "house-idle": {
+      "name": "Timbered house: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,3,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,0,"w"],[6,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-1,"w"],[6,2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-3,"w"],[6,0,"w"]]}
+      ]
+    },
+    "house-snow-idle": {
+      "name": "Timbered house (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,3,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,0,"w"],[6,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-1,"w"],[6,2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-3,"w"],[6,0,"w"]]}
+      ]
+    },
+    "house-slate-idle": {
+      "name": "Stone house: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,3,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,0,"w"],[6,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-1,"w"],[6,2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-3,"w"],[6,0,"w"]]}
+      ]
+    },
+    "house-slate-snow-idle": {
+      "name": "Stone house (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,3,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,0,"w"],[6,3,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-1,"w"],[6,2,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-3,"w"],[6,0,"w"]]}
+      ]
+    },
+    "cottage-idle": {
+      "name": "Cottage: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,0,"w"],[6,-5,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,-1,"w"],[6,-6,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-3,"w"],[6,0,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-5,"w"],[6,-2,"w"]]}
+      ]
+    },
+    "cottage-snow-idle": {
+      "name": "Cottage (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,2,"w"],[6,-3,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,0,"w"],[6,-5,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,-1,"w"],[6,-6,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,-2,"w"],[6,1,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-3,"w"],[6,0,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-5,"w"],[6,-2,"w"]]}
+      ]
+    },
+    "hut-idle": {
+      "name": "Thatched hut: idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,0,"w"],[6,-5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,-1,"w"],[6,-6,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,-2,"w"],[6,-7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,-3,"w"],[6,0,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-5,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-6,"w"],[6,-3,"w"]]}
+      ]
+    },
+    "hut-snow-idle": {
+      "name": "Thatched hut (snow): idle",
+      "kind": "idle",
+      "frames": [
+        {"legs":"stand","tailPhase":0,"fx":[[6,1,"w"],[6,-4,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,0,"w"],[6,-5,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[5,-1,"w"],[6,-6,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[6,-2,"w"],[6,-7,"w"]]},
+        {"legs":"stand","tailPhase":3.1,"fx":[[5,-3,"w"],[6,0,"w"]]},
+        {"legs":"stand","tailPhase":2.4,"fx":[[5,-4,"w"],[6,-1,"w"]]},
+        {"legs":"stand","tailPhase":1.6,"fx":[[6,-5,"w"],[6,-2,"w"]]},
+        {"legs":"stand","tailPhase":0.8,"fx":[[5,-6,"w"],[6,-3,"w"]]}
+      ]
+    }
+  },
+  "units": {
+    "capital": {
+      "name": "Capital castle",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [36,11],
+        "smoke": [[39,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "....................................KKKKKK......................",
+            "...................................KFFFFFFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFFFFFFK.....................",
+            "....................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            ".........................K......................................",
+            "........................KSK.....................................",
+            ".......................KSzK.....................................",
+            "......................KSSzzK....................................",
+            "......................KSSSzzK...................................",
+            ".....................KSSSzzzK......O............................",
+            ".....................KSSSSzzzK.....O............................",
+            "......................KAAAaaK......O............................",
+            "......................KAAAaaK......O............................",
+            "......................KAAAaaK......O............................",
+            "......K...............KAAAaaK......O.....................K......",
+            ".....KSK..............KAAAaaK......O....................KSK.....",
+            "....KSzK.............KKAAAaaK.K.K.KOK.K.K..............KSzK.....",
+            "....KSSzK............KKAAAaaKKAKAKAKAKAKAKK............KSSzK....",
+            "...KSSzzK............KKAAAaaKAAAAAaaaaaaaaK...........KSSzzK....",
+            "...KSSSzzK...........KKKKKKKKAAAAAaaaaaaaaK...........KSSSzzK...",
+            "..KSSSSzzzK..........KAAAAAAAAAAAAaaaaaaaaK..........KSSSSzzzK..",
+            ".KSSSSzzzzK..........KAAAAAAAAAAAAaaaaaaaaK.........KSSSSzzzzK..",
+            ".KSSSSSzzzzK.........KAAkAAAyAAAyAaakaaaaaK.........KSSSSSzzzzK.",
+            "KSSSSSzzzzzK.........KAAkAAAyAAAyAaakaaaaaK........KSSSSSzzzzzK.",
+            "KSSSSSSzzzzzK........KAAAAAAAAAAAAaaaaaaaaK........KSSSSSSzzzzzK",
+            "SSSSSSzzzzzzK........KAAAAAAAAAAAAaaaaaaaaK.......KSSSSSSzzzzzzK",
+            "KAAAAAAaaaaK.........KAAAAAAAAAAAAaaaaaaaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAAKKAKAKAKAKaKaKaaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAkKAKAKAKAKAKAKAKaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAkKAAAAAAAAaaaaaKaaK........KAAAAAAaaaaK.",
+            "KAAAAkAaaaaK.........KAAAKAAAAAAAAaaaaaKaaK........KAAAAkAaaaaK.",
+            "KAAAAkAaaaaKK.K.K.K.KKKAKKAAAAAAAAaaaaaKKaK.K.K.K.KKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAKAKAKAKAKAKAKAAAAAAAAaaaaaKAKAKAKAKAKAKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAyAaaaaKAAkAAAAkAAAAkKAAAAAAAAaaaaaKAAaakaaaakaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAKdddKaaaKAAaaaaaaaaaKAAAAyAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAyAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "capital-snow": {
+      "name": "Capital castle (snow)",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [36,11],
+        "smoke": [[39,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "....................................KKKKKK......................",
+            "...................................KFFFFFFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFFFFFFK.....................",
+            "....................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            ".........................K......................................",
+            "........................KWK.....................................",
+            ".......................KWUK.....................................",
+            "......................KWWUUK....................................",
+            "......................KWWWUUK...................................",
+            ".....................KWWWUUUK......O............................",
+            ".....................KWWWWUUUK.....O............................",
+            "......................KAAAaaK......O............................",
+            "......................KAAAaaK......O............................",
+            "......................KAAAaaK......O............................",
+            "......K...............KAAAaaK......O.....................K......",
+            ".....KWK..............KAAAaaK......O....................KWK.....",
+            "....KWUK.............KKAAAaaK.K.K.KOK.K.K..............KWUK.....",
+            "....KWWUK............KKAAAaaKKAKAKAKAKAKAKK............KWWUK....",
+            "...KWWUUK............KKAAAaaKAAAAAaaaaaaaaK...........KWWUUK....",
+            "...KWWWUUK...........KKKKKKKKAAAAAaaaaaaaaK...........KWWWUUK...",
+            "..KWWWWUUUK..........KAAAAAAAAAAAAaaaaaaaaK..........KWWWWUUUK..",
+            ".KWWWWUUUUK..........KAAAAAAAAAAAAaaaaaaaaK.........KWWWWUUUUK..",
+            ".KWWWWWUUUUK.........KAAkAAAyAAAyAaakaaaaaK.........KWWWWWUUUUK.",
+            "KWWWWWUUUUUK.........KAAkAAAyAAAyAaakaaaaaK........KWWWWWUUUUUK.",
+            "KWWWWWWUUUUUK........KAAAAAAAAAAAAaaaaaaaaK........KWWWWWWUUUUUK",
+            "WWWWWWUUUUUUK........KAAAAAAAAAAAAaaaaaaaaK.......KWWWWWWUUUUUUK",
+            "KAAAAAAaaaaK.........KAAAAAAAAAAAAaaaaaaaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAAKKAKAKAKAKaKaKaaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAkKAKAKAKAKAKAKAKaaK........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK.........KAAkKAAAAAAAAaaaaaKaaK........KAAAAAAaaaaK.",
+            "KAAAAkAaaaaK.........KAAAKAAAAAAAAaaaaaKaaK........KAAAAkAaaaaK.",
+            "KAAAAkAaaaaKK.K.K.K.KKKAKKAAAAAAAAaaaaaKKaK.K.K.K.KKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAKAKAKAKAKAKAKAAAAAAAAaaaaaKAKAKAKAKAKAKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAyAaaaaKAAkAAAAkAAAAkKAAAAAAAAaaaaaKAAaakaaaakaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAKdddKaaaKAAaaaaaaaaaKAAAAyAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAyAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "capital-red": {
+      "name": "Capital castle, red roofs",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-red-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [33,11],
+        "smoke": [[36,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            ".................................KKKKKK.........................",
+            "................................KFFFFFFK........................",
+            "................................KFffffFK........................",
+            "................................KFffffFK........................",
+            "................................KFFFFFFK........................",
+            ".................................KKKKKK........................."
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "......................K.........................................",
+            ".....................KRK........................................",
+            "....................KRrK........................................",
+            "...................KRRrrK.......................................",
+            "...................KRRRrrK......................................",
+            "..................KRRRrrrK......O...............................",
+            "..................KRRRRrrrK.....O...............................",
+            "...................KAAAaaK......O...............................",
+            "...................KAAAaaK......O...............................",
+            "...................KAAAaaK......O...............................",
+            "......K............KAAAaaK......O........................K......",
+            ".....KRK...........KAAAaaK......O.......................KRK.....",
+            "....KRrK..........KKAAAaaK.K.K.KOK.K.K.................KRrK.....",
+            "....KRRrK.........KKAAAaaKKAKAKAKAKAKAKK...............KRRrK....",
+            "...KRRrrK.........KKAAAaaKAAAAAaaaaaaaaK..............KRRrrK....",
+            "...KRRRrrK........KKKKKKKKAAAAAaaaaaaaaK..............KRRRrrK...",
+            "..KRRRRrrrK.......KAAAAAAAAAAAAaaaaaaaaK.............KRRRRrrrK..",
+            ".KRRRRrrrrK.......KAAAAAAAAAAAAaaaaaaaaK............KRRRRrrrrK..",
+            ".KRRRRRrrrrK......KAAkAAAyAAAyAaayaaaaaK............KRRRRRrrrrK.",
+            "KRRRRRrrrrrK......KAAkAAAyAAAyAaayaaaaaK...........KRRRRRrrrrrK.",
+            "KRRRRRRrrrrrK.....KAAAAAAAAAAAAaaaaaaaaK...........KRRRRRRrrrrrK",
+            "RRRRRRrrrrrrK.....KAAAAAAAAAAAAaaaaaaaaK..........KRRRRRRrrrrrrK",
+            "KAAAAAAaaaaK......KAAAAAAAAAAAAaaaaaaaaK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAAAAAKKAKAKaKaKaKaKK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAyAAAKAKAKAKAKAKAKAK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAyAAAKAAAAAAAAaaaaaK...........KAAAAAAaaaaK.",
+            "KAAAAkAaaaaK......KAAAAAAKAAAAAAAAaaaaaK...........KAAAAkAaaaaK.",
+            "KAAAAkAaaaaKK.K.K.KAKAKAKKAAAAAAAAaaaaaKK.K.K.K.K.KKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAKAKAKAKAKAKAKAAAAAAAAaaaaaKAKAKAKAKAKAKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAkAAAAkAAAAkKAAAAAAAAaaaaaKAAaakaaaakaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAKdddKaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "capital-red-snow": {
+      "name": "Capital castle, red roofs (snow)",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-red-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [33,11],
+        "smoke": [[36,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            ".................................KKKKKK.........................",
+            "................................KFFFFFFK........................",
+            "................................KFffffFK........................",
+            "................................KFffffFK........................",
+            "................................KFFFFFFK........................",
+            ".................................KKKKKK........................."
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "......................K.........................................",
+            ".....................KWK........................................",
+            "....................KWUK........................................",
+            "...................KWWUUK.......................................",
+            "...................KWWWUUK......................................",
+            "..................KWWWUUUK......O...............................",
+            "..................KWWWWUUUK.....O...............................",
+            "...................KAAAaaK......O...............................",
+            "...................KAAAaaK......O...............................",
+            "...................KAAAaaK......O...............................",
+            "......K............KAAAaaK......O........................K......",
+            ".....KWK...........KAAAaaK......O.......................KWK.....",
+            "....KWUK..........KKAAAaaK.K.K.KOK.K.K.................KWUK.....",
+            "....KWWUK.........KKAAAaaKKAKAKAKAKAKAKK...............KWWUK....",
+            "...KWWUUK.........KKAAAaaKAAAAAaaaaaaaaK..............KWWUUK....",
+            "...KWWWUUK........KKKKKKKKAAAAAaaaaaaaaK..............KWWWUUK...",
+            "..KWWWWUUUK.......KAAAAAAAAAAAAaaaaaaaaK.............KWWWWUUUK..",
+            ".KWWWWUUUUK.......KAAAAAAAAAAAAaaaaaaaaK............KWWWWUUUUK..",
+            ".KWWWWWUUUUK......KAAkAAAyAAAyAaayaaaaaK............KWWWWWUUUUK.",
+            "KWWWWWUUUUUK......KAAkAAAyAAAyAaayaaaaaK...........KWWWWWUUUUUK.",
+            "KWWWWWWUUUUUK.....KAAAAAAAAAAAAaaaaaaaaK...........KWWWWWWUUUUUK",
+            "WWWWWWUUUUUUK.....KAAAAAAAAAAAAaaaaaaaaK..........KWWWWWWUUUUUUK",
+            "KAAAAAAaaaaK......KAAAAAAAAAAAAaaaaaaaaK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAAAAAKKAKAKaKaKaKaKK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAyAAAKAKAKAKAKAKAKAK...........KAAAAAAaaaaK.",
+            "KAAAAAAaaaaK......KAAyAAAKAAAAAAAAaaaaaK...........KAAAAAAaaaaK.",
+            "KAAAAkAaaaaK......KAAAAAAKAAAAAAAAaaaaaK...........KAAAAkAaaaaK.",
+            "KAAAAkAaaaaKK.K.K.KAKAKAKKAAAAAAAAaaaaaKK.K.K.K.K.KKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAKAKAKAKAKAKAKAAAAAAAAaaaaaKAKAKAKAKAKAKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAkAAAAkAAAAkKAAAAAAAAaaaaaKAAaakaaaakaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAkAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAAAAaaaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAKdddKaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAyAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAkAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KAAAAAAaaaaKAAAAAAAAAAAAAKAAAAAdddddaaaKAAaaaaaaaaaKAAAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "capital-north": {
+      "name": "Northern capital",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-north-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [36,11],
+        "smoke": [[39,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "....................................KKKKKK......................",
+            "...................................KFFFFFFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFFFFFFK.....................",
+            "....................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            ".........................K......................................",
+            "........................KLK.....................................",
+            ".......................KLlK.....................................",
+            "......................KLLllK....................................",
+            "......................KLLLllK...................................",
+            ".....................KLLLlllK......O............................",
+            ".....................KLLLLlllK.....O............................",
+            "......................KVVVvvK......O............................",
+            "......................KVVVvvK......O............................",
+            "......................KVVVvvK......O............................",
+            "......K...............KVVVvvK......O.....................K......",
+            ".....KLK..............KVVVvvK......O....................KLK.....",
+            "....KLlK.............KKVVVvvK.K.K.KOK.K.K..............KLlK.....",
+            "....KLLlK............KKVVVvvKKVKVKVKVKVKVKK............KLLlK....",
+            "...KLLllK............KKVVVvvKVVVVVvvvvvvvvK...........KLLllK....",
+            "...KLLLllK...........KKKKKKKKVVVVVvvvvvvvvK...........KLLLllK...",
+            "..KLLLLlllK..........KVVVVVVVVVVVVvvvvvvvvK..........KLLLLlllK..",
+            ".KLLLLllllK..........KVVVVVVVVVVVVvvvvvvvvK.........KLLLLllllK..",
+            ".KLLLLLllllK.........KVVkVVVyVVVkVvvyvvvvvK.........KLLLLLllllK.",
+            "KLLLLLlllllK.........KVVkVVVyVVVkVvvyvvvvvK........KLLLLLlllllK.",
+            "KLLLLLLlllllK........KVVVVVVVVVVVVvvvvvvvvK........KLLLLLLlllllK",
+            "LLLLLLllllllK........KVVVVVVVVVVVVvvvvvvvvK.......KLLLLLLllllllK",
+            "KVVVVVVvvvvK.........KVVVVVVVVVVVVvvvvvvvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVVKKVKVKVKVKvKvKvvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVkKVKVKVKVKVKVKVKvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVkKVVVVVVVVvvvvvKvvK........KVVVVVVvvvvK.",
+            "KVVVVkVvvvvK.........KVVVKVVVVVVVVvvvvvKvvK........KVVVVyVvvvvK.",
+            "KVVVVkVvvvvKK.K.K.K.KKKVKKVVVVVVVVvvvvvKKvK.K.K.K.KKVVVVyVvvvvK.",
+            "KVVVVVVvvvvKVKVKVKVKVKVKVKVVVVVVVVvvvvvKVKVKVKVKVKVKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVyVvvvvK.",
+            "KVVVVyVvvvvKVVkVVVVkVVVVkKVVVVVVVVvvvvvKVVvvkvvvvkvKVVVVyVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVkVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVkVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVKdddKvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "capital-north-snow": {
+      "name": "Northern capital (snow)",
+      "grid": {"w":64,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"capital-north-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [36,11],
+        "smoke": [[39,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "....................................KKKKKK......................",
+            "...................................KFFFFFFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFffffFK.....................",
+            "...................................KFFFFFFK.....................",
+            "....................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            ".........................K......................................",
+            "........................KWK.....................................",
+            ".......................KWUK.....................................",
+            "......................KWWUUK....................................",
+            "......................KWWWUUK...................................",
+            ".....................KWWWUUUK......O............................",
+            ".....................KWWWWUUUK.....O............................",
+            "......................KVVVvvK......O............................",
+            "......................KVVVvvK......O............................",
+            "......................KVVVvvK......O............................",
+            "......K...............KVVVvvK......O.....................K......",
+            ".....KWK..............KVVVvvK......O....................KWK.....",
+            "....KWUK.............KKVVVvvK.K.K.KOK.K.K..............KWUK.....",
+            "....KWWUK............KKVVVvvKKVKVKVKVKVKVKK............KWWUK....",
+            "...KWWUUK............KKVVVvvKVVVVVvvvvvvvvK...........KWWUUK....",
+            "...KWWWUUK...........KKKKKKKKVVVVVvvvvvvvvK...........KWWWUUK...",
+            "..KWWWWUUUK..........KVVVVVVVVVVVVvvvvvvvvK..........KWWWWUUUK..",
+            ".KWWWWUUUUK..........KVVVVVVVVVVVVvvvvvvvvK.........KWWWWUUUUK..",
+            ".KWWWWWUUUUK.........KVVkVVVyVVVkVvvyvvvvvK.........KWWWWWUUUUK.",
+            "KWWWWWUUUUUK.........KVVkVVVyVVVkVvvyvvvvvK........KWWWWWUUUUUK.",
+            "KWWWWWWUUUUUK........KVVVVVVVVVVVVvvvvvvvvK........KWWWWWWUUUUUK",
+            "WWWWWWUUUUUUK........KVVVVVVVVVVVVvvvvvvvvK.......KWWWWWWUUUUUUK",
+            "KVVVVVVvvvvK.........KVVVVVVVVVVVVvvvvvvvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVVKKVKVKVKVKvKvKvvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVkKVKVKVKVKVKVKVKvvK........KVVVVVVvvvvK.",
+            "KVVVVVVvvvvK.........KVVkKVVVVVVVVvvvvvKvvK........KVVVVVVvvvvK.",
+            "KVVVVkVvvvvK.........KVVVKVVVVVVVVvvvvvKvvK........KVVVVyVvvvvK.",
+            "KVVVVkVvvvvKK.K.K.K.KKKVKKVVVVVVVVvvvvvKKvK.K.K.K.KKVVVVyVvvvvK.",
+            "KVVVVVVvvvvKVKVKVKVKVKVKVKVVVVVVVVvvvvvKVKVKVKVKVKVKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVyVvvvvK.",
+            "KVVVVyVvvvvKVVkVVVVkVVVVkKVVVVVVVVvvvvvKVVvvkvvvvkvKVVVVyVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVkVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVkVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVVVVvvvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVKdddKvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVyVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVkVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KVVVVVVvvvvKVVVVVVVVVVVVVKVVVVVdddddvvvKVVvvvvvvvvvKVVVVVVvvvvK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "city": {
+      "name": "City castle",
+      "grid": {"w":50,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"city-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [28,6],
+        "smoke": [[30,12]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 5,
+          "rows": [
+            "............................KKKKKK................",
+            "...........................KFFFFFFK...............",
+            "...........................KFffffFK...............",
+            "...........................KFffffFK...............",
+            "...........................KFFFFFFK...............",
+            "............................KKKKKK................"
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "....................K.............................",
+            "...................KSK............................",
+            "..................KSSzK...........................",
+            ".................KSSzzK....O......................",
+            "................KSSSzzzK...O......................",
+            "................KSSSSzzzK..O......................",
+            ".................KAAAaaK...O......................",
+            ".................KAAAaaK...O......................",
+            ".................KAAAaaK...O......................",
+            ".....K...........KAAAaaK...O................K.....",
+            "....KSK.........KKAAAaaK.K.O.K.K...........KSK....",
+            "...KSzK.........KKAAAaaKKAKAKAKAKK........KSzK....",
+            "...KSSzK........KKAAAaaKAAAaaaaaaK........KSSzK...",
+            "..KSSzzK........KKKKKKKKAAAaaaaaaK.......KSSzzK...",
+            ".KSSSzzzK.......KAAAAAAAAAAaaaaaaK......KSSSzzzK..",
+            ".KSSSSzzzK......KAAAAAAAAAAaaaaaaK......KSSSSzzzK.",
+            "KSSSSzzzzK......KAAyAAAkAAAyaaaaaK.....KSSSSzzzzK.",
+            "KSSSSSzzzzK.....KAAyAAAkAAAyaaaaaK.....KSSSSSzzzzK",
+            "SSSSSzzzzzK.....KAAAAAAAAAAaaaaaaK....KSSSSSzzzzzK",
+            "KAAAAaaaaK......KAAKKAKAKAKaKaaaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAKAKAKAKAKKaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAAAAAAaaaaKaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAAAAAAaaaaKaaK.....KAAAAaaaaK.",
+            "KAAAkaaaaK.K.K.KKKAKAAAAAAaaaaKKaK.K.K.KAAAyaaaaK.",
+            "KAAAkaaaaKKAKAKAKAKKAAAAAAaaaaKAKAKAKAKKAAAyaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAyaaaaKAAAkAAAAkKAAAAAAaaaaKAakaaaakKAAAkaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAKdddKaaKAaaaaaaaKAAAyaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAyaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "city-snow": {
+      "name": "City castle (snow)",
+      "grid": {"w":50,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"city-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [28,6],
+        "smoke": [[30,12]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 5,
+          "rows": [
+            "............................KKKKKK................",
+            "...........................KFFFFFFK...............",
+            "...........................KFffffFK...............",
+            "...........................KFffffFK...............",
+            "...........................KFFFFFFK...............",
+            "............................KKKKKK................"
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "....................K.............................",
+            "...................KWK............................",
+            "..................KWWUK...........................",
+            ".................KWWUUK....O......................",
+            "................KWWWUUUK...O......................",
+            "................KWWWWUUUK..O......................",
+            ".................KAAAaaK...O......................",
+            ".................KAAAaaK...O......................",
+            ".................KAAAaaK...O......................",
+            ".....K...........KAAAaaK...O................K.....",
+            "....KWK.........KKAAAaaK.K.O.K.K...........KWK....",
+            "...KWUK.........KKAAAaaKKAKAKAKAKK........KWUK....",
+            "...KWWUK........KKAAAaaKAAAaaaaaaK........KWWUK...",
+            "..KWWUUK........KKKKKKKKAAAaaaaaaK.......KWWUUK...",
+            ".KWWWUUUK.......KAAAAAAAAAAaaaaaaK......KWWWUUUK..",
+            ".KWWWWUUUK......KAAAAAAAAAAaaaaaaK......KWWWWUUUK.",
+            "KWWWWUUUUK......KAAyAAAkAAAyaaaaaK.....KWWWWUUUUK.",
+            "KWWWWWUUUUK.....KAAyAAAkAAAyaaaaaK.....KWWWWWUUUUK",
+            "WWWWWUUUUUK.....KAAAAAAAAAAaaaaaaK....KWWWWWUUUUUK",
+            "KAAAAaaaaK......KAAKKAKAKAKaKaaaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAKAKAKAKAKKaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAAAAAAaaaaKaaK.....KAAAAaaaaK.",
+            "KAAAAaaaaK......KAAKAAAAAAaaaaKaaK.....KAAAAaaaaK.",
+            "KAAAkaaaaK.K.K.KKKAKAAAAAAaaaaKKaK.K.K.KAAAyaaaaK.",
+            "KAAAkaaaaKKAKAKAKAKKAAAAAAaaaaKAKAKAKAKKAAAyaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAyaaaaKAAAkAAAAkKAAAAAAaaaaKAakaaaakKAAAkaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAKdddKaaKAaaaaaaaKAAAyaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAyaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "city-red": {
+      "name": "City castle, red roofs",
+      "grid": {"w":50,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"city-red-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [30,6],
+        "smoke": [[32,12]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 5,
+          "rows": [
+            "..............................KKKKKK..............",
+            ".............................KFFFFFFK.............",
+            ".............................KFffffFK.............",
+            ".............................KFffffFK.............",
+            ".............................KFFFFFFK.............",
+            "..............................KKKKKK.............."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......................K...........................",
+            ".....................KRK..........................",
+            "....................KRRrK.........................",
+            "...................KRRrrK....O....................",
+            "..................KRRRrrrK...O....................",
+            "..................KRRRRrrrK..O....................",
+            "...................KAAAaaK...O....................",
+            "...................KAAAaaK...O....................",
+            "...................KAAAaaK...O....................",
+            ".....K.............KAAAaaK...O..............K.....",
+            "....KRK...........KKAAAaaK.K.O.K.K.........KRK....",
+            "...KRrK...........KKAAAaaKKAKAKAKAKK......KRrK....",
+            "...KRRrK..........KKAAAaaKAAAaaaaaaK......KRRrK...",
+            "..KRRrrK..........KKKKKKKKAAAaaaaaaK.....KRRrrK...",
+            ".KRRRrrrK.........KAAAAAAAAAAaaaaaaK....KRRRrrrK..",
+            ".KRRRRrrrK........KAAAAAAAAAAaaaaaaK....KRRRRrrrK.",
+            "KRRRRrrrrK........KAAyAAAkAAAyaaaaaK...KRRRRrrrrK.",
+            "KRRRRRrrrrK.......KAAyAAAkAAAyaaaaaK...KRRRRRrrrrK",
+            "RRRRRrrrrrK.......KAAAAAAAAAAaaaaaaK..KRRRRRrrrrrK",
+            "KAAAAaaaaK........KKKAKAKAKAKaaaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAKAKAKAKAKKaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAAAAAAaaaaKaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAAAAAAaaaaKaaaaK...KAAAAaaaaK.",
+            "KAAAyaaaaK.K.K.K.KKKAAAAAAaaaaKKaKaK.K.KAAAkaaaaK.",
+            "KAAAyaaaaKKAKAKAKAKKAAAAAAaaaaKAKAKAKAKKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAkaaaaKAAAkAAAAkKAAAAAAaaaaKAakaaaakKAAAkaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAKdddKaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "city-red-snow": {
+      "name": "City castle, red roofs (snow)",
+      "grid": {"w":50,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"city-red-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [30,6],
+        "smoke": [[32,12]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 5,
+          "rows": [
+            "..............................KKKKKK..............",
+            ".............................KFFFFFFK.............",
+            ".............................KFffffFK.............",
+            ".............................KFffffFK.............",
+            ".............................KFFFFFFK.............",
+            "..............................KKKKKK.............."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......................K...........................",
+            ".....................KWK..........................",
+            "....................KWWUK.........................",
+            "...................KWWUUK....O....................",
+            "..................KWWWUUUK...O....................",
+            "..................KWWWWUUUK..O....................",
+            "...................KAAAaaK...O....................",
+            "...................KAAAaaK...O....................",
+            "...................KAAAaaK...O....................",
+            ".....K.............KAAAaaK...O..............K.....",
+            "....KWK...........KKAAAaaK.K.O.K.K.........KWK....",
+            "...KWUK...........KKAAAaaKKAKAKAKAKK......KWUK....",
+            "...KWWUK..........KKAAAaaKAAAaaaaaaK......KWWUK...",
+            "..KWWUUK..........KKKKKKKKAAAaaaaaaK.....KWWUUK...",
+            ".KWWWUUUK.........KAAAAAAAAAAaaaaaaK....KWWWUUUK..",
+            ".KWWWWUUUK........KAAAAAAAAAAaaaaaaK....KWWWWUUUK.",
+            "KWWWWUUUUK........KAAyAAAkAAAyaaaaaK...KWWWWUUUUK.",
+            "KWWWWWUUUUK.......KAAyAAAkAAAyaaaaaK...KWWWWWUUUUK",
+            "WWWWWUUUUUK.......KAAAAAAAAAAaaaaaaK..KWWWWWUUUUUK",
+            "KAAAAaaaaK........KKKAKAKAKAKaaaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAKAKAKAKAKKaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAAAAAAaaaaKaaaaK...KAAAAaaaaK.",
+            "KAAAAaaaaK........KKAAAAAAaaaaKaaaaK...KAAAAaaaaK.",
+            "KAAAyaaaaK.K.K.K.KKKAAAAAAaaaaKKaKaK.K.KAAAkaaaaK.",
+            "KAAAyaaaaKKAKAKAKAKKAAAAAAaaaaKAKAKAKAKKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAkaaaaKAAAkAAAAkKAAAAAAaaaaKAakaaaakKAAAkaaaaK.",
+            "KAAAkaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAAAAaaaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAKdddKaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAyaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAkaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KAAAAaaaaKAAAAAAAAAKAAAdddddaaKAaaaaaaaKAAAAaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "manor": {
+      "name": "Baron's castle",
+      "grid": {"w":40,"h":40,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"manor-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [26,1],
+        "smoke": [[15,11]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 38,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "..........................KKKKK.........",
+            ".........................KFFFFFK........",
+            ".........................KFfffFK........",
+            ".........................KFFFFFK........",
+            "..........................KKKKK........."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            "..................KKKK...O..............",
+            "..................KRrK..................",
+            ".................KRRrrK.................",
+            "................KRRRrrrK................",
+            "...............KRRRRrrrrK...............",
+            "..............KRRRRRrrrrrK..............",
+            ".............KRRRRRRrrrrrrK.............",
+            "....K.......KRRRRRRRrrrrrrrK.......K....",
+            "...KRK.....KRRRRRRRRrrrrrrrrK.....KRK...",
+            "..KRRrK.....KAAAAAAAAAaaaaaK.....KRRrK..",
+            ".KRRrrK.....KAAAAAAAAAaaaaaK....KRRrrK..",
+            ".KRRRrrK....KAAAAAAAAAaaaaaK....KRRRrrK.",
+            "KRRRRrrrK...KAAAAAAAAAaaaaaK...KRRRRrrrK",
+            "RRRRrrrrK...KAAkAAAyAAayaaaK..KRRRRrrrrK",
+            "KAAAaaaK....KAAkAAAyAAayaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAyaaaK.K.KKKAKAKAKAKaKaKaK.K.KAAkaaaK.",
+            "KAAyaaaKKAKAKAKAKAKAKAKAKAKAKAKKAAkaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAkaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAkaaaK.",
+            "KAAkaaaKAAAAAAAAAAKddKAAAAaaaaaKAAkaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "manor-snow": {
+      "name": "Baron's castle (snow)",
+      "grid": {"w":40,"h":40,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"manor-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [26,1],
+        "smoke": [[15,11]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 38,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssss...",
+            ".....ssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "..........................KKKKK.........",
+            ".........................KFFFFFK........",
+            ".........................KFfffFK........",
+            ".........................KFFFFFK........",
+            "..........................KKKKK........."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            ".........................O..............",
+            "..................KKKK...O..............",
+            "..................KWUK..................",
+            ".................KWWUUK.................",
+            "................KWWWUUUK................",
+            "...............KWWWWUUUUK...............",
+            "..............KWWWWWUUUUUK..............",
+            ".............KWWWWWWUUUUUUK.............",
+            "....K.......KWWWWWWWUUUUUUUK.......K....",
+            "...KWK.....KWWWWWWWWUUUUUUUUK.....KWK...",
+            "..KWWUK.....KAAAAAAAAAaaaaaK.....KWWUK..",
+            ".KWWUUK.....KAAAAAAAAAaaaaaK....KWWUUK..",
+            ".KWWWUUK....KAAAAAAAAAaaaaaK....KWWWUUK.",
+            "KWWWWUUUK...KAAAAAAAAAaaaaaK...KWWWWUUUK",
+            "WWWWUUUUK...KAAkAAAyAAayaaaK..KWWWWUUUUK",
+            "KAAAaaaK....KAAkAAAyAAayaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAAaaaK....KAAAAAAAAAaaaaaK...KAAAaaaK.",
+            "KAAyaaaK.K.KKKAKAKAKAKaKaKaK.K.KAAkaaaK.",
+            "KAAyaaaKKAKAKAKAKAKAKAKAKAKAKAKKAAkaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAAaaaK.",
+            "KAAkaaaKAAAAAAAAAAAAAAAAAAaaaaaKAAkaaaK.",
+            "KAAkaaaKAAAAAAAAAAKddKAAAAaaaaaKAAkaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KAAAaaaKAAAAAAAAAAddddAAAAaaaaaKAAAaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "fort": {
+      "name": "Fort",
+      "grid": {"w":24,"h":36,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"flag":[16,1]},
+      "layers": {
+        "shadow": {
+          "y": 34,
+          "rows": [
+            "..ssssssssssssssssssss..",
+            "....ssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "................KKKKK...",
+            "...............KFFFFFK..",
+            "...............KFfffFK..",
+            "...............KFFFFFK..",
+            "................KKKKK..."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            ".......KK.K.K.K.K.......",
+            ".......KAKAKAKAKAK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAyAAAaaaK......",
+            ".......KAAyAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAkaaK......",
+            ".......KAAAAAAkaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".KK.K.KKAAAAAAaaaKK.K...",
+            ".KAKAKAKAAAAAAaaaKAKAK..",
+            ".KAAAAAKAAAAAAaaaKaaaK..",
+            ".KAAAAAKAAAAAAaaaKaaaK..",
+            ".KAAAAAKAAAKdKaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KKKKKKKKKKKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "fort-snow": {
+      "name": "Fort (snow)",
+      "grid": {"w":24,"h":36,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"flag":[16,1]},
+      "layers": {
+        "shadow": {
+          "y": 34,
+          "rows": [
+            "..ssssssssssssssssssss..",
+            "....ssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "................KKKKK...",
+            "...............KFFFFFK..",
+            "...............KFfffFK..",
+            "...............KFFFFFK..",
+            "................KKKKK..."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            "...............O........",
+            ".......KK.K.K.K.K.......",
+            ".......KAKAKAKAKAK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAyAAAaaaK......",
+            ".......KAAyAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAkaaK......",
+            ".......KAAAAAAkaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".......KAAAAAAaaaK......",
+            ".KK.K.KKAAAAAAaaaKK.K...",
+            ".KAKAKAKAAAAAAaaaKAKAK..",
+            ".KAAAAAKAAAAAAaaaKaaaK..",
+            ".KAAAAAKAAAAAAaaaKaaaK..",
+            ".KAAAAAKAAAKdKaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KAAAAAKAAAdddaaaKaaaK..",
+            ".KKKKKKKKKKKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "mage-tower": {
+      "name": "Mage tower",
+      "grid": {"w":16,"h":56,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"mage-tower-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[8,-1]],
+        "magic": true
+      },
+      "layers": {
+        "shadow": {
+          "y": 54,
+          "rows": [
+            "..ssssssssssss..",
+            "....ssssssss...."
+          ]
+        },
+        "body": {
+          "y": 0,
+          "rows": [
+            "........K.......",
+            ".......KBK......",
+            "......KBnK......",
+            "......KBBnK.....",
+            ".....KBBnnK.....",
+            ".....KBBBnnK....",
+            "....KBBBnnnK....",
+            "....KBBBBnnnK...",
+            "...KBBBBnnnnK...",
+            "...KBBBBBnnnnK..",
+            "..KBBBBBnnnnnK..",
+            "..KBBBBBBnnnnnK.",
+            ".KBBBBBBnnnnnnK.",
+            "...KXXXXxxxxK...",
+            "...xxxxxxxxxx...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "..KKXXXXxxxxKK..",
+            "..KKXXXXxxxxKK..",
+            "..KKKKKKKKKKKK..",
+            "..KXXXXKdKxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "mage-tower-snow": {
+      "name": "Mage tower (snow)",
+      "grid": {"w":16,"h":56,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"mage-tower-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[8,-1]],
+        "magic": true
+      },
+      "layers": {
+        "shadow": {
+          "y": 54,
+          "rows": [
+            "..ssssssssssss..",
+            "....ssssssss...."
+          ]
+        },
+        "body": {
+          "y": 0,
+          "rows": [
+            "........K.......",
+            ".......KWK......",
+            "......KWUK......",
+            "......KWWUK.....",
+            ".....KWWUUK.....",
+            ".....KWWWUUK....",
+            "....KWWWUUUK....",
+            "....KWWWWUUUK...",
+            "...KWWWWUUUUK...",
+            "...KWWWWWUUUUK..",
+            "..KWWWWWUUUUUK..",
+            "..KWWWWWWUUUUUK.",
+            ".KWWWWWWUUUUUUK.",
+            "...KXXXXxxxxK...",
+            "...xxxxxxxxxx...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXyXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxkxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "...KXXXXxxxxK...",
+            "..KKXXXXxxxxKK..",
+            "..KKXXXXxxxxKK..",
+            "..KKKKKKKKKKKK..",
+            "..KXXXXKdKxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KXXXXdddxxxK..",
+            "..KKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "temple": {
+      "name": "Temple",
+      "grid": {"w":30,"h":40,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 38,
+          "rows": [
+            ".ssssssssssssssssssssssssssss.",
+            "...ssssssssssssssssssssssss..."
+          ]
+        },
+        "body": {
+          "y": 0,
+          "rows": [
+            "........................K.....",
+            ".......................KLK....",
+            "......................KLlK....",
+            "......................KLLlK...",
+            ".....................KLLLllK..",
+            "....................KLLLlllK..",
+            "....................KLLLLlllK.",
+            "...................KLLLLllllK.",
+            "...................KLLLLLllllK",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAkaaaK.",
+            "....................KAAAkaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            ".....KKKKKKKKKKKKKKKKAAAAaaaK.",
+            ".....KLLLLLLLLllllllKAAAAaaaK.",
+            "....KLLLLLLLLLllllllKAAAAaaaK.",
+            "...KLLLLLLLLLLllllllKAAAAaaaK.",
+            "..KLLLLLLLLLLLllllllKAAAAaaaK.",
+            ".KLLLLLLLLLLLLllllllKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAkAAAkAAAkAAakaKAAAAaaaK.",
+            "..KAAAkAAAkAAAkAAakaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAKddKAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "temple-snow": {
+      "name": "Temple (snow)",
+      "grid": {"w":30,"h":40,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 38,
+          "rows": [
+            ".ssssssssssssssssssssssssssss.",
+            "...ssssssssssssssssssssssss..."
+          ]
+        },
+        "body": {
+          "y": 0,
+          "rows": [
+            "........................K.....",
+            ".......................KWK....",
+            "......................KWUK....",
+            "......................KWWUK...",
+            ".....................KWWWUUK..",
+            "....................KWWWUUUK..",
+            "....................KWWWWUUUK.",
+            "...................KWWWWUUUUK.",
+            "...................KWWWWWUUUUK",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAkaaaK.",
+            "....................KAAAkaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            "....................KAAAAaaaK.",
+            ".....KKKKKKKKKKKKKKKKAAAAaaaK.",
+            ".....KWWWWWWWWUUUUUUKAAAAaaaK.",
+            "....KWWWWWWWWWUUUUUUKAAAAaaaK.",
+            "...KWWWWWWWWWWUUUUUUKAAAAaaaK.",
+            "..KWWWWWWWWWWWUUUUUUKAAAAaaaK.",
+            ".KWWWWWWWWWWWWUUUUUUKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAkAAAkAAAkAAakaKAAAAaaaK.",
+            "..KAAAkAAAkAAAkAAakaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAAAAAAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAKddKAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KAAAAAAAAAddddAaaaKAAAAaaaK.",
+            "..KKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "palace": {
+      "name": "White palace",
+      "grid": {"w":66,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"palace-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [38,11],
+        "smoke": [[41,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "....sssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            "......sssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "......................................KKKKKK......................",
+            ".....................................KFFFFFFK.....................",
+            ".....................................KFffffFK.....................",
+            ".....................................KFffffFK.....................",
+            ".....................................KFFFFFFK.....................",
+            "......................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "..........................K.......................................",
+            ".........................KBK......................................",
+            "........................KBnK......................................",
+            ".......................KBBnnK.....................................",
+            ".......................KBBBnnK....................................",
+            "......................KBBBnnnK.......O............................",
+            "......................KBBBBnnnK......O............................",
+            ".......................KXXXxxK.......O............................",
+            ".......................KXXXxxK.......O............................",
+            ".......................KXXXxxK.......O............................",
+            "......K................KXXXxxK.......O.....................K......",
+            ".....KBK...............KXXXxxK.......O....................KBK.....",
+            "....KBnK.............KKKXXXxxK.K.K.K.O.K.K.K.K...........KBnK.....",
+            "....KBBnK...........KBKKXXXxxKKXKXKXKXKXKXKXKBK..........KBBnK....",
+            "...KBBnnK..........KBnKKXXXxxKXXXXXXxxxxxxxKBnK.........KBBnnK....",
+            "...KBBBnnK........KBBnnKKKKKKKXXXXXXxxxxxxKBBnnK........KBBBnnK...",
+            "..KBBBBnnnK.......KBBBnnKXXXXXXXXXXXxxxxxxKBBBnnK......KBBBBnnnK..",
+            ".KBBBBnnnnK......KBBBnnnKXXXXXXXXXXXxxxxxKBBBnnnK.....KBBBBnnnnK..",
+            ".KBBBBBnnnnK.....KBBBBnnnKXXXkXXXkXXxkxxxKBBBBnnnK....KBBBBBnnnnK.",
+            "KBBBBBnnnnnK......KXXXxxKkXXXkXXXkXXxkxxxkKXXXxxK....KBBBBBnnnnnK.",
+            "KBBBBBBnnnnnK.....KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK....KBBBBBBnnnnnK",
+            "BBBBBBnnnnnnK.....KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK...KBBBBBBnnnnnnK",
+            "KXXXXXXxxxxK......KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXyXxxKXKKXKXKXKXKxKxKxxKXkXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXyXxxKkKXKXKXKXKXKXKXKkKXkXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXXXxxKkKXXXXXXXXxxxxxKkKXXXxxK....KXXXXXXxxxxK.",
+            "KXXXXkXxxxxK......KXXXxxKXKXXXXXXXXxxxxxKxKXXXxxK....KXXXXkXxxxxK.",
+            "KXXXXkXxxxxKK.K.K.KXXXxxKXKXXXXXXXXxxxxxKxKXXXxxK.K.KKXXXXkXxxxxK.",
+            "KXXXXXXxxxxKXKXKXKKXXXxxKKKXXXXXXXXxxxxxKKKXXXxxKKXKXKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXkXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKkxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXkXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXkXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXKdddKxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKKKKKKKXKXXXXXdddddxxxKXKKKKKKKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXXXXXXXXXKXXXXXdddddxxxKXXxxxxxxxxxxKXXXXXXxxxxK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "palace-snow": {
+      "name": "White palace (snow)",
+      "grid": {"w":66,"h":60,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"palace-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [38,11],
+        "smoke": [[41,17]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 58,
+          "rows": [
+            "....sssssssssssssssssssssssssssssssssssssssssssssssssssssssssss...",
+            "......sssssssssssssssssssssssssssssssssssssssssssssssssssssss....."
+          ]
+        },
+        "tail": {
+          "y": 10,
+          "rows": [
+            "......................................KKKKKK......................",
+            ".....................................KFFFFFFK.....................",
+            ".....................................KFffffFK.....................",
+            ".....................................KFffffFK.....................",
+            ".....................................KFFFFFFK.....................",
+            "......................................KKKKKK......................"
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "..........................K.......................................",
+            ".........................KWK......................................",
+            "........................KWUK......................................",
+            ".......................KWWUUK.....................................",
+            ".......................KWWWUUK....................................",
+            "......................KWWWUUUK.......O............................",
+            "......................KWWWWUUUK......O............................",
+            ".......................KXXXxxK.......O............................",
+            ".......................KXXXxxK.......O............................",
+            ".......................KXXXxxK.......O............................",
+            "......K................KXXXxxK.......O.....................K......",
+            ".....KWK...............KXXXxxK.......O....................KWK.....",
+            "....KWUK.............KKKXXXxxK.K.K.K.O.K.K.K.K...........KWUK.....",
+            "....KWWUK...........KWKKXXXxxKKXKXKXKXKXKXKXKWK..........KWWUK....",
+            "...KWWUUK..........KWUKKXXXxxKXXXXXXxxxxxxxKWUK.........KWWUUK....",
+            "...KWWWUUK........KWWUUKKKKKKKXXXXXXxxxxxxKWWUUK........KWWWUUK...",
+            "..KWWWWUUUK.......KWWWUUKXXXXXXXXXXXxxxxxxKWWWUUK......KWWWWUUUK..",
+            ".KWWWWUUUUK......KWWWUUUKXXXXXXXXXXXxxxxxKWWWUUUK.....KWWWWUUUUK..",
+            ".KWWWWWUUUUK.....KWWWWUUUKXXXkXXXkXXxkxxxKWWWWUUUK....KWWWWWUUUUK.",
+            "KWWWWWUUUUUK......KXXXxxKkXXXkXXXkXXxkxxxkKXXXxxK....KWWWWWUUUUUK.",
+            "KWWWWWWUUUUUK.....KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK....KWWWWWWUUUUUK",
+            "WWWWWWUUUUUUK.....KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK...KWWWWWWUUUUUUK",
+            "KXXXXXXxxxxK......KXXXxxKXXXXXXXXXXXxxxxxxKXXXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXyXxxKXKKXKXKXKXKxKxKxxKXkXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXyXxxKkKXKXKXKXKXKXKXKkKXkXxxK....KXXXXXXxxxxK.",
+            "KXXXXXXxxxxK......KXXXxxKkKXXXXXXXXxxxxxKkKXXXxxK....KXXXXXXxxxxK.",
+            "KXXXXkXxxxxK......KXXXxxKXKXXXXXXXXxxxxxKxKXXXxxK....KXXXXkXxxxxK.",
+            "KXXXXkXxxxxKK.K.K.KXXXxxKXKXXXXXXXXxxxxxKxKXXXxxK.K.KKXXXXkXxxxxK.",
+            "KXXXXXXxxxxKXKXKXKKXXXxxKKKXXXXXXXXxxxxxKKKXXXxxKKXKXKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXkXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKkxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXkXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXkXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXyXxxKXKXXXXXXXXxxxxxKXKXkXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXXXXxxxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXKdddKxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXkXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXyXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKXXXxxKXKXXXXXdddddxxxKXKXXXxxKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXKKKKKKKXKXXXXXdddddxxxKXKKKKKKKxxxxKXXXXXXxxxxK.",
+            "KXXXXXXxxxxKXXXXXXXXXXXXXXKXXXXXdddddxxxKXXxxxxxxxxxxKXXXXXXxxxxK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "villa": {
+      "name": "Vineyard villa",
+      "grid": {"w":34,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"villa-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[6,10]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 5,
+          "rows": [
+            "........................KKKKKK....",
+            "........................KRRrrK....",
+            ".......................KRRRrrrK...",
+            "......................KRRRRrrrrK..",
+            ".....................KRRRRRrrrrrK.",
+            "...KKKKKKKKKKKKKKKKKKKKXXXXXxxxK..",
+            "...KRRRRRRRRRrrrrrrrrrKXXXXXxxxKKK",
+            "..KRRRRRRRRRRrrrrrrrrrKXXXXXxxxKjj",
+            ".KRRRRRRRRRRRrrrrrrrrrKXXXyXxxxKjj",
+            "KRRRRRRRRRRRRrrrrrrrrrKXXXyXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxjjj",
+            ".KXXkXXXkXXXkXXXkxxxkxKXXXXXxxxKjj",
+            ".KXXkXXXkXXXkXXXkxxxkxKXXXKdKxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKKK",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "villa-snow": {
+      "name": "Vineyard villa (snow)",
+      "grid": {"w":34,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"villa-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[6,10]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 5,
+          "rows": [
+            "........................KKKKKK....",
+            "........................KWWUUK....",
+            ".......................KWWWUUUK...",
+            "......................KWWWWUUUUK..",
+            ".....................KWWWWWUUUUUK.",
+            "...KKKKKKKKKKKKKKKKKKKKXXXXXxxxK..",
+            "...KWWWWWWWWWUUUUUUUUUKXXXXXxxxKKK",
+            "..KWWWWWWWWWWUUUUUUUUUKXXXXXxxxKjj",
+            ".KWWWWWWWWWWWUUUUUUUUUKXXXyXxxxKjj",
+            "KWWWWWWWWWWWWUUUUUUUUUKXXXyXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXXXxxxjjj",
+            ".KXXkXXXkXXXkXXXkxxxkxKXXXXXxxxKjj",
+            ".KXXkXXXkXXXkXXXkxxxkxKXXXKdKxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKjj",
+            ".KXXXXXXXXXXXXXXxxxxxxKXXXdddxxKKK",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "witcher-keep": {
+      "name": "Ruined witcher keep",
+      "grid": {"w":58,"h":56,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"witcher-keep-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[38,31]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 54,
+          "rows": [
+            "..ssssssssssssssssssssssssssssssssssssssssssssssssssssss..",
+            "....ssssssssssssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "................KKKKKKKKKKKKKK............................",
+            "................KK.K...K....KK............................",
+            "................KAKA..KA...KaK............................",
+            "................KAAAK.AAK..aaK............................",
+            "................KAAAAKAAa.KaaK............................",
+            "................KAAAAAAAaKaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAyAAAaaaaaK............................",
+            "................KAAAyAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK........KKKKKKKKKK..........",
+            "................KAAAAAAAaaaaaK........KSSSSzzzzK..........",
+            "................KAAAAAAAaaaaaK.......KSSSSSzzzzzK.........",
+            "................KAAAAAAAaaaaaK......KSSSSSSzzzzzzK........",
+            "................KAAAAAAAaaaaaK.....KSSSSSSSzzzzzzzK.......",
+            "................KAAAyAAAaaaaaK....KSSSSSSSSzzzzzzzzK......",
+            "................KAAAyAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KK.K.K.K.K.K.K.KAAAkAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAKAKAKAKAKAKAKKAAAkAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAKAAAAAAAAAaaaaaKKKKKKK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAKKKKKKKKKKKKKKKKaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAAAAAAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAKddKAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKK...KKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "witcher-keep-snow": {
+      "name": "Ruined witcher keep (snow)",
+      "grid": {"w":58,"h":56,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"witcher-keep-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[38,31]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 54,
+          "rows": [
+            "..ssssssssssssssssssssssssssssssssssssssssssssssssssssss..",
+            "....ssssssssssssssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "body": {
+          "y": 6,
+          "rows": [
+            "................KKKKKKKKKKKKKK............................",
+            "................KK.K...K....KK............................",
+            "................KAKA..KA...KaK............................",
+            "................KAAAK.AAK..aaK............................",
+            "................KAAAAKAAa.KaaK............................",
+            "................KAAAAAAAaKaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAyAAAaaaaaK............................",
+            "................KAAAyAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAkAAAaaaaaK............................",
+            "................KAAAAAAAaaaaaK........KKKKKKKKKK..........",
+            "................KAAAAAAAaaaaaK........KWWWWUUUUK..........",
+            "................KAAAAAAAaaaaaK.......KWWWWWUUUUUK.........",
+            "................KAAAAAAAaaaaaK......KWWWWWWUUUUUUK........",
+            "................KAAAAAAAaaaaaK.....KWWWWWWWUUUUUUUK.......",
+            "................KAAAyAAAaaaaaK....KWWWWWWWWUUUUUUUUK......",
+            "................KAAAyAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            "................KAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KK.K.K.K.K.K.K.KAAAkAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAKAKAKAKAKAKAKKAAAkAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK.....KAAAAAAAAAaaaaaK.......",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAKAAAAAAAAAaaaaaKKKKKKK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAKKKKKKKKKKKKKKKKaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAAAAAAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAKddKAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KAAAAAAAAAAAAAAKAAAAAAAaaaaaK...KAAAAAAAddddAAAAaaaaaaaK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKK...KKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "ruins": {
+      "name": "Ruins",
+      "grid": {"w":34,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 19,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......KKKKK.......................",
+            "......KAAaK.......................",
+            "......KAAaK.......................",
+            "......KAAaK......KKKKK............",
+            "......KAAaK......KAAaK............",
+            ".KKKKKKAAaK......KAAaK............",
+            ".KAAaKKAAaK......KAAaK......KKKKK.",
+            ".KAAaKKAAaK......KAAaK......KAAaK.",
+            ".KAAaKKAAaKKKKKK.KAAaK......KAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KKKKKKAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KAAaKKAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KAAaKKAAaK.",
+            "KKKeKKKeKKKeKKKeKKKeKKKeKKKKKKKKK.",
+            "KAAAAAAAAAAAAAAAAAAAAAAaaaaaaaaaK.",
+            "KAAAAAAAAAAAAAAAAAAAAAAaaaaaaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "ruins-snow": {
+      "name": "Ruins (snow)",
+      "grid": {"w":34,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 19,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......KKKKK.......................",
+            "......KAAaK.......................",
+            "......KAAaK.......................",
+            "......KAAaK......KKKKK............",
+            "......KAAaK......KAAaK............",
+            ".KKKKKKAAaK......KAAaK............",
+            ".KAAaKKAAaK......KAAaK......KKKKK.",
+            ".KAAaKKAAaK......KAAaK......KAAaK.",
+            ".KAAaKKAAaKKKKKK.KAAaK......KAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KKKKKKAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KAAaKKAAaK.",
+            ".KAAaKKAAaKKAAaK.KAAaK.KAAaKKAAaK.",
+            "KKKeKKKeKKKeKKKeKKKeKKKeKKKKKKKKK.",
+            "KAAAAAAAAAAAAAAAAAAAAAAaaaaaaaaaK.",
+            "KAAAAAAAAAAAAAAAAAAAAAAaaaaaaaaaK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "elven-ruins": {
+      "name": "Elven ruins",
+      "grid": {"w":34,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 19,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......KKKKK.......................",
+            "......KXXxK.......................",
+            "......KXXxK.......................",
+            "......KXXxK......KKKKK............",
+            "......KXXxK......KXXxK............",
+            ".KKKKKKXXxK......KXXxK............",
+            ".KXXxKKXXxK......KXXxK......KKKKK.",
+            ".KXXxKKXXxK......KXXxK......KXXxK.",
+            ".KXXxKKXXxKKKKKK.KXXxK......KXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KKKKKKXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KXXxKKXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KXXxKKXXxK.",
+            "KKKeKKKeKKKeKKKeKKKeKKKeKKKKKKKKK.",
+            "KXXXXXXXXXXXXXXXXXXXXXXxxxxxxxxxK.",
+            "KXXXXXXXXXXXXXXXXXXXXXXxxxxxxxxxK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "elven-ruins-snow": {
+      "name": "Elven ruins (snow)",
+      "grid": {"w":34,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 19,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            "......KKKKK.......................",
+            "......KXXxK.......................",
+            "......KXXxK.......................",
+            "......KXXxK......KKKKK............",
+            "......KXXxK......KXXxK............",
+            ".KKKKKKXXxK......KXXxK............",
+            ".KXXxKKXXxK......KXXxK......KKKKK.",
+            ".KXXxKKXXxK......KXXxK......KXXxK.",
+            ".KXXxKKXXxKKKKKK.KXXxK......KXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KKKKKKXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KXXxKKXXxK.",
+            ".KXXxKKXXxKKXXxK.KXXxK.KXXxKKXXxK.",
+            "KKKeKKKeKKKeKKKeKKKeKKKeKKKKKKKKK.",
+            "KXXXXXXXXXXXXXXXXXXXXXXxxxxxxxxxK.",
+            "KXXXXXXXXXXXXXXXXXXXXXXxxxxxxxxxK.",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "elven-spires": {
+      "name": "Elven spires",
+      "grid": {"w":44,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "..ssssssssssssssssssssssssssssssssssssssss..",
+            "....ssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "..................Y.........................",
+            ".................KXK........................",
+            "................KXcK........................",
+            "................KXXcK.......................",
+            "................KXXcK.......................",
+            "...............KXXccK.......................",
+            "...............KXXXccK......................",
+            "..............KXXXcccK.......Y..............",
+            "...............KXXxxK.......KXK.............",
+            "...............KXXxxK......KXcK.............",
+            "...............KXXxxK......KXXcK............",
+            ".........Y.....KXXxxK......KXXcK............",
+            "........KXK....KXyxxK.....KXXccK............",
+            ".......KXcK....KXXxxK.....KXXXccK...........",
+            ".......KXXcK...KXXxxK....KXXXcccK...........",
+            ".......KXXcK...KXXxxK.....KXXxxK............",
+            "......KXXccK...KXXxxK.....KXXxxK.....Y......",
+            "......KXXXccK..KXXxxK.....KXXxxK....KXK.....",
+            ".....KXXXcccK..KXXxxK.....KXXxxK...KXcK.....",
+            "......KXXxxK...KXXxxK.....KXyxxK...KXXcK....",
+            "......KXXxxK...KXXxxK.....KXXxxK...KXXcK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXccK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXXccK...",
+            "......KXyxxK...KXXxxK.....KXXxxK.KXXXcccK...",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXyxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "..KKKKKXXxxKKKKKXXxxKKKKKKKXXxxKKKKXXxxKK...",
+            "..KXXXKXXxxKXXXKXXxxKXXXXXKXXxxKxxKXXxxKK...",
+            "..KXXXKKKKKKXXXKKKKKKXXXXXKKKKKKxxKKKKKKK...",
+            "..KXXKdKXXKdKXXKdKXXKdKXXKdKXxKdKxxKdKxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "elven-spires-snow": {
+      "name": "Elven spires (snow)",
+      "grid": {"w":44,"h":48,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 46,
+          "rows": [
+            "..ssssssssssssssssssssssssssssssssssssssss..",
+            "....ssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "..................Y.........................",
+            ".................KXK........................",
+            "................KXcK........................",
+            "................KXXcK.......................",
+            "................KXXcK.......................",
+            "...............KXXccK.......................",
+            "...............KXXXccK......................",
+            "..............KXXXcccK.......Y..............",
+            "...............KXXxxK.......KXK.............",
+            "...............KXXxxK......KXcK.............",
+            "...............KXXxxK......KXXcK............",
+            ".........Y.....KXXxxK......KXXcK............",
+            "........KXK....KXyxxK.....KXXccK............",
+            ".......KXcK....KXXxxK.....KXXXccK...........",
+            ".......KXXcK...KXXxxK....KXXXcccK...........",
+            ".......KXXcK...KXXxxK.....KXXxxK............",
+            "......KXXccK...KXXxxK.....KXXxxK.....Y......",
+            "......KXXXccK..KXXxxK.....KXXxxK....KXK.....",
+            ".....KXXXcccK..KXXxxK.....KXXxxK...KXcK.....",
+            "......KXXxxK...KXXxxK.....KXyxxK...KXXcK....",
+            "......KXXxxK...KXXxxK.....KXXxxK...KXXcK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXccK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXXccK...",
+            "......KXyxxK...KXXxxK.....KXXxxK.KXXXcccK...",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXyxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "......KXXxxK...KXXxxK.....KXXxxK..KXXxxK....",
+            "..KKKKKXXxxKKKKKXXxxKKKKKKKXXxxKKKKXXxxKK...",
+            "..KXXXKXXxxKXXXKXXxxKXXXXXKXXxxKxxKXXxxKK...",
+            "..KXXXKKKKKKXXXKKKKKKXXXXXKKKKKKxxKKKKKKK...",
+            "..KXXKdKXXKdKXXKdKXXKdKXXKdKXxKdKxxKdKxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KXXdddXXdddXXdddXXdddXXdddXxdddxxdddxxK...",
+            "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "great-tree": {
+      "name": "Great tree of the dryads",
+      "grid": {"w":40,"h":58,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 57,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssss..."
+          ]
+        },
+        "back": {
+          "y": 33,
+          "rows": [
+            "..................KKKKK.................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIyyiiK................",
+            "................KIyyyyiK................",
+            "................KIyyyyiiK...............",
+            "...............KIIyyyyiiiK..............",
+            "..............KIIIyyyyiiiK..............",
+            "..............KIIIyyyyiiiiK.............",
+            ".............KIIIIIIIiiiiiK.............",
+            "..............KKKKKKKKKKKK.............."
+          ]
+        },
+        "tail": {
+          "y": 14,
+          "rows": [
+            ".................K......................",
+            "..............KKKJKKK...................",
+            "............KKJJJJJJJKK.................",
+            "...........KJJJJJJJJJJJK................",
+            "...........KJJJJJJJJJJJJKK..............",
+            "..........KJJJJJJJJJJJJJJJKKK...........",
+            ".........KJJJJJJJJJJJJJJJJJJJK..........",
+            ".......KKKJJJJJJJJJJJJJJJJJJJJK.........",
+            ".....KKJJJJJJJJJJJJJJJJJJJJJJJJK........",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJJJJJK.......",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJJjK.......",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJJjjK......",
+            "...KJJJJJJfJJJJJJJJJJJfJJJJJJJjjjjK.....",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJJjjjjjjK....",
+            "....KJJJJJJJJJfJJJJJJJJJJJfJJjjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJjjjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJjjjjjK......",
+            ".....KJJJJJJJJJJJJfJJJJJJJJjjjfjK.......",
+            ".....KJJJJJJJJJJJJJJJJJJJJJjjjjK........",
+            "......KKJJJJJJJJJJJJJJJJJJjjjjjK........",
+            "........KKKJJJJJJJJJJJJJJJjjjjK.........",
+            "...........KKJJJJJJJJJJJJjjjjjK.........",
+            ".............KKKJJJJJJJJJjjjKK..........",
+            "................KJJJJJJJjjKK............",
+            ".................KKKKKKKKK.............."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "great-tree-snow": {
+      "name": "Great tree of the dryads (snow)",
+      "grid": {"w":40,"h":58,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "shadow": {
+          "y": 57,
+          "rows": [
+            "...ssssssssssssssssssssssssssssssssss..."
+          ]
+        },
+        "back": {
+          "y": 33,
+          "rows": [
+            "..................KKKKK.................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIIIiiK................",
+            ".................KIyyiiK................",
+            "................KIyyyyiK................",
+            "................KIyyyyiiK...............",
+            "...............KIIyyyyiiiK..............",
+            "..............KIIIyyyyiiiK..............",
+            "..............KIIIyyyyiiiiK.............",
+            ".............KIIIIIIIiiiiiK.............",
+            "..............KKKKKKKKKKKK.............."
+          ]
+        },
+        "tail": {
+          "y": 14,
+          "rows": [
+            ".................K......................",
+            "..............KKKJKKK...................",
+            "............KKJJJJJJJKK.................",
+            "...........KJJJJJJJJJJJK................",
+            "...........KJJJJJJJJJJJJKK..............",
+            "..........KJJJJJJJJJJJJJJJKKK...........",
+            ".........KJJJJJJJJJJJJJJJJJJJK..........",
+            ".......KKKJJJJJJJJJJJJJJJJJJJJK.........",
+            ".....KKJJJJJJJJJJJJJJJJJJJJJJJJK........",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJJJJJK.......",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJJjK.......",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJJjjK......",
+            "...KJJJJJJfJJJJJJJJJJJfJJJJJJJjjjjK.....",
+            "...KJJJJJJJJJJJJJJJJJJJJJJJJJJjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJJjjjjjjK....",
+            "....KJJJJJJJJJfJJJJJJJJJJJfJJjjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJjjjjjjK.....",
+            "....KJJJJJJJJJJJJJJJJJJJJJJJjjjjjK......",
+            ".....KJJJJJJJJJJJJfJJJJJJJJjjjfjK.......",
+            ".....KJJJJJJJJJJJJJJJJJJJJJjjjjK........",
+            "......KKJJJJJJJJJJJJJJJJJJjjjjjK........",
+            "........KKKJJJJJJJJJJJJJJJjjjjK.........",
+            "...........KKJJJJJJJJJJJJjjjjjK.........",
+            ".............KKKJJJJJJJJJjjjKK..........",
+            "................KJJJJJJJjjKK............",
+            ".................KKKKKKKKK.............."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "dwarf-gate": {
+      "name": "Dwarven gate",
+      "grid": {"w":40,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"dwarf-gate-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "forge": [20,27],
+        "smoke": [[11,6],[28,6]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 2,
+          "rows": [
+            "...................KK...................",
+            "..................KNNK..................",
+            ".................KNNNK..................",
+            ".............K...KNMMNK..KKK............",
+            "............KNK.KNMMMNmKKmmmK...........",
+            "...........KNNNKNNMMMMmmmmmmK...........",
+            "..........KNNMNNNMMMMMmmmmmmmK..KK......",
+            ".....KK...KNMMMNMMMMMMmmmmmmmKKKmmK.....",
+            "....KNNKKKNMMMMMMMMMMMmmmmmmmmmmmmmK....",
+            "...KNNNNNNNMMMMMMMMMMMmmmmmmmmmmmmmK....",
+            "...KNMMNNNMMMMMMMMMMMMmmmmmmmmmmmmmmK..K",
+            "K.KNMMMMMMMMMMMMMMMMMMmmmmmmmmmmmmmmmKKm",
+            "NKNNMMMMMMMMMMYYYYYYYYYYYYmmmmmmmmmmmmmm",
+            "NNNMMMMMMMMMbbbbbbbbbbbbbbbbmmmmmmmmmmmm",
+            "MNMMMMMMMMMMbaaaaaaaaaaaaaabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaaaaaaaaaaaaaabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKKKKKKKKKKKKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbYKddddddddddKYbmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbYKddddddddddKYbmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "dwarf-gate-snow": {
+      "name": "Dwarven gate (snow)",
+      "grid": {"w":40,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"dwarf-gate-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "forge": [20,27],
+        "smoke": [[11,6],[28,6]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 2,
+          "rows": [
+            "...................KK...................",
+            "..................KNNK..................",
+            ".................KNNNK..................",
+            ".............K...KNMMNK..KKK............",
+            "............KNK.KNMMMNmKKmmmK...........",
+            "...........KNNNKNNMMMMmmmmmmK...........",
+            "..........KNNMNNNMMMMMmmmmmmmK..KK......",
+            ".....KK...KNMMMNMMMMMMmmmmmmmKKKmmK.....",
+            "....KNNKKKNMMMMMMMMMMMmmmmmmmmmmmmmK....",
+            "...KNNNNNNNMMMMMMMMMMMmmmmmmmmmmmmmK....",
+            "...KNMMNNNMMMMMMMMMMMMmmmmmmmmmmmmmmK..K",
+            "K.KNMMMMMMMMMMMMMMMMMMmmmmmmmmmmmmmmmKKm",
+            "NKNNMMMMMMMMMMYYYYYYYYYYYYmmmmmmmmmmmmmm",
+            "NNNMMMMMMMMMbbbbbbbbbbbbbbbbmmmmmmmmmmmm",
+            "MNMMMMMMMMMMbaaaaaaaaaaaaaabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaaaaaaaaaaaaaabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKKKKKKKKKKKKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbYKddddddddddKYbmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbYKddddddddddKYbmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddqqqqqqddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "MMMMMMMMMMMMbaKddddddddddKabmmmmmmmmmmmm",
+            "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "prison": {
+      "name": "Prison camp",
+      "grid": {"w":46,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"prison-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[8,16]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 27,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "......................................KKKK....",
+            "......................................KSzK....",
+            ".....................................KSSzzK...",
+            "....................................KSSSzzzK..",
+            "...................................KSSSSzzzzK.",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuyuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKuuuuttK..",
+            "......KSSSSSSSSSSSSSSzzzzzzzzzzzzzzKKuuuuttK..",
+            ".T...TSSSTSSSTSSSTSSSTzzzTzzzTzzzTzzKTuuuTtK..",
+            ".K.TKKSTSKSTSKSTSKSTSKzTzKzTzKzTzKzTKKuTuKtT..",
+            ".u.K.uuKuuuKuuuKuuuKuuuKuttKtttKtttKKtuKuttK..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uKuKuKuKuKuKuKuKuKtKtKtKtKtKtKtKtututtt..",
+            ".u.u.u.u.u.u.u.u.u.u.u.t.t.t.t.t.t.tKtKtKtKt.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "prison-snow": {
+      "name": "Prison camp (snow)",
+      "grid": {"w":46,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"prison-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[8,16]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 27,
+          "rows": [
+            ".ssssssssssssssssssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            "......................................KKKK....",
+            "......................................KWUK....",
+            ".....................................KWWUUK...",
+            "....................................KWWWUUUK..",
+            "...................................KWWWWUUUUK.",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuyuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "....................................KuuuuttK..",
+            "......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKuuuuttK..",
+            "......KWWWWWWWWWWWWWWUUUUUUUUUUUUUUKKuuuuttK..",
+            ".T...TWWWTWWWTWWWTWWWTUUUTUUUTUUUTUUKTuuuTtK..",
+            ".K.TKKWTWKWTWKWTWKWTWKUTUKUTUKUTUKUTKKuTuKtT..",
+            ".u.K.uuKuuuKuuuKuuuKuuuKuttKtttKtttKKtuKuttK..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uuuuuuuuuuuuuuuuuututttttttttttKtututtt..",
+            ".u.u.uKuKuKuKuKuKuKuKuKtKtKtKtKtKtKtKtututtt..",
+            ".u.u.u.u.u.u.u.u.u.u.u.t.t.t.t.t.t.tKtKtKtKt.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "sk-castle": {
+      "name": "Island fortress",
+      "grid": {"w":48,"h":44,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"sk-castle-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [28,5],
+        "smoke": [[29,11]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 42,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 4,
+          "rows": [
+            "............................KKKKKK..............",
+            "...........................KFFFFFFK.............",
+            "...........................KFffffFK.............",
+            "...........................KFffffFK.............",
+            "...........................KFFFFFFK.............",
+            "............................KKKKKK.............."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "....................K...........................",
+            "..................KGgK.....O....................",
+            ".................KGGggK....O....................",
+            ".................KGGGggK...O....................",
+            "................KGGGGgggK..O....................",
+            ".................KVVVvvK...O....................",
+            ".................KVVVvvK...O....................",
+            ".....K...........KVVVvvK...O..............K.....",
+            "....KGK.........KKVVVvvK.K.O.K.K.........KGK....",
+            "...KGgK.........KKVVVvvKKVKVKVKVK.......KGgK....",
+            "...KGGgK........KKVVVvvKVVvvvvvvK.......KGGgK...",
+            "..KGGGggK.......KKKKKKKKVVvvvvvvK......KGGGggK..",
+            ".KGGGgggK.......KVVVVVVVVVvvvvvvK.....KGGGgggK..",
+            ".KGGGGgggK......KVVVVVVVVVvvvvvvK.....KGGGGgggK.",
+            "KGGGGggggK......KVVyVVVyVVvkvvvvK....KGGGGggggK.",
+            "KGGGGGggggK.....KVKKVKVKVKvKvvvvK....KGGGGGggggK",
+            ".KVVVVvvvK......KVKVKVKVKVKVKKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK......KVKVVVVVVvvvvKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK......KVKVVVVVVvvvvKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK.K.K.KKKKVVVVVVvvvvKvKKK.K.KKVVVVvvvK.",
+            ".KVVkVvvvKKVKVKVKVKVVVVVVvvvvKKVKVKVKVKVVkVvvvK.",
+            ".KVVkVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVkVVVVKVVVVVVvvvvKVvvkvvvvKVVVVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVKdddKvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "sk-castle-snow": {
+      "name": "Island fortress (snow)",
+      "grid": {"w":48,"h":44,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"sk-castle-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "flag": [28,5],
+        "smoke": [[29,11]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 42,
+          "rows": [
+            "...sssssssssssssssssssssssssssssssssssssssssss..",
+            ".....sssssssssssssssssssssssssssssssssssssss...."
+          ]
+        },
+        "tail": {
+          "y": 4,
+          "rows": [
+            "............................KKKKKK..............",
+            "...........................KFFFFFFK.............",
+            "...........................KFffffFK.............",
+            "...........................KFffffFK.............",
+            "...........................KFFFFFFK.............",
+            "............................KKKKKK.............."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "....................K...........................",
+            "..................KWUK.....O....................",
+            ".................KWWUUK....O....................",
+            ".................KWWWUUK...O....................",
+            "................KWWWWUUUK..O....................",
+            ".................KVVVvvK...O....................",
+            ".................KVVVvvK...O....................",
+            ".....K...........KVVVvvK...O..............K.....",
+            "....KWK.........KKVVVvvK.K.O.K.K.........KWK....",
+            "...KWUK.........KKVVVvvKKVKVKVKVK.......KWUK....",
+            "...KWWUK........KKVVVvvKVVvvvvvvK.......KWWUK...",
+            "..KWWWUUK.......KKKKKKKKVVvvvvvvK......KWWWUUK..",
+            ".KWWWUUUK.......KVVVVVVVVVvvvvvvK.....KWWWUUUK..",
+            ".KWWWWUUUK......KVVVVVVVVVvvvvvvK.....KWWWWUUUK.",
+            "KWWWWUUUUK......KVVyVVVyVVvkvvvvK....KWWWWUUUUK.",
+            "KWWWWWUUUUK.....KVKKVKVKVKvKvvvvK....KWWWWWUUUUK",
+            ".KVVVVvvvK......KVKVKVKVKVKVKKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK......KVKVVVVVVvvvvKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK......KVKVVVVVVvvvvKvvK.....KVVVVvvvK.",
+            ".KVVVVvvvK.K.K.KKKKVVVVVVvvvvKvKKK.K.KKVVVVvvvK.",
+            ".KVVkVvvvKKVKVKVKVKVVVVVVvvvvKKVKVKVKVKVVkVvvvK.",
+            ".KVVkVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVkVVVVKVVVVVVvvvvKVvvkvvvvKVVVVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVVVVvvvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVKdddKvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVyVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVkVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KVVVVvvvKVVVVVVVVKVVVdddddvvKVvvvvvvvKVVVVvvvK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "longhouse": {
+      "name": "Longhouse",
+      "grid": {"w":30,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"longhouse-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[15,2]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 15,
+          "rows": [
+            ".ssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".O.KKKKKKKKKKKKKKKKKKKKKKKK.O.",
+            "O.KGGGGGGGGGGGGGgggggggggggK.O",
+            "..KGGGGGGGGGGGGGgggggggggggK..",
+            ".KGGGGGGGGGGGGGGggggggggggggK.",
+            ".KGGGGGGGGGGGGGGggggggggggggK.",
+            "KGGGGGGGGGGGGGGGgggggggggggggK",
+            ".KuuuuuuuuuuuuuuuuttttttttttK.",
+            ".KuuuuuuuuuuuuKdKuttttttttttK.",
+            ".KuuTuuTuuTuuTdddutTttTttTttK.",
+            ".KuuuuuuuuuuuuddduttttttttttK.",
+            ".KuuuuuuuuuuuuddduttttttttttK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "longhouse-snow": {
+      "name": "Longhouse (snow)",
+      "grid": {"w":30,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"longhouse-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[15,2]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 15,
+          "rows": [
+            ".ssssssssssssssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".O.KKKKKKKKKKKKKKKKKKKKKKKK.O.",
+            "O.KWWWWWWWWWWWWWUUUUUUUUUUUK.O",
+            "..KWWWWWWWWWWWWWUUUUUUUUUUUK..",
+            ".KWWWWWWWWWWWWWWUUUUUUUUUUUUK.",
+            ".KWWWWWWWWWWWWWWUUUUUUUUUUUUK.",
+            "KWWWWWWWWWWWWWWWUUUUUUUUUUUUUK",
+            ".KuuuuuuuuuuuuuuuuttttttttttK.",
+            ".KuuuuuuuuuuuuKdKuttttttttttK.",
+            ".KuuTuuTuuTuuTdddutTttTttTttK.",
+            ".KuuuuuuuuuuuuddduttttttttttK.",
+            ".KuuuuuuuuuuuuddduttttttttttK.",
+            ".KKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "house": {
+      "name": "Timbered house",
+      "grid": {"w":18,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"house-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,5]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKRRrrK......",
+            "...KbbKRRrrrK.....",
+            "...KbbKRRrrrrK....",
+            "...KbbKRRrrrrrK...",
+            "..KKbbKRRrrrrrrK..",
+            ".KRRRRRRRrrrrrrrK.",
+            "KRRRRRRRRrrrrrrrrK",
+            "RRRRRRRRRrrrrrrrrr",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPyPTPkPTpppTpK.",
+            ".KTPyPTPkPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTTkTTTTTTTkTTTK.",
+            ".KTPkPTKdKTpkpTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "house-snow": {
+      "name": "Timbered house (snow)",
+      "grid": {"w":18,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"house-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,5]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKWWUUK......",
+            "...KbbKWWUUUK.....",
+            "...KbbKWWUUUUK....",
+            "...KbbKWWUUUUUK...",
+            "..KKbbKWWUUUUUUK..",
+            ".KWWWWWWWUUUUUUUK.",
+            "KWWWWWWWWUUUUUUUUK",
+            "WWWWWWWWWUUUUUUUUU",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPyPTPkPTpppTpK.",
+            ".KTPyPTPkPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTPPPTPPPTpppTpK.",
+            ".KTTkTTTTTTTkTTTK.",
+            ".KTPkPTKdKTpkpTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KTPPPTdddTpppTpK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "house-slate": {
+      "name": "Stone house",
+      "grid": {"w":18,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"house-slate-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,5]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKSSzzK......",
+            "...KbbKSSzzzK.....",
+            "...KbbKSSzzzzK....",
+            "...KbbKSSzzzzzK...",
+            "..KKbbKSSzzzzzzK..",
+            ".KSSSSSSSzzzzzzzK.",
+            "KSSSSSSSSzzzzzzzzK",
+            "SSSSSSSSSzzzzzzzzz",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAyAAakaaaK.",
+            ".KAAAAAAyAAakaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAkAAAkAAakaaaK.",
+            ".KAAkAAKdKAakaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "house-slate-snow": {
+      "name": "Stone house (snow)",
+      "grid": {"w":18,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"house-slate-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,5]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 25,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 4,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKWWUUK......",
+            "...KbbKWWUUUK.....",
+            "...KbbKWWUUUUK....",
+            "...KbbKWWUUUUUK...",
+            "..KKbbKWWUUUUUUK..",
+            ".KWWWWWWWUUUUUUUK.",
+            "KWWWWWWWWUUUUUUUUK",
+            "WWWWWWWWWUUUUUUUUU",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAyAAakaaaK.",
+            ".KAAAAAAyAAakaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAkAAAkAAakaaaK.",
+            ".KAAkAAKdKAakaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KAAAAAdddAaaaaaK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "townhouse": {
+      "name": "Town house",
+      "grid": {"w":16,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"smoke":[]},
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".....KKKKKK.....",
+            ".....KRRrrK.....",
+            "....KRRRrrrK....",
+            "...KRRRRrrrrK...",
+            "..KRRRRRrrrrrK..",
+            ".KRRRRRRrrrrrrK.",
+            "KRRRRRRRrrrrrrrK",
+            "RRRRRRRRrrrrrrrr",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPkPTpkpK.",
+            ".KTPPPTPkPTpkpK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPkPTPyPTpypK.",
+            ".KTPkPTPyPTpypK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTTkTTTkTTTTTK.",
+            ".KTPkPTPkPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPkPTPkPTpkpK.",
+            ".KTPkPTPKdKpkpK.",
+            ".KTPPPTPdddpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "townhouse-snow": {
+      "name": "Town house (snow)",
+      "grid": {"w":16,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"smoke":[]},
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".....KKKKKK.....",
+            ".....KWWUUK.....",
+            "....KWWWUUUK....",
+            "...KWWWWUUUUK...",
+            "..KWWWWWUUUUUK..",
+            ".KWWWWWWUUUUUUK.",
+            "KWWWWWWWUUUUUUUK",
+            "WWWWWWWWUUUUUUUU",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPkPTpkpK.",
+            ".KTPPPTPkPTpkpK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPkPTPyPTpypK.",
+            ".KTPkPTPyPTpypK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTTkTTTkTTTTTK.",
+            ".KTPkPTPkPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPPPTpppK.",
+            ".KTPkPTPkPTpkpK.",
+            ".KTPkPTPKdKpkpK.",
+            ".KTPPPTPdddpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "townhouse-blue": {
+      "name": "Town house, blue roof",
+      "grid": {"w":16,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"smoke":[]},
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".....KKKKKK.....",
+            ".....KBBnnK.....",
+            "....KBBBnnnK....",
+            "...KBBBBnnnnK...",
+            "..KBBBBBnnnnnK..",
+            ".KBBBBBBnnnnnnK.",
+            "KBBBBBBBnnnnnnnK",
+            "BBBBBBBBnnnnnnnn",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXyXxxyxK.",
+            ".KXXXXXXyXxxyxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXyXXXXXxxkxK.",
+            ".KXXyXXXXXxxkxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXkXxxxxK.",
+            ".KXXXXXXkXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXkXXXkXxxxxK.",
+            ".KXXkXXXKdKxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "townhouse-blue-snow": {
+      "name": "Town house, blue roof (snow)",
+      "grid": {"w":16,"h":32,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"smoke":[]},
+      "layers": {
+        "shadow": {
+          "y": 31,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 3,
+          "rows": [
+            ".....KKKKKK.....",
+            ".....KWWUUK.....",
+            "....KWWWUUUK....",
+            "...KWWWWUUUUK...",
+            "..KWWWWWUUUUUK..",
+            ".KWWWWWWUUUUUUK.",
+            "KWWWWWWWUUUUUUUK",
+            "WWWWWWWWUUUUUUUU",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXyXxxyxK.",
+            ".KXXXXXXyXxxyxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXyXXXXXxxkxK.",
+            ".KXXyXXXXXxxkxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXkXxxxxK.",
+            ".KXXXXXXkXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXXXXXXXxxxxK.",
+            ".KXXkXXXkXxxxxK.",
+            ".KXXkXXXKdKxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KXXXXXXdddxxxK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "cottage": {
+      "name": "Cottage",
+      "grid": {"w":18,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"cottage-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,3]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 17,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 2,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKRRrrK......",
+            "...KbbKRRrrrK.....",
+            "...KbbKRRrrrrK....",
+            "...KbbKRRrrrrrK...",
+            "..KKbbKRRrrrrrrK..",
+            ".KRRRRRRRrrrrrrrK.",
+            "KRRRRRRRRrrrrrrrrK",
+            "RRRRRRRRRrrrrrrrrr",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAKdKaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "cottage-snow": {
+      "name": "Cottage (snow)",
+      "grid": {"w":18,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"cottage-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,3]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 17,
+          "rows": [
+            ".ssssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 2,
+          "rows": [
+            "......KKKKKK......",
+            "...KKKKWWUUK......",
+            "...KbbKWWUUUK.....",
+            "...KbbKWWUUUUK....",
+            "...KbbKWWUUUUUK...",
+            "..KKbbKWWUUUUUUK..",
+            ".KWWWWWWWUUUUUUUK.",
+            "KWWWWWWWWUUUUUUUUK",
+            "WWWWWWWWWUUUUUUUUU",
+            ".KAAAAAAAAAaaaaaK.",
+            ".KAAAAAAAKdKaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KAAAAAAAdddaaaaK.",
+            ".KKKKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "hut": {
+      "name": "Thatched hut",
+      "grid": {"w":16,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"hut-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,2]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 15,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            ".....KKKKKK.....",
+            "...KKKKHhhK.....",
+            "...KbbKHhhhK....",
+            "...KbbKHhhhhK...",
+            "..KKbbKHhhhhhK..",
+            ".KHKbbKHhhhhhhK.",
+            "KHHHHHHHhhhhhhhK",
+            "HHHHHHHHhhhhhhhh",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPKdKpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KTTTTTTdddTTTK.",
+            ".KTPPPTPdddpppK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "hut-snow": {
+      "name": "Thatched hut (snow)",
+      "grid": {"w":16,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"hut-snow-idle","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {
+        "smoke": [[5,2]]
+      },
+      "layers": {
+        "shadow": {
+          "y": 15,
+          "rows": [
+            ".ssssssssssssss."
+          ]
+        },
+        "body": {
+          "y": 1,
+          "rows": [
+            ".....KKKKKK.....",
+            "...KKKKWUUK.....",
+            "...KbbKWUUUK....",
+            "...KbbKWUUUUK...",
+            "..KKbbKWUUUUUK..",
+            ".KWKbbKWUUUUUUK.",
+            "KWWWWWWWUUUUUUUK",
+            "WWWWWWWWUUUUUUUU",
+            ".KTPPPTPPPTpppK.",
+            ".KTPPPTPKdKpppK.",
+            ".KTPPPTPdddpppK.",
+            ".KTTTTTTdddTTTK.",
+            ".KTPPPTPdddpppK.",
+            ".KKKKKKKKKKKKKK."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "windmill": {
+      "name": "Windmill",
+      "grid": {"w":18,"h":30,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"mill":[9,13]},
+      "layers": {
+        "shadow": {
+          "y": 29,
+          "rows": [
+            "....sssssssssss..."
+          ]
+        },
+        "body": {
+          "y": 10,
+          "rows": [
+            ".......KKKKK......",
+            ".......KhhTK......",
+            "......KhhhTTK.....",
+            ".....KhhhhTTTK....",
+            "....KhhhhhTTTTK...",
+            ".....KPPPPPppK....",
+            ".....KPPPPPppK....",
+            ".....KPPPPPppK....",
+            ".....KPPPkPppK....",
+            "....KPPPPkpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPKdKpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPPPPpppK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "windmill-snow": {
+      "name": "Windmill (snow)",
+      "grid": {"w":18,"h":30,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {"mill":[9,13]},
+      "layers": {
+        "shadow": {
+          "y": 29,
+          "rows": [
+            "....sssssssssss..."
+          ]
+        },
+        "body": {
+          "y": 10,
+          "rows": [
+            ".......KKKKK......",
+            ".......KUUTK......",
+            "......KUUUTTK.....",
+            ".....KUUUUTTTK....",
+            "....KUUUUUTTTTK...",
+            ".....KPPPPPppK....",
+            ".....KPPPPPppK....",
+            ".....KPPPPPppK....",
+            ".....KPPPkPppK....",
+            "....KPPPPkpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPPPpppK....",
+            "....KPPPKdKpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPdddpppK...",
+            "....KPPPPPPpppK..."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "well": {
+      "name": "Well",
+      "grid": {"w":10,"h":13,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "body": {
+          "y": 0,
+          "rows": [
+            ".KHHHhhhK.",
+            "KHHHHhhhhK",
+            "HHHHHhhhhh",
+            ".T......T.",
+            ".T......T.",
+            ".T......T.",
+            ".T......T.",
+            "KTKKKKKKTK",
+            "KAzzzzzzaK",
+            "KAAAAAaaaK",
+            "KAAAAAaaaK",
+            "KKKKKKKKKK"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "well-snow": {
+      "name": "Well (snow)",
+      "grid": {"w":10,"h":13,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "body": {
+          "y": 0,
+          "rows": [
+            ".KWWWUUUK.",
+            "KWWWWUUUUK",
+            "WWWWWUUUUU",
+            ".T......T.",
+            ".T......T.",
+            ".T......T.",
+            ".T......T.",
+            "KTKKKKKKTK",
+            "KAUUUUUUaK",
+            "KAAAAAaaaK",
+            "KAAAAAaaaK",
+            "KKKKKKKKKK"
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "hay": {
+      "name": "Haystack",
+      "grid": {"w":10,"h":7,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "body": {
+          "y": 0,
+          "rows": [
+            "..KKKKKK..",
+            ".KHHHHHHK.",
+            "KHHHHHHHHK",
+            "KHHHHHHHHK",
+            "KHhhhhhhHK",
+            ".KHHHHHHK.",
+            "..KKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    },
+    "hay-snow": {
+      "name": "Haystack (snow)",
+      "grid": {"w":10,"h":7,"ox":2,"oy":10,"right":2,"bottom":0},
+      "ear": {"maxRow":-1,"minX":99},
+      "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
+      "map": {},
+      "layers": {
+        "body": {
+          "y": 0,
+          "rows": [
+            "..KKKKKK..",
+            ".KWWWWWWK.",
+            "KWWWWWWWWK",
+            "KWWWWWWWWK",
+            "KWUUUUUUWK",
+            ".KWWWWWWK.",
+            "..KKKKKK.."
+          ]
+        },
+        "legs": {}
+      },
+      "lid": "K",
+      "strike": {"kind":"sword","hand":[16,12],"skin":"K","pennant":false}
+    }
+  }
+}
+
