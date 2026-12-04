@@ -295,14 +295,19 @@ function goalScore(s, cid) {
     if (warriors(s, cid, o.f) === 0) g += 0.8;
   }
   const mon = monsterAt(s, cid);
-  if (mon && undamaged(s, 'sword').length >= mon.hp) g += 1.5 + monsterPower(mon);
+  if (mon && undamaged(s, 'sword').length >= mon.hp) {
+    g += 1.5 + monsterPower(mon);
+    // Campaign: a monster sitting on soldiers costs the Witcher points every turn it feeds (witcherLoss), so go for those first (test option oldWitcherBot).
+    if (s.opts && s.opts.map === 'continent' && !s.opts.oldWitcherBot && s.players.some((o) => o.f !== 'vagabond' && warriors(s, cid, o.f) > 0)) g += 1 + monsterPower(mon) * 0.5;
+  }
   if (hostileWarriorsAt(s, cid)) g -= 1.5;
   return g;
 }
 function distGoal(s, from) {
   // best goal within 2 steps
   let best = goalScore(s, from);
-  for (const n of ADJ[from]) { best = Math.max(best, goalScore(s, n) * 0.8); for (const m of ADJ[n]) best = Math.max(best, goalScore(s, m) * 0.6); }
+  const far = s.opts && s.opts.map === 'continent' && !s.opts.oldWitcherBot; // the campaign's map is wide: look three steps out
+  for (const n of ADJ[from]) { best = Math.max(best, goalScore(s, n) * 0.8); for (const m of ADJ[n]) { best = Math.max(best, goalScore(s, m) * 0.6); if (far) for (const q of ADJ[m]) best = Math.max(best, goalScore(s, q) * 0.45); } }
   return best;
 }
 
