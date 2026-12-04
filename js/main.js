@@ -24,7 +24,7 @@ import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
 import { say, selectVoice, voiceVolume, setVoiceVolume, beast } from './voices.js';
-import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
+import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
 
@@ -72,6 +72,7 @@ buildSprites();
 // Figure animation: every figure steps through the idle timeline from its own offset,
 // unless a battle has it attacking or flinching (`acting`, keyed by clearing and faction).
 let idleTick = 0;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; // a sea creature under the waves
 const acting = {}; // `${cid}:${f}` -> { kind: 'attack' | 'hurt', t0 }
 const fightAt = {}; // cid -> { a, d }: a battle under way there, so the two sides face each other
 function frameFor(f, cid, o, now, u = 0) {
@@ -79,16 +80,23 @@ function frameFor(f, cid, o, now, u = 0) {
   if (f === 'monster') {
     if (a) {
       const el = now - a.t0;
-      if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return monsterHref(u, 'attack', Math.max(0, i)); }
+      if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i <= Math.max(8, monsterAnimLen(u, 'attack'))) return monsterHref(u, 'attack', Math.max(0, i)); }
       else { const i = Math.floor(el / HURT_MS); if (i < 5) return monsterHref(u, 'hurt', Math.max(0, i)); }
       if (el > 2000) delete acting[`${cid}:${f}`];
+    }
+    // Sea creatures in their lairs go under now and then and burst back up (3D set): about every 24 s.
+    if (typeof cid === 'string' && monsterRise(u, 0)) {
+      const P = 24000; const t = (now + o * 1777) % P; const f = 110; const rl = monsterAnimLen(u, 'rise') || 8; const dl = monsterAnimLen(u, 'dive') || 8;
+      if (t < 2600) return BLANK;
+      if (t < 2600 + rl * f) return monsterRise(u, Math.floor((t - 2600) / f));
+      if (t > P - dl * f) return monsterDive(u, Math.floor((t - (P - dl * f)) / f));
     }
     return monsterHref(u, 'idle', idleTick + o);
   }
   if (a) {
-    const el = now - a.t0;
-    if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return attackHref(f, Math.max(0, i), u); }
-    else { const i = Math.floor(el / HURT_MS); if (i < 5) return hurtHref(f, Math.max(0, i), u); }
+    const el = now - a.t0; const T = timing(f, u);
+    if (a.kind === 'attack') { const i = Math.floor(el / T.ATTACK_MS); if (i <= T.ATTACK_LEN) return attackHref(f, Math.max(0, i), u); }
+    else { const i = Math.floor(el / T.HURT_MS); if (i <= T.HURT_LEN) return hurtHref(f, Math.max(0, i), u); }
     if (now - a.t0 > 2000) delete acting[`${cid}:${f}`];
   }
   return idleHref(f, idleTick + o, u);
@@ -567,13 +575,14 @@ function squad(x, y, f, n, opts = {}) {
   if (!hasSprite(f)) return meeple(x, y, f, n);
   const frame = opts.frame || 0; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
   let h = `<g transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
-  const D = dims(f);
   // Which unit type each figure is: offset per clearing, so even lone warriors show the army's whole range.
   const u0 = opts.u0 ?? (opts.cid >= 0 ? opts.cid * 5 : 0);
   figSpots(n).forEach(([dx, dy], i) => {
-    // The art canvas has room round the body for swings and jabs; line the body up where it always stood.
+    // The art canvas has room round the body for swings and jabs; line the body up where it always stood,
+    // so the feet land in the same spot whatever the unit's size (the 3D units each have their own box).
+    const D = dims(f, i + u0);
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
-    if (opts.walking) h += `<image href="${walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
+    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, i + u0)) || walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i + u0}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i + u0)}" ${pos}/>`; }
   });
   h += '</g>';
@@ -647,12 +656,15 @@ function fallenHTML(c, core) {
       h += splash(x, y, seed, px, 170 * K * big, mon ? 110 : 70); // the pool on the ground, under the body
       if (mon) {
         const D = monsterDims(rec.t); const kk = 1.35 * K;
-        h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', MONSTER_DEATH_LEN - 1)}" width="${D.w}" height="${D.h}"/></g>`;
+        h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', 99)}" width="${D.w}" height="${D.h}"/></g>`;
         h += spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, px, 55); // over the carcass
       } else if (hasSprite(rec.f)) {
-        const D = dims(rec.f); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
-        // the standing figure, laid on its side about its feet
-        h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+        const D = dims(rec.f, j); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
+        const corpse = deathHref(rec.f, 99, j);
+        // The 3D units lie as their death animation ends (the hit effect plays it through first: data-die);
+        // the old ones are the standing figure laid on its side about its feet.
+        if (corpse) h += `<g transform="translate(${x},${y}) scale(${K * side},${K})"><image class="px corpse" data-cf="${rec.f}" data-cc="${c.id}" data-cu="${j}" data-age="${age}" filter="url(#${filt})" href="${corpse}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+        else h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
         // spatter over the body: it lies from (x, y) out to one side, a body's height long
         const len = (D.BODY_H - 20) * K; const thick = D.BODY_W * K * 0.55;
         h += spatter(x + (side * len) / 2, y, len * 0.95, thick, seed, px, 55);
@@ -1167,7 +1179,7 @@ function watchHTML(cur) {
   const acted = S.log.length && !S.log[S.log.length - 1].startsWith('—');
   return acted ? '' : `<div class="watch">${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…</div>`;
 }
-const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
+const SPEED_TIP = { 450: 'Bots play at a relaxed pace, every march, battle and voyage played out in full.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
   const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
   return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some(mine) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
@@ -1753,9 +1765,18 @@ function syncHudIdle() {
   const idle = !!S && S.phase === 'play' && S.players.some(mine) && !pending && !(p && mine(p)) && !fanUp;
   document.body.classList.toggle('hudIdle', idle);
 }
+// The 3D armies load in the background for the factions in this game (old sprites stand in meanwhile).
+let armiesKey = '';
+function ensureArmies() {
+  if (THEME.id !== 'witcher' || !S) return;
+  const fs = ['monsters', ...S.players.map((p) => p.f)]; if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
+  const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
+  loadArmies(fs).then((ok) => { if (ok && S) render(); });
+}
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
+  ensureArmies();
   document.body.classList.toggle('spectate', !S.players.some(mine));
   syncHudIdle();
   syncSeason();
@@ -1820,16 +1841,19 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = fals
   const at = (d) => {
     let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
     const u = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
-    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0]];
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]];
   };
   const g = fxEl('');
-  let frame = 0; let last = 0; let flip = x2 < x1;
+  let frame = 0; let last = 0; let flip = x2 < x1; let dir = directionFor(x2 - x1, y2 - y1);
+  const T = timing(f); const step = T.WALK_MS; const len = T.WALK_LEN;
   const near = CLEARINGS.reduce((b, c) => (Math.hypot(c.x - x1, c.y - y1) < Math.hypot(b.x - x1, b.y - y1) ? c : b), CLEARINGS[0]);
   await tween(ms, (t, now) => {
-    if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
-    const [x, y, dx] = at(t * total);
+    if (now - last > step) { frame = (frame + 1) % len; last = now; }
+    const [x, y, dx, dy] = at(t * total);
     if (Math.abs(dx) > 4) flip = dx < 0;
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
+    if (Math.hypot(dx, dy) > 4) dir = directionFor(dx, dy); // the 3D units face the way they walk
+    const turned = dir >= 0 && !!dirHref(f, 'walk', dir, 0);
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
   });
   g.remove();
 }
@@ -1841,7 +1865,11 @@ async function sailSquad(f, n, pts, ms) {
   await tween(ms * 1.3, (t, now) => {
     const [x, y, dx] = at(t * total); if (Math.abs(dx) > 4) left = dx < 0;
     const bob = Math.sin(now / 220) * px * 0.6; const up = Math.floor(now / 300) % 2 === 0;
-    g.innerHTML = `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
+    // The Guilds' barge and Skellige's longship are 3D pieces (once loaded); everyone else sails a drawn ship.
+    const B = boatHref(f, Math.floor(now / 110));
+    const hull = B ? (() => { const k = figK() * 1.25; const d = B.d; const fx0 = -(d.ox + d.bodyW / 2) * d.px; const fy0 = -(d.oy + d.bodyH * 0.6) * d.px; return `<g transform="translate(${x},${y + bob}) scale(${left ? -k : k},${k})"><image class="px" href="${B.href}" x="${fx0}" y="${fy0}" width="${d.w}" height="${d.h}"/></g>`; })()
+      : `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>`;
+    g.innerHTML = `${hull}${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
   });
   g.remove();
 }
@@ -1917,6 +1945,22 @@ async function battleFx(e, ms) {
 }
 
 // A slain monster: hide the live figure, play the death over it, hold the corpse a moment, fade.
+// The newly fallen play their death through where they now lie, then hold still as the corpse (before any
+// monster drawn by the bloodshed appears). Only the 3D units have a death animation.
+async function dieFx(e) {
+  if (!e.w || THEME.id !== 'witcher') return;
+  const ims = [...document.querySelectorAll(`#dyn image.corpse[data-cc="${e.cid}"][data-cf="${e.f}"][data-age="0"]`)].slice(-Math.min(e.w, 10));
+  if (!ims.length) return;
+  const T = timing(e.f, +ims[0].dataset.cu);
+  const filt = ims.map((im) => im.getAttribute('filter'));
+  ims.forEach((im) => im.removeAttribute('filter')); // in their own colours as they fall
+  for (let i = 0; i < T.DEATH_LEN; i++) {
+    ims.forEach((im) => { if (im.isConnected) im.setAttribute('href', deathHref(e.f, i, +im.dataset.cu)); });
+    await sleep(T.DEATH_MS);
+  }
+  await sleep(350);
+  ims.forEach((im, k) => { if (im.isConnected && filt[k]) im.setAttribute('filter', filt[k]); });
+}
 // The Witcher hunting a lair: a growl, the clash, the hits as words over the beasts, and a death where one falls.
 async function lairFightFx(e, sc) {
   const g = document.querySelector(`#dyn g.lair[data-lair="${e.id}"]`); const L = (S.lairs || []).find((x) => x.id === e.id);
@@ -1933,7 +1977,7 @@ async function lairFightFx(e, sc) {
     if (L) mvoice(L.t, 'die', [x, y]); floatWord(x, y - 120, e.gone ? 'Cleared!' : 'Slain', '#f3ead7');
     const front = g && (g.querySelector('g.mfront') || g); const img = front && front.querySelector('image');
     if (img && L) {
-      for (let i = 0; i < MONSTER_DEATH_LEN; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MONSTER_DEATH_MS); }
+      { const MD = monsterDeathLen(L.t); for (let i = 0; i < MD.len; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MD.ms); } }
       await sleep(300);
     }
   }
@@ -1948,9 +1992,10 @@ async function monsterDeath(e) {
   live.style.display = 'none';
   mvoice(e.t, 'die', e.cid);
   const g = fxEl('');
-  for (let i = 0; i < MONSTER_DEATH_LEN; i++) {
+  const MD = monsterDeathLen(e.t);
+  for (let i = 0; i < MD.len; i++) {
     g.innerHTML = `<g transform="${tf}"><image class="px" href="${monsterHref(e.t, 'death', i)}" x="${at[0]}" y="${at[1]}" width="${at[2]}" height="${at[3]}"/></g>`;
-    await sleep(MONSTER_DEATH_MS);
+    await sleep(MD.ms);
   }
   await sleep(500);
   await tween(400, (t) => { g.style.opacity = String(1 - t); });
@@ -2171,7 +2216,7 @@ async function fxBody(s, e, sc) {
     case 'lair': { const L = (S.lairs || []).find((x) => x.id === e.id); if (L) { const [x, y] = lairXY(L); mvoice(L.t, 'appear', [x, y]); floatWord(x, y - 260, `${MONSTERS[L.t].name}!`, FLOAT_C.monster); await sleep(ms(700)); } break; }
     case 'lairFight': await lairFightFx(e, sc); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
-    case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
+    case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await Promise.all([ring(e.cid, '#c0392b', ms(350)), dieFx(e)]); await sleep(HURT_MS * 3); break;
     case 'build': play('build'); await ring(e.cid, fcolOr(e.f, '#cfe3f0'), ms(450), 60); break;
     case 'place': play('place'); await ring(e.cid, fcolOr(e.f, '#cfe3f0'), ms(320)); break;
     case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, fcolOr(e.f, '#cfe3f0'), ms(320)))); break;
