@@ -47,14 +47,22 @@ button:disabled { opacity: .45; cursor: default; }
 body.cont #names { transition: opacity .35s; }
 body.cont #cam.far #names { opacity: 0; }
 body.cont .wname { font-size: 62px; stroke-width: 9px; letter-spacing: 3px; }
-#ground .road { stroke: rgba(240,226,190,.55); stroke-width: 22; stroke-linecap: round; stroke-dasharray: 2 46; fill: none; }
-#ground .lane { stroke: rgba(160,215,236,.6); stroke-width: 18; stroke-linecap: round; stroke-dasharray: 70 60; fill: none; }
+/* The campaign's roads: a packed-earth track with a darker verge, faint until a settlement is highlighted. */
+#ground .road-e { stroke: rgba(46,34,20,.55); stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+#ground .road { stroke: rgba(184,154,106,.9); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+#ground .lane { stroke: rgba(176,222,240,.75); stroke-width: 12; stroke-linecap: round; stroke-dasharray: 46 54; fill: none; }
+#ground .rd { opacity: .42; transition: opacity .25s; }
+#cam.far #ground .rd { opacity: .2; }
+#ground .rd.on, #cam.far #ground .rd.on { opacity: 1; }
+#signs { pointer-events: none; }
+#signs .bsc { transform: scale(var(--bz, 1)); }
+#cam.glide #signs .bsc { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 .clr .hit { fill: transparent; }
 .clr .ring { fill: none; stroke: none; }
 .clr.hot { cursor: pointer; }
 .clr.hot:hover .ring { stroke: #ffe680; stroke-width: 26; stroke-dasharray: 60 40; filter: drop-shadow(0 0 30px #4fd19a); animation: march 1.2s linear infinite; }
 @keyframes march { to { stroke-dashoffset: -100; } }
-.clr .sign { filter: drop-shadow(0 6px 6px rgba(30,20,5,.3)); }
+.clr .sign, #signs .sign { filter: drop-shadow(0 6px 6px rgba(30,20,5,.3)); }
 .clr .sign .bsc { transform: scale(var(--bz, 1)); }
 #cam.glide .clr .sign .bsc { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 .forest.hot circle { fill: rgba(255,250,240,.35); stroke: #1f8f5f; stroke-width: 40; cursor: pointer; filter: drop-shadow(0 0 30px #4fd19a); }
@@ -248,7 +256,7 @@ button.big { margin-top: 18px; width: 100%; padding: 11px; font-size: 16px; }
 #prompt button.primary kbd { background: rgba(255,255,255,.25); color: #fff; border-color: transparent; }
 @media (hover: none) { #prompt kbd { display: none; } }
 
-.capnote { font-weight: 700; font-size: 38px; text-anchor: middle; dominant-baseline: central; }
+.capnote { font-weight: 700; font-size: 31px; text-anchor: middle; dominant-baseline: central; }
 /* End of game */
 .eg-row { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; margin: 6px 0; background: #fff; }
 .eg-h { display: flex; align-items: center; gap: 7px; }

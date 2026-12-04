@@ -126,7 +126,10 @@ function drawGround() {
   // The campaign's roads and sea lanes (the world map's painted roads are not the game's paths).
   if (CONT()) {
     const sea = new Set(SEA_PATHS.map(([a, b]) => a + ',' + b)); let g = '';
-    for (const [a, b] of PATHS) { const A = CLEARINGS[a]; const B = CLEARINGS[b]; const w = sea.has(a + ',' + b); g += `<line class="${w ? 'lane' : 'road'}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`; }
+    for (const [a, b] of PATHS) {
+      const w = sea.has(a + ',' + b); const d = roadD(a, b, w);
+      g += w ? `<g class="rd sea" data-a="${a}" data-b="${b}"><path class="lane" d="${d}"/></g>` : `<g class="rd" data-a="${a}" data-b="${b}"><path class="road-e" d="${d}"/><path class="road" d="${d}"/></g>`;
+    }
     $('ground').innerHTML = g;
   }
   let h = '';
@@ -135,6 +138,56 @@ function drawGround() {
     h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/><text class="wname"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${esc(THEME.names[c.id])}</textPath></text>`;
   }
   $('names').innerHTML = h; // above the pieces, so nothing hides a name
+  drawSigns();
+  if (document.fonts && !drawGround.waited) { drawGround.waited = true; document.fonts.ready.then(() => drawSigns()); } // the name font changes the widths
+}
+// A road that winds a little between two settlements: it leaves each from its edge and bends gently
+// either side of the straight line (a smooth wave, the same every time for the same pair). Sea lanes
+// bow in one gentle arc.
+function roadD(a, b, sea) {
+  const A = CLEARINGS[a]; const B = CLEARINGS[b];
+  const dx = B.x - A.x; const dy = B.y - A.y; const len = Math.hypot(dx, dy) || 1; const ux = dx / len; const uy = dy / len;
+  const ea = Math.min(len * 0.3, coreOf(a) * 8 * 0.7); const eb = Math.min(len * 0.3, coreOf(b) * 8 * 0.7);
+  const sx = A.x + ux * ea; const sy = A.y + uy * ea; const tx = B.x - ux * eb; const ty = B.y - uy * eb;
+  const L = Math.hypot(tx - sx, ty - sy); const nx = -uy; const ny = ux;
+  let seed = (Math.min(a, b) * 73856093) ^ (Math.max(a, b) * 19349663); const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  if (sea) { const bow = (rnd() - 0.5) * L * 0.25; const mx = (sx + tx) / 2 + nx * bow; const my = (sy + ty) / 2 + ny * bow; return `M${sx.toFixed(0)} ${sy.toFixed(0)} Q${mx.toFixed(0)} ${my.toFixed(0)} ${tx.toFixed(0)} ${ty.toFixed(0)}`; }
+  const amp = Math.min(L * 0.07, 150); const f1 = 1 + Math.floor(rnd() * 2); const f2 = 2 + Math.floor(rnd() * 3); const p1 = rnd() * 6.28; const p2 = rnd() * 6.28;
+  const N = Math.max(6, Math.round(L / 160)); const pts = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N; const env = Math.sin(Math.PI * t);
+    const off = amp * env * (0.65 * Math.sin(2 * Math.PI * f1 * t + p1) + 0.35 * Math.sin(2 * Math.PI * f2 * t + p2));
+    pts.push([sx + (tx - sx) * t + nx * off, sy + (ty - sy) * t + ny * off]);
+  }
+  // A smooth curve through the points (Catmull-Rom as cubic Beziers).
+  let d = `M${pts[0][0].toFixed(0)} ${pts[0][1].toFixed(0)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]; const q1 = pts[i]; const q2 = pts[i + 1]; const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    d += ` C${(q1[0] + (q2[0] - p0[0]) / 6).toFixed(0)} ${(q1[1] + (q2[1] - p0[1]) / 6).toFixed(0)} ${(q2[0] - (p3[0] - q1[0]) / 6).toFixed(0)} ${(q2[1] - (p3[1] - q1[1]) / 6).toFixed(0)} ${q2[0].toFixed(0)} ${q2[1].toFixed(0)}`;
+  }
+  return d;
+}
+// Roads in full when a settlement is highlighted (hovered, picked or ringed); faint otherwise.
+let roadHover = null;
+function syncRoads() {
+  if (!CONT()) return;
+  const on = new Set([roadHover, ringAt, ...((pending && pending.prompt.focus) || [])].filter((x) => x !== null && x !== undefined));
+  for (const g of document.querySelectorAll('#ground .rd')) g.classList.toggle('on', on.has(+g.dataset.a) || on.has(+g.dataset.b));
+}
+// Suit badges, on top of everything: at the start of each settlement's name, on the name's curve.
+function drawSigns() {
+  if (THEME.id !== 'witcher') { $('signs').innerHTML = ''; return; }
+  let h = '';
+  for (const c of CLEARINGS) {
+    const rr = nameRadius(c.id); const t = document.querySelector(`#names textPath[href="#arc${c.id}"]`);
+    const txt = t && t.parentNode; const fs = txt ? parseFloat(getComputedStyle(txt).fontSize) || 80 : 80;
+    let L = 0; try { L = txt ? txt.getComputedTextLength() : 0; } catch (_) { L = 0; }
+    if (!L) L = (THEME.names[c.id] || '').length * fs * 0.62;
+    const r = rr + fs * 0.34; const a = -Math.PI / 2 - L / 2 / rr - (fs * 0.95) / r; // just before the first letter
+    const bx = c.x + Math.cos(a) * r; const by = c.y + Math.sin(a) * r; const k = CONT() ? 1.05 : 1;
+    h += `<g class="sign" transform="translate(${bx.toFixed(0)},${by.toFixed(0)})"><g class="bsc"><circle cx="0" cy="0" r="${66 * k}" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="${12 * k}"/>${useIcon(c.suit, 0, 0, 84 * k, '#efe4c6')}</g></g>`;
+  }
+  $('signs').innerHTML = h;
 }
 let stopScenery = null; let sceneryFor = null;
 function mountScenery() {
@@ -287,7 +340,7 @@ function camApply(glideMs) {
   if (sc > 0 && z > 1) { cam.cx = (vl + vw / 2 - tx) / (z * sc) - ox / sc; cam.cy = (ch / 2 - ty) / (z * sc) - oy / sc; }
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
-  el.style.setProperty('--bz', (1 / Math.pow(z, 0.85)).toFixed(3)); // suit badges stay about the same size on screen
+  el.style.setProperty('--bz', (1 / Math.pow(z, 0.75)).toFixed(3)); // suit badges stay about the same size on screen
   el.classList.toggle('far', CONT() && z < 1.6); // the campaign's names only show once you zoom in (too small to read further out)
 }
 // Frame a set of map points (clearings, forests) with room around them.
@@ -575,9 +628,7 @@ function renderMapSeen() {
     if (W2) {
       // The suit badge sits due west on the settlement's outer ring (building spaces keep clear of it),
       // and shrinks as you zoom in (--bz, set with the camera) so it never grows over the settlement.
-      const off = ISLANDS[c.id] ? core + 70 : hitR - 20; // island cities: just off the island, on the water ring
-      const bx = c.x + Math.cos(BADGE_ANGLE) * off; const by = c.y + Math.sin(BADGE_ANGLE) * off;
-      h += `<g class="sign" transform="translate(${bx},${by})"><g class="bsc"><circle cx="0" cy="0" r="66" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="12"/>${useIcon(c.suit, 0, 0, 84, '#efe4c6')}</g></g>`;
+      // (Suit badges are drawn by drawSigns(), on top of everything, at the start of the name.)
     } else h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="140" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 60, c.y - R + 30, 110, SUITC[c.suit])}</g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     const spots = W2 ? slotSpots(c.id) : [];
@@ -586,7 +637,9 @@ function renderMapSeen() {
       const x = spots[i] ? spots[i].x - sw / 2 : x0 + i * (sw + 24); const y = spots[i] ? spots[i].y - sw / 2 : c.y - 235;
       // Witcher: pixel-art pieces, a little bigger than the plot so they stand up off the ground
       if (W2 && pixelPieces) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit, pieceStyle); const k = 1.4; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
-      if (!b) h += W2 ? `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(20,16,10,.45)" stroke="#e8dcb8" stroke-width="10" stroke-dasharray="24 16" opacity=".85"/>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
+      // Witcher: an open building space is a faint patch of ground with a small hammer over it.
+      if (!b) h += W2 ? `<g class="bspot"><ellipse cx="${x + sw / 2}" cy="${y + sw / 2 + 20}" rx="${sw * 0.48}" ry="${sw * 0.32}" fill="rgba(240,228,196,.16)" stroke="rgba(240,228,196,.28)" stroke-width="5"/><g transform="rotate(-35 ${x + sw / 2} ${y + sw / 2 - 6})">${useIcon('hammer', x + sw / 2, y + sw / 2 - 6, 62, 'rgba(240,228,196,.8)')}</g></g>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
+      else if (b.t === 'ruin' && W2) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#ebe3cf" stroke="#5a1a16" stroke-width="8"/>${useIcon('bird', x + sw / 2, y + sw / 2, 118, MONSTER_C)}`; // a bone-white ruin with the Monster claw
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
         h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;
@@ -642,6 +695,7 @@ function renderMapSeen() {
   }
   if (vl && vl.k === 'f' && !(hold && hold.vb)) { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
   $('dyn').innerHTML = h;
+  syncRoads();
 }
 
 // ---- Cards: what each one does, in plain words ----
@@ -1044,7 +1098,7 @@ function renderPrompt() {
 let ringAt = null;
 function setRing(cid, html = '') {
   const r = $('ring');
-  ringAt = cid;
+  ringAt = cid; syncRoads();
   if (cid === null) { if (r.innerHTML) r.innerHTML = ''; r.classList.add('hidden'); return; }
   r.innerHTML = txH(html); r.classList.remove('hidden'); hideTip(true);
   placeRing();
@@ -1227,10 +1281,11 @@ $('map').addEventListener('mousemove', (e) => {
   if (tipPinned || !S) return;
   if (ringAt !== null || matchMedia('(hover: none)').matches) { hideTip(); return; } // ring out, or a touch screen (press and hold instead)
   const cid = clearingUnder(e);
+  if (cid !== roadHover) { roadHover = cid; syncRoads(); }
   if (cid === null) { hideTip(); return; }
   if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
 });
-$('map').addEventListener('mouseleave', () => hideTip());
+$('map').addEventListener('mouseleave', () => { hideTip(); if (roadHover !== null) { roadHover = null; syncRoads(); } });
 
 // HUD pieces with data-tip: opponents, your crest, the phase chips, the action buttons.
 function hudTip(el) {
@@ -1571,11 +1626,13 @@ function dieSVG(v, edge, size = 185) {
 // that keeps it and the hits appear.
 const MONSTER_C = '#7a1f1a';
 async function battleFx(e, ms) {
-  const c = CLEARINGS[e.cid];
+  // The dice roll just below the settlement (under the soldiers), so the fight itself stays in view.
+  const c0 = CLEARINGS[e.cid]; const W2 = THEME.id === 'witcher';
+  const core = W2 ? (ISLANDS[c0.id] ? ISLANDS[c0.id] : coreOf(c0.id) * 8) : 0;
+  const c = { x: c0.x, y: W2 ? c0.y + core * 0.72 + 300 : c0.y + R + 140 };
   const attC = FACTIONS[e.att].color; const defC = e.def === 'monster' ? MONSTER_C : FACTIONS[e.def].color;
   const g = fxEl('');
-  const shade = `<circle cx="${c.x}" cy="${c.y}" r="${R - 16}" fill="rgba(30,20,10,.42)"/>`;
-  const swords = useIcon('battle', c.x, c.y - 180, 170, '#fff');
+  const shade = ''; const swords = '';
   const vals = [e.hi, e.lo];
   const land = [ms * 0.48, ms * 0.56];
   const startX = [c.x - 420, c.x + 420];
@@ -1603,20 +1660,20 @@ async function battleFx(e, ms) {
     }
     g.innerHTML = h;
   });
-  play('clash');
+  // (the clash comes with the soldiers' swings, after the dice)
   // The attacker keeps the higher die (the Alliance defend with the higher one).
   const attDie = e.attHigh ? 0 : 1;
   // Hits are capped by fighters in the clearing; say so when the die showed more, and show extras.
   const note = (die, rolled, extra) => [die > rolled ? `rolled ${die}, capped at ${rolled}` : '', extra ? `+${extra} extra` : ''].filter(Boolean).join(' · ');
-  const label = (x, f, hits, col, sub) => `<g><rect x="${x - 135}" y="${c.y + 115}" width="270" height="88" rx="44" fill="${col}" stroke="#fff" stroke-width="8"/><text x="${x}" y="${c.y + 161}" class="cnt" font-size="56">${hits} hit${hits === 1 ? '' : 's'}</text>${sub ? `<rect x="${x - 190}" y="${c.y + 212}" width="380" height="62" rx="20" fill="#fffaf0" stroke="${col}" stroke-width="6"/><text x="${x}" y="${c.y + 244}" class="capnote" fill="#2e2618">${sub}</text>` : ''}</g>`;
+  const label = (x, f, hits, col, sub) => `<g><rect x="${x - 160}" y="${c.y + 115}" width="320" height="88" rx="44" fill="${col}" stroke="#fff" stroke-width="8"/><text x="${x}" y="${c.y + 161}" class="cnt" font-size="52">${hits} hit${hits === 1 ? '' : 's'}</text>${sub ? `<rect x="${x - 170}" y="${c.y + 212}" width="340" height="62" rx="20" fill="#fffaf0" stroke="${col}" stroke-width="6"/><text x="${x}" y="${c.y + 244}" class="capnote" fill="#2e2618">${sub}</text>` : ''}</g>`;
   await tween(ms * 0.22, (t) => {
     const k1 = attDie; const k2 = 1 - attDie;
-    const ax = restX[k1] + (c.x - 165 - restX[k1]) * t; const dx = restX[k2] + (c.x + 165 - restX[k2]) * t;
+    const ax = restX[k1] + (c.x - 185 - restX[k1]) * t; const dx = restX[k2] + (c.x + 185 - restX[k2]) * t;
     g.innerHTML = shade + swords + `<g transform="translate(${ax},${c.y})">${dieSVG(vals[k1], attC)}</g><g transform="translate(${dx},${c.y})">${dieSVG(vals[k2], defC)}</g>`
-      + (t > 0.6 ? label(c.x - 165, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 165, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
+      + (t > 0.6 ? label(c.x - 185, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 185, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
   });
-  await sleep(ms * 0.5);
-  g.remove();
+  await sleep(ms * 0.25);
+  return g; // left up while the soldiers fight it out; the caller fades it
 }
 
 // A slain monster: hide the live figure, play the death over it, hold the corpse a moment, fade.
@@ -1732,13 +1789,17 @@ async function fxBody(s, e, sc) {
       await walkSquad('vagabond', 1, [p1[0], p1[1] + 110], [p2[0], p2[1] + 110], ms(650));
       break;
     }
-    case 'battle':
-      // Both sides swing first (the defender a beat later), then the dice roll.
+    case 'battle': {
+      // The dice roll first; with the hits known, both sides swing (the defender a beat later), and the
+      // hits that follow resolve it. The dice stay up during the fight, then fade.
       if (e.def === 'monster') { play('growl'); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
+      const dice = await battleFx(e, ms(1500));
       act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
       play('clash');
       await sleep(Math.max(ATTACK_MS * 8, 260 * sc + ATTACK_MS * 5));
-      await battleFx(e, ms(1500)); break;
+      tween(ms(500), (t) => { dice.style.opacity = String(1 - t); }).then(() => dice.remove());
+      break;
+    }
     case 'monster': play('growl'); render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
     case 'monsterStrike': play('growl'); act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
     case 'monsterDie': await monsterDeath(e); break;
