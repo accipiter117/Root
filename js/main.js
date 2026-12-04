@@ -72,6 +72,7 @@ buildSprites();
 // unless a battle has it attacking or flinching (`acting`, keyed by clearing and faction).
 let idleTick = 0;
 const acting = {}; // `${cid}:${f}` -> { kind: 'attack' | 'hurt', t0 }
+const fightAt = {}; // cid -> { a, d }: a battle under way there, so the two sides face each other
 function frameFor(f, cid, o, now, u = 0) {
   const a = acting[`${cid}:${f}`];
   if (f === 'monster') {
@@ -567,7 +568,7 @@ function squad(x, y, f, n, opts = {}) {
 }
 // A monster pack standing in a settlement: the front one's feet at (x, y), the rest behind it to the
 // right. A wounded rare one shows red pips.
-function monsterFig(x, y, cid, m) {
+function monsterFig(x, y, cid, m, face = 1) {
   const D = monsterDims(m.t);
   const k = 1.35 * figK(); // a touch bigger than a soldier, so they read at a glance
   const n = Math.min(4, monsterN(m));
@@ -576,7 +577,7 @@ function monsterFig(x, y, cid, m) {
     const xi = x + i * 120; const yi = y - i * 55;
     const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
     const o = (cid * 7 + i * 5) % IDLE_LEN;
-    h += `<g transform="translate(${xi},${yi}) scale(${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
+    h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
   }
   const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
   if (max > 1) h += `<g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
@@ -726,10 +727,22 @@ function renderMapSeen() {
     h += fallenHTML(c, W2 ? core : R);
     let cx = c.x - (total * scale) / 2;
     const uy = W2 ? c.y + core * 0.72 : c.y + 110; // on the Witcher map they stand at the settlement's southern edge
-    units.forEach((u, i) => { const w = widths[i] * scale; h += squad(cx + w / 2, uy, u.f, u.n, { scale: scale * K, cid: c.id }); cx += w; });
-    if (vbHere) h += squad(cx + (squadWidth(1) * K * scale) / 2, uy, 'vagabond', 1, { scale: scale * K, cid: c.id });
+    // Everyone sharing a settlement turns to face the others (the sprites mirror; there are no new frames):
+    // a squad faces the middle of the rest, and in a battle the two sides face each other.
     const mon = monsterAt(S, c.id);
-    if (mon) h += monsterFig(c.x + (W2 ? core * 0.72 : R * 0.5), W2 ? c.y + core * 0.28 : c.y + 20, c.id, mon);
+    const monX = c.x + (W2 ? core * 0.72 : R * 0.5);
+    const here = units.map((u) => ({ f: u.f, n: u.n }));
+    if (vbHere) here.push({ f: 'vagabond', n: 1 });
+    here.forEach((u, i) => { const w = widths[i] * scale; u.x = cx + w / 2; cx += w; });
+    const fight = fightAt[c.id];
+    const xOf = (f) => (f === 'monster' ? (mon ? monX : null) : (here.find((u) => u.f === f) || {}).x ?? null);
+    for (const u of here) {
+      let tx = null;
+      if (fight && (u.f === fight.a || u.f === fight.d)) tx = xOf(u.f === fight.a ? fight.d : fight.a);
+      if (tx === null) { const o = here.filter((v) => v !== u).map((v) => v.x).concat(mon ? [monX] : []); if (o.length) tx = o.reduce((a, b) => a + b, 0) / o.length; }
+      h += squad(u.x, uy, u.f, u.n, { scale: scale * K, cid: c.id, flip: tx !== null && tx < u.x - 1 });
+    }
+    if (mon) h += monsterFig(monX, W2 ? c.y + core * 0.28 : c.y + 20, c.id, mon, here.length ? -1 : 1); // a monster turns on whoever is there
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
@@ -1918,11 +1931,13 @@ async function fxBody(s, e, sc) {
       // The dice roll first; with the hits known, both sides swing (the defender a beat later), and the
       // hits that follow resolve it. The dice stay up during the fight, then fade.
       if (e.def === 'monster') { play('growl'); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
+      fightAt[e.cid] = { a: e.att, d: e.def }; render();
       const dice = await battleFx(e, ms(1500));
       act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
       play('clash');
       await sleep(Math.max(ATTACK_MS * 8, 260 * sc + ATTACK_MS * 5));
       tween(ms(500), (t) => { dice.style.opacity = String(1 - t); }).then(() => dice.remove());
+      delete fightAt[e.cid];
       break;
     }
     case 'monster': play('growl'); render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
@@ -2697,7 +2712,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S) };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
