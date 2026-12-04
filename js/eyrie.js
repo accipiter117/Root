@@ -164,7 +164,9 @@ export async function turn(s) {
       } else opts = optionsFor(s, col, card.suit);
       if (!opts.length) { failed = true; log(s, `Eyrie cannot ${col} in a ${card.suit === 'bird' ? 'any' : card.suit} clearing.`); break outer; }
       const left = pending.length > 1 ? ` (${pending.length} cards left)` : '';
-      const a = await chooseAction(s, 'eyrie', opts, p.human ? `Decree: ${col}${left}.` : `Decree: ${col} (${card.suit})`, { decree: col });
+      // What is still to come this turn, so the bot can keep it possible (ai.pickAction).
+      const rest = Object.fromEntries(COLS.map((k) => [k, COLS.indexOf(k) < COLS.indexOf(col) ? [] : k === col ? pending.slice(1) : e.decree[k].slice()]));
+      const a = await chooseAction(s, 'eyrie', opts, p.human ? `Decree: ${col}${left}.` : `Decree: ${col} (${card.suit})`, { decree: col, rest });
       if (p.human) { const at = a.type === 'move' ? a.from : a.cid; card = pending.find((c) => c.suit !== 'bird' && c.suit === suitOf(at)) || pending.find((c) => c.suit === 'bird') || card; }
       pending.splice(pending.indexOf(card), 1);
       s.ts.decree.done.push(e.decree[col].indexOf(card));
@@ -229,10 +231,18 @@ function feasible(s, decree) {
 // would and assuming battles go badly, so the bot only commits to orders it can carry out.
 // With turns > 1 it carries the same Decree out again on the board it leaves behind, and returns how
 // many turns in a row it holds (test option eyrieLook, default 3), so the bot plans a Decree it can keep up.
-function simulate(s, decree, turns = 1) {
+function simulate(s, decree, turns = 1, out) {
   const sim = JSON.parse(JSON.stringify(s));
-  for (let t = 0; t < turns; t++) if (!simOnce(sim, decree)) return turns === 1 ? false : t;
+  for (let t = 0; t < turns; t++) { const ok = simOnce(sim, decree); if (t === 0 && out) out.fragile = sim.fragile || 0; if (!ok) return turns === 1 ? false : t; }
   return turns === 1 ? true : turns;
+}
+// One action's rough effect on a copy of the board (the same guesses the dry run makes).
+function simApply(sim, a) {
+  const c = C(sim, a.cid ?? a.from);
+  if (a.type === 'recruit') c.w.eyrie = (c.w.eyrie || 0) + Math.min(recruitN(sim, a.cid), supply(sim));
+  else if (a.type === 'move') { c.w.eyrie -= a.n; C(sim, a.to).w.eyrie = (C(sim, a.to).w.eyrie || 0) + a.n; }
+  else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond' && a.def !== 'monster') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
+  else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
 }
 function simOnce(sim, decree) {
   for (const col of COLS) {
@@ -240,12 +250,12 @@ function simOnce(sim, decree) {
     for (const card of cards) {
       const opts = optionsFor(sim, col, card.suit);
       if (!opts.length) return false;
+      // With seven other armies on the campaign map the board shifts a lot between turns, so a card with
+      // only one place to go is fragile (counted for planDecree; test option eyrieMargin: 0 to ignore).
+      if (opts.length === 1 || (col === 'battle' && new Set(opts.map((o) => o.cid)).size === 1)) sim.fragile = (sim.fragile || 0) + 1;
       const a = ai.pickAction(sim, opts, { decree: col });
-      const c = C(sim, a.cid ?? a.from);
-      if (a.type === 'recruit') { if (supply(sim) <= 0) return false; c.w.eyrie = (c.w.eyrie || 0) + Math.min(recruitN(sim, a.cid), supply(sim)); }
-      else if (a.type === 'move') { c.w.eyrie -= a.n; C(sim, a.to).w.eyrie = (C(sim, a.to).w.eyrie || 0) + a.n; }
-      else if (a.type === 'battle') { c.w.eyrie = Math.max(0, (c.w.eyrie || 0) - 2); if (a.def !== 'vagabond' && a.def !== 'monster') c.w[a.def] = Math.max(0, (c.w[a.def] || 0) - 1); }
-      else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
+      if (a.type === 'recruit' && supply(sim) <= 0) return false;
+      simApply(sim, a);
     }
   }
   return true;
@@ -267,12 +277,14 @@ function planDecree(s) {
   for (const card of p.hand) {
     for (const col of COLS) {
       const d = cloneDecree(e.decree); d[col].push(card);
-      if (!feasible(s, d) || !simulate(s, d)) continue;
+      const fr = {};
+      if (!feasible(s, d) || !simulate(s, d, 1, fr)) continue;
       // Look ahead: a Decree that only works this turn is a trap.
       const look = (s.opts && s.opts.eyrieLook) ?? 3;
       const held = look > 1 ? simulate(s, d, look) : look;
       let v = colWant[col] - (look > 1 ? (held < 2 ? 1.6 : held < 3 ? 0.6 : 0) : 0) + (d[col].length > 3 ? -0.6 * (d[col].length - 3) : 0);
       v -= cardValue(s, 'eyrie', card) * 0.4;
+      v -= fr.fragile * ((s.opts && s.opts.eyrieMargin) ?? (s.opts && s.opts.map === 'continent' ? 0.7 : 0));
       if (card.suit === 'bird') v += col === 'build' || col === 'battle' ? 0.8 : 0.2;
       if (card.key === 'ambush') v -= 1;
       if (v > bv) { bv = v; best = { card: card.id, col }; }
@@ -340,18 +352,22 @@ export const ai = {
       for (const m of moves) { const v = scoreMove(s, 'eyrie', m); if (v > bv) { bv = v; best = m; } }
       return best || actions.find((a) => a.end);
     }
+    // Carrying out the Decree: prefer a choice that leaves the rest of it possible (a Coup costs points
+    // and the leader). Test option eyrieKeep: false for the old bot.
+    const keepUp = ctx.rest && !(s.opts && s.opts.eyrieKeep === false) && Object.values(ctx.rest).some((x) => x.length) && actions.length > 1;
+    const restOK = (a) => { const sim = JSON.parse(JSON.stringify(s)); simApply(sim, a); return simOnce(sim, ctx.rest); };
     let best = actions[0]; let bv = -Infinity;
     for (const a of actions) {
-      let v = 0;
-      if (a.type === 'recruit') v = threatNear(s, a.cid, 'eyrie') - warriors(s, a.cid, 'eyrie') * 0.3;
+      let v = keepUp && !restOK(a) ? -20 : 0;
+      if (a.type === 'recruit') v += threatNear(s, a.cid, 'eyrie') - warriors(s, a.cid, 'eyrie') * 0.3;
       else if (a.type === 'move') {
-        v = scoreMove(s, 'eyrie', a);
+        v += scoreMove(s, 'eyrie', a);
         const e = P(s, 'eyrie').ey;
         const wantBuild = e.decree.build.some((c) => c.suit === 'bird' || c.suit === suitOf(a.to));
         if (wantBuild && canRoost(s, a.to) && openSlots(s, a.to) > 0 && warriors(s, a.to, 'eyrie') + a.n > enemyWar(s, a.to)) v += 3;
       }
-      else if (a.type === 'battle') v = battleValue(s, 'eyrie', a.def, a.cid);
-      else if (a.type === 'build') v = 5 - threatNear(s, a.cid, 'eyrie') + warriors(s, a.cid, 'eyrie');
+      else if (a.type === 'battle') v += battleValue(s, 'eyrie', a.def, a.cid);
+      else if (a.type === 'build') v += 5 - threatNear(s, a.cid, 'eyrie') + warriors(s, a.cid, 'eyrie');
       if (v > bv) { bv = v; best = a; }
     }
     return best;

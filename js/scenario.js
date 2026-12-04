@@ -17,9 +17,9 @@ export const SCENARIOS = {
     // Nilfgaard: a wood at each lumber camp, so the Empire can build on its first turn (tested in
     // docs/balance.md: more soldiers everywhere tipped it from 11% to 35% of bot games; this to 18%).
     marquise: { wood: true },
-    // Redania: the Crown's outposts already stand in Oxenfurt and Ard Carraigh (the university town and
-    // Kaedwen's conquered capital), and every garrison is one stronger, with two more in Tretogor.
-    eyrie: { each: 1, soldiers: { Tretogor: 2 }, build: [['Ard Carraigh', 'roost'], ['Oxenfurt', 'roost']] },
+    // Redania: the Crown already has an outpost in Ard Carraigh, Kaedwen's conquered capital, and every
+    // garrison is one stronger (two outposts and more soldiers won 20%; this 13%).
+    eyrie: { each: 1, build: [['Ard Carraigh', 'roost']] },
   },
   // The regions' start alone (the first playable pass).
   plain: {},
