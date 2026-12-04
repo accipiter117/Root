@@ -12,7 +12,7 @@ const PROFILES = {
   marquise: { pitch: 112, syl: 0.105, rough: 0.12, vib: 0.012, form: 1.0, lilt: 0.08, say: 1.0 }, // Nilfgaard: clipped and precise
   eyrie: { pitch: 96, syl: 0.13, rough: 0.35, vib: 0.02, form: 0.94, lilt: 0.14, say: 1.0 }, // Redania: gruff soldiery
   alliance: { pitch: 150, syl: 0.14, rough: 0.08, vib: 0.035, form: 1.1, lilt: 0.28, say: 1.1 }, // Scoia'tael: lilting
-  vagabond: { pitch: 84, syl: 0.17, rough: 0.5, vib: 0.01, form: 0.9, lilt: 0.05, say: 0.6 }, // the Witcher: a few low words
+  vagabond: { pitch: 84, syl: 0.17, rough: 0.45, vib: 0.01, form: 0.9, lilt: 0.08, say: 0.8 }, // the Witcher: a few low words
   guilds: { pitch: 132, syl: 0.085, rough: 0.1, vib: 0.02, form: 1.12, lilt: 0.2, say: 1.5 }, // Guilds: quick, nasal chatter
   church: { pitch: 118, syl: 0.2, rough: 0.06, vib: 0.05, form: 1.0, lilt: 0.06, say: 0.9 }, // Church: intoned
   mahakam: { pitch: 90, syl: 0.09, rough: 0.4, vib: 0.015, form: 0.86, lilt: 0.18, say: 1.3 }, // Mahakam: grumbling
@@ -24,16 +24,16 @@ const ROOT_K = { marquise: 1.9, eyrie: 2.2, alliance: 2.6, vagabond: 1.7 };
 // What each moment sounds like. n: syllables [min, max]; up/down: pitch at the start and end;
 // loud: volume; fast: speed; crowd: extra voices joining in; q: ends on a question.
 const KINDS = {
-  select: { n: [1, 2], up: 1.0, down: 1.12, loud: 0.8, fast: 1, q: true },
-  annoyed: { n: [5, 8], up: 1.15, down: 1.25, loud: 0.9, fast: 1.45 },
-  march: { n: [2, 3], up: 1.08, down: 0.88, loud: 0.85, fast: 1.1 },
-  attack: { n: [2, 3], up: 1.25, down: 1.1, loud: 1.0, fast: 0.9, crowd: 2, long: 2.2 },
-  defend: { n: [1, 2], up: 1.15, down: 0.95, loud: 0.9, fast: 1.1, crowd: 1 },
-  build: { n: [2, 3], up: 1.0, down: 0.9, loud: 0.7, fast: 1 },
-  recruit: { n: [2, 3], up: 1.1, down: 1.0, loud: 0.8, fast: 1.1, crowd: 1 },
-  explore: { n: [1, 2], up: 0.95, down: 1.08, loud: 0.65, fast: 0.8, q: true },
-  alarm: { n: [2, 2], up: 1.35, down: 1.2, loud: 0.95, fast: 1.3 },
-  hurt: { n: [1, 1], up: 1.2, down: 0.7, loud: 0.85, fast: 0.9, grunt: true },
+  select: { n: [2, 3], up: 1.0, down: 1.14, loud: 0.85, fast: 0.95, q: true },
+  annoyed: { n: [7, 10], up: 1.15, down: 1.28, loud: 0.95, fast: 1.2 },
+  march: { n: [3, 5], up: 1.08, down: 0.86, loud: 0.9, fast: 1 },
+  attack: { n: [3, 4], up: 1.25, down: 1.1, loud: 1.0, fast: 0.85, crowd: 2, long: 2.4 },
+  defend: { n: [2, 3], up: 1.15, down: 0.95, loud: 0.95, fast: 1, crowd: 1, long: 1.6 },
+  build: { n: [3, 5], up: 1.0, down: 0.88, loud: 0.8, fast: 0.95 },
+  recruit: { n: [3, 4], up: 1.1, down: 1.0, loud: 0.85, fast: 1, crowd: 1 },
+  explore: { n: [2, 3], up: 0.95, down: 1.1, loud: 0.75, fast: 0.8, q: true },
+  alarm: { n: [3, 4], up: 1.35, down: 1.2, loud: 1.0, fast: 1.15, long: 1.5 },
+  hurt: { n: [1, 2], up: 1.2, down: 0.7, loud: 0.95, fast: 0.85, grunt: true },
 };
 
 // Recorded lines, once they exist: 'ruleset:faction:kind' -> number of takes, played from
@@ -57,7 +57,9 @@ export function setVoiceVolume(v) {
 
 function setup(ac) {
   if (ctx === ac) return;
-  ctx = ac; out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
+  ctx = ac; out = ctx.createGain(); out.gain.value = vol;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.15;
+  out.connect(comp).connect(ctx.destination);
   const len = ctx.sampleRate; noise = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 }
@@ -65,7 +67,7 @@ function setup(ac) {
 // One speaker saying one line. Returns how long it lasts, in seconds.
 function utter(P, K, at, pan, level, shift) {
   const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1] + 0.99) * (K.grunt ? 1 : P.say) - 0.49));
-  const sylLen = P.syl / K.fast;
+  const sylLen = (P.syl * 1.45) / K.fast; // drawn out a little, so the words carry
   const f0 = P.pitch * shift;
   const osc = ctx.createOscillator(); osc.type = 'sawtooth';
   const vib = ctx.createOscillator(); vib.frequency.value = rnd(4.5, 6.5);
@@ -75,9 +77,9 @@ function utter(P, K, at, pan, level, shift) {
   const src = ctx.createGain(); src.gain.value = 1;
   osc.connect(src); hiss.connect(hissAmt).connect(src);
   // Two vowel formants in parallel, then a soft top cut.
-  const F1 = ctx.createBiquadFilter(); F1.type = 'bandpass'; F1.Q.value = 7;
-  const F2 = ctx.createBiquadFilter(); F2.type = 'bandpass'; F2.Q.value = 11;
-  const g2 = ctx.createGain(); g2.gain.value = 0.55;
+  const F1 = ctx.createBiquadFilter(); F1.type = 'bandpass'; F1.Q.value = 5;
+  const F2 = ctx.createBiquadFilter(); F2.type = 'bandpass'; F2.Q.value = 8;
+  const g2 = ctx.createGain(); g2.gain.value = 0.7;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400 * P.form;
   const env = ctx.createGain(); env.gain.value = 0;
   src.connect(F1).connect(lp); src.connect(F2).connect(g2).connect(lp); lp.connect(env);
@@ -109,11 +111,12 @@ function utter(P, K, at, pan, level, shift) {
     if (K.grunt) osc.frequency.setTargetAtTime(p * 0.6, t + len * 0.3, len * 0.4);
     else if (last1 && K.q) osc.frequency.setTargetAtTime(p * 1.18, t + len * 0.4, len * 0.3);
     F1.frequency.setTargetAtTime(v[0] * P.form, t, 0.02); F2.frequency.setTargetAtTime(v[1] * P.form, t, 0.025);
-    env.gain.setTargetAtTime(0.12, t, 0.012);
-    env.gain.setTargetAtTime(0, t + len * 0.82, 0.02);
-    t += len + rnd(0.01, 0.05) * (K.fast > 1.2 ? 0.4 : 1);
+    env.gain.setTargetAtTime(0.17, t, 0.018); // a firmer start, held for most of the syllable
+    env.gain.setTargetAtTime(0.11, t + len * 0.45, 0.06);
+    env.gain.setTargetAtTime(0, t + len * 0.9, 0.035);
+    t += len + rnd(0.02, 0.06) * (K.fast > 1.15 ? 0.5 : 1);
   }
-  const end = t + 0.15;
+  const end = t + 0.25;
   for (const node of [osc, vib, hiss, cons]) { node.start(at); node.stop(end); }
   return end - at;
 }
