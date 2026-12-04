@@ -8,11 +8,12 @@ Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `fo
 | voxel-nilfgaard.js | heavy, archer, officer |
 | voxel-scoiatael.js | archer, skirmisher, swordfighter |
 | voxel-witchers.js | veteran, young, elder |
-| voxel-guilds.js | sellsword, marksman, halberdier |
+| voxel-guilds.js | sellsword, marksman, halberdier, barge |
 | voxel-church.js | zealot, knight, hunter, priest |
 | voxel-mahakam.js | axeman, arbalest, sapper |
-| voxel-skellige.js | raider, shieldmaiden, berserker, jarl-sea, jarl-berserk, jarl-plunder |
-| voxel-hunt.js | rider, navigator, brute, king |
+| voxel-skellige.js | raider, shieldmaiden, berserker, jarl-sea, jarl-berserk, jarl-plunder, longship |
+| voxel-hunt.js | rider, navigator, brute, king, hound, steed |
+| voxel-monsters.js | nekker, ghoul, drowner, hag, fleder, and new: harpy, griffin, serpent, siren |
 
 ## The same API as the old sprite modules
 
@@ -22,6 +23,13 @@ Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `fo
 - `dims(id)` gives the frame in screen pixels (`w`, `h`) and the body box inside it in art pixels (`ox`, `oy`, `bodyW`, `bodyH`). Soldiers have a 24 x 32 body as before; dwarves are 28 x 24, jarls 27 x 35, the Hunt brute 29 x 36 and the King 26 x 36. Line the body box up where the old sprite's body went and the feet land in the same place.
 - Frames are bigger than the old 52 x 44 (about 60 x 57 art pixels) so swings, bows and falls have room. Always size from `dims(id)`, never a fixed number.
 - Idle and walk loop; attack, hurt and death hold their last frame (the corpse stays down).
+
+## Creatures and boats
+
+- `unitInfo(id).map` says `water: true` for the boats, the serpent and the siren (they sit on sea tiles, with foam and ripples drawn in), and `flying: true` for the harpy, fleder and griffin (they hover above their own shadow, so draw them at the tile like anyone else; the height is in the sprite).
+- The serpent and the siren also have `riseHref(id, i)` (bursting up out of the waves, 8 frames) and `diveHref(id, i)` (going back under). Play rise when one appears and dive when it leaves. Everyone else returns null.
+- Flyers and the griffin attack in a clawed dive (10 frames); the sea creatures' attack is 9.
+- Their body boxes come from the creature itself (a hound is 22 x 18, the longship 46 x 26), so line them up with `dims(id)` the same way as the soldiers.
 
 ## New
 
@@ -33,4 +41,4 @@ Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `fo
 
 ## Size
 
-About 1.7 MB in all (Skellige is the biggest at 325 KB). Load a module only when its army is in the game, with `import()`, rather than all nine up front.
+About 2.8 MB in all (the monsters are the biggest at 600 KB, Skellige 430 KB). Load a module only when its army is in the game, with `import()`, rather than all nine up front.

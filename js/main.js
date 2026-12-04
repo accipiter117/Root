@@ -24,7 +24,7 @@ import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
 import { say, selectVoice, voiceVolume, setVoiceVolume } from './voices.js';
-import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
+import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
 
@@ -72,6 +72,7 @@ buildSprites();
 // Figure animation: every figure steps through the idle timeline from its own offset,
 // unless a battle has it attacking or flinching (`acting`, keyed by clearing and faction).
 let idleTick = 0;
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; // a sea creature under the waves
 const acting = {}; // `${cid}:${f}` -> { kind: 'attack' | 'hurt', t0 }
 const fightAt = {}; // cid -> { a, d }: a battle under way there, so the two sides face each other
 function frameFor(f, cid, o, now, u = 0) {
@@ -79,9 +80,16 @@ function frameFor(f, cid, o, now, u = 0) {
   if (f === 'monster') {
     if (a) {
       const el = now - a.t0;
-      if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return monsterHref(u, 'attack', Math.max(0, i)); }
+      if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i <= Math.max(8, monsterAnimLen(u, 'attack'))) return monsterHref(u, 'attack', Math.max(0, i)); }
       else { const i = Math.floor(el / HURT_MS); if (i < 5) return monsterHref(u, 'hurt', Math.max(0, i)); }
       if (el > 2000) delete acting[`${cid}:${f}`];
+    }
+    // Sea creatures in their lairs go under now and then and burst back up (3D set): about every 24 s.
+    if (typeof cid === 'string' && monsterRise(u, 0)) {
+      const P = 24000; const t = (now + o * 1777) % P; const f = 110; const rl = monsterAnimLen(u, 'rise') || 8; const dl = monsterAnimLen(u, 'dive') || 8;
+      if (t < 2600) return BLANK;
+      if (t < 2600 + rl * f) return monsterRise(u, Math.floor((t - 2600) / f));
+      if (t > P - dl * f) return monsterDive(u, Math.floor((t - (P - dl * f)) / f));
     }
     return monsterHref(u, 'idle', idleTick + o);
   }
@@ -648,7 +656,7 @@ function fallenHTML(c, core) {
       h += splash(x, y, seed, px, 170 * K * big, mon ? 110 : 70); // the pool on the ground, under the body
       if (mon) {
         const D = monsterDims(rec.t); const kk = 1.35 * K;
-        h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', MONSTER_DEATH_LEN - 1)}" width="${D.w}" height="${D.h}"/></g>`;
+        h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', 99)}" width="${D.w}" height="${D.h}"/></g>`;
         h += spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, px, 55); // over the carcass
       } else if (hasSprite(rec.f)) {
         const D = dims(rec.f, j); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
@@ -1115,7 +1123,7 @@ function watchHTML(cur) {
   const acted = S.log.length && !S.log[S.log.length - 1].startsWith('—');
   return acted ? '' : `<div class="watch">${esc(FACTIONS[cur.f].name)} ${cur.f === 'alliance' || cur.f === 'vagabond' ? 'is' : 'are'} thinking…</div>`;
 }
-const SPEED_TIP = { 450: 'Bots play slowly, with every move animated.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
+const SPEED_TIP = { 450: 'Bots play at a relaxed pace, every march, battle and voyage played out in full.', 120: 'Bots play quickly, still animated.', 0: 'Bots play at once, without animations.' };
 function speedHTML() {
   const opts = [['450', 'Watch'], ['120', 'Fast'], ['0', 'Instant']];
   return `${opts.map(([v, l]) => `<button class="spb ${String(delay) === v && !skipping ? 'on' : ''}" data-speed="${v}" data-tip="b" data-n="${l}" data-t="${SPEED_TIP[v]}">${l}</button>`).join('')}${S && !S.players.some(mine) ? '' : `<button class="spb ${skipping ? 'on' : ''}" data-skip="1" data-tip="b" data-n="Skip to my turn" data-t="Race through the bots' turns until it's yours again, then back to your usual speed.">Skip</button>`}`;
@@ -1699,7 +1707,7 @@ function syncHudIdle() {
 let armiesKey = '';
 function ensureArmies() {
   if (THEME.id !== 'witcher' || !S) return;
-  const fs = S.players.map((p) => p.f); if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
+  const fs = ['monsters', ...S.players.map((p) => p.f)]; if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
   const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
 }
@@ -1723,7 +1731,7 @@ function animScale() {
   if (p && mine(p)) return 1;
   if (ONLINE && p && p.human) return 1; // another player's turn: always shown in full, camera and all
   if (delay === 0 || skipping) return 0;
-  return delay < 200 ? 0.65 : 1.25;
+  return delay < 200 ? 0.65 : 1.7; // Watch is paced for a single-player campaign: every move played out in full
 }
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 function tween(ms, fn) {
@@ -1753,7 +1761,13 @@ function shipHref(f, left, up) {
   if (!SHIPS[k]) { let c = shipSprite(f === 'skellige' ? 'longship' : f === 'vagabond' ? 'carrack' : 'cog', f === 'vagabond' ? '#d8d0bc' : FACTIONS[f].color, up); if (left) c = mirror(c); SHIPS[k] = c.toDataURL(); }
   return SHIPS[k];
 }
+// Marching pace: soldiers cover about 480 map units a second at normal speed (the given time is a floor,
+// and its ratio to 950 ms carries the speed setting), so a long road takes as long as it looks.
+const MARCH_PACE = 480;
+const lengthOf = (pts) => pts.reduce((t, p, i) => (i ? t + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+const paced = (ms, pts) => Math.max(ms, Math.min(7000, (lengthOf(pts) / MARCH_PACE) * 1000 * (ms / 950)));
 async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false) {
+  ms = paced(ms, route && route.length > 1 ? route : [[x1, y1], [x2, y2]]);
   if (ship) return sailSquad(f, n, route && route.length > 1 ? route : [[x1, y1], [x2, y2]], ms);
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
   const pts = route && route.length > 1 ? route : [[x1, y1], [x2, y2]];
@@ -1787,7 +1801,11 @@ async function sailSquad(f, n, pts, ms) {
   await tween(ms * 1.3, (t, now) => {
     const [x, y, dx] = at(t * total); if (Math.abs(dx) > 4) left = dx < 0;
     const bob = Math.sin(now / 220) * px * 0.6; const up = Math.floor(now / 300) % 2 === 0;
-    g.innerHTML = `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
+    // The Guilds' barge and Skellige's longship are 3D pieces (once loaded); everyone else sails a drawn ship.
+    const B = boatHref(f, Math.floor(now / 110));
+    const hull = B ? (() => { const k = figK() * 1.25; const d = B.d; const fx0 = -(d.ox + d.bodyW / 2) * d.px; const fy0 = -(d.oy + d.bodyH * 0.6) * d.px; return `<g transform="translate(${x},${y + bob}) scale(${left ? -k : k},${k})"><image class="px" href="${B.href}" x="${fx0}" y="${fy0}" width="${d.w}" height="${d.h}"/></g>`; })()
+      : `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>`;
+    g.innerHTML = `${hull}${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
   });
   g.remove();
 }
@@ -1895,7 +1913,7 @@ async function lairFightFx(e, sc) {
     play('shriek'); floatWord(x, y - 120, e.gone ? 'Cleared!' : 'Slain', '#f3ead7');
     const front = g && (g.querySelector('g.mfront') || g); const img = front && front.querySelector('image');
     if (img && L) {
-      for (let i = 0; i < MONSTER_DEATH_LEN; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MONSTER_DEATH_MS); }
+      { const MD = monsterDeathLen(L.t); for (let i = 0; i < MD.len; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MD.ms); } }
       await sleep(300);
     }
   }
@@ -1910,9 +1928,10 @@ async function monsterDeath(e) {
   live.style.display = 'none';
   play('shriek');
   const g = fxEl('');
-  for (let i = 0; i < MONSTER_DEATH_LEN; i++) {
+  const MD = monsterDeathLen(e.t);
+  for (let i = 0; i < MD.len; i++) {
     g.innerHTML = `<g transform="${tf}"><image class="px" href="${monsterHref(e.t, 'death', i)}" x="${at[0]}" y="${at[1]}" width="${at[2]}" height="${at[3]}"/></g>`;
-    await sleep(MONSTER_DEATH_MS);
+    await sleep(MD.ms);
   }
   await sleep(500);
   await tween(400, (t) => { g.style.opacity = String(1 - t); });
