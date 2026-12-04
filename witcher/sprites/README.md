@@ -44,3 +44,13 @@ faction (unit ids repeat across armies: archer is in both Nilfgaard and Scoia'ta
 Original art by the owner of Atlas, MIT, drawn for the Sprite Forge (accipiter117/Atlas).
 Faction colours for a Witcher fan setting; all designs, including the three witchers, are
 original, not likenesses of characters from the books or games. See units.txt.
+
+## Northern Realms campaign factions (Dec 2026)
+
+Five more modules from the Sprite Forge, same house style and sizes: `guilds.js` (sellsword,
+marksman, halberdier, barge), `church.js` (zealot, knight, hunter, priest), `mahakam.js` (axeman,
+arbalest, sapper; dwarf build), `skellige.js` (raider, shieldmaiden, berserker, jarl-sea,
+jarl-berserk, jarl-plunder, longship) and `hunt.js` (rider, navigator, brute, hound, king, steed,
+each with a death animation). Larger units report their size through `dims(id)`. Each has its
+Forge project (`<faction>.json`) and a `<faction>-sheet.png`; `new-factions-preview.png` shows them
+all. The world map's Regions view stands them at their starting regions.

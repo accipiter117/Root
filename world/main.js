@@ -5,6 +5,14 @@ import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME } from './world-data.js';
 import { buildRegions, FACTION_STYLE } from './regions.js';
 import { regionAt } from './paint.js';
 import { SUIT_ICONS, SUIT_COLOURS } from '../witcher/icons.js';
+import * as A_NIL from '../witcher/sprites/nilfgaard.js';
+import * as A_RED from '../witcher/sprites/redania.js';
+import * as A_SCO from '../witcher/sprites/scoiatael.js';
+import * as A_WIT from '../witcher/sprites/witchers.js';
+import * as A_GUI from '../witcher/sprites/guilds.js';
+import * as A_CHU from '../witcher/sprites/church.js';
+import * as A_MAH from '../witcher/sprites/mahakam.js';
+import * as A_SKE from '../witcher/sprites/skellige.js';
 
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
@@ -271,7 +279,7 @@ function draw(now) {
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   if (live) livingLayer(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  regionLayer(g);
+  regionLayer(g, now);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   labels(g);
 }
@@ -427,6 +435,7 @@ function labels(g) {
   const placeFont = (r) => (r === 0 ? 15 : r === 1 ? 13.5 : r === 2 ? 12 : 11);
   for (const [p, r] of order) {
     if (s < MIN_S[r] + (showRegions ? 1.2 : 0)) continue;
+    if (showRegions && HUB_NAMES.has(p.n)) continue;
     const [x, y] = toScreen(p.x, p.y + 3); if (x < -80 || y < -20 || x > sw + 80 || y > sh + 20) continue;
     const off = Math.max(8, placeSize(p) * 0.35 * s);
     text(g, p.n + (p.note === 'approx' ? '?' : ''), x, y + off, placeFont(r), r === 0 ? '#f4e6b8' : '#eadfc4');
@@ -452,6 +461,7 @@ function labels(g) {
 
 // ---------------- Campaign regions (the start of a campaign, toggled with the Regions button or R) ----------------
 const REGS = buildRegions(PLACES, isSea, regionAt);
+const HUB_NAMES = new Set(REGS.map((r) => r.hub));
 // The region types use the game's own suit badges: village, town and city.
 const SUIT_KEY = { village: 'rabbit', town: 'fox', city: 'mouse' };
 const SUIT_IMG = Object.fromEntries(Object.entries(SUIT_KEY).map(([t, k]) => { const im = new Image(); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#f4ecd8">${SUIT_ICONS[k]}</svg>`); return [t, im]; }));
@@ -482,7 +492,7 @@ const TER = (() => {
   }
   g.putImageData(img, 0, 0); return { c, C2 };
 })();
-function regionLayer(g) {
+function regionLayer(g, now) {
   if (!showRegions) return;
   const s = cam.s;
   // shading, in art space
@@ -516,6 +526,7 @@ function regionLayer(g) {
       if (r.build && r.build[sp.n]) house(x, y, st, sz * 0.75);
     }
   }
+  armyLayer(g, now);
   // hubs: owner disc with soldiers, starting building, pawn and tokens
   const R = Math.max(7, Math.min(15, 6 * Math.sqrt(s)));
   for (const r of REGS) {
@@ -532,6 +543,57 @@ function regionLayer(g) {
   }
   g.restore();
 }
+
+// ---------------- Armies at their starting regions (shown with the Regions view) ----------------
+// Each faction's soldiers stand under their hub, the three unit types taking turns as in the game,
+// plus the special figures: the Witcher at Kaer Morhen, the Jarl and a longship at Kaer Trolde, the
+// Fire priest at Temple Isle and a Guild barge in Novigrad's harbour. Sprites are drawn at the same
+// size as the map's buildings (one sprite pixel is half an art pixel), playing their idle.
+const ARMIES = {
+  nilfgaard: [A_NIL, ['heavy', 'archer', 'officer']], redania: [A_RED, ['infantry', 'crossbowman', 'knight']],
+  scoiatael: [A_SCO, ['swordfighter', 'archer', 'skirmisher']], guilds: [A_GUI, ['sellsword', 'marksman', 'halberdier']],
+  church: [A_CHU, ['zealot', 'knight', 'hunter']], mahakam: [A_MAH, ['axeman', 'arbalest', 'sapper']],
+  skellige: [A_SKE, ['raider', 'shieldmaiden', 'berserker']],
+};
+const SPR_SCALE = 0.5; // art pixels per sprite pixel
+const FIG_IMG = new Map();
+function figImg(mod, id, step) {
+  const n = mod.IDLE_LEN || 16; const k = ((step % n) + n) % n; const key = `${mod.IDLE_MS}|${id}|${k}|${mod === A_CHU ? 'c' : ''}${Object.keys(ARMIES).find((f) => ARMIES[f][0] === mod) || (mod === A_WIT ? 'w' : '')}`;
+  let im = FIG_IMG.get(key); if (im) return im;
+  im = new Image(); im.src = mod.idleHref(id, k); FIG_IMG.set(key, im); return im;
+}
+const seaNear = (x, y, r0 = 10, r1 = 40) => { for (let r = r0; r <= r1; r += 2) for (let a = Math.PI; a < Math.PI * 3; a += 0.25) { const sx = x + Math.cos(a) * r; const sy = y + Math.sin(a) * r * 0.8; let ok = true; for (let dx = -12; dx <= 12 && ok; dx += 4) if (!isSea(sx + dx, sy)) ok = false; if (ok) return [sx, sy]; } return null; };
+const FIGS = []; // positions relative to the hub (hx, hy), so they can spread when drawn larger
+for (const r of REGS) {
+  const army = ARMIES[r.owner]; const add = (f) => FIGS.push({ hx: r.x, hy: r.y, ...f });
+  if (army && r.troops) {
+    const n = Math.min(4, r.troops);
+    for (let i = 0; i < n; i++) add({ mod: army[0], id: army[1][(i + r.i) % 3], dx: 12 + i * 6.5, dy: 7 + (i % 2) * 2, ph: r.i * 5 + i * 3 });
+  }
+  if (r.pawn === 'witcher') add({ mod: A_WIT, id: 'veteran', dx: 12, dy: 7, ph: 2 });
+  if (r.hub === 'Temple Isle') add({ mod: A_CHU, id: 'priest', dx: 12 + Math.min(4, r.troops) * 6.5, dy: 4, ph: 7 });
+  if (r.hub === 'Kaer Trolde') { add({ mod: A_SKE, id: 'jarl-sea', dx: 12 + Math.min(4, r.troops) * 6.5 + 2, dy: 6, ph: 4 }); const w = seaNear(r.x, r.y, 16, 50); if (w) add({ mod: A_SKE, id: 'longship', dx: w[0] - r.x, dy: w[1] + 4 - r.y, ph: 1, ship: true }); }
+  if (r.hub === 'Novigrad') { const w = seaNear(r.x, r.y, 12, 40); if (w) add({ mod: A_GUI, id: 'barge', dx: w[0] - r.x, dy: w[1] + 4 - r.y, ph: 3, ship: true }); }
+}
+FIGS.sort((a, b) => a.hy + a.dy - (b.hy + b.dy));
+function armyLayer(g, now) {
+  if (!showRegions) return;
+  const k = cam.s * dpr; if (cam.s < 0.5) return;
+  g.save(); g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); g.imageSmoothingEnabled = false;
+  // zoomed out, figures grow so a soldier stays at least about 20 screen pixels tall
+  const sc = Math.max(SPR_SCALE, 20 / (32 * cam.s)); const m = sc / SPR_SCALE;
+  for (const f of FIGS) {
+    const fx0 = f.hx + f.dx * (f.ship ? 1 : m); const fy0 = f.hy + f.dy * (f.ship ? 1 : m);
+    if (!visible(fx0, fy0, 40)) continue;
+    const d = f.mod.dims(f.id); const step = Math.floor(now / (f.mod.IDLE_MS || 150)) + f.ph;
+    const im = figImg(f.mod, f.id, step); if (!im.complete || !im.naturalWidth) continue;
+    const px = d.px || 8; const fw = (d.w / px) * sc; const fh = (d.h / px) * sc;
+    const footX = (d.ox + d.bodyW / 2) * sc; const footY = (d.oy + d.bodyH) * sc;
+    g.drawImage(im, fx0 - footX, fy0 - footY, fw, fh);
+  }
+  g.restore();
+}
+
 function regionNames(g) {
   const s = cam.s; const R = Math.max(7, Math.min(15, 6 * Math.sqrt(s)));
   for (const r of REGS) {
