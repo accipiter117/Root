@@ -14,7 +14,7 @@ export const TRACKS = {
 const SHUFFLE = ['war', 'cards', 'ale1', 'ale2'];
 const VOL = 0.45; const FADE = 1200;
 
-let el = null; let cur = null; let started = false; let mode = 'game'; let listeners = [];
+let el = null; let cur = null; let started = false; let mode = 'game'; let listeners = []; let paused = false;
 let on = (() => { try { return localStorage.getItem('woodland-music') !== '0'; } catch (_) { return true; } })();
 const opus = (() => { try { return !!new Audio().canPlayType('audio/mp4; codecs="opus"'); } catch (_) { return false; } })();
 const src = (k) => DIR + TRACKS[k].file + (opus ? '.m4a' : '.aac.m4a');
@@ -34,7 +34,7 @@ function fadeTo(a, to, ms, done) {
 function playTrack(k, loop = false) {
   const old = el;
   if (old) fadeTo(old, 0, FADE, () => { old.pause(); old.src = ''; });
-  cur = k; tell();
+  cur = k; paused = false; tell();
   if (!on || !started) { el = null; return; }
   const a = new Audio(src(k)); a.loop = loop; a.volume = 0; el = a;
   a.addEventListener('ended', () => { if (el === a && mode === 'game') playTrack(nextTrack(k)); });
@@ -57,6 +57,17 @@ export function setMusic(v) {
   if (!v) { if (el) { const a = el; el = null; fadeTo(a, 0, 400, () => a.pause()); } tell(); return; }
   started = true; playTrack(mode === 'victory' ? 'victory' : cur || 'war', mode === 'victory');
 }
+/** Pause or carry on with the track playing. */
+export function togglePause() {
+  if (!on) return;
+  if (!started) { started = true; paused = false; playTrack(cur || 'war', mode === 'victory'); return; }
+  paused = !paused;
+  if (el) { if (paused) el.pause(); else el.play().catch(() => {}); } else if (!paused) playTrack(cur || 'war', mode === 'victory');
+  tell();
+}
+export const isPaused = () => paused || !started;
+/** Skip to the next track of the shuffle (from the victory screen too). */
+export function nextSong() { if (!on) return; started = true; mode = 'game'; playTrack(nextTrack(cur)); }
 /** The name of the track playing (or queued, before the first click), or '' when the music is off. */
 export function nowPlaying() { return on && cur ? TRACKS[cur].name : ''; }
 export function onMusicChange(fn) { listeners.push(fn); }

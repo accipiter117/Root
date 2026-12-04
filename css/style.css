@@ -461,6 +461,8 @@ body.m .season-banner { top: 10%; min-width: 220px; padding: 8px 18px 10px; } bo
 #menuPop .mbtns { justify-content: flex-start; }
 #menuPop .mnow { justify-content: flex-start; gap: 6px; font-size: 12px; opacity: .85; min-height: 16px; }
 #menuPop .mnow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menuPop .mnow .np-name { flex: 1; min-width: 0; }
+#menuPop .mnow .np { padding: 3px 6px; min-width: 0; line-height: 0; }
 #replayBar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 10px; background: rgba(28,24,18,.82); color: #f3ead7; font-size: 13px; letter-spacing: .02em; }
 #replayBar.hidden { display: none; }
 #replayRow { margin: 4px 0 8px; }

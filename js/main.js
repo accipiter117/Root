@@ -1,8 +1,9 @@
 import { RIFTS } from './hunt.js';
-import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange } from './music.js';
+import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
-import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
+import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath } from './engine.js';
+import { shipSprite, mirror } from '../world/ship.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
@@ -268,7 +269,29 @@ $('guide').addEventListener('click', (e) => {
 });
 $('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find(mine); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
 $('btnGuideSetup').addEventListener('click', () => openGuide(pick.me && pick.me !== 'spectate' ? pick.me : 'marquise'));
-const pathBetween = (a, b) => (CONT() ? [[CLEARINGS[a].x, CLEARINGS[a].y], [CLEARINGS[b].x, CLEARINGS[b].y]] : THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
+const pathBetween = (a, b) => (CONT() ? roadPoints(a, b) : THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
+// The campaign: the points along the drawn road (or sea lane) from a to b, centre to centre, so
+// soldiers walk the same winding road you see. Sampled from the road's curve once and kept.
+const ROUTES = new Map();
+function roadPoints(a, b) {
+  const key = Math.min(a, b) + ',' + Math.max(a, b);
+  if (!ROUTES.has(key)) {
+    const pr = PATHS.find(([x, y]) => (x === a && y === b) || (x === b && y === a));
+    const A = CLEARINGS[a]; const B = CLEARINGS[b];
+    if (!pr) ROUTES.set(key, { from: Math.min(a, b), pts: [] });
+    else {
+      const sea = seaPath(pr[0], pr[1]);
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('d', roadD(pr[0], pr[1], sea));
+      const L = el.getTotalLength(); const n = Math.max(8, Math.round(L / 60)); const pts = [];
+      for (let i = 0; i <= n; i++) { const q = el.getPointAtLength((L * i) / n); pts.push([q.x, q.y]); }
+      ROUTES.set(key, { from: pr[0], pts });
+    }
+    void A; void B;
+  }
+  const r = ROUTES.get(key); const A = CLEARINGS[a]; const B = CLEARINGS[b];
+  const mid = r.from === a ? r.pts : r.pts.slice().reverse();
+  return [[A.x, A.y], ...mid, [B.x, B.y]];
+}
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
 // sizes (not screen rects, which include the camera zoom) decide where the canvas goes.
@@ -1583,7 +1606,15 @@ async function flyPiece(html, [x1, y1], [x2, y2], ms) {
 }
 // Warriors walk the path: two walk frames alternate, facing the way they go.
 // Warriors walk the winding path between clearings, turning to face the way the path goes.
-async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null) {
+// A ship carrying an army across the sea: Skellige in a longship, everyone else a cog under their own colour.
+const SHIPS = {};
+function shipHref(f, left, up) {
+  const k = `${f}:${left ? 'l' : 'r'}:${up ? 1 : 0}`;
+  if (!SHIPS[k]) { let c = shipSprite(f === 'skellige' ? 'longship' : f === 'vagabond' ? 'carrack' : 'cog', f === 'vagabond' ? '#d8d0bc' : FACTIONS[f].color, up); if (left) c = mirror(c); SHIPS[k] = c.toDataURL(); }
+  return SHIPS[k];
+}
+async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false) {
+  if (ship) return sailSquad(f, n, route && route.length > 1 ? route : [[x1, y1], [x2, y2]], ms);
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
   const pts = route && route.length > 1 ? route : [[x1, y1], [x2, y2]];
   const cum = [0];
@@ -1602,6 +1633,18 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null) {
     const [x, y, dx] = at(t * total);
     if (Math.abs(dx) > 4) flip = dx < 0;
     g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
+  });
+  g.remove();
+}
+async function sailSquad(f, n, pts, ms) {
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = cum[cum.length - 1] || 1;
+  const at = (d) => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const u = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0]]; };
+  const g = fxEl(''); const px = 8 * figK() * 1.5; const w = 36 * px; const h = 30 * px; let left = pts[pts.length - 1][0] < pts[0][0];
+  await tween(ms * 1.3, (t, now) => {
+    const [x, y, dx] = at(t * total); if (Math.abs(dx) > 4) left = dx < 0;
+    const bob = Math.sin(now / 220) * px * 0.6; const up = Math.floor(now / 300) % 2 === 0;
+    g.innerHTML = `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
   });
   g.remove();
 }
@@ -1778,15 +1821,18 @@ async function fxBody(s, e, sc) {
     case 'move': {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
-      const route = pathBetween(e.from, e.to);
-      await walkSquad(e.f, e.n, [a.x, a.y + 110], [b.x, b.y + 110], ms(950), route && route.map(([x, y]) => [x, y + 110]));
+      const route = pathBetween(e.from, e.to); const sea = seaPath(e.from, e.to); const dy = sea ? 0 : 110; // across the sea they go by ship
+      await walkSquad(e.f, e.n, [a.x, a.y + dy], [b.x, b.y + dy], ms(950), route && route.map(([x, y]) => [x, y + dy]), sea);
       break;
     }
     case 'vbmove': {
       if (!e.from) break;
       play('step');
       const p1 = locXY(e.from); const p2 = locXY(e.to);
-      await walkSquad('vagabond', 1, [p1[0], p1[1] + 110], [p2[0], p2[1] + 110], ms(650));
+      // Between two settlements the Witcher takes the road too (or a ship across the sea).
+      const cc = e.from.k === 'c' && e.to.k === 'c'; const sea = cc && seaPath(e.from.id, e.to.id); const dy = sea ? 0 : 110;
+      const route = cc ? pathBetween(e.from.id, e.to.id) : null;
+      await walkSquad('vagabond', 1, [p1[0], p1[1] + dy], [p2[0], p2[1] + dy], ms(650), route && route.map(([x, y]) => [x, y + dy]), sea);
       break;
     }
     case 'battle': {
@@ -2105,9 +2151,10 @@ $('btnAmb').addEventListener('click', () => { setAmbience(!ambienceOn()); drawSo
 // The soundtrack (js/music.js): a toggle and the name of the track playing, in the menu.
 function drawMusic(name = nowPlaying()) {
   $('btnMusic').innerHTML = ic('music', musicOn() ? '#f3ead7' : '#6f7d70', 16); $('btnMusic').classList.toggle('off', !musicOn());
-  $('nowPlaying').innerHTML = musicOn() && name ? `${ic('music', '#cfc3a6', 12)} <span>${esc(name)}</span>` : '<span class="muted">Music off</span>';
+  $('nowPlaying').innerHTML = musicOn() && name ? `${ic('music', '#cfc3a6', 12)} <span class="np-name">${esc(name)}</span><button class="ghost np" id="btnPlayPause" title="${isPaused() ? 'Play' : 'Pause'}">${ic(isPaused() ? 'play' : 'pause', '#f3ead7', 12)}</button><button class="ghost np" id="btnNextSong" title="Next track">${ic('next', '#f3ead7', 12)}</button>` : '<span class="muted">Music off</span>';
 }
 $('btnMusic').addEventListener('click', () => { setMusic(!musicOn()); drawMusic(); });
+$('nowPlaying').addEventListener('click', (e) => { e.stopPropagation(); if (e.target.closest('#btnPlayPause')) togglePause(); else if (e.target.closest('#btnNextSong')) nextSong(); drawMusic(); });
 onMusicChange((n) => drawMusic(n));
 initMusic(); drawMusic();
 startAmbience();
