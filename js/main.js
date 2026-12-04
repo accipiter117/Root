@@ -725,7 +725,7 @@ function anchorsFor(c, st, core, spots, sw, here, mon) {
 function lairXY(L) {
   if (L.at.k === 'f') { const f = FORESTS[L.at.id]; return [f.x + 230, f.y + 60]; }
   const a = CLEARINGS[L.at.a]; const b = CLEARINGS[L.at.b]; const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1;
-  return [(a.x + b.x) / 2 - (dy / d) * 420, (a.y + b.y) / 2 + (dx / d) * 420];
+  return [(a.x + b.x) / 2 - (dy / d) * 160, (a.y + b.y) / 2 + (dx / d) * 160]; // close by the lane, which keeps to open water
 }
 function lairsHTML() {
   if (!S.lairs || !S.lairs.length || THEME.id !== 'witcher') return '';
