@@ -708,7 +708,7 @@ function anchorsFor(c, st, core, spots, sw, here, mon) {
   // a sea serpent rises in the water off a port, out along a sea lane
   const lane = mon && ['serpent', 'siren'].includes(mon.t) && SEA_PATHS.find(([a, b]) => a === c.id || b === c.id);
   if (lane) { const o = CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]; const dx = o.x - c.x; const dy = o.y - c.y; const d = Math.hypot(dx, dy) || 1; take('monster', [c.x + (dx / d) * (core + 330), c.y + (dy / d) * (core + 330) + 80]); }
-  else if (mon) take('monster', ruin >= 0 && spots[ruin] && !MONSTERS[mon.t].hunt ? [spots[ruin].x + sw / 2 + 120, spots[ruin].y + sw / 2 + 60] : [c.x + core * 0.72, c.y + core * 0.28]);
+  else if (mon) take('monster', ruin >= 0 && spots[ruin] && !MONSTERS[mon.t].hunt ? [spots[ruin].x + sw / 2 + 120, spots[ruin].y + sw / 2 + 60] : [c.x + core + 250, c.y + 90]); // east of the settlement, below its tokens
   const toks = [...new Set(st.tok.map((t) => t.t))];
   const tokAt = (t) => { const i = toks.indexOf(t); return [c.x + core * 0.75 + i * 170, c.y - core * 0.55 + 150]; };
   // the rim, south first, then round each way
@@ -2992,7 +2992,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; } };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
