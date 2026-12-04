@@ -1,0 +1,62 @@
+// Background music: Matthew's tracks in audio/music/. The game opens with The War Table, then
+// shuffles the rest (never the same track twice running, and never one Bohemian Alehouse straight
+// after the other). The Victor's Dance plays only on the victory screen. Browsers won't start sound
+// before the first click or key press, so the music waits for one. On/off is saved as woodland-music.
+// Each track is the original (Opus in an .m4a) with an AAC copy for browsers that can't play Opus.
+const DIR = 'audio/music/';
+export const TRACKS = {
+  war: { name: 'The War Table', file: 'the-war-table' },
+  cards: { name: 'A Hand of Cards', file: 'a-hand-of-cards' },
+  ale1: { name: 'Bohemian Alehouse', file: 'bohemian-alehouse', ale: true },
+  ale2: { name: 'Bohemian Alehouse II', file: 'bohemian-alehouse-2', ale: true },
+  victory: { name: "The Victor's Dance", file: 'the-victors-dance' },
+};
+const SHUFFLE = ['war', 'cards', 'ale1', 'ale2'];
+const VOL = 0.45; const FADE = 1200;
+
+let el = null; let cur = null; let started = false; let mode = 'game'; let listeners = [];
+let on = (() => { try { return localStorage.getItem('woodland-music') !== '0'; } catch (_) { return true; } })();
+const opus = (() => { try { return !!new Audio().canPlayType('audio/mp4; codecs="opus"'); } catch (_) { return false; } })();
+const src = (k) => DIR + TRACKS[k].file + (opus ? '.m4a' : '.aac.m4a');
+const tell = () => listeners.forEach((fn) => fn(nowPlaying()));
+
+/** The next track of the shuffle: not the one just played, and no Alehouse after an Alehouse. */
+export function nextTrack(last, rnd = Math.random) {
+  const ok = SHUFFLE.filter((k) => k !== last && !(TRACKS[last] && TRACKS[last].ale && TRACKS[k].ale));
+  return ok[Math.floor(rnd() * ok.length)];
+}
+
+function fadeTo(a, to, ms, done) {
+  const from = a.volume; const t0 = performance.now();
+  const step = (now) => { const t = Math.min(1, (now - t0) / ms); a.volume = Math.min(1, Math.max(0, from + (to - from) * t)); if (t < 1) requestAnimationFrame(step); else if (done) done(); };
+  requestAnimationFrame(step);
+}
+function playTrack(k, loop = false) {
+  const old = el;
+  if (old) fadeTo(old, 0, FADE, () => { old.pause(); old.src = ''; });
+  cur = k; tell();
+  if (!on || !started) { el = null; return; }
+  const a = new Audio(src(k)); a.loop = loop; a.volume = 0; el = a;
+  a.addEventListener('ended', () => { if (el === a && mode === 'game') playTrack(nextTrack(k)); });
+  a.play().then(() => fadeTo(a, VOL, FADE)).catch(() => { /* blocked until a click; start() retries */ });
+}
+
+/** Call once on page load: the music starts at the first click or key press. */
+export function initMusic() {
+  cur = 'war';
+  const go = () => { if (started) return; started = true; if (on) playTrack(cur, mode === 'victory'); window.removeEventListener('pointerdown', go, true); window.removeEventListener('keydown', go, true); };
+  window.addEventListener('pointerdown', go, true); window.addEventListener('keydown', go, true);
+}
+/** The victory screen: The Victor's Dance, looping while it's open. */
+export function victoryMusic() { mode = 'victory'; playTrack('victory', true); }
+/** Back to the shuffle (a new game, or a replay). */
+export function gameMusic() { if (mode === 'game') return; mode = 'game'; playTrack(nextTrack('victory')); }
+export function musicOn() { return on; }
+export function setMusic(v) {
+  on = v; try { localStorage.setItem('woodland-music', v ? '1' : '0'); } catch (_) { /* ignore */ }
+  if (!v) { if (el) { const a = el; el = null; fadeTo(a, 0, 400, () => a.pause()); } tell(); return; }
+  started = true; playTrack(mode === 'victory' ? 'victory' : cur || 'war', mode === 'victory');
+}
+/** The name of the track playing (or queued, before the first click), or '' when the music is off. */
+export function nowPlaying() { return on && cur ? TRACKS[cur].name : ''; }
+export function onMusicChange(fn) { listeners.push(fn); }

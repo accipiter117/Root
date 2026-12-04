@@ -1,4 +1,5 @@
 import { RIFTS } from './hunt.js';
+import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
@@ -1499,6 +1500,7 @@ function render() {
 // 0 = skip (bots on Instant), otherwise a time multiplier.
 function animScale() {
   if (!S || S.phase !== 'play' || quiet()) return 0;
+  if (REPLAY) return FASTREPLAY ? 0 : 1; // the replay plays every turn in real time (?fastreplay for tests)
   const p = S.players[S.cur];
   if (p && mine(p)) return 1;
   if (ONLINE && p && p.human) return 1; // another player's turn: always shown in full, camera and all
@@ -2039,6 +2041,14 @@ $('oppPop').addEventListener('click', (e) => { if (e.target.closest('.pp-x')) { 
 document.addEventListener('pointerdown', (e) => { if (popFor && !e.target.closest('#oppPop, .opp, .crest')) { popFor = null; render(); } });
 function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); $('btnAmb').innerHTML = ic('birdsong', ambienceOn() ? '#f3ead7' : '#6f7d70', 16); $('btnAmb').classList.toggle('off', !ambienceOn()); }
 $('btnAmb').addEventListener('click', () => { setAmbience(!ambienceOn()); drawSound(); });
+// The soundtrack (js/music.js): a toggle and the name of the track playing, in the menu.
+function drawMusic(name = nowPlaying()) {
+  $('btnMusic').innerHTML = ic('music', musicOn() ? '#f3ead7' : '#6f7d70', 16); $('btnMusic').classList.toggle('off', !musicOn());
+  $('nowPlaying').innerHTML = musicOn() && name ? `${ic('music', '#cfc3a6', 12)} <span>${esc(name)}</span>` : '<span class="muted">Music off</span>';
+}
+$('btnMusic').addEventListener('click', () => { setMusic(!musicOn()); drawMusic(); });
+onMusicChange((n) => drawMusic(n));
+initMusic(); drawMusic();
 startAmbience();
 $('btnSound').addEventListener('click', () => { setMuted(!isMuted()); drawSound(); play('click'); });
 drawSound();
@@ -2055,8 +2065,39 @@ $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and
 // replaced with a fresh random one, so whatever you do next (a re-rolled attack, a draw) is a
 // new roll. The new seed is recorded with the answers so a later undo still replays correctly.
 let turnAnswers = []; let replaying = null; let reseed = false;
+// The whole game's record, for the replay on the victory screen: the game's options plus every answer
+// you gave, turn by turn, once a turn is over (Undo and Restart only ever change the turn in hand).
+// Kept in localStorage (woodland-record) so a resumed game still has it. REPLAY plays it back.
+const RECORD = 'woodland-record';
+let rec = null; let REPLAY = null; const FASTREPLAY = new URLSearchParams(location.search).has('fastreplay');
+function newRecord() { rec = ONLINE ? null : { opts: JSON.parse(JSON.stringify(S.opts)), answers: [], done: false }; saveRecord(); }
+// A watched (all-bot) game can be replayed from the victory screen too, but only your own games are kept for later.
+function saveRecord() { try { if (rec && rec.opts.factions.some((x) => x.human)) localStorage.setItem(RECORD, JSON.stringify(rec)); } catch (_) { /* storage full: no replay */ } }
+function commitAnswers() { if (rec && !REPLAY && !replaying && turnAnswers.length) { rec.answers.push(...turnAnswers); saveRecord(); } }
+async function replayAnswer(s, prompt) {
+  while (REPLAY.answers.length) {
+    const a = REPLAY.answers.shift();
+    if ('rng' in a) { s.rng = a.rng; continue; }
+    if (!FASTREPLAY) { await drainCards(); render(); await sleep(650); } // a beat for each of your decisions
+    if (prompt.options.some((o) => String(o.id) === String(a.id))) return a.id;
+    console.warn('Replay: an answer no longer fits', a, prompt); break;
+  }
+  return prompt.options[0].id; // the record ran out or drifted: carry on as best it can
+}
+function startReplay(r) {
+  REPLAY = { answers: r.answers.slice() }; rec = r;
+  $('endgame').classList.add('hidden'); $('setup').classList.add('hidden'); $('replayBar').classList.remove('hidden');
+  gameMusic();
+  const opts = JSON.parse(JSON.stringify(r.opts));
+  useTheme(opts.ruleset || 'root', opts.map);
+  S = createGame(opts); recap = null; lastVP = {}; turnAnswers = []; turnSnap = null;
+  render(); camHome(0); fitWoods(); host(true);
+}
+$('btnReplayStop').addEventListener('click', () => location.reload());
+$('btnReplayLast').addEventListener('click', () => { try { const r = JSON.parse(localStorage.getItem(RECORD)); if (r && r.done) startReplay(r); } catch (_) { /* ignore */ } });
 ctl.askHuman = (s, f, prompt) => (ONLINE ? askOnline(s, f, prompt) : askLocal(s, f, prompt));
 async function askLocal(s, f, prompt) {
+  if (REPLAY) return replayAnswer(s, prompt);
   while (replaying && replaying.length) {
     const a = replaying.shift(); turnAnswers.push(a);
     if (!replaying.length) replaying = null;
@@ -2152,6 +2193,7 @@ ctl.onStep = async (s) => {
   await drainCards();
   if (quiet()) return;
   const p = s.players[s.cur];
+  if (REPLAY) { if (!FASTREPLAY) { render(); await sleep(Math.max(delay, 450)); } return; }
   if (p && mine(p)) { render(); return; }
   if (skipping) { if (Math.random() < 0.1) render(); return; } // Skip to my turn: no pauses, few redraws
   if (delay > 0) { render(); await sleep(delay); }
@@ -2216,8 +2258,9 @@ async function host(fresh) {
           const n = s.players.length; const prev = s.players[(s.cur - 1 + n) % n];
           if (mine(prev) && s.turn > 0) { s.mark = { log: s.log.length, vp: Object.fromEntries(s.players.map((p) => [p.f, p.vp])) }; }
           if (mine(s.players[s.cur]) && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
-          if (s.players.some(mine) && !ONLINE) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
-          turnSnap = mine(s.players[s.cur]) && !ONLINE ? snapshot(s) : null; // no Undo online: others may already have seen it
+          commitAnswers(); // the turn just finished goes into the game's record (the replay)
+          if (s.players.some(mine) && !ONLINE && !REPLAY) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
+          turnSnap = mine(s.players[s.cur]) && !ONLINE && !REPLAY ? snapshot(s) : null; // no Undo online (others may already have seen it) or in a replay
           if (!replaying) turnAnswers = [];
           if (ONLINE && !quiet() && mine(s.players[s.cur]) && s.players.filter((p) => p.human).length > 1) toast(`Your turn${THEME.id === 'witcher' ? `, ${esc(FACTIONS[s.players[s.cur].f].short)}` : ''}.`);
           render();
@@ -2238,8 +2281,11 @@ async function host(fresh) {
     }
   }
   render();
+  commitAnswers(); if (rec) { rec.done = true; saveRecord(); }
+  const replayed = !!REPLAY; REPLAY = null; $('replayBar').classList.add('hidden');
+  victoryMusic();
   if (ONLINE) { if (ONLINE.game.host === ONLINE.be.uid) ONLINE.be.endGame(ONLINE.game.id); }
-  else if (S.players.some(mine)) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
+  else if (S.players.some(mine) && !replayed) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
   const w = S.players.find((p) => p.f === S.winner);
   play('win');
   const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
@@ -2254,13 +2300,14 @@ async function host(fresh) {
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
-    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button><button class="big" onclick="location.reload()">New setup</button></div>`);
+    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}<button class="big" onclick="location.reload()">New setup</button></div>`);
+  if ($('btnReplay')) $('btnReplay').addEventListener('click', () => startReplay(rec));
   if (ONLINE) { $('btnAgain').textContent = 'Back to the setup'; $('btnAgain').onclick = () => { location.href = location.pathname + (THEME.id === 'witcher' ? '?witcher' : ''); }; }
   else $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
     useTheme(opts.ruleset || 'root', opts.map);
-    S = createGame(opts); recap = null; lastVP = {}; turnAnswers = [];
+    S = createGame(opts); recap = null; lastVP = {}; turnAnswers = []; newRecord(); gameMusic();
     render(); camHome(0); host(true);
   });
   $('endgame').classList.remove('hidden');
@@ -2272,6 +2319,7 @@ $('btnStart').addEventListener('click', () => {
   useTheme(...RULE(pick.rules));
   S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ...gameOpts(), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
+  newRecord();
   render(); camHome(0); fitWoods();
   host(true);
 });
@@ -2385,6 +2433,7 @@ const QS0 = new URLSearchParams(location.search);
 if (QS0.get('join')) setTimeout(() => joinByCode(QS0.get('join').toUpperCase()), 0); else setTimeout(listMyGames, 0);
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
+  try { const r = JSON.parse(localStorage.getItem(RECORD)); rec = r && !r.done && r.opts && r.opts.seed === S.opts.seed ? r : null; } catch (_) { rec = null; } // its record, for the replay
   useTheme((S.opts && S.opts.ruleset) || 'root', S.opts && S.opts.map);
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
@@ -2441,6 +2490,8 @@ try {
   const old = JSON.parse(localStorage.getItem(SAVE) || 'null');
   if (old && old.opts && old.opts.ruleset === 'witcher' && old.board.length !== (old.opts.map === 'continent' ? 44 : 20)) localStorage.removeItem(SAVE);
   if (localStorage.getItem(SAVE)) $('resumeRow').classList.remove('hidden');
+  const lastRec = JSON.parse(localStorage.getItem(RECORD) || 'null');
+  if (lastRec && lastRec.done) $('replayRow').classList.remove('hidden');
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();

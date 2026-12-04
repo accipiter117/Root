@@ -451,6 +451,11 @@ body.m .season-banner { top: 10%; min-width: 220px; padding: 8px 18px 10px; } bo
 #menuPop .brand { font: 20px 'Fell SC', Georgia, serif; display: flex; align-items: center; gap: 6px; }
 #menuPop .mrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #menuPop .mbtns { justify-content: flex-start; }
+#menuPop .mnow { justify-content: flex-start; gap: 6px; font-size: 12px; opacity: .85; min-height: 16px; }
+#menuPop .mnow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#replayBar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border-radius: 10px; background: rgba(28,24,18,.82); color: #f3ead7; font-size: 13px; letter-spacing: .02em; }
+#replayBar.hidden { display: none; }
+#replayRow { margin: 4px 0 8px; }
 #menuPop select { font: inherit; border-radius: 6px; padding: 3px; }
 #menuPop button { color: #efe4c6; border-color: rgba(239,228,198,.3); background: rgba(255,248,230,.06); }
 #menuPop button:hover { border-color: #e6c86a; }
