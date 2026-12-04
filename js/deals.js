@@ -16,11 +16,12 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw,
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
 import { ADJ } from './data.js';
+import { scoreMove } from './aiutil.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
 import { swornEnemies, swornAllies } from './relations.js';
 const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : fname(b.target));
@@ -264,15 +265,28 @@ export function dealPick(s, f, actions, cv) {
     const strongest = cands.sort((a, b) => warriors(s, vbHere(s), b.with) - warriors(s, vbHere(s), a.with))[0].with;
     return cheapest(s, f, cands.filter((a) => a.with === strongest), cv);
   }
-  // Expose a rift sitting on our own buildings when cards are plentiful (a guess: one in four is right).
-  const ex = acts.filter((a) => a.type === 'dealExpose' && C(s, a.cid).b.some((b) => b && b.f === f));
-  if (ex.length && p.hand.length >= 5) { const k = ['raid', 'frost', 'abduction', 'naglfar'][(s.turn + ex[0].cid) % 4]; const pick = ex.filter((a) => a.kind === k); if (pick.length) return cheapest(s, f, pick, cv); }
+  // Expose a rift: a known one near our pieces for the sure point (and to spare our soldiers); an unknown
+  // one beside our buildings when cards are plentiful (a guess: one in four is right, and a wrong guess
+  // shows everyone what it holds). Test option oldExpose for the old bot.
+  const near1 = (cid) => [cid, ...ADJ[cid]].some((n) => piecesAt(s, n, f));
+  const known = acts.filter((a) => a.type === 'dealExpose' && !s.opts.oldExpose && s.hunt.rifts.some((r) => r.cid === a.cid && r.known) && near1(a.cid));
+  if (known.length && p.hand.length >= 2) return cheapest(s, f, known, cv);
+  const bldNear = (cid) => [cid, ...ADJ[cid]].some((n) => C(s, n).b.some((b) => b && b.f === f));
+  const ex = acts.filter((a) => a.type === 'dealExpose' && (s.opts.oldExpose ? C(s, a.cid).b.some((b) => b && b.f === f) : bldNear(a.cid)));
+  if (ex.length && p.hand.length >= (s.opts.oldExpose ? 5 : 4)) { const k = ['raid', 'frost', 'abduction', 'naglfar'][(s.turn + ex[0].cid) % 4]; const pick = ex.filter((a) => a.kind === k); if (pick.length) return cheapest(s, f, pick, cv); }
   // Buy from the Guilds: a card when the hand is nearly empty and soldiers are to spare, or a loan
   // when it's empty and the bot can pay it back (2 VP to the Guilds otherwise).
   if (P(s, 'guilds') && f !== 'guilds') {
     const buys = acts.filter((a) => a.type === 'guildBuy');
     if (buys.length && p.hand.length <= 2 && supplyOf(s, f) >= P(s, 'guilds').gu.prices.card + 3) {
       const g = P(s, 'guilds'); return buys.map((a) => [a, g.hand.find((c) => c.id === a.card)]).filter(([, c]) => c).sort((x, y) => cv(s, f, y[1]) - cv(s, f, x[1]))[0][0];
+    }
+    // Passage on the rivers when a river crossing the roads can't make is worth a march (oldPassage: never).
+    const pass = acts.find((a) => a.type === 'guildPassage');
+    if (pass && !s.opts.oldPassage && supplyOf(s, f) >= 4) {
+      let best = 0;
+      for (const c of s.board) { const w = warriors(s, c.id, f); if (w < 2) continue; for (const o of s.board) if (o.id !== c.id && riverPath(c.id, o.id) && !ADJ[c.id].includes(o.id)) best = Math.max(best, scoreMove(s, f, { from: c.id, to: o.id, n: w - 1 })); }
+      if (best >= 3) return pass;
     }
     const loan = acts.find((a) => a.type === 'guildLoan');
     if (loan && p.hand.length === 0 && s.round > 2) return loan;

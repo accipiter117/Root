@@ -108,3 +108,36 @@ as `{"SKELLIGE":{"longhallVP":[...]}}`, `F` factions) and prints JSON; `tools/ba
 over two processes and prints win rates, final VP, regions ruled, soldiers and buildings at the end, and
 VP by source. `node tools/balance/arc.mjs N` traces each faction's soldiers, buildings, regions and VP every two
 rounds, plus who attacks whom. Run them from the repository root.
+
+## The treasury (5 Dec 2026)
+
+Each faction now earns its own coin every Dawn and spends it on reinforcements, a fort or three
+upgrades of its own (js/treasury.js; the campaign guide's Treasury section lists them). Victory points
+still decide the game.
+
+| Faction | Coin | Fort | Upgrades (in the order bots buy them) |
+|---|---|---|---|
+| Nilfgaard | florens | Stronghold | The Impera Brigade, Conscription, The Imperial Post |
+| Redania | crowns | Bastion | Dijkstra's Spies, The Crown Guard, The Royal Treasury |
+| Scoia'tael | marks | Hideout | Francesca's Gold, Elven Bows, Aen Seidhe Blood |
+| The Witcher | orens | none (Blacksmith instead of soldiers) | Witcher Signs, Mutagens, Roach's Stamina |
+| Novigrad Guilds | crowns (their trading coin) | Strongroom | The Vivaldi Bank, The Merchant Fleet, The Free Company |
+| Church | tithes | Chapterhouse | Holy Relics, Witch Hunters, Sermons |
+| Mahakam | gold | Bulwark | Deep Veins, Mahakam Steel, Brouver Hoog's Council |
+| Skellige | silver | Hillfort | The Skalds' Sagas, Berserkers, Longships Upriver |
+
+How it got there (400 bot games each):
+- First pass, income 1 plus 1 per region ruled: the big landholders ran away (Nilfgaard 26%, Redania
+  25%) and the Guilds fell to 1%, because their bot spent the coin that pays their dividends.
+- Income 2 plus 1 per two regions (up to 3 more), and the Guilds' bot only spends coin above 10:
+  Nilfgaard 21%, Guilds 18%, but the Scoia'tael, Mahakam and Skellige 5% to 8%.
+- The weaker factions' upgrades turned into points they can earn every Dawn (Francesca's Gold per
+  camp, Deep Veins per two shafts ruled, the Skalds' Sagas per two regions held alone, Holy Relics on
+  every rite), Nilfgaard's Imperial Roads (one more action) became the Imperial Post (a card more each
+  Dawn), and Witcher Signs works in every battle he starts.
+
+Now: Nilfgaard 15%, Redania 12%, Scoia'tael 13%, Witcher 9%, Guilds 14%, Church 10%, Mahakam 11%,
+Skellige 16%; games are about 13.4 rounds (16 before, as everyone scores a little faster).
+
+Bot deals in the same pass: bots buy Passage on the rivers (0 to about 1.8 a game) and expose rifts
+far more (rifts closed 0.6 to 4.6 a game), since a wrong guess now reveals the rift for the next try.

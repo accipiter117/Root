@@ -1,6 +1,7 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { THEME } from './theme.js';
 import { scenarioFor } from './scenario.js';
+import { hasUp } from './treasury.js';
 import { MARQUISE, ADJ, CLEARINGS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
@@ -115,7 +116,7 @@ export async function turn(s) {
   await step(s);
   s.ts.phase = 'Daylight';
   await commandWarren(s, 'marquise');
-  const st = { left: MARQUISE.actions, acted: false, recruited: false };
+  const st = { left: MARQUISE.actions + (hasUp(s, 'marquise', 'action') ? 1 : 0), acted: false, recruited: false }; // Imperial Roads (treasury.js)
   s.ts.mq = st;
   for (let guard = 0; guard < 60; guard++) {
     const acts = daylightActions(s, st);

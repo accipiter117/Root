@@ -1,6 +1,7 @@
 import { applyScenario } from './scenario.js';
 import * as marquise from './marquise.js';
 import { dealsTurnStart } from './deals.js';
+import { treasuryTurnStart } from './treasury.js';
 import { monstersRoundStart, monstersTurnStart, seasonRoundStart } from './monsters.js';
 import { huntRoundStart } from './hunt.js';
 import * as eyrie from './eyrie.js';
@@ -54,6 +55,7 @@ export async function playLoop(s, hooks = {}) {
       s.ts = { f: p.f, phase: 'Birdsong' };
       if (hooks.turnStart) await hooks.turnStart(s);
       dealsTurnStart(s, p.f);
+      treasuryTurnStart(s, p.f);
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
       await fx(s, { k: 'turn', f: p.f });
       if (s.cur === s.first) await seasonRoundStart(s);

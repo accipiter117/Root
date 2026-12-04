@@ -244,7 +244,7 @@ export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds
 export const HUNT_GUIDE = [
   ['Omens', 'In the last round of autumn, rifts appear (four if Ciri is the Witcher). You see where, not what.'],
   ['Winter', 'Each winter round the oldest rift opens: Raid (Red Riders), White Frost (the region freezes), Abduction (a soldier and a card from each faction there) or Naglfar (2 hits to every soldier there). A new rift appears and the Riders ride for the Witcher. In the last round of winter, Eredin rides out.'],
-  ['Fighting back', 'Riders and Eredin fight like monsters: a Red Rider is worth 1 VP (the Witcher 2), Eredin 4, and the Hunt withdraws when he falls. Expose a rift (a deal): spend a card of its type and name it; right closes it for 1 VP.'],
+  ['Fighting back', 'Riders and Eredin fight like monsters: a Red Rider is worth 1 VP (the Witcher 2), Eredin 4, and the Hunt withdraws when he falls. Expose a rift (a deal): spend a card of its type and name it; right closes it for 1 VP; wrong loses the card but shows everyone what the rift holds, so the next to try can\'t miss.'],
   ['Spring', 'The Hunt withdraws: Riders, Eredin and unopened rifts vanish and the frost thaws.'],
 ];
 

@@ -23,6 +23,7 @@ import {
   rules, enemiesIn, removePieceAt, cardLabel, spend, matches, fell, neighbours, canMoveWarriors,
 } from './engine.js';
 import { THEME } from './theme.js';
+import { hasUp } from './treasury.js';
 import { genericAnswer, battleValue, scoreMove, cardValue } from './aiutil.js';
 import { battleActs, bestOf, commonScore } from './kit.js';
 
@@ -101,7 +102,7 @@ export async function turn(s) {
     if (a.type === 'craft') { await doCraft(s, 'church', a.card); continue; }
     if (a.type === 'temple') { ch.used.push(a.card); const k0 = temples(s, suitOf(a.cid)); placeTemple(s, a.cid); log(s, `The Church raises a temple in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'church', cid: a.cid }); addVP(s, 'church', CHURCH.templeVP[k0] || 0, 'a new temple'); }
     else if (a.type === 'recruit') { ch.used.push(a.card); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + Math.min(2, supplyOf(s, 'church')); log(s, `The Faithful gather in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
-    else if (a.type === 'score') { const c = spend(s, 'church', a.card); addVP(s, 'church', Math.min(CHURCH.scoreCap, temples(s, c.suit)), 'temple rites'); }
+    else if (a.type === 'score') { const c = spend(s, 'church', a.card); addVP(s, 'church', Math.min(CHURCH.scoreCap, temples(s, c.suit)) + (hasUp(s, 'church', 'rite1') ? 1 : 0), 'temple rites'); } // Holy Relics (treasury.js)
     else if (a.type === 'sacrifice') { spend(s, 'church', a.card); ch.hunters++; log(s, 'The Church ordains a witch hunter.'); }
     else if (a.type === 'move') { pilgrim++; await moveWarriors(s, 'church', a.from, a.to, a.n); }
     await step(s);

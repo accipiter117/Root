@@ -52,6 +52,9 @@ setting could halve the numbers.
 
 ## 3. Victory points as currency
 
+(Built differently, Dec 2026: a separate coin per faction, js/treasury.js, with victory points still
+the finish line. See docs/balance.md, "The treasury". The notes below are the original idea.)
+
 Points keep being earned exactly as now (buildings, outposts, insurgency, trade, rites, tribute,
 monsters...), but they are no longer the finish line. They go into a treasury you can spend at the
 start of your Day. Spending them is how a faction grows past Root's small-board limits into an

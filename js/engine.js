@@ -7,7 +7,8 @@ import {
 } from './data.js';
 import { THEME } from './theme.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween } from './deals.js';
-import { cardValue } from './aiutil.js';
+import { cardValue, threatNear } from './aiutil.js';
+import { treasuryActions, applyTreasury, treasuryPick, battleBonus, levyOf, hasUp } from './treasury.js';
 
 export class GameOver extends Error { constructor(w) { super('game over'); this.winner = w; } }
 export class Restart extends Error { constructor() { super('restart'); } }
@@ -115,7 +116,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!actions.length) return null;
   const p = P(s, f);
   if (!p.human) {
-    const a = dealPick(s, f, actions, cardValue) || ctl.ai[f].pickAction(botView(s, f), actions, ctx);
+    const a = treasuryPick(s, f, actions, threatNear) || dealPick(s, f, actions, cardValue) || ctl.ai[f].pickAction(botView(s, f), actions, ctx);
     return a || actions.find((x) => x.end) || actions[0];
   }
   // Humans walk the action paths step by step. At the top level they can also tap a
@@ -245,7 +246,7 @@ export function supplyOf(s, f) {
   const max = { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
   if (max === undefined) return 0;
   const p = P(s, f);
-  return max - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0);
+  return max + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0);
 }
 
 // ---------- Board queries ----------
@@ -304,6 +305,7 @@ export function vpSource(why = '') {
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
   if (/^lost /.test(why)) return 'Losses';
+  if (/Francesca|deep veins/.test(why)) return 'Upgrades';
   if (/Wild Hunt|rift/.test(why)) return 'Wild Hunt';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
@@ -339,7 +341,7 @@ export function canMoveWarriors(s, f, from, to) {
 }
 // Where a faction's soldiers can go from a region: the roads and sea lanes, plus the rivers for the
 // Guilds and anyone who bought Passage from them this turn; never into or out of a frozen region.
-export const passageFor = (s, f) => f === 'guilds' || (s.passage && s.passage[f] === s.turn);
+export const passageFor = (s, f) => f === 'guilds' || (s.passage && s.passage[f] === s.turn) || hasUp(s, f, 'river');
 export function neighbours(s, f, cid) {
   if (s.frozen && s.frozen.includes(cid)) return [];
   let out = ADJ[cid];
@@ -377,7 +379,7 @@ export function moveActions(s, f, group = 'Move', extra = {}, filterFrom) {
 // their hand) and forcing the crossing means fighting the Raiders. Matthew's rules, Dec 2026.
 export const seaPath = (a, b) => !!(THEME.sea && THEME.sea.has(Math.min(a, b) + ',' + Math.max(a, b)));
 export const riverPath = (a, b) => !!(THEME.river && THEME.river.has(Math.min(a, b) + ',' + Math.max(a, b)));
-export const sailsFree = (s, f) => f === 'skellige' || (has(s, 'skellige') && pactBetween(s, f, 'skellige'));
+export const sailsFree = (s, f) => f === 'skellige' || hasUp(s, f, 'sail') || (has(s, 'skellige') && pactBetween(s, f, 'skellige'));
 export const raidersAt = (s, cid) => has(s, 'skellige') && C(s, cid).tok.some((t) => t.f === 'skellige' && t.t === 'raider');
 export function seaCards(s, f, from, to) { return P(s, f).hand.filter((c) => matches(c, suitOf(from)) || matches(c, suitOf(to))); }
 /** Returns how many of n come through the crossing (the Witcher's n is 1; he takes his losses on items). */
@@ -642,6 +644,8 @@ export async function battle(s, att, def, cid) {
   aExtra += battleExtra(s, att, cid);
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
   // Novigrad's walls: the Guilds' sellswords defending their home city deal one hit more (GUILDS.walls).
+  // The treasury: forts and upgrades (js/treasury.js).
+  { const tb = battleBonus(s, att, def, cid); if (tb.a || tb.d) { aExtra += tb.a; dExtra += tb.d; log(s, `${tb.why.join(', ')}: ${tb.a ? `${fname(att)} +${tb.a}` : ''}${tb.a && tb.d ? ', ' : ''}${tb.d ? `${fname(def)} +${tb.d}` : ''}.`); } }
   if (def === 'guilds' && GUILDS.walls && warriors(s, cid, 'guilds') && THEME.start && cid === THEME.start.guildsHome) { dExtra += GUILDS.walls; log(s, 'Novigrad\'s walls hold: the sellswords deal a hit more.'); }
   // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
   if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
@@ -801,11 +805,13 @@ export function commonDaylightActions(s, f) {
     for (const o of s.players) if (o.f !== f) acts.push({ type: 'code', target: o.f, path: [{ v: 'Code', label: 'Codebreakers' }, { v: o.f, label: fname(o.f) }] });
   }
   acts.push(...dealActions(s, f));
+  acts.push(...treasuryActions(s, f)); // the campaign's treasury (js/treasury.js)
   return acts;
 }
 export async function applyCommon(s, f, a) {
   const p = P(s, f);
   if (await applyDeal(s, f, a)) return true;
+  if (await applyTreasury(s, f, a)) return true;
   if (a.type === 'domPlay') {
     const c = takeFromHand(s, f, a.card);
     note(s, { k: 'play', f, card: cardCopy(c), verb: 'dominance' });

@@ -2,6 +2,7 @@ import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
+import { hasUp } from './treasury.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
@@ -92,7 +93,7 @@ function daylightActions(s) {
       const cost = 1 + (hostileWarriorsAt(s, to) ? 1 : 0);
       if (boots >= cost) acts.push({ type: 'move', to, cost, path: [{ v: 'Move', label: 'Move (boot)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (2 boots)' : ''}`, clearing: to }] });
       // The Witcher ruleset: Roach carries him one step a turn for free.
-      if (s.opts && s.opts.ruleset === 'witcher' && (s.ts.roach || 0) < (s.opts.roachMoves ?? 1) && boots >= cost - 1) acts.push({ type: 'move', to, cost: cost - 1, roach: true, path: [{ v: 'Roach', label: 'Ride Roach (a free move)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (1 boot)' : ''}`, clearing: to }] });
+      if (s.opts && s.opts.ruleset === 'witcher' && (s.ts.roach || 0) < (s.opts.roachMoves ?? 1) + (hasUp(s, 'vagabond', 'roach') ? 1 : 0) && boots >= cost - 1) acts.push({ type: 'move', to, cost: cost - 1, roach: true, path: [{ v: 'Roach', label: 'Ride Roach (a free move)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (1 boot)' : ''}`, clearing: to }] });
     }
     // Battle
     if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });

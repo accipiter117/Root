@@ -1,4 +1,5 @@
 import { proposed } from './proposals.js';
+import { hasUp } from './treasury.js';
 import { THEME } from './theme.js';
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { EYRIE, ADJ, CLEARINGS } from './data.js';
@@ -92,7 +93,7 @@ async function turmoil(s) {
   const birds = decreeCards(s).filter((c) => c.suit === 'bird').length;
   log(s, 'The Eyrie fall into Turmoil!');
   const cap = (s.opts && s.opts.unrestCap) || (proposed(s, 'coupCap') ? 3 : 0); // test option unrestCap; proposal coupCap (js/proposals.js)
-  const loss = cap ? Math.min(birds, cap) : birds;
+  const loss = hasUp(s, 'eyrie', 'coupFree') ? 0 : cap ? Math.min(birds, cap) : birds; // the Royal Treasury (treasury.js)
   if (loss) addVP(s, 'eyrie', -loss, 'Turmoil');
   for (const k of COLS) { for (const c of e.decree[k]) if (!c.vizier) discard(s, c); e.decree[k] = []; }
   await chooseLeader(s);

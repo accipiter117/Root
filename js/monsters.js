@@ -8,6 +8,7 @@
 // monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
 import { proposed } from './proposals.js';
+import { hasUp } from './treasury.js';
 import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
@@ -158,7 +159,7 @@ export async function fightMonster(s, att, cid) {
   const d1 = rint(s, 4); const d2 = rint(s, 4);
   const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
   const str = att === 'vagabond' ? undamaged(s, 'sword').length : warriors(s, cid, att);
-  const aHits = Math.min(hi, str);
+  const aHits = Math.min(hi, str) + (hasUp(s, att, 'mon1') ? 1 : 0); // Mutagens (treasury.js)
   const power = monsterPower(m);
   let mHits = Math.min(lo, power);
   const blocked = Math.min(mHits, shield(att));

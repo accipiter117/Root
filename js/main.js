@@ -1,3 +1,5 @@
+import { RIFTS } from './hunt.js';
+import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
@@ -181,9 +183,22 @@ function guideHTML(f) {
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
   h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
-  h += `<h4>Monsters</h4>${rules(MONSTER_GUIDE)}`;
+  // In the campaign the Witcher doesn't answer for others' losses to monsters (js/proposals.js, witcherNoLoss).
+  h += `<h4>Monsters</h4>${rules(CONT() ? MONSTER_GUIDE.map(([n, t]) => [n, t.replace(/ But the realm holds him to account:[^.]*\./, '')]) : MONSTER_GUIDE)}`;
   if (CONT()) h += `<h4>The Wild Hunt (campaign winters)</h4>${rules(HUNT_GUIDE)}`;
+  if (CONT()) h += treasuryGuide(f);
   return h;
+}
+// The treasury section of a campaign guide: the faction's coin, what it buys, and its three upgrades.
+function treasuryGuide(f) {
+  const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
+  const cw = COIN[f]; const W = f === 'vagabond';
+  const rows = [['Income', W ? `${TREAS.witcher} ${cw} every Dawn.` : `${TREAS.income} ${cw} every Dawn, plus 1 for every two regions you rule (up to ${TREAS.regionCap} more).${f === 'guilds' ? ' Your crowns are your trading coin, so spending them lowers your dividends.' : ` You can hold up to ${TREAS.cap}.`}`],
+    W ? ['Blacksmith', `${TREAS.reinforce} ${cw}: repair and refresh two items.`] : [LEVY[f], `${TREAS.reinforce} ${cw}: ${TREAS.reinforceN} soldiers from your supply in a region you rule, or where you have a building or fort.`]];
+  if (!W) rows.push([`${FORT[f]} (a fort)`, `${TREAS.fort} ${cw}: a fort token in a region you rule, up to ${TREAS.forts} on the map. Your soldiers defending there deal one hit more. It falls like any token once its defenders are gone.`]);
+  rows.push(['Upgrades', `${TREAS.ups.join(', then ')} ${cw}, each bought once, one a turn:`]);
+  for (const [, name, , text] of UPGRADES[f] || []) rows.push([name, text]);
+  return `<h4>Treasury (${cw}; campaign)</h4><p class="gd-rule">Each kind of purchase once a Day, under Treasury in your actions.</p>${rules(rows)}`;
 }
 function openGuide(f) {
   if (!GUIDES[f]) f = 'marquise';
@@ -710,7 +725,8 @@ function tileSub(p, me) {
   const bits = [`${p.hand.length} card${p.hand.length === 1 ? '' : 's'}`];
   if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) bits.push(EYRIE.leaders[p.ey.leader].name);
   if (p.f === 'alliance' && p.al) bits.push(`${countOnMap(S, 'alliance', 'symp')} sympathy`);
-  if (p.f === 'guilds' && p.gu) bits.push(`${p.gu.coin} coin`);
+  if (treasuryOn(S)) bits.push(coinWord(p.f, coins(S, p.f))); // the campaign's treasury
+  else if (p.f === 'guilds' && p.gu) bits.push(`${p.gu.coin} coin`);
   if (p.f === 'church' && p.ch) bits.push(`${p.ch.hunters} hunters${p.ch.heresy ? `, ${p.ch.heresy} heresy` : ''}`);
   if (p.f === 'mahakam' && p.ma) bits.push(`${p.ma.halls} below, ${p.ma.elders.length} elders`);
   if (p.f === 'skellige' && p.sk) bits.push(p.sk.mood ? `${p.sk.mood}` : 'the Jarl');
@@ -1161,6 +1177,10 @@ function clearingTipSeen(cid) {
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
   const mon = monsterAt(S, cid);
   if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: ${monsterN(mon) > 1 ? 'deal' : 'deals'} ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. ${MONSTERS[mon.t].rare ? 2 : 1} VP for each one slain${mon.hp < monsterHP(mon) ? ' (the front one is wounded)' : ''}.</div>`);
+  const rift = S.hunt && S.hunt.rifts && S.hunt.rifts.find((r) => r.cid === cid);
+  if (rift) rows.push(`<div style="color:#9fd8ff"><b>A rift</b>${rift.known ? `: ${RIFTS[rift.kind]} (revealed)` : ' (what it holds is hidden)'}. Expose it under Deals.</div>`);
+  const fort = st.tok.find((t) => t.t === 'fort');
+  if (fort) rows.push(`<div><b>${FORT[fort.f]}</b> (${FACTIONS[fort.f].short}): its defenders deal one hit more.</div>`);
   for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
@@ -1347,6 +1367,14 @@ function piecesHTML(p) {
     h += `<div class="pc-row"><span>Plunder</span><span>${p.sk.plunder.join(', ') || 'none yet'}${p.sk.mood ? ` · mood: ${p.sk.mood}` : ''}</span></div>`;
   }
   h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${mine(p) || p.f === 'guilds' ? '' : ' (hidden)'}</span></div>`;
+  if (treasuryOn(S)) h += treasuryHTML(p);
+  return h;
+}
+// The campaign's treasury in the faction screen: coin, income, forts and upgrades.
+function treasuryHTML(p) {
+  const owned = (p.tr && p.tr.ups) || []; const next = TREAS.ups[owned.length];
+  let h = `<div class="pc-row"><span>Treasury</span><span><b>${coinWord(p.f, coins(S, p.f))}</b> · ${incomeOf(S, p.f)} a Dawn${p.f === 'vagabond' ? '' : ` · ${fortsOf(S, p.f)} of ${TREAS.forts} ${FORT[p.f]}s`}</span></div>`;
+  for (const [k, name, , text] of UPGRADES[p.f] || []) h += `<div class="pc-row"><span>${owned.includes(k) ? '✓ ' : ''}${esc(name)}</span><span class="${owned.includes(k) ? '' : 'muted'}">${esc(text)}${owned.includes(k) ? '' : next !== undefined ? ` (${next} ${COIN[p.f]})` : ''}</span></div>`;
   return h;
 }
 const cardLabelUI = (c) => `${(CARD_INFO[c.key] && CARD_INFO[c.key].name) || c.key} (${c.suit})`;
@@ -1374,6 +1402,7 @@ const ACT_HELP = [
   [/^recruit/i, (f) => (f === 'marquise' ? `Place a warrior at each recruiter (${countOnMap(S, 'marquise', 'recruiter')} now). Once per turn.` : f === 'eyrie' ? 'Place a warrior at a roost in a clearing matching the card.' : f === 'alliance' ? 'Place a warrior in a clearing with a base.' : 'Place warriors.')],
   [/^overwork|forced labour/i, () => 'Spend a card matching a sawmill\'s clearing to put one wood there.'],
   [/^craft/i, (f) => `Spend crafting pieces (${{ marquise: 'workshops', eyrie: 'roosts', alliance: 'sympathy', vagabond: 'hammers' }[f] || 'crafting pieces'}) in clearings matching a card's cost. Items score points; Stones stay in play for good.`],
+  [/^treasury/i, () => 'Spend your coin: two soldiers where you rule, a fort (its defenders deal one hit more), or one of your three upgrades. Each kind once a Day. Coin comes in every Dawn.'],
   [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract, or agree a truce. Each kind once per Day.${sellWhyNot()}`],
   [/spread sympathy/i, () => { const p = S.players.find((x) => x.f === 'alliance'); return `Spend supporters matching a clearing next to your sympathy to place a token there. ${p ? nextScore(p) : ''}`; }],
   [/^revolt|uprising/i, () => 'Spend two supporters matching a sympathetic clearing: remove every enemy piece there, build a base and place warriors.'],

@@ -120,7 +120,8 @@ export async function huntRoundStart(s) {
 export function exposeActions(s, f) {
   if (!huntOn(s) || !s.hunt || !s.hunt.rifts || !s.hunt.rifts.length) return [];
   const p = P(s, f); const acts = [];
-  for (const r of s.hunt.rifts) for (const c of p.hand.filter((k) => k.suit === 'bird' || k.suit === suitOf(r.cid))) for (const kind of KINDS) acts.push({ type: 'dealExpose', cid: r.cid, card: c.id, kind, path: [{ v: 'Deal', label: 'Deals' }, { v: 'expose', label: 'Expose a rift' }, { v: 'c' + r.cid, label: cname(r.cid), clearing: r.cid }, { v: 'k' + c.id, label: `Spend ${cardLabel(c)}`, card: c.id }, { v: kind, label: `Name it: ${RIFTS[kind]}` }] });
+  // A rift named wrongly once shows what it holds (r.known), so the next to try can't miss.
+  for (const r of s.hunt.rifts) for (const c of p.hand.filter((k) => k.suit === 'bird' || k.suit === suitOf(r.cid))) for (const kind of (r.known ? [r.kind] : KINDS)) acts.push({ type: 'dealExpose', cid: r.cid, card: c.id, kind, path: [{ v: 'Deal', label: 'Deals' }, { v: 'expose', label: 'Expose a rift' }, { v: 'c' + r.cid, label: cname(r.cid), clearing: r.cid }, { v: 'k' + c.id, label: `Spend ${cardLabel(c)}`, card: c.id }, { v: kind, label: `Name it: ${RIFTS[kind]}` }] });
   return acts;
 }
 export function applyExpose(s, f, a) {
@@ -128,5 +129,5 @@ export function applyExpose(s, f, a) {
   discard(s, p.hand.splice(i, 1)[0]);
   const r = s.hunt.rifts.find((x) => x.cid === a.cid);
   if (r && r.kind === a.kind) { s.hunt.rifts.splice(s.hunt.rifts.indexOf(r), 1); log(s, `${fname(f)} expose the rift over ${cname(a.cid)} (${RIFTS[a.kind]}) and close it.`); addVP(s, f, 1, 'closed a rift'); }
-  else log(s, `${fname(f)} name the rift over ${cname(a.cid)} wrongly; the card is lost.`);
+  else if (r) { r.known = true; log(s, `${fname(f)} name the rift over ${cname(a.cid)} wrongly; the card is lost, but the rift shows what it holds: ${RIFTS[r.kind]}.`); }
 }

@@ -17,13 +17,14 @@ import {
   commonDaylightActions, applyCommon, birdsongCommon, draw, discardDown, endAction, suitOf, addVP, fx, step, supplyOf, rules,
 } from './engine.js';
 import { THEME } from './theme.js';
+import { hasUp } from './treasury.js';
 import { genericAnswer, scoreMove } from './aiutil.js';
 import { battleActs, moveActs, bestOf, commonScore } from './kit.js';
 
 const houses = (s, suit) => s.board.reduce((n, c) => n + c.b.filter((b) => b && b.f === 'guilds' && b.t === 'trade' && (!suit || b.suit === suit)).length, 0);
 const byWater = (s, cid) => (THEME.start && THEME.start.water ? THEME.start.water.includes(cid) : false);
 // The most dividends a Dawn can pay (test option guildCapHouses: 3 plus one per trading house, up to 8).
-export const divCap = (s) => (s.opts && s.opts.guildCapHouses ? Math.min(8, 3 + houses(s)) : GUILDS.dividendCap);
+export const divCap = (s) => (s.opts && s.opts.guildCapHouses ? Math.min(8, 3 + houses(s)) : GUILDS.dividendCap) + (hasUp(s, 'guilds', 'divCap') ? 2 : 0); // the Vivaldi Bank (treasury.js)
 export const guildsTakings = (p) => Object.values(p.gu.takings).reduce((a, b) => a + b, 0);
 
 export async function setup(s) {
