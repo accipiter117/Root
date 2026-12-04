@@ -6,6 +6,8 @@
 // free, the islands to Skellige), sized to each faction's playstyle.
 //
 // owner: the faction ruling the hub at the start (null = unclaimed). troops: soldiers there.
+// start: a faction may choose to begin here (the Scoia'tael pick Dol Blathanna or Brokilon at setup
+// and place one insurgency token there).
 // build: starting buildings by spot ('hub' or the spot's name). tokens: insurgency and the like.
 
 export const FACTION_STYLE = {
@@ -44,14 +46,14 @@ export const REGIONS = [
   { hub: 'Ban Ard', owner: null },
   { hub: 'Ban Glean', owner: null },
   { hub: 'Kaer Morhen', owner: null, pawn: 'witcher' },
-  { hub: 'Loc Muinne', owner: null, tokens: ['insurgency'] },
+  { hub: 'Loc Muinne', owner: null },
   { hub: 'Vergen', owner: 'mahakam', troops: 2 },
   // Aedirn and Lyria
   { hub: 'Vengerberg', owner: 'nilfgaard', troops: 2 },
   { hub: 'Aldersberg', owner: 'nilfgaard', troops: 1 },
   { hub: 'Gulet', owner: 'nilfgaard', troops: 1 },
   { hub: 'Eysenlaan', owner: null },
-  { hub: 'Lower Posada', owner: null, label: 'Dol Blathanna', tokens: ['insurgency'] },
+  { hub: 'Lower Posada', owner: null, label: 'Dol Blathanna', start: 'scoiatael' },
   { hub: 'Lyria', owner: null },
   { hub: 'Rivia', owner: null },
   // Temeria under Nilfgaard, Velen in ruins
@@ -62,7 +64,7 @@ export const REGIONS = [
   { hub: 'Carreras', owner: 'nilfgaard', troops: 1 },
   { hub: 'Mayena', owner: 'nilfgaard', troops: 1 },
   { hub: 'Brugge', owner: 'nilfgaard', troops: 1 },
-  { hub: 'Flotsam', owner: null, tokens: ['insurgency'] },
+  { hub: 'Flotsam', owner: null },
   { hub: 'Pontaria', owner: null },
   { hub: "Crow's Perch", owner: null, label: 'Velen' },
   { hub: 'Mount Carbon', owner: 'mahakam', troops: 3, label: 'Mahakam', build: { hub: 'forge' } },
@@ -70,7 +72,7 @@ export const REGIONS = [
   // the west coast and the south
   { hub: 'Cidaris', owner: null },
   { hub: 'Kerack', owner: null },
-  { hub: 'Duén Canell', owner: null, label: 'Brokilon', tokens: ['insurgency'] },
+  { hub: 'Duén Canell', owner: null, label: 'Brokilon', start: 'scoiatael' },
   { hub: 'Nastrog', owner: 'nilfgaard', troops: 1, label: 'Verden' },
   { hub: 'Cintra', owner: 'nilfgaard', troops: 2 },
   // the Isles
@@ -80,6 +82,10 @@ export const REGIONS = [
 ];
 
 // Roads the automatic layout misses (across river mouths and bays, or through the Kovir hills).
+// Roads the layout makes that we don't want: capital straight to capital across the middle of the map,
+// and Carreras into Mahakam (the mountains are entered from Maribor, Eysenlaan and Rivia; without it
+// the map can be split into villages, towns and cities with no two neighbours alike).
+export const ROADS_CUT = [['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon']];
 export const ROADS_EXTRA = [['Novigrad', 'Oxenfurt'], ['Lan Exeter', 'Pont Vanis'], ['Pont Vanis', 'Baldhorn'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
@@ -112,7 +118,7 @@ export function buildRegions(places, isSea, kingdomAt) {
   const fixed = new Set(regs.filter((r) => r.spots && Array.isArray(REGIONS[r.i].spots)).flatMap((r) => REGIONS[r.i].spots));
   for (const r of regs) r.spots = Array.isArray(REGIONS[r.i].spots) ? REGIONS[r.i].spots.map((n) => { const p = byName.get(n); return { n, x: p.x, y: p.y, k: p.k }; }) : [];
   for (const c of cand) if (!fixed.has(c.p.n) && !Array.isArray(REGIONS[c.r.i].spots) && c.r.spots.length < 3) c.r.spots.push({ n: c.p.n, x: c.p.x, y: c.p.y, k: c.p.k });
-  for (const r of regs) { r.coastal = coastal(r); r.slots = Math.max(1, r.spots.length); }
+  for (const r of regs) { r.coastal = coastal(r); r.slots = Math.max(1, r.spots.length); r.suit = SUITS[r.hub]; }
   // roads: a Gabriel graph of the hubs (two hubs join when no third hub sits inside the circle on
   // their line), kept only where the way is mostly over land and not too long
   const land = regs.filter((r) => r.kingdom !== 'Skellige' && r.hub !== 'Thanedd');
@@ -124,7 +130,65 @@ export function buildRegions(places, isSea, kingdomAt) {
     A.roads.push(B.i); B.roads.push(A.i);
   }
   const idx = new Map(regs.map((r) => [r.hub, r]));
+  for (const [a, b] of ROADS_CUT) { const A = idx.get(a); const B = idx.get(b); if (A && B) { A.roads = A.roads.filter((i) => i !== B.i); B.roads = B.roads.filter((i) => i !== A.i); } }
   for (const [a, b] of ROADS_EXTRA) { const A = idx.get(a); const B = idx.get(b); if (A && B && !A.roads.includes(B.i)) { A.roads.push(B.i); B.roads.push(A.i); } }
   for (const [a, b] of SEA_LANES) { const A = idx.get(a); const B = idx.get(b); if (A && B) { A.lanes.push(B.i); B.lanes.push(A.i); } }
   return regs;
+}
+
+// The type of each region (the card suit it counts as). No two regions joined by a road or a sea lane
+// share a type, as on Root's boards; within that, big places lean to City and small ones to Village,
+// with about a third of the map each (15 villages, 15 towns, 14 cities). Worked out by an exhaustive
+// search that keeps Novigrad, Vizima and Tretogor as cities; edit freely, then check with suitClashes().
+export const SUITS = {
+  'Lan Exeter': 'city',
+  'Pont Vanis': 'village',
+  'Hengfors': 'village',
+  'Tretogor': 'city',
+  'Oxenfurt': 'town',
+  'Rinde': 'village',
+  'Baldhorn': 'town',
+  'Drakenborg': 'town',
+  'Novigrad': 'city',
+  'Temple Isle': 'village',
+  'Ard Carraigh': 'city',
+  'Daevon': 'town',
+  'Ban Ard': 'town',
+  'Ban Glean': 'village',
+  'Kaer Morhen': 'village',
+  'Loc Muinne': 'city',
+  'Vergen': 'town',
+  'Vengerberg': 'town',
+  'Aldersberg': 'village',
+  'Gulet': 'city',
+  'Eysenlaan': 'city',
+  'Lower Posada': 'town',
+  'Lyria': 'city',
+  'Rivia': 'town',
+  'Vizima': 'city',
+  'Maribor': 'town',
+  'Ellander': 'town',
+  'Gors Velen': 'town',
+  'Carreras': 'village',
+  'Mayena': 'city',
+  'Brugge': 'village',
+  'Flotsam': 'village',
+  'Pontaria': 'village',
+  "Crow's Perch": 'city',
+  'Mount Carbon': 'village',
+  'Thanedd': 'village',
+  'Cidaris': 'town',
+  'Kerack': 'village',
+  'Du\u00e9n Canell': 'city',
+  'Nastrog': 'town',
+  'Cintra': 'city',
+  'Kaer Trolde': 'city',
+  'Kaer Muire': 'town',
+  'Spikeroog': 'village',
+};
+// Pairs of neighbouring regions that share a type (should be none).
+export function suitClashes(regs) {
+  const out = [];
+  for (const r of regs) for (const o of [...r.roads, ...r.lanes]) if (o > r.i && SUITS[r.hub] === SUITS[regs[o].hub]) out.push([r.name, regs[o].name]);
+  return out;
 }

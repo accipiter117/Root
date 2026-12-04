@@ -4,6 +4,7 @@ import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSt
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME } from './world-data.js';
 import { buildRegions, FACTION_STYLE } from './regions.js';
 import { regionAt } from './paint.js';
+import { SUIT_ICONS, SUIT_COLOURS } from '../witcher/icons.js';
 
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
@@ -451,6 +452,9 @@ function labels(g) {
 
 // ---------------- Campaign regions (the start of a campaign, toggled with the Regions button or R) ----------------
 const REGS = buildRegions(PLACES, isSea, regionAt);
+// The region types use the game's own suit badges: village, town and city.
+const SUIT_KEY = { village: 'rabbit', town: 'fox', city: 'mouse' };
+const SUIT_IMG = Object.fromEntries(Object.entries(SUIT_KEY).map(([t, k]) => { const im = new Image(); im.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="#f4ecd8">${SUIT_ICONS[k]}</svg>`); return [t, im]; }));
 let showRegions = new URLSearchParams(location.search).has('regions');
 const styleOf = (r) => FACTION_STYLE[r.owner || 'none'];
 // Territory: each land cell (2 x 2 art pixels) goes to the nearest hub within reach, shaded in its
@@ -522,6 +526,8 @@ function regionLayer(g) {
     if (r.troops) { g.font = `bold ${Math.round(R * 1.1)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r.owner === 'church' ? '#5a2a10' : '#fff8e8'; g.fillText(String(r.troops), x, y + 1); }
     if (r.build && r.build.hub) house(x + R * 0.95, y - R * 0.95, st, R * 0.55);
     if (r.pawn === 'witcher') { const w = FACTION_STYLE.witcher; g.beginPath(); g.arc(x - R * 0.95, y - R * 0.95, R * 0.55, 0, 7); g.fillStyle = w.fill; g.fill(); g.strokeStyle = w.ring; g.lineWidth = 1.5; g.stroke(); g.font = `bold ${Math.round(R * 0.7)}px Georgia, serif`; g.fillStyle = w.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W', x - R * 0.95, y - R * 0.92); }
+    if (r.suit) { const bx = x - R * 2.1; const br = R * 0.72; g.beginPath(); g.arc(bx, y, br + 1.5, 0, 7); g.fillStyle = 'rgba(20,14,8,.85)'; g.fill(); g.beginPath(); g.arc(bx, y, br, 0, 7); g.fillStyle = SUIT_COLOURS[SUIT_KEY[r.suit]]; g.fill(); const im = SUIT_IMG[r.suit]; if (im.complete) g.drawImage(im, bx - br * 0.7, y - br * 0.72, br * 1.4, br * 1.4); }
+    if (r.start === 'scoiatael') { const st2 = FACTION_STYLE.scoiatael; g.save(); g.setLineDash([4, 3]); g.lineDashOffset = -tick * 0.5; g.beginPath(); g.arc(x, y, R + 7, 0, 7); g.lineWidth = 2.5; g.strokeStyle = st2.ring; g.stroke(); g.restore(); const tx = x + R + 4; const ty = y + R + 2; g.beginPath(); g.moveTo(tx, ty - 6); g.lineTo(tx + 5, ty); g.lineTo(tx, ty + 6); g.lineTo(tx - 5, ty); g.closePath(); g.fillStyle = st2.fill; g.fill(); g.strokeStyle = st2.ring; g.lineWidth = 1.2; g.stroke(); }
     (r.tokens || []).forEach((t, k) => { const tx = x - R * 0.2 + k * 8; const ty = y + R + 5; g.beginPath(); g.moveTo(tx, ty - 5); g.lineTo(tx + 4, ty); g.lineTo(tx, ty + 5); g.lineTo(tx - 4, ty); g.closePath(); g.fillStyle = FACTION_STYLE.scoiatael.fill; g.fill(); g.strokeStyle = FACTION_STYLE.scoiatael.ring; g.lineWidth = 1.2; g.stroke(); });
   }
   g.restore();
@@ -544,7 +550,7 @@ view.addEventListener('pointermove', (e) => {
   tip.innerHTML = `<b style="color:${st.text}">${r.name}</b>${r.label ? ` <i>(${r.hub})</i>` : ''}<br>${r.owner ? st.name : 'Unclaimed'}${r.troops ? `, ${r.troops} soldier${r.troops > 1 ? 's' : ''}` : ''}${r.pawn ? ', the Witcher' : ''}${r.tokens ? ', insurgency' : ''}`
     + `<br>Build spots (${r.slots}): ${r.spots.length ? r.spots.map((p) => p.n).join(', ') : 'the hub itself'}`
     + (r.build ? `<br>Starts with: ${Object.entries(r.build).map(([k, v]) => `${v}${k === 'hub' ? '' : ' at ' + k}`).join(', ')}` : '')
-    + `<br>Roads: ${r.roads.map(nm).join(', ') || 'none'}` + (r.lanes.length ? `<br>Sea lanes: ${r.lanes.map(nm).join(', ')}` : '');
+    + `<br>Roads: ${r.roads.map(nm).join(', ') || 'none'}` + (r.lanes.length ? `<br>Sea lanes: ${r.lanes.map(nm).join(', ')}` : '') + `<br>Type: ${r.suit[0].toUpperCase() + r.suit.slice(1)}` + (r.start ? "<br><i>Scoia'tael may start here (one insurgency)</i>" : '');
   tip.style.left = Math.min(sw - 270, e.clientX + 14) + 'px'; tip.style.top = Math.min(sh - 140, e.clientY + 14) + 'px'; tip.hidden = false;
 });
 function legend() {
@@ -558,7 +564,8 @@ function legend() {
   }).join('');
   el.innerHTML = `<div class="lg-h">Campaign start (draft)</div><table><tr><th></th><th>Regions</th><th>Soldiers</th><th>Spots</th></tr>${rows}</table>`
     + `<div class="lg-k"><span class="k-road"></span>Road <span class="k-lane"></span>Sea lane (Skellige toll) <span class="k-slot"></span>Build spot</div>`
-    + `<div class="lg-k">Number on a hub: soldiers. House: starting building. W: the Witcher. Green diamond: insurgency.</div>`;
+    + `<div class="lg-k">Badge left of a hub: village, town or city (no two neighbours alike: ${REGS.filter((r) => r.suit === 'village').length} villages, ${REGS.filter((r) => r.suit === 'town').length} towns, ${REGS.filter((r) => r.suit === 'city').length} cities).</div>`
+    + `<div class="lg-k">Number on a hub: soldiers. House: starting building. W: the Witcher. Dashed green ring: the Scoia'tael choose one to start in, with one insurgency.</div>`;
   el.dataset.done = '1';
 }
 function toggleRegions() { showRegions = !showRegions; legend(); if (!showRegions) tip.hidden = true; }

@@ -11,6 +11,8 @@ The data lives in `world/regions.js`; this page explains the choices.
   nearest hub of its own kingdom, by land. A region with no smaller places nearby builds at the hub itself.
 - **Roads** join neighbouring hubs (worked out from the map, with a few added by hand across river
   mouths and bays). **Sea lanes** run between ports and out to the Isles.
+- Roads cut by hand: Tretogor to Vizima (no capital-to-capital strike across the middle of the map) and
+  Carreras to Mount Carbon (Mahakam is entered from Maribor, Eysenlaan and Rivia).
 - 44 regions, 70 build spots. Kovir, Hengfors, Lyria, Rivia and the far south stay unclaimed at the start.
 
 ## Who holds what, and why
@@ -27,7 +29,7 @@ The data lives in `world/regions.js`; this page explains the choices.
 - **Skellige (3 regions, 6 clansmen):** Kaer Trolde (longhall), Kaer Muire and Spikeroog. Reachable only by
   sea.
 - **The Witcher:** starts at Kaer Morhen, which is unclaimed.
-- **Scoia'tael:** no regions; insurgency in Dol Blathanna, Loc Muinne, Flotsam and Brokilon.
+- **Scoia'tael:** no regions. At setup they choose Dol Blathanna or Brokilon and start with one insurgency token there (a choice on the setup screen when the campaign is playable).
 - **The Wild Hunt:** nothing at the start; rifts in the last round of autumn.
 
 ## Small factions stay small
@@ -46,83 +48,102 @@ The data lives in `world/regions.js`; this page explains the choices.
 - **Sea lanes speed up the big map:** one move along a lane can cross several ports, which is why the
   toll matters to everyone.
 
+## Villages, towns and cities
+
+Every region has a type (the card suit it counts as), and no two regions joined by a road or a sea lane
+share a type, as on Root's boards. The road map allowed this once Carreras to Mount Carbon was cut (with
+it, four Temerian regions all touched each other and three types couldn't go round).
+
+The split is 15 villages, 15 towns and 14 cities, found by an exhaustive search that keeps big places as
+cities where it can (Novigrad, Vizima, Tretogor, Ard Carraigh, Lyria, Cintra) and small ones as villages.
+The no-neighbours rule forces some odd ones: Oxenfurt is a town because it borders Novigrad, and Velen and
+Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can be edited by hand;
+`suitClashes()` reports any pair of neighbours that end up alike.
+
+## Who has no starting territory
+
+- **Scoia'tael:** none, by design (Root's Woodland Alliance starts the same way). One insurgency token in
+  their chosen forest.
+- **The Witcher:** none, ever. A pawn at Kaer Morhen; he never rules regions.
+- **The Wild Hunt:** none. It arrives through rifts in the last round of autumn.
+
 ## Starting regions in full
 
 ### Nilfgaard (12 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Vengerberg | Vengerberg | 2 | the hub |  |
-| Aldersberg | Aldersberg | 1 | the hub |  |
-| Gulet | Gulet | 1 | the hub |  |
-| Vizima | Vizima | 4 | White Orchard, Murky Waters | Imperial Palace |
-| Maribor | Maribor | 1 | Cleves, Old Bottoms, Zavada |  |
-| Ellander | Ellander | 1 | Houtborg, Temple of Melitele, White Bridge |  |
-| Gors Velen | Gors Velen | 1 | Hirundum, Anchor, Oreton |  |
-| Carreras | Carreras | 1 | Burdorff |  |
-| Mayena | Mayena | 1 | Armeria, Brenna, Razwan |  |
-| Brugge | Brugge | 1 | Vidort |  |
-| Verden | Nastrog | 1 | Rozrog, Bodrog, Hamm |  |
-| Cintra | Cintra | 2 | the hub |  |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Vengerberg | Vengerberg | Town | 2 | the hub |  |
+| Aldersberg | Aldersberg | Village | 1 | the hub |  |
+| Gulet | Gulet | City | 1 | the hub |  |
+| Vizima | Vizima | City | 4 | White Orchard, Murky Waters | Imperial Palace |
+| Maribor | Maribor | Town | 1 | Cleves, Old Bottoms, Zavada |  |
+| Ellander | Ellander | Town | 1 | Houtborg, Temple of Melitele, White Bridge |  |
+| Gors Velen | Gors Velen | Town | 1 | Hirundum, Anchor, Oreton |  |
+| Carreras | Carreras | Village | 1 | Burdorff |  |
+| Mayena | Mayena | City | 1 | Armeria, Brenna, Razwan |  |
+| Brugge | Brugge | Village | 1 | Vidort |  |
+| Verden | Nastrog | Town | 1 | Rozrog, Bodrog, Hamm |  |
+| Cintra | Cintra | City | 2 | the hub |  |
 
 ### Redania (6 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Tretogor | Tretogor | 4 | Coppertown, Tridam, Knotgrass Meadow | outpost |
-| Oxenfurt | Oxenfurt | 1 | Foam, Zgraggen |  |
-| Rinde | Rinde | 1 | Murivel |  |
-| Baldhorn | Baldhorn | 1 | the hub |  |
-| Drakenborg | Drakenborg | 1 | Gelibol |  |
-| Ard Carraigh | Ard Carraigh | 2 | Vattweir |  |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Tretogor | Tretogor | City | 4 | Coppertown, Tridam, Knotgrass Meadow | outpost |
+| Oxenfurt | Oxenfurt | Town | 1 | Foam, Zgraggen |  |
+| Rinde | Rinde | Village | 1 | Murivel |  |
+| Baldhorn | Baldhorn | Town | 1 | the hub |  |
+| Drakenborg | Drakenborg | Town | 1 | Gelibol |  |
+| Ard Carraigh | Ard Carraigh | City | 2 | Vattweir |  |
 
 ### Novigrad Guilds (1 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Novigrad | Novigrad | 3 | Guamez, Denesle | trading house |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Novigrad | Novigrad | City | 3 | Guamez, Denesle | trading house |
 
 ### Church of the Eternal Fire (1 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Temple Isle | Temple Isle | 4 | the hub | temple |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Temple Isle | Temple Isle | Village | 4 | the hub | temple |
 
 ### Mahakam (2 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Vergen | Vergen | 2 | the hub |  |
-| Mahakam | Mount Carbon | 3 | the hub | forge |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Vergen | Vergen | Town | 2 | the hub |  |
+| Mahakam | Mount Carbon | Village | 3 | the hub | forge |
 
 ### Skellige (3 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Kaer Trolde | Kaer Trolde | 3 | Urskar, Holmstein | longhall |
-| Kaer Muire | Kaer Muire | 2 | the hub |  |
-| Spikeroog | Spikeroog | 1 | the hub |  |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Kaer Trolde | Kaer Trolde | City | 3 | Urskar, Holmstein | longhall |
+| Kaer Muire | Kaer Muire | Town | 2 | the hub |  |
+| Spikeroog | Spikeroog | Village | 1 | the hub |  |
 
 ### Unclaimed (19 regions)
 
-| Region | Hub | Soldiers | Build spots | Starts with |
-| --- | --- | --- | --- | --- |
-| Lan Exeter | Lan Exeter |  | the hub |  |
-| Pont Vanis | Pont Vanis |  | the hub |  |
-| Hengfors | Hengfors |  | Crinfrid, Creyden |  |
-| Daevon | Daevon |  | Leyda |  |
-| Ban Ard | Ban Ard |  | the hub |  |
-| Ban Glean | Ban Glean |  | Tiel |  |
-| Kaer Morhen | Kaer Morhen |  Witcher | the hub |  |
-| Loc Muinne | Loc Muinne |  | Est Haemlet, Kalkar | insurgency |
-| Eysenlaan | Eysenlaan |  | the hub |  |
-| Dol Blathanna | Lower Posada |  | Ban Blathanna, Upper Posada | insurgency |
-| Lyria | Lyria |  | Spalla |  |
-| Rivia | Rivia |  | Dillmoor, Ratsburg |  |
-| Flotsam | Flotsam |  | the hub | insurgency |
-| Pontaria | Pontaria |  | Chippira, Windley, Findetann |  |
-| Velen | Crow's Perch |  | Lindenvale, Acorn Bay, Midcopse |  |
-| Thanedd | Thanedd |  | the hub |  |
-| Cidaris | Cidaris |  | Vole |  |
-| Kerack | Kerack |  | Vartburg, Ravelin, Little Marsh |  |
-| Brokilon | Duén Canell |  | Craag An | insurgency |
+| Region | Hub | Type | Soldiers | Build spots | Starts with |
+| --- | --- | --- | --- | --- | --- |
+| Lan Exeter | Lan Exeter | City |  | the hub |  |
+| Pont Vanis | Pont Vanis | Village |  | the hub |  |
+| Hengfors | Hengfors | Village |  | Crinfrid, Creyden |  |
+| Daevon | Daevon | Town |  | Leyda |  |
+| Ban Ard | Ban Ard | Town |  | the hub |  |
+| Ban Glean | Ban Glean | Village |  | Tiel |  |
+| Kaer Morhen | Kaer Morhen | Village |  Witcher | the hub |  |
+| Loc Muinne | Loc Muinne | City |  | Est Haemlet, Kalkar |  |
+| Eysenlaan | Eysenlaan | City |  | the hub |  |
+| Dol Blathanna | Lower Posada | Town |  | Ban Blathanna, Upper Posada | Scoia'tael start option |
+| Lyria | Lyria | City |  | Spalla |  |
+| Rivia | Rivia | Town |  | Dillmoor, Ratsburg |  |
+| Flotsam | Flotsam | Village |  | the hub |  |
+| Pontaria | Pontaria | Village |  | Chippira, Windley, Findetann |  |
+| Velen | Crow's Perch | City |  | Lindenvale, Acorn Bay, Midcopse |  |
+| Thanedd | Thanedd | Village |  | the hub |  |
+| Cidaris | Cidaris | Town |  | Vole |  |
+| Kerack | Kerack | Village |  | Vartburg, Ravelin, Little Marsh |  |
+| Brokilon | Duén Canell | City |  | Craag An | Scoia'tael start option |
