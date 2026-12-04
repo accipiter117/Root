@@ -724,4 +724,4 @@ legend();
 // ---------------- Start ----------------
 document.fonts.load("16px 'Fell SC'").finally(start);
 requestAnimationFrame(draw);
-window.__world = { cam, frame, choose, get live() { return live; }, get seasons() { return Object.fromEntries(Object.entries(SEAS).map(([k, v]) => [k, { mem: !!v.bitmap, stored: !!v.artBlob }])); }, get job() { return job && job.name; }, get tiles() { return TILES.size; }, get gusts() { return gusts.length; } };
+window.__world = { cam, frame, choose, get live() { return live; }, get seasons() { return Object.fromEntries(Object.entries(SEAS).map(([k, v]) => [k, { mem: !!v.bitmap, stored: !!v.artBlob }])); }, get job() { return job && job.name; }, get tiles() { return TILES.size; }, get gusts() { return gusts.length; }, regs: REGS };
