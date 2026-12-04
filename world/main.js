@@ -2,6 +2,8 @@
 // (water, smoke, banners, ships, clouds, birds and dragons) and the names on top.
 import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME } from './world-data.js';
+import { buildRegions, FACTION_STYLE } from './regions.js';
+import { regionAt } from './paint.js';
 
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
@@ -267,6 +269,8 @@ function draw(now) {
   g.imageSmoothingEnabled = false;
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   if (live) livingLayer(g);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  regionLayer(g);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   labels(g);
 }
@@ -416,11 +420,12 @@ const toScreen = (x, y) => [(x - cam.x) * cam.s, (y - cam.y) * cam.s];
 function labels(g) {
   boxes = [];
   const s = cam.s;
+  if (showRegions) regionNames(g);
   // places first (most important first), then kingdoms, then features
   const order = PLACES.map((p) => [p, RANK[p.k] ?? 3]).sort((a, b) => a[1] - b[1]);
   const placeFont = (r) => (r === 0 ? 15 : r === 1 ? 13.5 : r === 2 ? 12 : 11);
   for (const [p, r] of order) {
-    if (s < MIN_S[r]) continue;
+    if (s < MIN_S[r] + (showRegions ? 1.2 : 0)) continue;
     const [x, y] = toScreen(p.x, p.y + 3); if (x < -80 || y < -20 || x > sw + 80 || y > sh + 20) continue;
     const off = Math.max(8, placeSize(p) * 0.35 * s);
     text(g, p.n + (p.note === 'approx' ? '?' : ''), x, y + off, placeFont(r), r === 0 ? '#f4e6b8' : '#eadfc4');
@@ -442,6 +447,124 @@ function labels(g) {
     text(g, n, x, y, st[1] * (kind === 'sea' ? Math.min(1.6, Math.max(1, s)) : 1), st[0], { ...st[2], angle: ang });
   }
 }
+
+
+// ---------------- Campaign regions (the start of a campaign, toggled with the Regions button or R) ----------------
+const REGS = buildRegions(PLACES, isSea, regionAt);
+let showRegions = new URLSearchParams(location.search).has('regions');
+const styleOf = (r) => FACTION_STYLE[r.owner || 'none'];
+// Territory: each land cell (2 x 2 art pixels) goes to the nearest hub within reach, shaded in its
+// owner's colour, with a line where two regions meet.
+// Bigger places reach further: a capital's land runs wider than a village's.
+const TER_W = { capital: 1.3, city: 1.15, palace: 1.15, skcastle: 1.1, town: 1, dwarftown: 1, elfcity: 1, prison: 0.95, castle: 0.95, fort: 0.95, tower: 0.9, witcher: 0.9, dwarf: 1, elf: 1, aretuza: 0.6, village: 0.85, temple: 0.55 };
+const TER = (() => {
+  const C2 = 2; const cw = Math.ceil(W / C2); const ch = Math.ceil(H / C2);
+  const own = new Int16Array(cw * ch).fill(-1);
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    const x = i * C2 + 1; const y = j * C2 + 1; if (isSea(x, y)) continue;
+    let best = -1; let bd = 1;
+    for (const r of REGS) { const w = (TER_W[r.k] || 1) * 80; const d = ((r.x - x) ** 2 + (r.y - y) ** 2) / (w * w); if (d < bd) { bd = d; best = r.i; } }
+    own[j * cw + i] = best;
+  }
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'); const img = g.createImageData(cw, ch);
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    const k = j * cw + i; const o = own[k]; if (o < 0) continue;
+    const r = REGS[o]; const st = styleOf(r);
+    const edge = (i + 1 < cw && own[k + 1] !== o) || (j + 1 < ch && own[k + cw] !== o) || (i > 0 && own[k - 1] !== o) || (j > 0 && own[k - cw] !== o);
+    const [R, G, B] = rgb(edge ? (r.owner ? st.ring : '#2a2418') : st.fill);
+    const a = edge ? (r.owner ? 200 : 110) : r.owner ? (r.owner === 'church' ? 120 : 92) : 26;
+    const q = k * 4; img.data[q] = R; img.data[q + 1] = G; img.data[q + 2] = B; img.data[q + 3] = a;
+  }
+  g.putImageData(img, 0, 0); return { c, C2 };
+})();
+function regionLayer(g) {
+  if (!showRegions) return;
+  const s = cam.s;
+  // shading, in art space
+  g.save(); g.setTransform(cam.s * dpr * TER.C2, 0, 0, cam.s * dpr * TER.C2, -cam.x * cam.s * dpr, -cam.y * cam.s * dpr);
+  g.imageSmoothingEnabled = false; g.drawImage(TER.c, 0, 0); g.restore();
+  g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const P = (r) => toScreen(r.x, r.y);
+  // roads and sea lanes
+  g.lineCap = 'round';
+  for (const r of REGS) for (const o of r.roads) if (o > r.i) {
+    const [x1, y1] = P(r); const [x2, y2] = P(REGS[o]);
+    g.strokeStyle = 'rgba(20,14,8,.7)'; g.lineWidth = 4.5; g.setLineDash([]); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(236,220,180,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  }
+  for (const r of REGS) for (const o of r.lanes) if (o > r.i) {
+    const [x1, y1] = P(r); const [x2, y2] = P(REGS[o]); const mx = (x1 + x2) / 2; const my = (y1 + y2) / 2; const nx = -(y2 - y1) * 0.12; const ny = (x2 - x1) * 0.12;
+    g.strokeStyle = 'rgba(10,30,45,.6)'; g.lineWidth = 4; g.setLineDash([8, 6]); g.lineDashOffset = -tick * 0.6; g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(mx + nx, my + ny, x2, y2); g.stroke();
+    g.strokeStyle = 'rgba(150,215,240,.95)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(mx + nx, my + ny, x2, y2); g.stroke();
+  }
+  g.setLineDash([]);
+  // build spots: a link to the hub and a slot; a building where one stands at the start
+  const sz = Math.max(5, Math.min(11, 4 * Math.sqrt(s)));
+  const house = (x, y, st, size) => { g.beginPath(); g.moveTo(x - size, y + size * 0.8); g.lineTo(x - size, y - size * 0.1); g.lineTo(x, y - size); g.lineTo(x + size, y - size * 0.1); g.lineTo(x + size, y + size * 0.8); g.closePath(); g.fillStyle = st.fill; g.fill(); g.lineWidth = 1.6; g.strokeStyle = st.ring; g.stroke(); };
+  for (const r of REGS) {
+    const st = styleOf(r); const [hx, hy] = P(r);
+    const spots = r.spots.length ? r.spots : [];
+    for (const sp of spots) {
+      const [x, y] = toScreen(sp.x, sp.y);
+      g.strokeStyle = r.owner ? st.ring : 'rgba(230,220,190,.7)'; g.globalAlpha = 0.75; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hx, hy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      g.fillStyle = 'rgba(20,14,8,.55)'; g.fillRect(x - sz / 2, y - sz / 2, sz, sz); g.strokeStyle = '#efe3c2'; g.lineWidth = 1.2; g.setLineDash([2, 2]); g.strokeRect(x - sz / 2, y - sz / 2, sz, sz); g.setLineDash([]);
+      if (r.build && r.build[sp.n]) house(x, y, st, sz * 0.75);
+    }
+  }
+  // hubs: owner disc with soldiers, starting building, pawn and tokens
+  const R = Math.max(7, Math.min(15, 6 * Math.sqrt(s)));
+  for (const r of REGS) {
+    const st = styleOf(r); const [x, y] = P(r); if (x < -40 || y < -40 || x > sw + 40 || y > sh + 40) continue;
+    g.beginPath(); g.arc(x, y, R + 2, 0, 7); g.fillStyle = 'rgba(20,14,8,.85)'; g.fill();
+    g.beginPath(); g.arc(x, y, R, 0, 7); g.fillStyle = st.fill; g.fill(); g.lineWidth = 2; g.strokeStyle = st.ring; g.stroke();
+    if (!r.spots.length) { g.strokeStyle = '#efe3c2'; g.lineWidth = 1; g.setLineDash([2, 2]); g.beginPath(); g.arc(x, y, R + 4.5, 0, 7); g.stroke(); g.setLineDash([]); }
+    if (r.troops) { g.font = `bold ${Math.round(R * 1.1)}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r.owner === 'church' ? '#5a2a10' : '#fff8e8'; g.fillText(String(r.troops), x, y + 1); }
+    if (r.build && r.build.hub) house(x + R * 0.95, y - R * 0.95, st, R * 0.55);
+    if (r.pawn === 'witcher') { const w = FACTION_STYLE.witcher; g.beginPath(); g.arc(x - R * 0.95, y - R * 0.95, R * 0.55, 0, 7); g.fillStyle = w.fill; g.fill(); g.strokeStyle = w.ring; g.lineWidth = 1.5; g.stroke(); g.font = `bold ${Math.round(R * 0.7)}px Georgia, serif`; g.fillStyle = w.text; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W', x - R * 0.95, y - R * 0.92); }
+    (r.tokens || []).forEach((t, k) => { const tx = x - R * 0.2 + k * 8; const ty = y + R + 5; g.beginPath(); g.moveTo(tx, ty - 5); g.lineTo(tx + 4, ty); g.lineTo(tx, ty + 5); g.lineTo(tx - 4, ty); g.closePath(); g.fillStyle = FACTION_STYLE.scoiatael.fill; g.fill(); g.strokeStyle = FACTION_STYLE.scoiatael.ring; g.lineWidth = 1.2; g.stroke(); });
+  }
+  g.restore();
+}
+function regionNames(g) {
+  const s = cam.s; const R = Math.max(7, Math.min(15, 6 * Math.sqrt(s)));
+  for (const r of REGS) {
+    const st = styleOf(r); const [x, y] = toScreen(r.x, r.y); if (x < -80 || y < -30 || x > sw + 80 || y > sh + 30) continue;
+    text(g, r.name, x, y + R + (r.tokens ? 16 : 11), s > 1.6 ? 15 : 13, r.owner ? st.text : '#e6dcc4', { stroke: 4 });
+  }
+}
+// Hover a hub for its details.
+const tip = document.getElementById('rtip');
+view.addEventListener('pointermove', (e) => {
+  if (!showRegions || e.pointerType === 'touch') { tip.hidden = true; return; }
+  const ax = cam.x + e.clientX / cam.s; const ay = cam.y + e.clientY / cam.s;
+  const r = REGS.find((q) => Math.hypot(q.x - ax, q.y - ay) < Math.max(8, 14 / cam.s));
+  if (!r) { tip.hidden = true; return; }
+  const st = styleOf(r); const nm = (i) => REGS[i].name;
+  tip.innerHTML = `<b style="color:${st.text}">${r.name}</b>${r.label ? ` <i>(${r.hub})</i>` : ''}<br>${r.owner ? st.name : 'Unclaimed'}${r.troops ? `, ${r.troops} soldier${r.troops > 1 ? 's' : ''}` : ''}${r.pawn ? ', the Witcher' : ''}${r.tokens ? ', insurgency' : ''}`
+    + `<br>Build spots (${r.slots}): ${r.spots.length ? r.spots.map((p) => p.n).join(', ') : 'the hub itself'}`
+    + (r.build ? `<br>Starts with: ${Object.entries(r.build).map(([k, v]) => `${v}${k === 'hub' ? '' : ' at ' + k}`).join(', ')}` : '')
+    + `<br>Roads: ${r.roads.map(nm).join(', ') || 'none'}` + (r.lanes.length ? `<br>Sea lanes: ${r.lanes.map(nm).join(', ')}` : '');
+  tip.style.left = Math.min(sw - 270, e.clientX + 14) + 'px'; tip.style.top = Math.min(sh - 140, e.clientY + 14) + 'px'; tip.hidden = false;
+});
+function legend() {
+  const el = document.getElementById('legend'); el.hidden = !showRegions;
+  document.getElementById('btnRegions').classList.toggle('on', showRegions);
+  if (!showRegions || el.dataset.done) return;
+  const rows = Object.entries(FACTION_STYLE).filter(([f]) => f !== 'witcher').map(([f, st]) => {
+    const mine = REGS.filter((r) => (r.owner || 'none') === f);
+    const troops = mine.reduce((t, r) => t + (r.troops || 0), 0); const slots = mine.reduce((t, r) => t + r.slots, 0);
+    return `<tr><td><span class="sw" style="background:${st.fill};border-color:${st.ring}"></span>${st.name}</td><td>${mine.length}</td><td>${f === 'none' ? '' : troops}</td><td>${slots}</td></tr>`;
+  }).join('');
+  el.innerHTML = `<div class="lg-h">Campaign start (draft)</div><table><tr><th></th><th>Regions</th><th>Soldiers</th><th>Spots</th></tr>${rows}</table>`
+    + `<div class="lg-k"><span class="k-road"></span>Road <span class="k-lane"></span>Sea lane (Skellige toll) <span class="k-slot"></span>Build spot</div>`
+    + `<div class="lg-k">Number on a hub: soldiers. House: starting building. W: the Witcher. Green diamond: insurgency.</div>`;
+  el.dataset.done = '1';
+}
+function toggleRegions() { showRegions = !showRegions; legend(); if (!showRegions) tip.hidden = true; }
+document.getElementById('btnRegions').addEventListener('click', toggleRegions);
+window.addEventListener('keydown', (e) => { if (e.key === 'r' || e.key === 'R') toggleRegions(); });
+legend();
 
 // ---------------- Start ----------------
 document.fonts.load("16px 'Fell SC'").finally(start);

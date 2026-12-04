@@ -14,11 +14,25 @@
   #seasons button { font: 12px 'Fell SC', Georgia, serif; color: #eadfc4; background: rgba(18,14,9,.7); border: 1px solid rgba(201,178,122,.4); border-radius: 10px; padding: 3px 8px; cursor: pointer; }
   #seasons button.on { background: rgba(201,178,122,.85); color: #1a140d; }
   #status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 18px 'Fell SC', Georgia, serif; color: #eadfc4; background: rgba(18,14,9,.75); padding: 10px 18px; border-radius: 12px; pointer-events: none; }
+  #seasons #btnRegions { margin-right: 8px; }
+  #legend { position: fixed; right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); font: 13px Georgia, serif; color: #eadfc4; background: rgba(18,14,9,.82); border: 1px solid rgba(201,178,122,.45); border-radius: 10px; padding: 8px 12px; max-width: 330px; }
+  #legend .lg-h { font: 15px 'Fell SC', Georgia, serif; margin-bottom: 4px; color: #f4e6b8; }
+  #legend table { border-collapse: collapse; width: 100%; }
+  #legend th { font-weight: normal; font-size: 11px; color: #c9b27a; text-align: right; padding: 0 0 2px 8px; }
+  #legend td { padding: 1px 0; } #legend td + td { text-align: right; padding-left: 8px; }
+  #legend .sw { display: inline-block; width: 11px; height: 11px; border: 2px solid; border-radius: 50%; margin-right: 6px; vertical-align: -2px; }
+  #legend .lg-k { font-size: 11.5px; color: #cfc4a8; margin-top: 6px; line-height: 1.5; }
+  #legend .k-road, #legend .k-lane { display: inline-block; width: 18px; height: 0; border-top: 3px solid #ecdcb4; vertical-align: middle; margin-right: 3px; }
+  #legend .k-lane { border-top: 3px dashed #96d7f0; margin-left: 6px; }
+  #legend .k-slot { display: inline-block; width: 8px; height: 8px; border: 1px dashed #efe3c2; vertical-align: middle; margin: 0 3px 0 6px; }
+  #rtip { position: fixed; z-index: 5; pointer-events: none; font: 12.5px Georgia, serif; color: #eadfc4; background: rgba(18,14,9,.92); border: 1px solid rgba(201,178,122,.5); border-radius: 8px; padding: 7px 10px; max-width: 260px; line-height: 1.45; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="seasons"><button data-s="spring">Spring</button><button data-s="summer">Summer</button><button data-s="autumn">Autumn</button><button data-s="winter">Winter</button></div>
+<div id="seasons"><button id="btnRegions" title="Who holds what at the start of a campaign (R)">Regions</button><button data-s="spring">Spring</button><button data-s="summer">Summer</button><button data-s="autumn">Autumn</button><button data-s="winter">Winter</button></div>
+<div id="legend" hidden></div>
+<div id="rtip" hidden></div>
 <div id="status">Painting the Continent…</div>
 <script type="module" src="main.js"></script>
 </body>

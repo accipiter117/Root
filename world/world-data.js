@@ -21,6 +21,7 @@ export const PLACES = [
   {"n": "Harbinger's Fang", "x": 925, "y": 121, "k": "tower", "r": "hengfors"},
   {"n": "Tretogor", "x": 749, "y": 405, "k": "capital", "r": "redania"},
   {"n": "Novigrad", "x": 580, "y": 507, "k": "capital", "r": "novigrad"},
+  {"n": "Temple Isle", "x": 600, "y": 488, "k": "temple", "r": "novigrad"},
   {"n": "Oxenfurt", "x": 630, "y": 517, "k": "city", "r": "redania"},
   {"n": "Blaviken", "x": 651, "y": 252, "k": "village", "r": "redania"},
   {"n": "Drakenborg", "x": 861, "y": 346, "k": "prison", "r": "redania"},
