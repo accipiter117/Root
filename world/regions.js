@@ -88,7 +88,7 @@ export const REGIONS = [
 // Mahakam range. Without the last two cuts the map can't be split into villages, towns and cities
 // with no two neighbours alike while Oxenfurt, Vengerberg, Brokilon and Dol Blathanna are cities.
 export const ROADS_CUT = [['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
-export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Pont Vanis'], ['Pont Vanis', 'Baldhorn'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Pont Vanis'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.
@@ -96,7 +96,7 @@ export const SEA_LANES = [
   ['Lan Exeter', 'Pont Vanis'], ['Pont Vanis', 'Novigrad'], ['Novigrad', 'Cidaris'], ['Novigrad', 'Gors Velen'],
   ['Gors Velen', 'Thanedd'], ['Cidaris', 'Kerack'], ['Kerack', 'Cintra'],
   ['Kaer Trolde', 'Kaer Muire'], ['Kaer Trolde', 'Spikeroog'], ['Kaer Muire', 'Spikeroog'],
-  ['Kaer Trolde', 'Cidaris'], ['Kaer Trolde', 'Pont Vanis'], ['Kaer Muire', 'Kerack'], ['Kaer Muire', 'Cintra'],
+  ['Kaer Trolde', 'Cidaris'], ['Kaer Trolde', 'Pont Vanis'], ['Pont Vanis', 'Baldhorn'], ['Kaer Muire', 'Kerack'], ['Kaer Muire', 'Cintra'],
 ];
 
 // Work out each region's place, build spots and roads from the map's marked places.
