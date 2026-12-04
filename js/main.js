@@ -1864,10 +1864,10 @@ async function battleFx(e, ms) {
   const c0 = CLEARINGS[e.cid]; const W2 = THEME.id === 'witcher';
   const core = W2 ? (ISLANDS[c0.id] ? ISLANDS[c0.id] : coreOf(c0.id) * 8) : 0;
   const c = { x: c0.x, y: W2 ? c0.y + core * 0.72 + 300 : c0.y + R + 140 };
-  const attC = FACTIONS[e.att].color; const defC = e.def === 'monster' ? MONSTER_C : FACTIONS[e.def].color;
+  const attC = fcolOr(e.att); const defC = e.def === 'monster' ? MONSTER_C : fcolOr(e.def, '#2b4a6b'); // a sea crossing has no defender
   const g = fxEl('');
   const shade = ''; const swords = '';
-  const vals = [e.hi, e.lo];
+  const vals = e.rolls || [e.hi, e.lo];
   const land = [ms * 0.48, ms * 0.56];
   const startX = [c.x - 420, c.x + 420];
   const restX = [c.x - 115, c.x + 115];
@@ -1904,7 +1904,7 @@ async function battleFx(e, ms) {
     const k1 = attDie; const k2 = 1 - attDie;
     const ax = restX[k1] + (c.x - 185 - restX[k1]) * t; const dx = restX[k2] + (c.x + 185 - restX[k2]) * t;
     g.innerHTML = shade + swords + `<g transform="translate(${ax},${c.y})">${dieSVG(vals[k1], attC)}</g><g transform="translate(${dx},${c.y})">${dieSVG(vals[k2], defC)}</g>`
-      + (t > 0.6 ? label(c.x - 185, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 185, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
+      + (t > 0.6 && !e.sea ? label(c.x - 185, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 185, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
   });
   await sleep(ms * 0.25);
   return g; // left up while the soldiers fight it out; the caller fades it
@@ -2052,6 +2052,7 @@ function floatWord(x, y, word, color, cls = '') {
 // Above the soldiers (they stand just south of the centre) or above the buildings.
 const overUnits = (cid) => [CLEARINGS[cid].x, CLEARINGS[cid].y - 40];
 const overBuildings = (cid) => [CLEARINGS[cid].x, CLEARINGS[cid].y - 250];
+function fcolOr(f, d = '#8a7a5a') { return f && FACTIONS[f] ? FACTIONS[f].color : d; }
 const fcol = (f) => (f && FACTIONS[f] ? (FACTIONS[f].color === '#2e2d35' ? '#d9d4e6' : FACTIONS[f].color) : '#f3ead7');
 function floatFor(e) {
   const fw = (f) => ({ marquise: 'Build', eyrie: 'Roost', alliance: 'Revolt!', vagabond: 'Build' }[f] || 'Build');
@@ -2165,9 +2166,9 @@ async function fxBody(s, e, sc) {
     case 'lairFight': await lairFightFx(e, sc); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
     case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
-    case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
-    case 'place': play('place'); await ring(e.cid, FACTIONS[e.f].color, ms(320)); break;
-    case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, FACTIONS[e.f].color, ms(320)))); break;
+    case 'build': play('build'); await ring(e.cid, fcolOr(e.f, '#cfe3f0'), ms(450), 60); break;
+    case 'place': play('place'); await ring(e.cid, fcolOr(e.f, '#cfe3f0'), ms(320)); break;
+    case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, fcolOr(e.f, '#cfe3f0'), ms(320)))); break;
     case 'craft': play('craft'); await sleep(ms(150)); break;
     default: break;
   }
@@ -2306,7 +2307,7 @@ async function showCards(e, sc) {
   const [cx, cy] = center();
   const cap = document.createElement('div');
   cap.className = 'stage-cap';
-  cap.style.borderColor = FACTIONS[e.f].color;
+  cap.style.borderColor = fcolOr(e.f);
   cap.textContent = tx(e.k === 'draw' ? `${who} draw${human ? '' : 's'} ${cards.length === 1 ? 'a card' : `${cards.length} cards`}` : `${who} ${VERB[e.verb] || 'play'}${e.verb === 'decree' ? ` (${e.col})` : ''}`);
   stage.appendChild(cap);
   stage.classList.add('on');
