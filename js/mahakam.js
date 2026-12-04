@@ -109,8 +109,10 @@ export async function turn(s) {
   }
   s.ts.phase = 'Evening';
   if (ma.elders.includes('brewmaster')) draw(s, 'mahakam', 1);
-  if (ma.elders.includes('banker')) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / 2); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
-  if (ma.elders.includes('elder')) addVP(s, 'mahakam', 1, 'the Elder');
+  if (ma.elders.includes('banker')) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / (MAHAKAM.bankEvery || 2)); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
+  // Mahakam's mines: each shaft in a region the dwarves rule yields ore worth MAHAKAM.mineVP at Dusk.
+  if (MAHAKAM.mineVP) { const m = Math.floor(shafts(s).filter((cid) => rules(s, cid, 'mahakam')).length * MAHAKAM.mineVP); if (m) addVP(s, 'mahakam', m, 'the mines'); }
+  if (ma.elders.includes('elder')) addVP(s, 'mahakam', MAHAKAM.elderVP || 1, 'the Elder');
   // win over an elder
   const ruled = new Set(s.board.filter((c) => rules(s, c.id, 'mahakam')).map((c) => suitOf(c.id)));
   const usable = p.hand.filter((c) => c.suit === 'bird' || ruled.has(c.suit)).length;

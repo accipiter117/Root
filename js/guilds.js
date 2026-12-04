@@ -22,6 +22,8 @@ import { battleActs, moveActs, bestOf, commonScore } from './kit.js';
 
 const houses = (s, suit) => s.board.reduce((n, c) => n + c.b.filter((b) => b && b.f === 'guilds' && b.t === 'trade' && (!suit || b.suit === suit)).length, 0);
 const byWater = (s, cid) => (THEME.start && THEME.start.water ? THEME.start.water.includes(cid) : false);
+// The most dividends a Dawn can pay (test option guildCapHouses: 3 plus one per trading house, up to 8).
+export const divCap = (s) => (s.opts && s.opts.guildCapHouses ? Math.min(8, 3 + houses(s)) : GUILDS.dividendCap);
 export const guildsTakings = (p) => Object.values(p.gu.takings).reduce((a, b) => a + b, 0);
 
 export async function setup(s) {
@@ -41,7 +43,7 @@ export async function turn(s) {
   const took = guildsTakings(p);
   if (took) { g.coin += took; log(s, `The Guilds count ${took} coin in takings.`); g.takings = {}; }
   else { g.coin += GUILDS.protection; log(s, `Protectionism: nobody bought from the Guilds, so the bank gives them ${GUILDS.protection} coin.`); }
-  if (houses(s) && g.coin >= 2) addVP(s, 'guilds', Math.min(GUILDS.dividendCap, Math.floor(g.coin / 2)), 'dividends');
+  if (houses(s) && g.coin >= 2) addVP(s, 'guilds', Math.min(divCap(s), Math.floor(g.coin / 2)), 'dividends');
   s.ts.phase = 'Daylight';
   for (let n = 0; n < 40; n++) {
     const acts = [...craftActions(s, 'guilds')];
@@ -101,7 +103,7 @@ export const ai = {
   },
   pickAction(s, actions, ctx) {
     const p = P(s, 'guilds'); const g = p.gu;
-    const keep = houses(s) ? 4 : 0; // coin left at Dawn pays dividends, so don't spend the last of it on small things
+    const keep = houses(s) ? ((s.opts && s.opts.guildKeep) ?? 8) : 0; // coin left at Dawn pays dividends (1 VP per 2, up to 5): keep 8 for 4 VP a Dawn (keeping 4 won 5% of bot games, 8 won 12%)
     const sc = (a) => {
       if (a.type === 'house') return 4 + GUILDS.houseVP[houses(s, suitOf(a.cid))] - (warriors(s, a.cid, 'guilds') < 2 ? 0.5 : 0);
       if (a.type === 'craft') return commonScore(s, 'guilds', a) + 0.4;

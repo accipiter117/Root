@@ -111,7 +111,10 @@ export async function turn(s) {
     left--;
     if (a.type === 'move') await moveWarriors(s, 'skellige', a.from, a.to, a.n);
     else if (a.type === 'battle') await battle(s, 'skellige', a.def, a.cid);
-    else if (a.type === 'longhall') { spend(s, 'skellige', a.card); const c = C(s, a.cid); c.b[c.b.indexOf(null)] = { t: 'longhall', f: 'skellige' }; log(s, `Skellige raise a longhall in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'skellige', cid: a.cid }); }
+    else if (a.type === 'longhall') {
+      spend(s, 'skellige', a.card); const n = countOnMap(s, 'skellige', 'longhall'); const c = C(s, a.cid); c.b[c.b.indexOf(null)] = { t: 'longhall', f: 'skellige' }; log(s, `Skellige raise a longhall in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'skellige', cid: a.cid });
+      const v = (SKELLIGE.longhallVP || [])[n]; if (v) addVP(s, 'skellige', v, 'a new longhall');
+    }
     else if (a.type === 'recruit') { C(s, a.cid).w.skellige = (C(s, a.cid).w.skellige || 0) + 1; log(s, `Clansmen gather in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'skellige', cids: [a.cid] }); }
     else if (a.type === 'fire') { spend(s, 'skellige', a.card); C(s, a.cid).tok.push({ t: 'fire', f: 'skellige' }); log(s, `Skellige light a raiding fire in ${cname(a.cid)}.`); await fx(s, { k: 'place', f: 'skellige', cid: a.cid }); }
     else if (a.type === 'raider') { C(s, a.cid).tok.push({ t: 'raider', f: 'skellige' }); log(s, `Skellige Raiders take the port of ${cname(a.cid)}.`); await fx(s, { k: 'place', f: 'skellige', cid: a.cid }); }
@@ -140,7 +143,9 @@ export async function turn(s) {
     await step(s);
   }
   s.ts.phase = 'Evening';
-  const alone = s.board.filter((c) => rules(s, c.id, 'skellige') && !s.players.some((o) => o.f !== 'skellige' && hasPieces(s, c.id, o.f))).length;
+  // Tribute: regions held alone; with SKELLIGE.tributeRuled, every region Skellige rule counts, and those held alone count twice.
+  const held = s.board.filter((c) => rules(s, c.id, 'skellige')); const lone = held.filter((c) => !s.players.some((o) => o.f !== 'skellige' && hasPieces(s, c.id, o.f))).length;
+  const alone = SKELLIGE.tributeRuled ? held.length + lone : lone;
   const t = SKELLIGE.tribute[Math.min(alone, SKELLIGE.tribute.length - 1)];
   if (t) addVP(s, 'skellige', t, `tribute from ${alone} region${alone === 1 ? '' : 's'}`);
   draw(s, 'skellige', 1 + Math.floor(countOnMap(s, 'skellige', 'longhall') / 3));

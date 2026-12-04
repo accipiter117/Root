@@ -1,3 +1,4 @@
+import { applyScenario } from './scenario.js';
 import * as marquise from './marquise.js';
 import { dealsTurnStart } from './deals.js';
 import { monstersRoundStart, monstersTurnStart, seasonRoundStart } from './monsters.js';
@@ -39,6 +40,7 @@ export async function runSetup(s) {
     s.ts = { f, phase: 'Setup' };
     await FAC[f].setup(s, s.opts);
   }
+  applyScenario(s); // the campaign's start scenario (js/scenario.js)
   for (const p of s.players) draw(s, p.f, 3);
   s.phase = 'play';
   log(s, `${fname(s.players[s.first].f)} take the first turn.`);

@@ -206,6 +206,8 @@ export function scoreMove(s, f, m) {
     if (['marquise', 'eyrie', 'church', 'guilds', 'mahakam', 'skellige'].includes(f) && ruler(s, to) !== f && after > enemyMax) v += openSlotsAt(s, to) * (f === 'church' ? 0.6 : 0.25);
   }
   if (n === 1 && after <= enemyMax) v -= 0.5;
+  // Never undo a move made earlier this turn: bots used to march a soldier there and back (test option oldMarch).
+  if (!(s.opts && s.opts.oldMarch) && s.ts && s.ts.moved && s.ts.moved.includes(`${f}:${to}>${from}`)) v -= 3;
   // Prefer moving surplus, not everything.
   v -= Math.abs(n - Math.max(1, cur - 1)) * 0.05;
   return v;

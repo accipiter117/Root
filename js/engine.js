@@ -309,8 +309,8 @@ export function vpSource(why = '') {
   if (/oath/.test(why)) return 'Oathbreaking';
   if (/trading house|dividend/.test(why)) return 'Trade';
   if (/temple|ritual|pyre/.test(why)) return 'Faith';
-  if (/forge|trading hall|crown|council|Banker|Elder/.test(why)) return 'Council and halls';
-  if (/tribute|plunder|saga/.test(why)) return 'Tribute and plunder';
+  if (/forge|trading hall|crown|council|Banker|Elder|mines/.test(why)) return 'Council and halls';
+  if (/tribute|plunder|saga|longhall/.test(why)) return 'Tribute and plunder';
   return 'Other';
 }
 export function addVP(s, f, n, why) {
@@ -406,6 +406,7 @@ export async function moveWarriors(s, f, from, to, n) {
   c.w[f] -= n;
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
   log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
+  if (s.ts) (s.ts.moved ||= []).push(`${f}:${from}>${to}`); // bots don't walk the same soldiers straight back (aiutil scoreMove)
   await fx(s, { k: 'move', f, from, to, n });
   // The campaign: with seven other factions marching about, Reprisal comes only from removing insurgency
   // (marching into it fed the Scoia'tael half the deck: they won half the 8-faction bot games).
