@@ -1,0 +1,310 @@
+// The world map viewer: pan and zoom over the painted Continent, with the living layer
+// (water, smoke, banners, ships, clouds, birds and dragons) and the names on top.
+import { W, H, D, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
+import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME } from './world-data.js';
+
+const view = document.getElementById('view');
+const ctx = view.getContext('2d');
+const art = document.createElement('canvas');
+const status = document.getElementById('status');
+let live = null; // smoke, banners, mills, forges, ships from the painter
+let season = new URLSearchParams(location.search).get('season') || 'summer';
+if (!SEASON_NAMES.includes(season)) season = 'summer';
+
+// ---------------- Camera ----------------
+let sw = 0; let sh = 0; let dpr = 1;
+const cam = { x: 0, y: 0, s: 1 }; // top-left in art pixels, s = screen px per art px
+let sMin = 0.2; const sMax = 12;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  sw = window.innerWidth; sh = window.innerHeight;
+  view.width = Math.round(sw * dpr); view.height = Math.round(sh * dpr);
+  view.style.width = sw + 'px'; view.style.height = sh + 'px';
+  sMin = Math.min(sw / W, sh / H);
+}
+function frame(x0, y0, x1, y1, fill) { const c = Math.min(sw / (x1 - x0), sh / (y1 - y0)); const s = fill ? Math.min(Math.max(sw / (x1 - x0), sh / (y1 - y0)), c * 1.6) : c; cam.s = s; cam.x = (x0 + x1) / 2 - sw / s / 2; cam.y = (y0 + y1) / 2 - sh / s / 2; clamp(); }
+function clamp() {
+  cam.s = Math.max(sMin, Math.min(sMax, cam.s));
+  const vw = sw / cam.s; const vh = sh / cam.s;
+  cam.x = vw >= W ? (W - vw) / 2 : Math.max(0, Math.min(W - vw, cam.x));
+  cam.y = vh >= H ? (H - vh) / 2 : Math.max(0, Math.min(H - vh, cam.y));
+}
+function zoomAt(f, mx, my) { const ax = cam.x + mx / cam.s; const ay = cam.y + my / cam.s; cam.s *= f; clamp(); cam.x = ax - mx / cam.s; cam.y = ay - my / cam.s; clamp(); }
+resize(); frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); // fills the screen, mostly the Northern Kingdoms
+window.addEventListener('resize', () => { const cx = cam.x + sw / cam.s / 2; const cy = cam.y + sh / cam.s / 2; resize(); cam.x = cx - sw / cam.s / 2; cam.y = cy - sh / cam.s / 2; clamp(); });
+
+// Mouse wheel, drag, pinch and double tap.
+view.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+const ptrs = new Map(); let pinch = null; let lastTap = 0;
+view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; } });
+view.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1) { cam.x -= (e.clientX - p.x) / cam.s; cam.y -= (e.clientY - p.y) / cam.s; clamp(); }
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; }
+});
+const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+view.addEventListener('pointerup', (e) => { up(e); const t = performance.now(); if (t - lastTap < 300) zoomAt(2, e.clientX, e.clientY); lastTap = t; });
+view.addEventListener('pointercancel', up);
+window.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.4, sw / 2, sh / 2); if (e.key === '-') zoomAt(1 / 1.4, sw / 2, sh / 2); if (e.key === '0') frame(0, 0, W, H); if (e.key === 'h') frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); });
+
+// ---------------- Painting (a step at a time, so the page stays responsive) ----------------
+let painting = null;
+function paint(name) {
+  season = name; document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('on', b.dataset.s === name));
+  status.textContent = 'Painting the Continent…'; status.hidden = false;
+  const fresh = document.createElement('canvas');
+  const gen = paintSteps(name, fresh); const me = {}; painting = me;
+  const run = () => {
+    if (painting !== me) return;
+    const t0 = performance.now();
+    let r;
+    do { r = gen.next(); } while (!r.done && performance.now() - t0 < 30);
+    if (!r.done) { setTimeout(run, 0); return; }
+    live = r.value; art.width = fresh.width; art.height = fresh.height; art.getContext('2d').drawImage(fresh, 0, 0);
+    makeClouds(); status.hidden = true; painting = null;
+  };
+  run();
+}
+document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('click', () => paint(b.dataset.s)));
+
+// ---------------- The living layer ----------------
+const SEA_GLINT = []; const COAST = [];
+for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x++) {
+  const i = y * W + x; if (!SEA[i]) continue;
+  if (!SEA[i - 1] || !SEA[i + 1] || !SEA[i - W] || !SEA[i + W]) COAST.push(x, y);
+}
+const RIV = RIVER_PTS.filter((_, i) => i % 1 === 0);
+let clouds = []; let flocks = []; let gulls = [];
+function cloudSprite(seed, dark) {
+  const r = rng(seed); const w = 60 + Math.round(r() * 60); const h = 26 + Math.round(r() * 14);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const blobs = []; for (let i = 0; i < 9; i++) blobs.push([10 + r() * (w - 20), h * 0.55 + (r() - 0.5) * h * 0.35, 7 + r() * 9]);
+  const disc = (gg, x, y, rr) => { gg.beginPath(); gg.arc(x, y, rr, 0, 7); gg.fill(); };
+  g.fillStyle = dark ? '#7f878e' : '#a9b0b6'; for (const [x, y, rr] of blobs) disc(g, x, y + 2, rr);
+  g.fillStyle = dark ? '#a3abb2' : '#d3d8dc'; for (const [x, y, rr] of blobs) disc(g, x - 1, y, rr - 1.5);
+  const s = document.createElement('canvas'); s.width = w; s.height = h; const sg = s.getContext('2d'); sg.fillStyle = '#10140c'; for (const [x, y, rr] of blobs) disc(sg, x, y, rr);
+  return { c, s, w, h };
+}
+function makeClouds() {
+  const S = seasonOf(season); const r = rng(77 + SEASON_NAMES.indexOf(season) * 13);
+  const n = { spring: 34, summer: 22, autumn: 38, winter: 30 }[season]; const wet = { spring: 0.35, summer: 0.08, autumn: 0.45, winter: 0.6 }[season];
+  clouds = [];
+  for (let i = 0; i < n; i++) { const w2 = r() < wet ? (season === 'winter' ? 'snow' : 'rain') : null; clouds.push({ ...cloudSprite(300 + i, !!w2), x: r() * W, y: r() * (H - 60), v: 0.06 + r() * 0.08, wet: w2, seed: i * 31 }); }
+  for (let i = 0; i < 6; i++) clouds.push({ ...cloudSprite(400 + i, true), x: r() * W, y: r() * 80, v: 0.04 + r() * 0.05, wet: 'snow', band: [0, 90], seed: 200 + i * 17 });
+  void S;
+}
+function makeFlock(r) {
+  const fromLeft = r() < 0.5; const n = 3 + Math.floor(r() * 4);
+  return { x: fromLeft ? -20 : W + 20, y: 60 + r() * (H - 120), vx: (fromLeft ? 1 : -1) * (0.35 + r() * 0.2), vy: (r() - 0.5) * 0.12, birds: Array.from({ length: n }, (_, i) => ({ dx: -i * 5 * (fromLeft ? 1 : -1) + (r() - 0.5) * 3, dy: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3, ph: r() * 4 })) };
+}
+const birdRand = rng(99);
+for (let i = 0; i < 9; i++) { const f = makeFlock(birdRand); f.x = birdRand() * W; flocks.push(f); }
+for (let i = 0; i < 14; i++) { let x; let y; do { x = birdRand() * W; y = birdRand() * H; } while (!isSea(x, y) || seaDistApprox(x, y) > 30); gulls.push({ cx: x, cy: y, r: 6 + birdRand() * 10, ph: birdRand() * 6, sp: 0.01 + birdRand() * 0.01 }); }
+function seaDistApprox(x, y) { for (let r = 2; r < 40; r += 4) for (let a = 0; a < 6.28; a += 0.8) if (!isSea(x + Math.cos(a) * r, y + Math.sin(a) * r)) return r; return 40; }
+const DRAGONS = [{ cx: 560, cy: 30, r: 46, ph: 0, sp: 0.004 }, { cx: 1150, cy: 34, r: 60, ph: 2, sp: -0.0035 }];
+// Ships ply between the ports.
+const LANES = [
+  [[560, 512], [470, 600], [330, 760]], [[560, 512], [520, 470], [430, 330], [420, 262]], [[396, 160], [380, 210], [420, 258]],
+  [[330, 820], [470, 860], [610, 905]], [[560, 690], [480, 760], [600, 880]], [[505, 610], [470, 560], [550, 515]], [[620, 1000], [560, 1100], [600, 1300]],
+];
+const ships = LANES.map((l, i) => ({ lane: l, t: (i * 0.37) % 1, v: 0.00012 + (i % 3) * 0.00004, dir: 1, sail: ['#d8d0bc', '#a3262b', '#2f4f6a', '#d8d0bc', '#1b1b1d', '#6a3a7a', '#d8d0bc'][i] }));
+function laneAt(l, t) { const n = l.length - 1; const f = Math.max(0, Math.min(0.9999, t)) * n; const k = Math.floor(f); const u = f - k; return [l[k][0] + (l[k + 1][0] - l[k][0]) * u, l[k][1] + (l[k + 1][1] - l[k][1]) * u, Math.sign(l[k + 1][0] - l[k][0]) || 1]; }
+
+// ---------------- Drawing ----------------
+let tick = 0; let lastTick = 0;
+function visible(x, y, m = 20) { return x > cam.x - m && y > cam.y - m && x < cam.x + sw / cam.s + m && y < cam.y + sh / cam.s + m; }
+function P(x, y, c, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function draw(now) {
+  requestAnimationFrame(draw);
+  if (now - lastTick > 130) { tick++; lastTick = now; }
+  const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#0c1012'; g.fillRect(0, 0, view.width, view.height);
+  if (!art.width) return;
+  const k = cam.s * dpr;
+  g.imageSmoothingEnabled = cam.s * dpr < D * 0.9;
+  g.setTransform(k / D, 0, 0, k / D, -cam.x * k, -cam.y * k);
+  g.drawImage(art, 0, 0); edgeFade(g);
+  g.imageSmoothingEnabled = false;
+  g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
+  if (live) livingLayer(g);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  labels(g);
+}
+// Past the map's edge: a dark fog, and the map's own edge fades into it.
+function edges(g) {
+  const FWp = W * D; const FHp = H * D; const L = 60 * D; void L;
+}
+function edgeFade(g) {
+  const FWp = W * D; const FHp = H * D; const L = 50 * D;
+  const fade = (x0, y0, x1, y1) => { const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, 'rgba(12,16,18,.9)'); gr.addColorStop(1, 'rgba(12,16,18,0)'); g.fillStyle = gr; };
+  fade(FWp, 0, FWp - L, 0); g.fillRect(FWp - L, 0, L, FHp);
+  fade(0, FHp, 0, FHp - L); g.fillRect(0, FHp - L, FWp, L);
+  fade(0, 0, 0, L * 0.6); g.fillRect(0, 0, FWp, L * 0.6);
+  fade(0, 0, L * 0.6, 0); g.fillRect(0, 0, L * 0.6, FHp);
+}
+function livingLayer(g) {
+  const detail = cam.s > 1.1;
+  const x0 = cam.x - 10; const y0 = cam.y - 10; const x1 = cam.x + sw / cam.s + 10; const y1 = cam.y + sh / cam.s + 10;
+  if (detail) {
+    // rivers: light running down the water
+    const winter = season === 'winter';
+    for (const [x, y, w] of RIV) { if (x < x0 || x > x1 || y < y0 || y > y1) continue; if (winter && y < 700) continue; const p = ((x * 3 + y * 5 - tick * 2) % 29 + 29) % 29; if (p < 1) P(x, y, 'rgba(150,200,215,.55)'); }
+    // surf along the coast
+    for (let i = 0; i < COAST.length; i += 2) { const x = COAST[i]; const y = COAST[i + 1]; if (x < x0 || x > x1 || y < y0 || y > y1) continue; const p = ((x * 7 + y * 11 + tick) % 23 + 23) % 23; if (p < 2) P(x, y, 'rgba(225,236,236,.7)'); }
+    // sparkles on the open sea and the lakes
+    const r = rng(tick * 7 + 3);
+    for (let n = 0; n < 160; n++) { const x = x0 + r() * (x1 - x0); const y = y0 + r() * (y1 - y0); const i = (y | 0) * W + (x | 0); if ((SEA[i] && SEA[i + 3]) || LAKE[i]) { P(x, y, 'rgba(220,232,236,.55)', 2, 1); } }
+    smoke(g); banners(g); mills(g); forges(g);
+    marshMist(g);
+  }
+  whirlpool(g);
+  shipsDraw(g);
+  birds(g); dragons(g);
+  cloudsDraw(g);
+}
+function smoke(g) {
+  live.smoke.forEach(([x, y, kind], i) => {
+    if (!visible(x, y)) return;
+    for (let k = 0; k < 3; k++) {
+      const t = ((tick + i * 7 + k * 9) % 27) / 27;
+      g.fillStyle = kind === 'magic' ? `rgba(190,200,255,${(0.7 * (1 - t)).toFixed(2)})` : `rgba(190,188,182,${(0.75 * (1 - t)).toFixed(2)})`;
+      const s = t < 0.35 ? 1 : 2; g.fillRect(Math.round(x + t * 5 + Math.sin(t * 6 + i)), Math.round(y - t * 12), s, s);
+    }
+  });
+}
+function banners(g) {
+  live.banners.forEach(([x, y, [c1, c2]], i) => {
+    if (!visible(x, y)) return;
+    const f = Math.floor(tick / 3 + i) % 3;
+    for (let j = 0; j < 4; j++) { const wave = Math.round(Math.sin(j * 1.3 + f * 2.1) * 0.7); for (let k = 0; k < 3; k++) P(x + j, y + k + wave, k === 1 && j > 0 && j < 3 ? c2 : c1); }
+  });
+}
+function mills(g) {
+  for (const [x, y] of live.mills) {
+    if (!visible(x, y)) continue;
+    const a0 = ((tick % 16) / 16) * (Math.PI / 2); g.fillStyle = '#d6ccb4';
+    for (let s = 0; s < 4; s++) { const a = a0 + (s * Math.PI) / 2; for (let r = 1; r <= 5; r++) g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
+    P(x, y, '#3a2a1a');
+  }
+}
+function forges(g) { live.forges.forEach(([x, y], i) => { if (!visible(x, y)) return; const f = (Math.sin(tick * 0.9 + i * 2) + 1) / 2; P(x - 1, y - 2, `rgba(255,${120 + Math.round(f * 80)},40,${(0.6 + f * 0.4).toFixed(2)})`, 3, 2); }); }
+function marshMist(g) {
+  const a = season === 'autumn' ? 0.16 : 0.1; g.fillStyle = `rgba(200,208,205,${a})`;
+  MARSH_LIST.forEach(([x, y, rx, ry], i) => { if (!visible(x, y, rx + 20)) return; for (let k = 0; k < 4; k++) { const mx = x + Math.sin(tick / 40 + i + k * 1.7) * rx * 0.6; const my = y + Math.cos(tick / 55 + k) * ry * 0.4; g.beginPath(); g.ellipse(mx, my, rx * 0.45, ry * 0.3, 0, 0, 7); g.fill(); } });
+}
+function whirlpool(g) {
+  const [cx, cy] = WHIRL; if (!visible(cx, cy, 30)) return;
+  for (let k = 0; k < 60; k++) { const a = k * 0.35 + tick * 0.25; const r = 1 + k * 0.28; P(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r, k % 3 ? 'rgba(160,200,205,.55)' : 'rgba(230,240,240,.7)'); }
+}
+function shipsDraw(g) {
+  for (const s of ships) {
+    s.t += s.v * s.dir; if (s.t > 1 || s.t < 0) { s.dir *= -1; s.t = Math.max(0, Math.min(1, s.t)); }
+    const [x, y, d] = laneAt(s.lane, s.t); const facing = d * s.dir;
+    if (!visible(x, y)) continue;
+    const bob = Math.round(Math.sin(tick / 4 + s.t * 50) * 0.5);
+    P(x - 4, y + 1 + bob, '#4a3220', 9, 1); P(x - 3, y + 2 + bob, '#3a2818', 7, 1); P(x, y - 6 + bob, '#3a2a1a', 1, 7);
+    P(facing > 0 ? x - 3 : x + 1, y - 5 + bob, s.sail, 3, 4); P(facing > 0 ? x + 1 : x - 2, y - 4 + bob, s.sail, 2, 3);
+    P(x - 6 * facing, y + 2, 'rgba(230,240,240,.45)', 2, 1);
+  }
+}
+function birds(g) {
+  for (let f = 0; f < flocks.length; f++) {
+    const fl = flocks[f]; fl.x += fl.vx; fl.y += fl.vy + Math.sin(tick / 9 + f) * 0.05;
+    if (fl.x < -60 || fl.x > W + 60) { flocks[f] = makeFlock(birdRand); continue; }
+    if (!visible(fl.x, fl.y, 40)) continue;
+    for (const b of fl.birds) { const x = Math.round(fl.x + b.dx); const y = Math.round(fl.y + b.dy); const upw = Math.floor(tick / 2 + b.ph) % 2 === 0; P(x, y + 4, 'rgba(10,12,8,.25)'); g.fillStyle = '#141311'; g.fillRect(x, y, 1, 1); if (upw) { g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x - 2, y - 1, 1, 1); g.fillRect(x + 2, y - 1, 1, 1); } else { g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x - 2, y + 1, 1, 1); g.fillRect(x + 2, y + 1, 1, 1); } }
+  }
+  for (const s of gulls) { const a = s.ph + performance.now() * s.sp * 0.06; const x = Math.round(s.cx + Math.cos(a) * s.r); const y = Math.round(s.cy + Math.sin(a) * s.r * 0.5); if (!visible(x, y)) continue; const upw = Math.floor(tick / 2 + s.ph) % 2 === 0; g.fillStyle = '#e8ecee'; g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y - (upw ? 1 : 0), 1, 1); g.fillRect(x + 1, y - (upw ? 1 : 0), 1, 1); }
+}
+function dragons(g) {
+  for (const d of DRAGONS) {
+    const a = d.ph + performance.now() * d.sp * 0.06; const x = d.cx + Math.cos(a) * d.r; const y = d.cy + Math.sin(a) * d.r * 0.35 + 10;
+    if (!visible(x, y, 30)) continue;
+    const dir = Math.sign(-Math.sin(a) * d.sp) || 1; const flap = Math.floor(tick / 2) % 3;
+    P(x + 3, y + 14, 'rgba(10,8,6,.25)', 6, 1);
+    g.fillStyle = '#3a1e1a';
+    g.fillRect(Math.round(x - 4 * dir), Math.round(y), 9, 2); g.fillRect(Math.round(x + 5 * dir), Math.round(y - 1), 2, 2); // body and head
+    g.fillRect(Math.round(x - 7 * dir), Math.round(y + 1), 3, 1); // tail
+    const wy = flap === 0 ? -4 : flap === 1 ? -1 : 2;
+    g.fillStyle = '#5a2a22'; for (let k = 0; k < 4; k++) { g.fillRect(Math.round(x - 1 - k), Math.round(y + wy * (k / 3) - 1), 1, 1); g.fillRect(Math.round(x + 1 + k), Math.round(y + wy * (k / 3) - 1), 1, 1); }
+    if (tick % 40 < 3) { g.fillStyle = 'rgba(255,150,40,.8)'; g.fillRect(Math.round(x + 7 * dir), Math.round(y - 1), 3, 1); }
+  }
+}
+function cloudsDraw(g) {
+  for (const cl of clouds) {
+    cl.x += cl.v; if (cl.x > W + 20) { cl.x = -cl.w - 20; cl.y = cl.band ? cl.band[0] + Math.random() * (cl.band[1] - cl.band[0]) : Math.random() * (H - 60); }
+    if (!visible(cl.x + cl.w / 2, cl.y, cl.w + 60)) continue;
+    if (cl.wet) precip(g, cl);
+    g.globalAlpha = 0.1; g.drawImage(cl.s, Math.round(cl.x + 18), Math.round(cl.y + 40));
+    g.globalAlpha = cl.wet ? 0.62 : 0.52; g.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
+    g.globalAlpha = 1;
+  }
+}
+function precip(g, cl) {
+  const n = cl.wet === 'rain' ? 24 : 26; const fall = cl.wet === 'rain' ? 30 : 38;
+  for (let i = 0; i < n; i++) {
+    const dx = 6 + ((i * 37 + cl.seed) % Math.max(1, cl.w - 12)); const ph = (i * 13 + cl.seed * 7) % fall;
+    const d = cl.wet === 'rain' ? (tick * 3.2 + ph) % fall : (tick * 0.8 + ph) % fall; const fade = 1 - d / fall;
+    const x = cl.x + dx; const y = cl.y + cl.h * 0.62 + d;
+    if (cl.wet === 'rain') { g.fillStyle = `rgba(170,190,205,${(0.55 * fade).toFixed(2)})`; g.fillRect(Math.round(x - d * 0.25), Math.round(y), 1, 2); }
+    else { g.fillStyle = `rgba(244,247,250,${(0.9 * Math.min(1, fade * 1.6)).toFixed(2)})`; g.fillRect(Math.round(x + Math.sin(tick / 6 + i) * 1.6), Math.round(y), 1, 1); }
+  }
+}
+
+// ---------------- Names ----------------
+const RANK = { capital: 0, city: 1, palace: 1, town: 2, dwarftown: 2, witcher: 1, elfcity: 2, prison: 2, castle: 2, skcastle: 2, aretuza: 2, dwarf: 2, elf: 2, tower: 2, temple: 3, fort: 3, village: 3, villa: 3, ruin: 3, longhouse: 3, elftower: 3, hamlet: 4, landmark: 4 };
+const MIN_S = [0, 0.9, 1.7, 2.6, 4.2]; // zoom at which each rank of place gets its name
+let boxes = [];
+function fits(x, y, w, h) { for (const b of boxes) if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) return false; boxes.push([x, y, w, h]); return true; }
+function text(g, str, x, y, size, fill, opts = {}) {
+  g.font = `${opts.italic ? 'italic ' : ''}${size}px ${opts.font || "'Fell SC', Georgia, serif"}`;
+  if (opts.spacing) g.letterSpacing = opts.spacing + 'px'; else g.letterSpacing = '0px';
+  const w = g.measureText(str).width; const h = size;
+  if (opts.angle) {
+    g.save(); g.translate(x, y); g.rotate((opts.angle * Math.PI) / 180);
+    if (!opts.noBox && !fits(x - w / 2, y - h / 2, w, h)) { g.restore(); return; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = opts.stroke ?? 3; g.strokeStyle = opts.strokeColour || 'rgba(20,14,8,.85)'; g.lineJoin = 'round';
+    if (g.lineWidth) g.strokeText(str, 0, 0); g.fillStyle = fill; g.fillText(str, 0, 0); g.restore(); return;
+  }
+  if (!opts.noBox && !fits(x - w / 2 - 2, y - h / 2, w + 4, h)) return;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = opts.stroke ?? 3; g.strokeStyle = opts.strokeColour || 'rgba(20,14,8,.85)'; g.lineJoin = 'round';
+  if (g.lineWidth) g.strokeText(str, x, y); g.fillStyle = fill; g.fillText(str, x, y);
+}
+const toScreen = (x, y) => [(x - cam.x) * cam.s, (y - cam.y) * cam.s];
+function labels(g) {
+  boxes = [];
+  const s = cam.s;
+  // places first (most important first), then kingdoms, then features
+  const order = PLACES.map((p) => [p, RANK[p.k] ?? 3]).sort((a, b) => a[1] - b[1]);
+  const placeFont = (r) => (r === 0 ? 15 : r === 1 ? 13.5 : r === 2 ? 12 : 11);
+  for (const [p, r] of order) {
+    if (s < MIN_S[r]) continue;
+    const [x, y] = toScreen(p.x, p.y + 3); if (x < -80 || y < -20 || x > sw + 80 || y > sh + 20) continue;
+    const off = Math.max(8, placeSize(p) * 0.35 * s);
+    text(g, p.n + (p.note === 'approx' ? '?' : ''), x, y + off, placeFont(r), r === 0 ? '#f4e6b8' : '#eadfc4');
+  }
+  for (const [n, x0, y0, size] of REGION_LABELS) {
+    if (size === 1 && s < 1.2) continue; if (size === 2 && s < 0.55) continue; if (size === 3 && s > 4.5) continue;
+    const [x, y] = toScreen(x0, y0); if (x < -200 || y < -40 || x > sw + 200 || y > sh + 40) continue;
+    const fs = (size === 3 ? 26 : size === 2 ? 19 : 14) * Math.min(1.25, Math.max(0.8, s / 1.4));
+    text(g, size === 1 ? n : n.toUpperCase(), x, y, fs, size === 3 ? 'rgba(246,234,200,.92)' : 'rgba(236,224,190,.85)', { spacing: size === 3 ? 4 : 2, stroke: 4 });
+  }
+  for (const [n, x0, y0, kind, ang] of FEATURE_LABELS) {
+    const need = kind === 'sea' ? 0 : kind === 'mountain' ? 0.75 : kind === 'river' ? 1.6 : kind === 'pass' ? 2.4 : kind === 'lake' ? 1.6 : 2.2;
+    if (s < need) continue;
+    const [x, y] = toScreen(x0, y0); if (x < -150 || y < -40 || x > sw + 150 || y > sh + 40) continue;
+    const st = {
+      sea: ['rgba(170,210,214,.8)', 18, { italic: true, spacing: 3, stroke: 0 }], mountain: ['#e6dccb', 13, { italic: true, spacing: 1 }], river: ['#a9d6e2', 12, { italic: true }],
+      pass: ['#e8d8b0', 11, { italic: true }], lake: ['#a9d6e2', 12, { italic: true }], hill: ['#dcd0b0', 11, { italic: true }], wood: ['#c8dcb0', 11, { italic: true }], bog: ['#c8d0a0', 11, { italic: true }],
+    }[kind];
+    text(g, n, x, y, st[1] * (kind === 'sea' ? Math.min(1.6, Math.max(1, s)) : 1), st[0], { ...st[2], angle: ang });
+  }
+}
+
+// ---------------- Start ----------------
+document.fonts.load("16px 'Fell SC'").finally(() => paint(season));
+requestAnimationFrame(draw);
+window.__world = { cam, frame, paint, get live() { return live; } };
