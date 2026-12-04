@@ -179,7 +179,53 @@ export const GUIDES = {
 };
 
 // Root's names for the same cards, so the guide can be read in either ruleset later.
-export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+// The campaign's new factions (the Continent only).
+Object.assign(GUIDES, {
+  guilds: {
+    title: 'Novigrad Guilds', tag: 'The merchants', who: 'The merchant princes of the Free City and the Vivaldi Bank. They rarely need to fight: everyone else makes them rich by buying from them.',
+    setup: ['A trading house and 3 sellswords in Novigrad, and 2 coin.'],
+    score: ['Opening a trading house: 1, 2, 3 then 4 VP for each of a type.', 'Dividends at Dawn: 1 VP for every 2 coin you hold, up to 4, once you own a trading house.', 'Crafting at trading houses.'],
+    rules: [['Open books', 'Your hand is shown to everyone. It is your shop window.'], ['Services', 'Once a Day each, any faction may buy a card from your hand, Passage on the rivers for a turn, or a Vivaldi loan (two cards now, three back within two rounds, or 2 VP to you). They pay in soldiers from their supply, which you hold as takings.'], ['Waterborne', 'Your sellswords use the rivers as roads.'], ['Protectionism', 'If nobody bought anything, the bank gives you 2 coin at Dawn.'], ['Losing a house', 'A trading house destroyed costs you coin.']],
+    turn: { Dawn: ['Takings become coin (the soldiers go home). Score dividends.'], Day: ['Craft at trading houses, then spend 1 coin each to move, battle, recruit (by water or at a trading house) or draw, or 2 coin to open a trading house where your sellswords stand.'], Dusk: ['Set the price of your cards, draw 1 plus 1 for every 3 trading houses, discard down to 5.'] },
+    as: ['Keep some coin at Dawn: dividends pay every turn.', 'Spread trading houses along the rivers and coast.', 'Price cards so others can afford them: every sale is coin.'],
+    against: ['Buying from them makes them richer; buy only what you need.', 'Burn trading houses: each costs them coin.'],
+  },
+  church: {
+    title: 'Church of the Eternal Fire', tag: 'The zealots', who: 'The Hierarch\'s church, its witch hunters and its pyres. Its temples rule wherever they stand.',
+    setup: ['A temple and 4 of the Faithful on Temple Isle.'],
+    score: ['Holding a rite: spend a card to score 1 VP for each temple of its type (up to 5).', 'Pyres: 1 VP whenever you burn insurgency or damage the Witcher\'s things.', 'Crafting at temples.'],
+    rules: [['Holy ground', 'A temple rules its region, whoever has more soldiers there.'], ['Martyrs', 'Faithful killed defending become witch hunters.'], ['The Heresy', 'Every card discarded feeds your ashes. At Dawn the most common type there is the Heresy; the same two Dawns running is a Great Heresy, and conspiracies cost one hunter less.'], ['Conspiracies', 'In Heresy regions, for 2 witch hunters: Crusade (battle, or march out and battle), Convert (swap an enemy soldier for one of the Faithful), Purge (burn an enemy building and raise a temple).'], ['Sworn', 'Never at war with Redania; never at peace with the Scoia\'tael.']],
+    turn: { Dawn: ['Name the Heresy, then run conspiracies.'], Day: ['Craft at temples. Reveal cards to build temples (where you rule) or recruit at a temple of the card\'s type; spend cards to hold rites or (monster cards) ordain witch hunters. Two pilgrimages move the Faithful.'], Dusk: ['Revealed cards come back; draw 1 plus 1 for every 3 temples.'] },
+    as: ['A temple takes a region from any army: build them where others are thin.', 'Hold rites once you have two or more temples of a type.'],
+    against: ['Burn temples: the region\'s rule comes back to the soldiers.', 'Discard the cards you don\'t mind them naming the Heresy.'],
+  },
+  mahakam: {
+    title: 'Mahakam', tag: 'The dwarves', who: 'The dwarves under their Elder: mines, forges and trading halls, and a road under the map.',
+    setup: ['A forge and a shaft at Mount Carbon, dwarves in Vergen and Mount Carbon, 2 in the Deep Halls.'],
+    score: ['Building forges (1, 2, 3, 4 VP) and trading halls (1, 2, 2, 3 VP).', 'A crown for each elder won (1 to 3 VP); the Banker and the Elder pay each Dusk.', 'Crafting at trading halls.'],
+    rules: [['The Deep Halls', 'Off the map, joined to every region with a shaft. Only Mahakam goes there.'], ['Shafts', 'Four, and only in the hills and mountains.'], ['The Council', 'Nine elders; each gives one more action every Day. Win one each Dusk by showing cards that match regions you rule.'], ['Price of Failure', 'Losing a forge or trading hall sends your dearest elder home.'], ['Sworn', 'Never at war with the Scoia\'tael.']],
+    turn: { Dawn: ['Dwarves muster in the Deep Halls: 1, plus 1 for each forge.'], Day: ['Craft, then two assembly actions (move, rise from the Halls, go down, battle, recruit, build, dig a shaft), then each elder\'s action.'], Dusk: ['Win over an elder, draw 1 plus 1 for each trading hall.'] },
+    as: ['Dig where you mean to fight: a shaft brings four dwarves up at once.', 'Guard your buildings: each one lost costs an elder.'],
+    against: ['Hit forges and trading halls: the Council loses its best member.'],
+  },
+  skellige: {
+    title: 'Skellige', tag: 'The raiders', who: 'The clans of the Isles under their Jarl, with longships, berserkers and sagas.',
+    setup: ['A longhall and the Jarl at Kaer Trolde, clansmen across the Isles.'],
+    score: ['Tribute at Dusk: VP for regions you rule with no enemy pieces (up to 6 a turn).', 'Plunder: 1 VP for each item the Jarl takes.', 'Crafting at longhalls.'],
+    rules: [['The Jarl', 'Counts as two soldiers for rule, fights as two more and can\'t be killed (he falls back to Kaer Trolde).'], ['Plunder', 'When the Jarl\'s battle removes an enemy building, take an item: weapons add to his Prowess, the rest to your Command.'], ['Longships', 'You sail free. Anyone in a pact with you does too.'], ['Raiders', 'Ports you hold with Raiders: anyone else setting sail from them pays you a card or fights the Raiders.'], ['Raiding fires', 'Each Dawn they may spread to a neighbouring region and burn a building there.'], ['Sworn', 'Never at peace with Nilfgaard.']],
+    turn: { Dawn: ['Choose a mood, fires spread, recruit at longhalls.'], Day: ['Craft, then clan actions up to Command (move, battle, build a longhall, recruit, light a fire, set Raiders), then the Jarl advances up to Prowess times.'], Dusk: ['Tribute, draw, discard down to 5.'] },
+    as: ['Hold the coast alone: tribute pays every turn.', 'Send the Jarl at buildings for plunder.'],
+    against: ['Stand somewhere in his coastal regions: one enemy piece stops the tribute.', 'Buy a pact before sailing past the Isles.'],
+  },
+});
+export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
+// The Wild Hunt (campaign winters), in every guide next to the monsters.
+export const HUNT_GUIDE = [
+  ['Omens', 'In the last round of autumn, rifts appear (four if Ciri is the Witcher). You see where, not what.'],
+  ['Winter', 'Each winter round the oldest rift opens: Raid (Red Riders), White Frost (the region freezes), Abduction (a soldier and a card from each faction there) or Naglfar (2 hits to every soldier there). A new rift appears and the Riders ride for the Witcher. In the last round of winter, Eredin rides out.'],
+  ['Fighting back', 'Riders and Eredin fight like monsters: a Red Rider is worth 1 VP (the Witcher 2), Eredin 4, and the Hunt withdraws when he falls. Expose a rift (a deal): spend a card of its type and name it; right closes it for 1 VP.'],
+  ['Spring', 'The Hunt withdraws: Riders, Eredin and unopened rifts vanish and the frost thaws.'],
+];
 
 // Deals: the same for every faction, shown at the end of each guide. Each is once per Day.
 export const DEALS_GUIDE = [

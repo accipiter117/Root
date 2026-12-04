@@ -1,6 +1,7 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { ALLIANCE, ADJ } from './data.js';
 import { THEME } from './theme.js';
+import { swornAllies } from './relations.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
@@ -93,9 +94,10 @@ async function revolt(s, cid) {
   log(s, `The Alliance revolt in ${cname(cid)}!`);
   await fx(s, { k: 'ambush', cid, f: 'alliance' });
   const cl = C(s, cid);
+  const vp0 = P(s, 'alliance').vp;
   for (const p of s.players) {
     const g = p.f;
-    if (g === 'alliance' || g === 'vagabond') continue;
+    if (g === 'alliance' || g === 'vagabond' || swornAllies(s, 'alliance', g)) continue; // Mahakam's dwarves stand aside
     const w = cl.w[g] || 0; cl.w[g] = 0; fell(s, cid, g, w);
     let other = 0;
     for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }
@@ -103,6 +105,8 @@ async function revolt(s, cid) {
     s.revoltLoss = (s.revoltLoss || 0) + other; // stat: enemy buildings and tokens lost to revolts
     if (w || other) await afterRemoval(s, g, cid, w, other, 'alliance', {});
   }
+  // The campaign: an Uprising scores 2 VP at most however much it burns (crowded regions paid 20 a game).
+  const got = P(s, 'alliance').vp - vp0; if (s.opts && s.opts.map === 'continent' && got > 2) addVP(s, 'alliance', 2 - got, 'removed pieces (an Uprising scores 2 at most)');
   const slot = cl.b.indexOf(null);
   if (slot >= 0) cl.b[slot] = { t: 'base', f: 'alliance', suit };
   const n = Math.min(s.board.filter((c) => suitOf(c.id) === suit && symp(s, c.id)).length, supply(s));

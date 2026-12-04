@@ -19,6 +19,7 @@ import {
   P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw,
 } from './engine.js';
 import { THEME } from './theme.js';
+import { exposeActions, applyExpose } from './hunt.js';
 import { ADJ } from './data.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
 import { swornEnemies, swornAllies } from './relations.js';
@@ -75,6 +76,7 @@ export function dealActions(s, f) {
     if (!done.passage && sup >= pr.passage && THEME.river && !(s.passage && s.passage[f] === s.turn)) acts.push({ type: 'guildPassage', path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'passage', label: `Passage on the rivers this turn (${pr.passage} soldier${pr.passage > 1 ? 's' : ''})` }] });
     if (!done.loan && !(s.loans || []).some((l) => l.f === f)) acts.push({ type: 'guildLoan', path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'loan', label: 'A Vivaldi loan: two cards now, three back within two rounds' }] });
   }
+  if (!done.expose) acts.push(...exposeActions(s, f));
   if (f !== 'vagabond') {
     // Sell a crafted item to the Witcher.
     if (!s.opts.noSell && v && !done.sell && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') { // anywhere on the map: a rider carries it to him
@@ -125,7 +127,7 @@ const yesNo = [{ id: 'yes', label: 'Accept' }, { id: 'no', label: 'Decline' }];
 
 /** Carry out a deal action. Returns true if it was one. */
 export async function applyDeal(s, f, a) {
-  if (!a.type || !a.type.startsWith('deal')) return false;
+  if (!a.type || !(a.type.startsWith('deal') || a.type.startsWith('guild'))) return false;
   const done = (s.ts.deals ||= {});
   const d = D(s);
   if (a.type === 'dealSell') {
@@ -159,6 +161,7 @@ export async function applyDeal(s, f, a) {
     log(s, `${fname(f)} post a contract on the ${m ? monsterName(m).toLowerCase() : 'monster'} in ${cname(a.cid)}.`);
     return true;
   }
+  if (a.type === 'dealExpose') { done.expose = true; applyExpose(s, f, a); return true; }
   if (a.type === 'guildBuy' || a.type === 'guildPassage') {
     const g = P(s, 'guilds'); const price = a.type === 'guildBuy' ? g.gu.prices.card : g.gu.prices.passage;
     g.gu.takings[f] = (g.gu.takings[f] || 0) + price; g.gu.sold = (g.gu.sold || 0) + 1;
@@ -261,11 +264,14 @@ export function dealPick(s, f, actions, cv) {
     const strongest = cands.sort((a, b) => warriors(s, vbHere(s), b.with) - warriors(s, vbHere(s), a.with))[0].with;
     return cheapest(s, f, cands.filter((a) => a.with === strongest), cv);
   }
+  // Expose a rift sitting on our own buildings when cards are plentiful (a guess: one in four is right).
+  const ex = acts.filter((a) => a.type === 'dealExpose' && C(s, a.cid).b.some((b) => b && b.f === f));
+  if (ex.length && p.hand.length >= 5) { const k = ['raid', 'frost', 'abduction', 'naglfar'][(s.turn + ex[0].cid) % 4]; const pick = ex.filter((a) => a.kind === k); if (pick.length) return cheapest(s, f, pick, cv); }
   // Buy from the Guilds: a card when the hand is nearly empty and soldiers are to spare, or a loan
   // when it's empty and the bot can pay it back (2 VP to the Guilds otherwise).
   if (P(s, 'guilds') && f !== 'guilds') {
     const buys = acts.filter((a) => a.type === 'guildBuy');
-    if (buys.length && p.hand.length <= 1 && supplyOf(s, f) >= P(s, 'guilds').gu.prices.card + 4) {
+    if (buys.length && p.hand.length <= 2 && supplyOf(s, f) >= P(s, 'guilds').gu.prices.card + 3) {
       const g = P(s, 'guilds'); return buys.map((a) => [a, g.hand.find((c) => c.id === a.card)]).filter(([, c]) => c).sort((x, y) => cv(s, f, y[1]) - cv(s, f, x[1]))[0][0];
     }
     const loan = acts.find((a) => a.type === 'guildLoan');

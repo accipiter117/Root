@@ -97,7 +97,7 @@ function battleValueRaw(s, att, def, cid) {
   return v;
 }
 // ---- Denying the Marquise wood (option woodDeny) ----
-export function woodDeny(s) { return !!(s.opts && (s.opts.woodDeny ?? s.opts.ruleset === 'witcher')) && s.players.some((p) => p.f === 'marquise'); } // Root keeps the old bots for now
+export function woodDeny(s) { return !!(s.opts && (s.opts.woodDeny ?? (s.opts.ruleset === 'witcher' && s.opts.map !== 'continent'))) && s.players.some((p) => p.f === 'marquise'); } // not in the campaign: seven bots denying wood buried Nilfgaard // Root keeps the old bots for now
 const openSlotsAt = (s, cid) => C(s, cid).b.filter((b) => b === null).length;
 // The most wood the Marquise could bring to one place they could build, if clearing `cut` were no longer theirs.
 function woodPower(s, cut) {

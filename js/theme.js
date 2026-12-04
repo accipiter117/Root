@@ -94,16 +94,16 @@ function useContinent() {
   THEME.sea = new Set(SEA_PATHS.map(([a, b]) => a + ',' + b)); THEME.river = new Set(RIVER_PATHS.map(([a, b]) => a + ',' + b));
   // Nilfgaard: 12 of each building (half the map's build spaces between them, as in Root), 60 soldiers,
   // and five actions a turn: it runs two occupied kingdoms (Temeria and Aedirn) that lie apart.
-  Object.assign(MARQUISE, { actions: 5, warriors: 60, wood: 20, max: 12, cost: [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7], drawAt: [3, 6, 9],
+  Object.assign(MARQUISE, { actions: 5, warriors: 60, wood: 20, max: 12, cost: [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6], drawAt: [3, 6, 9],
     vp: { sawmill: [0, 1, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8], workshop: [0, 2, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8], recruiter: [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7] } });
   // Redania: 15 outposts, 45 soldiers. Outposts pay every turn, which counts for more in a long race
   // than one-off building points, so the track tops out at 6 a turn as on the Northern Realms map.
-  Object.assign(EYRIE, { warriors: 45, roosts: 15, roostVP: [0, 0, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6], drawAt: [3, 6, 9, 12] });
+  Object.assign(EYRIE, { warriors: 45, roosts: 15, roostVP: [0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8], drawAt: [3, 6, 9, 12] });
   // Scoia'tael: 25 soldiers and 25 insurgency, the costs stretched to match. Points top out at 4 a
   // token (they place one or two a turn for most of a long game; a 5 top won 41% of bot games).
   Object.assign(ALLIANCE, { warriors: 25, tokens: 25,
     sympCost: [1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
-    sympVP: [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4] });
+    sympVP: [0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4] });
   // The Witcher: fourteen ruins, each with an item.
   VAGABOND.ruinItems = ['bag', 'boot', 'hammer', 'sword', 'tea', 'coin', 'bag', 'boot', 'hammer', 'sword', 'tea', 'coin', 'boot', 'sword'];
   RULES.winVP = 100; RULES.domCount = 8;

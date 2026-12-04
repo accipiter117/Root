@@ -75,7 +75,35 @@ before importing game.js; `map: 'continent'` in createGame).
   region's real build spots (the villages and forts round the hub), nudged apart; extra spaces go
   round the hub (`campaign/layout.js`). Names show once you zoom in past 1.6x; zoom goes to 4.5x.
 
-## Next
-1. Novigrad Guilds, 2. Church of the Eternal Fire, 3. Mahakam, 4. Skellige, 5. the Wild Hunt
-(winter only; monster spawns stay doubled in winter, Matthew's call). Each as a new engine module
-with its bot, pushed when its bot games run clean.
+## Phase 2 (Dec 2026): all eight factions, the sea and the Wild Hunt
+
+Every campaign seats all eight (Matthew's call); you pick one, bots play the rest. Rules for each
+new faction are at the top of its module (js/guilds.js, church.js, mahakam.js, skellige.js) and in
+its guide; the Wild Hunt is js/hunt.js. Shared plumbing: kit.js (action builders), engine HOOKS,
+supplyOf() (soldiers paid to the Guilds stay with them), river and sea paths.
+
+The sea (Matthew): Skellige and anyone in a pact with them sail free; anyone else pays a card of the
+port they leave or reach, or forces the crossing (two dice, the low die lost at sea). From a Skellige
+Raider port the card is Skellige's tax, or the fight is with the Raiders. Rivers are the Guilds'
+roads, and anyone's for a turn who buys Passage.
+
+Fixed relationships (Matthew): Nilfgaard and Redania never truce; the Church and Redania never fight
+(and Redania keeps a region it holds in greater strength even if a temple stands there); the
+Scoia'tael and the Church never make peace; the Scoia'tael and Mahakam never fight (an Uprising
+spares the dwarves); Skellige and Nilfgaard never make peace.
+
+Campaign-only changes found on the way, each from a clear fault in 8-faction bot games:
+- Reprisal only from removing insurgency, not marching in (seven armies fed the Scoia'tael half the
+  deck: 50% of wins); an Uprising scores 2 VP at most.
+- No wood denial by the other bots (seven bots denying wood buried Nilfgaard); Nilfgaard's
+  building costs eased a step.
+- A council crown scores once (Mahakam re-won elders lost to Price of Failure, 28 VP of crowns).
+- The Witcher answers for half the soldiers lost to monsters, none for the Hunt's.
+- Monster packs emptied by an attack are now removed (a bug since packs: the last monster of a pack
+  never died, n fell to 0 but counted as 1). This also lifted the Witcher on the Northern Realms map.
+
+200 bot games, all eight (Dec 2026), first pass: average final VP 44 (Nilfgaard) to 65 (Mahakam);
+wins Church 29%, Scoia'tael 26%, Skellige 16%, Witcher 8%, Redania 8%, Nilfgaard 6%, Mahakam 6%,
+Guilds 3%. Eight-way bot games swing a lot from small changes, so the next tuning should follow
+real games. Bot weaknesses known: the Guilds score steadily but rarely sprint to 100; the Church's
+rites are strong once it has temples of a type; bots seldom buy from the Guilds or expose rifts.

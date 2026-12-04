@@ -10,8 +10,8 @@
 //     Convert: swap an enemy soldier for one of the Faithful where the Church already stands.
 //     Purge: burn an enemy building where the Church stands and raise a temple in its place.
 //   Day: craft at temples, then rituals with the cards in hand. Revealing a card builds a temple in a
-//   region of its type the Church rules, or recruits one of the Faithful at a temple of its type; the
-//   card stays in hand but can't be used again this turn. Spending a card scores 1 VP for each temple
+//   region of its type the Church rules (or where the Faithful stand and nobody else has a building), or recruits two of the Faithful at a temple of its type; the
+//   card stays in hand but can't be used again this turn; a new temple scores CHURCH.templeVP. Spending a card scores 1 VP for each temple
 //   of its type (up to CHURCH.scoreCap); spending a monster card makes a witch hunter. Twice a Day,
 //   a Pilgrimage moves the Faithful (the campaign's map is big, and the Church starts on an island).
 //   Dusk: the revealed cards are free again; draw 1 plus 1 for every 3 temples, discard down.
@@ -37,7 +37,7 @@ export async function setup(s) {
   const p = P(s, 'church');
   p.ch = { hunters: 0, heresy: null, great: false, used: [], ashes: { fox: 0, rabbit: 0, mouse: 0 } };
   const st = THEME.start || {};
-  for (const [cid, n] of Object.entries((st.garrison && st.garrison.church) || {})) C(s, +cid).w.church = n;
+  for (const [cid, n] of Object.entries((st.garrison && st.garrison.church) || {})) C(s, +cid).w.church = n + 2; // the Hierarch's guard: two more than the regions draft, as the Church starts on an island
   if (st.churchHome !== undefined) placeTemple(s, st.churchHome);
   log(s, `The Church of the Eternal Fire lights its pyres in ${st.churchHome !== undefined ? cname(st.churchHome) : 'Novigrad'}.`);
 }
@@ -87,8 +87,8 @@ export async function turn(s) {
     for (const k of p.hand) {
       if (ch.used.includes(k.id)) continue;
       if (k.suit !== 'bird') {
-        if (temples(s, k.suit) < CHURCH.temples) for (const c of s.board) if (matches(k, suitOf(c.id)) && rules(s, c.id, 'church') && openSlots(s, c.id) > 0 && !hasTemple(s, c.id)) acts.push({ type: 'temple', cid: c.id, card: k.id, path: [{ v: 'Temple', label: 'Build a temple (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
-        if (supplyOf(s, 'church') > 0) for (const c of s.board) if (hasTemple(s, c.id) && suitOf(c.id) === k.suit) acts.push({ type: 'recruit', cid: c.id, card: k.id, path: [{ v: 'Recruit', label: 'Recruit the Faithful (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
+        if (temples(s, k.suit) < CHURCH.temples) for (const c of s.board) if (matches(k, suitOf(c.id)) && (rules(s, c.id, 'church') || (warriors(s, c.id, 'church') && !c.b.some((b) => b && b.f && b.f !== 'church'))) && openSlots(s, c.id) > 0 && !hasTemple(s, c.id)) acts.push({ type: 'temple', cid: c.id, card: k.id, path: [{ v: 'Temple', label: 'Build a temple (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
+        if (supplyOf(s, 'church') > 0) for (const c of s.board) if (hasTemple(s, c.id) && suitOf(c.id) === k.suit) acts.push({ type: 'recruit', cid: c.id, card: k.id, path: [{ v: 'Recruit', label: 'Recruit two of the Faithful (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
         if (temples(s, k.suit)) acts.push({ type: 'score', card: k.id, path: [{ v: 'Score', label: 'Hold a rite (spend a card to score)' }, { v: 'k' + k.id, label: `${cardLabel(k)}: ${Math.min(CHURCH.scoreCap, temples(s, k.suit))} VP`, card: k.id }] });
       } else acts.push({ type: 'sacrifice', card: k.id, path: [{ v: 'Sacrifice', label: 'Ordain a witch hunter (spend a monster card)' }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
     }
@@ -99,8 +99,8 @@ export async function turn(s) {
     if (!a || a.type === 'end') break;
     if (await applyCommon(s, 'church', a)) continue;
     if (a.type === 'craft') { await doCraft(s, 'church', a.card); continue; }
-    if (a.type === 'temple') { ch.used.push(a.card); placeTemple(s, a.cid); log(s, `The Church raises a temple in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'church', cid: a.cid }); }
-    else if (a.type === 'recruit') { ch.used.push(a.card); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + 1; log(s, `The Faithful gather in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
+    if (a.type === 'temple') { ch.used.push(a.card); const k0 = temples(s, suitOf(a.cid)); placeTemple(s, a.cid); log(s, `The Church raises a temple in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'church', cid: a.cid }); addVP(s, 'church', CHURCH.templeVP[k0] || 0, 'a new temple'); }
+    else if (a.type === 'recruit') { ch.used.push(a.card); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + Math.min(2, supplyOf(s, 'church')); log(s, `The Faithful gather in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
     else if (a.type === 'score') { const c = spend(s, 'church', a.card); addVP(s, 'church', Math.min(CHURCH.scoreCap, temples(s, c.suit)), 'temple rites'); }
     else if (a.type === 'sacrifice') { spend(s, 'church', a.card); ch.hunters++; log(s, 'The Church ordains a witch hunter.'); }
     else if (a.type === 'move') { pilgrim++; await moveWarriors(s, 'church', a.from, a.to, a.n); }

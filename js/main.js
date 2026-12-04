@@ -11,7 +11,7 @@ import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
 import { pieceHref } from '../witcher/pieces.js';
-import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE } from '../witcher/guides.js';
+import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE, HUNT_GUIDE } from '../witcher/guides.js';
 import { bountiesAt, pactBetween } from './deals.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
@@ -180,11 +180,12 @@ function guideHTML(f) {
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
   h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
   h += `<h4>Monsters</h4>${rules(MONSTER_GUIDE)}`;
+  if (CONT()) h += `<h4>The Wild Hunt (campaign winters)</h4>${rules(HUNT_GUIDE)}`;
   return h;
 }
 function openGuide(f) {
   if (!GUIDES[f]) f = 'marquise';
-  const tabs = GUIDE_ORDER.map((k) => `<button data-g="${k}" class="${k === f ? 'on' : ''}" style="${k === f ? `color:${FACTIONS[k].color === '#2e2d35' ? '#2a2830' : FACTIONS[k].color}` : ''}">${esc(GUIDES[k].title)}</button>`).join('');
+  const tabs = GUIDE_ORDER.filter((k) => CONT() || BASE.includes(k)).map((k) => `<button data-g="${k}" class="${k === f ? 'on' : ''}" style="${k === f ? `color:${FACTIONS[k].color === '#2e2d35' ? '#2a2830' : FACTIONS[k].color}` : ''}">${esc(GUIDES[k].title)}</button>`).join('');
   $('guideBody').innerHTML = `<div class="gd-tabs">${tabs}<button class="gd-x" data-g="x" title="Close">✕</button></div><div class="gd-body">${guideHTML(f)}</div>`;
   $('guideBody').scrollTop = 0;
   $('guide').classList.remove('hidden');
@@ -592,6 +593,9 @@ function renderMapSeen() {
       h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
+    // The Wild Hunt: a rift (face down: you see where, not what) and the White Frost.
+    if (S.hunt && S.hunt.rifts && S.hunt.rifts.some((r) => r.cid === c.id)) { const rx = W2 ? c.x - core * 0.6 : c.x; const ry = W2 ? c.y - core * 0.7 : c.y - R; h += `<g class="rift"><circle cx="${rx}" cy="${ry}" r="86" fill="#14202e" stroke="#9fd8ff" stroke-width="12" opacity=".92"/><circle cx="${rx}" cy="${ry}" r="54" fill="none" stroke="#5aa8e0" stroke-width="8" stroke-dasharray="30 18"/>${useIcon('question', rx, ry, 90, '#d8f0ff')}</g>`; }
+    if (S.frozen && S.frozen.includes(c.id)) h += `<circle class="frost" cx="${c.x}" cy="${c.y}" r="${hitR - 30}" fill="rgba(200,232,255,.28)" stroke="#e8f6ff" stroke-width="14" stroke-dasharray="40 26"/>`;
     // A bounty: a wanted notice in the faction's colour, with the cards on offer.
     const bnt = bountiesAt(S, c.id);
     if (bnt.length) {

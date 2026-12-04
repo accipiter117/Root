@@ -18,6 +18,9 @@ export const MONSTERS = {
   drowner: { plural: 'Drowners', name: 'Drowner', rare: false },
   hag: { plural: 'Water hags', name: 'Water hag', rare: true },
   fleder: { plural: 'Fleders', name: 'Fleder', rare: true },
+  // The Wild Hunt (campaign winters, hunt.js): its Red Riders, and Eredin himself.
+  rider: { plural: 'Red Riders', name: 'Red Rider', rare: false, hunt: true, vp: 1 },
+  eredin: { plural: 'Eredins', name: 'Eredin', rare: true, hunt: true, hp: 3, power: 3, vp: 4 },
 };
 // Settlements on the Pontar or in the Velen bogs, where drowners and water hags turn up:
 // Crow's Perch, Daevon, Novigrad, Oxenfurt, La Valette.
@@ -45,10 +48,10 @@ export async function seasonRoundStart(s) {
 export const monstersOn = (s) => s.opts?.ruleset === 'witcher' && s.opts.monsters !== false;
 export const monsterAt = (s, cid) => (s.monsters && s.monsters[cid]) || null;
 // A settlement holds a pack of one kind: m.n monsters (1 if unset), the front one with m.hp hits left.
-export const monsterN = (m) => m.n || 1;
-export const monsterHP = (m) => (MONSTERS[m.t].rare ? 2 : 1); // hits to kill one
-export const monsterPower = (m) => (MONSTERS[m.t].rare ? 2 : 1) * monsterN(m); // hits the whole pack deals
-export const monsterVP = (m) => (MONSTERS[m.t].rare ? 2 : 1); // per monster slain
+export const monsterN = (m) => m.n ?? 1; // (?? not ||: a pack down to 0 is gone)
+export const monsterHP = (m) => MONSTERS[m.t].hp ?? (MONSTERS[m.t].rare ? 2 : 1); // hits to kill one
+export const monsterPower = (m) => (MONSTERS[m.t].power ?? (MONSTERS[m.t].rare ? 2 : 1)) * monsterN(m); // hits the whole pack deals
+export const monsterVP = (m) => MONSTERS[m.t].vp ?? (MONSTERS[m.t].rare ? 2 : 1); // per monster slain
 export const monsterName = (m) => (monsterN(m) > 1 ? `${monsterN(m)} ${MONSTERS[m.t].plural}` : MONSTERS[m.t].name);
 export const monsterCount = (s) => Object.values(s.monsters || {}).reduce((t, m) => t + monsterN(m), 0);
 // The Witcher knows how to fight them: every monster hit on him is one fewer.
@@ -58,6 +61,7 @@ function spawn(s, cid, why) {
   if (!monstersOn(s)) return null;
   if (monsterCount(s) >= (s.opts.monsterMax ?? 10)) return null;
   const here = monsterAt(s, cid);
+  if (here && MONSTERS[here.t].hunt) return null; // the Hunt's riders keep their own company
   if (here) { // another joins the pack, up to monsterPack (4) in one settlement
     if (monsterN(here) >= (s.opts.monsterPack ?? 4)) return null;
     here.n = monsterN(here) + 1;
@@ -89,6 +93,7 @@ export async function spawnFromBattle(s, cid, fallen) {
  *  there, or, if that pack is full, settles in a neighbouring settlement. */
 async function spawnFromMonsterKills(s, cid, fallen) {
   if (!monstersOn(s) || fallen <= 0 || s.opts.monsterSpread === false) return;
+  if (s.monsters && s.monsters[cid] && MONSTERS[s.monsters[cid].t].hunt) return; // the Hunt's dead don't draw monsters
   const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
   for (let i = 0; i < fallen; i++) {
     if (rand(s) >= ch) continue;
@@ -104,6 +109,7 @@ async function spawnFromMonsterKills(s, cid, fallen) {
 export async function monstersRoundStart(s) {
   if (!monstersOn(s) || s.cur !== s.first || s.monsterRound === s.round) return;
   s.monsterRound = s.round;
+  for (const [k, m] of Object.entries(s.monsters || {})) if (monsterN(m) <= 0) delete s.monsters[k]; // packs emptied before the ?? fix (old saves)
   if (s.round < (s.opts.monsterFrom ?? 3)) return;
   const ch = Math.min(0.9, (s.opts.ruinSpawn ?? 0.2) * seasonK(s));
   for (const c of s.board) {
@@ -132,12 +138,15 @@ export async function monstersTurnStart(s, f) {
     const per = s.opts?.monsterLoss ?? 1;
     if (lost > 0 && per) addVP(s, f, -lost * per, `lost ${lost} soldier${lost > 1 ? 's' : ''} to a monster`);
     // The Witcher answers (test option witcherLoss: 0 to turn it off) for every soldier the realm loses to monsters.
-    const wl = s.opts?.witcherLoss ?? 1; // monsters only exist in the Witcher ruleset
-    if (lost > 0 && wl && s.players.some((x) => x.f === 'vagabond' && !x.coalition)) addVP(s, 'vagabond', -lost * wl, `lost ${lost * wl} VP: the realm suffers monsters`);
+    const wl = s.opts?.witcherLoss ?? (s.opts?.map === 'continent' ? 0.5 : 1); // monsters only exist in the Witcher ruleset; the campaign's many armies halve it
+    if (lost > 0 && wl && !MONSTERS[m.t].hunt && s.players.some((x) => x.f === 'vagabond' && !x.coalition)) { s.wlCarry = (s.wlCarry || 0) + lost * wl; const k = Math.floor(s.wlCarry); s.wlCarry -= k; if (k) addVP(s, 'vagabond', -k, `lost ${k} VP: the realm suffers monsters`); }
     await spawnFromMonsterKills(s, cid, lost);
     await step(s);
   }
 }
+
+// hunt.js fills this in (monsters.js can't import it: hunt.js imports monsters.js).
+export const huntHook = { eredinFalls: async () => {} };
 
 /** A faction attacks the monster in a settlement, through its normal battle action. */
 export async function fightMonster(s, att, cid) {
@@ -164,7 +173,8 @@ export async function fightMonster(s, att, cid) {
     if (gone) delete s.monsters[cid];
     log(s, slain > 1 ? `${slain} ${MONSTERS[m.t].plural.toLowerCase()} in ${cname(cid)} are slain.` : `A ${MONSTERS[m.t].name.toLowerCase()} in ${cname(cid)} is slain.`);
     await fx(s, { k: 'monsterDie', cid, t: m.t });
-    addVP(s, att, monsterVP(m) * slain, 'monster slain');
+    addVP(s, att, (monsterVP(m) + (MONSTERS[m.t].hunt && att === 'vagabond' && m.t === 'rider' ? 1 : 0)) * slain, MONSTERS[m.t].hunt ? 'the Wild Hunt' : 'monster slain'); // the Witcher takes 2 for a Red Rider
+    if (m.t === 'eredin' && gone) await huntHook.eredinFalls(s);
     settleMonsterContract(s, cid, att);
   } else if (aHits) log(s, `The ${name} ${monsterN(m) > 1 ? 'are' : 'is'} wounded.`);
   if (mHits > 0) { const before = att === 'vagabond' ? 0 : warriors(s, cid, att); await applyHits(s, att, cid, mHits, null); if (att !== 'vagabond') await spawnFromMonsterKills(s, cid, before - warriors(s, cid, att)); }

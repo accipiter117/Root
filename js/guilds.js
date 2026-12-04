@@ -6,8 +6,8 @@
 //   turn) and a Vivaldi loan (two cards now, three back within two rounds or 2 VP to the Guilds).
 //   Waterborne: their sellswords use the rivers as roads (engine.js neighbours()).
 //   Dawn: takings become coin (the soldiers go home); with a trading house, 1 VP for every 2 coin
-//   (up to GUILDS.dividendCap); if nobody bought anything, 2 coin from the bank (Protectionism).
-//   Day: craft at trading houses, then spend coin: move, battle, recruit (in a region by water or
+//   (up to GUILDS.dividendCap); if nobody bought anything, 3 coin from the bank (Protectionism).
+//   Day: craft at trading houses, then spend coin: move, battle, recruit two (in a region by water or
 //   with a trading house), draw, or open a trading house (sellswords there, a free space, one of each
 //   type at most per region).
 //   Dusk: set prices, draw 1 plus 1 for every 3 trading houses, discard down.
@@ -40,7 +40,7 @@ export async function turn(s) {
   await birdsongCommon(s, 'guilds');
   const took = guildsTakings(p);
   if (took) { g.coin += took; log(s, `The Guilds count ${took} coin in takings.`); g.takings = {}; }
-  else { g.coin += 2; log(s, 'Protectionism: nobody bought from the Guilds, so the bank gives them 2 coin.'); }
+  else { g.coin += GUILDS.protection; log(s, `Protectionism: nobody bought from the Guilds, so the bank gives them ${GUILDS.protection} coin.`); }
   if (houses(s) && g.coin >= 2) addVP(s, 'guilds', Math.min(GUILDS.dividendCap, Math.floor(g.coin / 2)), 'dividends');
   s.ts.phase = 'Daylight';
   for (let n = 0; n < 40; n++) {
@@ -74,7 +74,7 @@ export async function turn(s) {
       g.coin--;
       if (a.type === 'move') await moveWarriors(s, 'guilds', a.from, a.to, a.n);
       else if (a.type === 'battle') await battle(s, 'guilds', a.def, a.cid);
-      else if (a.type === 'recruit') { C(s, a.cid).w.guilds = (C(s, a.cid).w.guilds || 0) + 1; log(s, `The Guilds hire a sellsword in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'guilds', cids: [a.cid] }); }
+      else if (a.type === 'recruit') { const k = Math.min(2, supplyOf(s, 'guilds')); C(s, a.cid).w.guilds = (C(s, a.cid).w.guilds || 0) + k; log(s, `The Guilds hire ${k} sellsword${k > 1 ? 's' : ''} in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'guilds', cids: [a.cid] }); }
       else if (a.type === 'draw') { draw(s, 'guilds', 1); log(s, 'The Guilds buy a card.'); }
     }
     await step(s);

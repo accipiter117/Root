@@ -9,7 +9,8 @@
 //     Build: spend a card of the region's type to put up a forge or a trading hall where Mahakam rules.
 //     Dig: spend a card of the region's type to sink a shaft, then up to 4 soldiers rise there.
 //   Dusk: win over one elder by revealing cards (as many as the elder's cost) that match regions
-//   Mahakam rules (monster cards match anything); the cards stay in hand. Each elder gives an action
+//   Mahakam rules (monster cards match anything); one of them is the elder's gift (spent), the rest stay
+//   in hand. Each elder gives an action
 //   every Day and a crown worth VP when won. Then the Banker and the Elder pay, draw 1 plus 1 for
 //   each trading hall, discard down.
 //   Price of Failure: losing a forge or trading hall sends the dearest elder home.
@@ -108,15 +109,20 @@ export async function turn(s) {
   }
   s.ts.phase = 'Evening';
   if (ma.elders.includes('brewmaster')) draw(s, 'mahakam', 1);
-  if (ma.elders.includes('banker')) { const m = countOnMap(s, 'mahakam', 'market'); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
-  if (ma.elders.includes('elder')) addVP(s, 'mahakam', 2, 'the Elder');
+  if (ma.elders.includes('banker')) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / 2); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
+  if (ma.elders.includes('elder')) addVP(s, 'mahakam', 1, 'the Elder');
   // win over an elder
   const ruled = new Set(s.board.filter((c) => rules(s, c.id, 'mahakam')).map((c) => suitOf(c.id)));
   const usable = p.hand.filter((c) => c.suit === 'bird' || ruled.has(c.suit)).length;
   const can = MAHAKAM.elders.filter((e) => !ma.elders.includes(e.k) && e.cost <= usable);
   if (can.length) {
     const k = await ask(s, 'mahakam', { type: 'elder', text: `Win over an elder of the Council (you can show ${usable} matching card${usable === 1 ? '' : 's'}).`, options: [...can.map((e) => ({ id: e.k, label: `${e.name} (${e.cost} cards, ${e.crown} VP): ${e.text}` })), { id: 'no', label: 'Not this turn' }] });
-    if (k !== 'no') { const e = elderOf(k); ma.elders.push(k); log(s, `${e.name} joins the Council of Mahakam.`); addVP(s, 'mahakam', e.crown, 'council crown'); }
+    if (k !== 'no') {
+      const e = elderOf(k); ma.elders.push(k); log(s, `${e.name} joins the Council of Mahakam.`); if (!(ma.crowned ||= []).includes(k)) { ma.crowned.push(k); addVP(s, 'mahakam', e.crown, 'council crown'); } // a crown is scored once: an elder sent home and won back brings none
+      // one of the cards shown is given as a gift to the elder (the rest go back to hand)
+      const gift = p.hand.filter((c) => c.suit === 'bird' || ruled.has(c.suit)).sort((x, y) => cardValue(s, 'mahakam', x) - cardValue(s, 'mahakam', y))[0];
+      if (gift) spend(s, 'mahakam', gift.id);
+    }
   }
   draw(s, 'mahakam', 1 + countOnMap(s, 'mahakam', 'market'));
   await discardDown(s, 'mahakam');

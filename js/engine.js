@@ -260,7 +260,13 @@ export function hasPieces(s, cid, f) {
 }
 export function ruler(s, cid) {
   const c = C(s, cid);
-  if (c.b.some((b) => b && b.f === 'church' && b.t === 'temple')) return 'church'; // Holy ground: a temple rules its region
+  // Holy ground: a temple rules its region, except against a sworn ally holding it in greater strength
+  // (Redania keeps its own land; without this the Church took Redania's regions and Redania couldn't answer).
+  if (c.b.some((b) => b && b.f === 'church' && b.t === 'temple')) {
+    const mine = (c.w.church || 0) + c.b.filter((b) => b && b.f === 'church').length;
+    const ally = s.players.find((p) => p.f !== 'church' && swornAllies(s, 'church', p.f) && (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length > mine);
+    return ally ? ally.f : 'church';
+  }
   let best = 0; let tied = [];
   for (const p of s.players) {
     if (p.f === 'vagabond') continue;
@@ -297,6 +303,7 @@ export function vpSource(why = '') {
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
   if (/^lost /.test(why)) return 'Losses';
+  if (/Wild Hunt|rift/.test(why)) return 'Wild Hunt';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath/.test(why)) return 'Oathbreaking';
@@ -400,7 +407,9 @@ export async function moveWarriors(s, f, from, to, n) {
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
   log(s, `${fname(f)} move ${n} from ${cname(from)} to ${cname(to)}.`);
   await fx(s, { k: 'move', f, from, to, n });
-  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length) {
+  // The campaign: with seven other factions marching about, Reprisal comes only from removing insurgency
+  // (marching into it fed the Scoia'tael half the deck: they won half the 8-faction bot games).
+  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length && !(s.opts && (s.opts.marchReprisal ?? s.opts.map !== 'continent') === false)) {
     // Witcher ruleset (test option reprisalOnce): each faction pays Outrage once per sympathetic clearing per turn, however often it moves in.
     if (s.opts && (s.opts.reprisalOnce ?? s.opts.ruleset === 'witcher')) {
       const k = `${s.turn}:${f}:${to}`; s.ts.outraged ||= [];
@@ -465,6 +474,10 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     return b;
   }
   const t = c.tok.splice(idx, 1)[0];
+  if (t.t === 'jarl') { // the Jarl can't be killed: he falls back to Kaer Trolde (or stays, if this is Kaer Trolde)
+    const home = THEME.start && THEME.start.skelligeHome !== undefined ? THEME.start.skelligeHome : cid;
+    C(s, home).tok.push(t); log(s, `The Jarl is driven out of ${cname(cid)} and falls back to ${cname(home)}.`); return t;
+  }
   log(s, `${fname(t.f)} ${t.t === 'symp' ? 'sympathy' : t.t} in ${cname(cid)} is removed.`);
   if (t.f && by && by !== t.f && s.opts?.loseOnRemove && t.t !== 'wood') addVP(s, t.f, -s.opts.loseOnRemove, `lost ${t.t === 'symp' ? 'sympathy' : `a ${t.t}`}`);
   if (t.t === 'symp' && by && by !== 'alliance' && (s.opts?.sympLost ?? s.opts?.ruleset === 'witcher')) { const al = P(s, 'alliance').al; al.lost = (al.lost || 0) + 1; }

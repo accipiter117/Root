@@ -13,6 +13,7 @@ import * as GUI from '../witcher/sprites/guilds.js';
 import * as CHU from '../witcher/sprites/church.js';
 import * as MAH from '../witcher/sprites/mahakam.js';
 import * as SKE from '../witcher/sprites/skellige.js';
+import * as HUNT from '../witcher/sprites/hunt.js';
 import { THEME } from './theme.js';
 
 // Which soldier stands in each place of a squad (index into the army's list): all three in turn,
@@ -58,5 +59,7 @@ export const { IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } = ROOT
 // Monsters (Witcher ruleset): nekker, ghoul, drowner, hag, fleder. Each is its own size, so ask
 // monsterDims(t) for the frame size and where the body sits. Death plays once and holds the corpse.
 export const MONSTER_DEATH_MS = MON.DEATH_MS; export const MONSTER_DEATH_LEN = MON.DEATH_LEN;
-export function monsterHref(t, anim, i) { return MON.animHref(t, anim, i); }
-export function monsterDims(t) { return MON.dims(t); }
+// The Wild Hunt rides as monsters: its Red Riders and Eredin come from the hunt pack.
+const HUNT_IDS = { rider: 'rider', eredin: 'king' };
+export function monsterHref(t, anim, i) { return HUNT_IDS[t] ? HUNT.animHref(HUNT_IDS[t], anim, i) : MON.animHref(t, anim, i); }
+export function monsterDims(t) { return HUNT_IDS[t] ? HUNT.dims(HUNT_IDS[t]) : MON.dims(t); }
