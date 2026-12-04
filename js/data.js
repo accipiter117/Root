@@ -123,7 +123,7 @@ export const FACTIONS = {
 
 // The campaign's new factions (docs/campaign.md). Stocks are sized for the 44-region map.
 // Novigrad Guilds (Riverfolk Company): sellswords, trading houses (4 of each type), coin.
-export const GUILDS = { warriors: 20, houses: 4, houseVP: [2, 3, 3, 4], houseCost: 2, dividendCap: 5, protection: 3, prices: { card: 2, passage: 1 } };
+export const GUILDS = { warriors: 20, houses: 4, houseVP: [2, 3, 3, 4], houseCost: 2, dividendCap: 5, protection: 3, walls: 1, prices: { card: 2, passage: 1 } }; // walls: hits more for sellswords defending Novigrad
 // Church of the Eternal Fire (Lizard Cult): the Faithful, temples (5 of each type), witch hunters.
 export const CHURCH = { warriors: 30, temples: 5, conspiracy: 2, scoreCap: 4, templeVP: [1, 1, 2, 2, 2] }; // a rite scores its temples, up to 4; a new temple scores templeVP; recruiting brings two
 // Mahakam (Underground Duchy): the Deep Halls, 4 shafts, 4 forges (more soldiers) and 4 trading halls (more cards).

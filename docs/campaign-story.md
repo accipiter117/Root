@@ -1,0 +1,95 @@
+# The campaign's next step: story victories, teams, and points to spend
+
+Design notes for discussion (Dec 2026). Nothing here is built yet. The aim: turn the campaign from a
+race to 100 VP into a war with goals that come out of the Witcher's world, won by sides rather than
+lone factions, with victory points becoming a currency each faction earns and spends.
+
+## 1. Sides, not lone winners
+
+The sworn relationships already in the game (js/relations.js) point to three natural sides, with
+two free agents who choose:
+
+| Side | Members | Why |
+|---|---|---|
+| The North | Redania, the Church of the Eternal Fire | Radovid's crown and the Hierarch's pyres; sworn allies already |
+| The Empire | Nilfgaard | Emhyr's war machine, alone against the North but the strongest single army |
+| The Free Peoples | Scoia'tael, Mahakam | Elves and dwarves; sworn never to fight each other |
+| Free agents | The Witcher, the Novigrad Guilds, Skellige | Each sells to or fights for whoever pays (Skellige can never side with Nilfgaard) |
+
+Three sides of two, one and two is lopsided on purpose: Nilfgaard has the biggest army and the most
+actions, so it should be able to stand against two factions. Free agents pick a side during the game
+(the Witcher's reputation track and coalition rule already do this; the Guilds and Skellige would get
+a "pledge" deal: a card and a pact that lasts until broken, worth points if their side wins).
+
+A side wins when it completes its story goals (below), or when every other side is out of the war.
+Each member of the winning side also gets a personal ranking by points, so there is still a best
+player on the winning side.
+
+## 2. Story goals (examples, one per faction, met as a side)
+
+Each side's goals are the union of its members' goals: the North must meet both Redania's and the
+Church's. Goals are checked at the end of each round, so the others get a turn to break them.
+
+- **Nilfgaard: The White Flame's peace.** Hold Vizima, Novigrad and Tretogor at the same time, with
+  the Palace still standing. (The Empire takes the North's two great cities.)
+- **Redania: King of the North.** Rule Tretogor, Oxenfurt, Novigrad and Vizima together, with outposts
+  in at least eight regions. (Radovid's dream of a united North.)
+- **Church of the Eternal Fire: The Purge.** Temples in ten regions, and no insurgency left on the
+  map north of the Pontar.
+- **Scoia'tael: Dol Blathanna free.** Hold Dol Blathanna and Brokilon with camps, and have insurgency
+  in twelve regions.
+- **Mahakam: The mountain holds.** All four shafts dug, Mount Carbon and Vergen held, and five elders
+  on the Council.
+- **The Witcher: The child of the Elder Blood.** Close the last rift and slay Eredin (the Wild Hunt
+  already gives this a home), with reputation Allied with any one side. He then wins with that side.
+- **Novigrad Guilds: The Free City.** Novigrad still free (no other army ruling it) and trading
+  houses in eight regions, two of each type.
+- **Skellige: The Sea-King's saga.** Raiders in six ports, longhalls on the mainland in three
+  kingdoms, and the Jarl never driven home in the last two rounds.
+
+Lengths: the goals above are sized to land around round 15, as 100 VP does now. A shorter "skirmish"
+setting could halve the numbers.
+
+## 3. Victory points as currency
+
+Points keep being earned exactly as now (buildings, outposts, insurgency, trade, rites, tribute,
+monsters...), but they are no longer the finish line. They go into a treasury you can spend at the
+start of your Day. Spending them is how a faction grows past Root's small-board limits into an
+empire:
+
+| Purchase | Cost | Effect |
+|---|---|---|
+| Reinforcements | 3 | 2 soldiers from your supply at any building of yours |
+| Fortify | 4 | a permanent +1 hit for your defenders in one region (one per region) |
+| Raise a levy | 6 | +5 to your soldier supply for the rest of the game |
+| Veterans | 5 | a once-per-turn reroll of your own die in one battle |
+| Bribe | 4 | a pact with any faction until your next turn, without their say |
+| Faction upgrade | 6 to 10 | one of three upgrades per faction (below) |
+
+Faction upgrades, three each, bought in any order, for example:
+- Nilfgaard: Imperial Roads (timber flows through regions you hold soldiers in, not only rule),
+  the Impera Brigade (a Commander-style extra hit once a turn), Conscription (recruit twice a turn).
+- Redania: Dijkstra's network (look at two opponents' hands each Dawn), Temerian Blue Stripes (an
+  extra Edict column card can be ignored once a turn), Royal Treasury (a Coup costs no points once).
+- Scoia'tael: Dryad guides (move through the wilds), Elven bows (defend with the high die everywhere),
+  Aen Seidhe blood (two uprisings a turn).
+- The Witcher: Mutagens (an extra item slot), Witcher Signs (one free monster kill a season), Roach's
+  stamina (two free moves).
+- The new four get theirs from their own rules: a fifth trading house type for the Guilds, Great
+  Pyres for the Church, a fifth shaft for Mahakam, a second Jarl's champion for Skellige.
+
+Why this fits: the current balance numbers are all about the pace of points. As a currency the same
+pace becomes the pace of growth, and the story goals become the finish line. Most of the tuning done
+in docs/balance.md carries straight over (a faction that scores 4 VP a turn grows at 4 VP a turn).
+
+## 4. How to get there in steps
+
+1. Add the sides and the pledge deal; keep 100 VP as the finish but let a side's points add up
+   (a side wins at 100 per member). Measure with bots.
+2. Add story goals as an alternative win; the first side to complete its goals or reach its points
+   wins. Measure which way games end.
+3. Turn points into a treasury with the table above; drop the points finish. Bots need a spending
+   rule (save for an upgrade, then reinforce where threatened).
+4. Story starts (js/scenario.js already lays a scenario over the board): The Third Northern War
+   (the standard start), The Hunt Arrives (winter from round 1), Cintra Burns (an earlier war, Nilfgaard
+   in the south only).

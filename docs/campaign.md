@@ -26,6 +26,8 @@ game will then seat all eight (Matthew's call). Until a new faction joins, its s
   world map's painter unless a campaign is played). Run it after changing the regions.
 
 ### Starting positions
+
+(Dec 2026: the standard start scenario in js/scenario.js adds to this; see docs/balance.md.)
 | Faction | Starts with |
 |---|---|
 | Nilfgaard | Palace in Vizima, its 12 regions garrisoned (17 soldiers), two sets of starting buildings: round Vizima and round Vengerberg |

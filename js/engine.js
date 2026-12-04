@@ -641,6 +641,8 @@ export async function battle(s, att, def, cid) {
   if (strength(def) === 0) aExtra++;
   aExtra += battleExtra(s, att, cid);
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
+  // Novigrad's walls: the Guilds' sellswords defending their home city deal one hit more (GUILDS.walls).
+  if (def === 'guilds' && GUILDS.walls && warriors(s, cid, 'guilds') && THEME.start && cid === THEME.start.guildsHome) { dExtra += GUILDS.walls; log(s, 'Novigrad\'s walls hold: the sellswords deal a hit more.'); }
   // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
   if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
   await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
