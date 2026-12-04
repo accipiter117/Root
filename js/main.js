@@ -24,7 +24,7 @@ import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
 import { say, selectVoice, voiceVolume, setVoiceVolume } from './voices.js';
-import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
+import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,9 +84,9 @@ function frameFor(f, cid, o, now, u = 0) {
     return monsterHref(u, 'idle', idleTick + o);
   }
   if (a) {
-    const el = now - a.t0;
-    if (a.kind === 'attack') { const i = Math.floor(el / ATTACK_MS); if (i < 9) return attackHref(f, Math.max(0, i), u); }
-    else { const i = Math.floor(el / HURT_MS); if (i < 5) return hurtHref(f, Math.max(0, i), u); }
+    const el = now - a.t0; const T = timing(f, u);
+    if (a.kind === 'attack') { const i = Math.floor(el / T.ATTACK_MS); if (i <= T.ATTACK_LEN) return attackHref(f, Math.max(0, i), u); }
+    else { const i = Math.floor(el / T.HURT_MS); if (i <= T.HURT_LEN) return hurtHref(f, Math.max(0, i), u); }
     if (now - a.t0 > 2000) delete acting[`${cid}:${f}`];
   }
   return idleHref(f, idleTick + o, u);
@@ -552,13 +552,14 @@ function squad(x, y, f, n, opts = {}) {
   if (!hasSprite(f)) return meeple(x, y, f, n);
   const frame = opts.frame || 0; const flip = opts.flip ? -1 : 1; const sc = opts.scale || 1;
   let h = `<g transform="translate(${x},${y}) scale(${sc * flip},${sc})">`;
-  const D = dims(f);
   // Which unit type each figure is: offset per clearing, so even lone warriors show the army's whole range.
   const u0 = opts.u0 ?? (opts.cid >= 0 ? opts.cid * 5 : 0);
   figSpots(n).forEach(([dx, dy], i) => {
-    // The art canvas has room round the body for swings and jabs; line the body up where it always stood.
+    // The art canvas has room round the body for swings and jabs; line the body up where it always stood,
+    // so the feet land in the same spot whatever the unit's size (the 3D units each have their own box).
+    const D = dims(f, i + u0);
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
-    if (opts.walking) h += `<image href="${walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
+    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, i + u0)) || walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i + u0}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i + u0)}" ${pos}/>`; }
   });
   h += '</g>';
@@ -635,9 +636,12 @@ function fallenHTML(c, core) {
         h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', MONSTER_DEATH_LEN - 1)}" width="${D.w}" height="${D.h}"/></g>`;
         h += spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, px, 55); // over the carcass
       } else if (hasSprite(rec.f)) {
-        const D = dims(rec.f); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
-        // the standing figure, laid on its side about its feet
-        h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+        const D = dims(rec.f, j); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
+        const corpse = deathHref(rec.f, 99, j);
+        // The 3D units lie as their death animation ends (the hit effect plays it through first: data-die);
+        // the old ones are the standing figure laid on its side about its feet.
+        if (corpse) h += `<g transform="translate(${x},${y}) scale(${K * side},${K})"><image class="px corpse" data-cf="${rec.f}" data-cc="${c.id}" data-cu="${j}" data-age="${age}" filter="url(#${filt})" href="${corpse}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+        else h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
         // spatter over the body: it lies from (x, y) out to one side, a body's height long
         const len = (D.BODY_H - 20) * K; const thick = D.BODY_W * K * 0.55;
         h += spatter(x + (side * len) / 2, y, len * 0.95, thick, seed, px, 55);
@@ -1612,9 +1616,18 @@ function syncHudIdle() {
   const idle = !!S && S.phase === 'play' && S.players.some(mine) && !pending && !(p && mine(p)) && !fanUp;
   document.body.classList.toggle('hudIdle', idle);
 }
+// The 3D armies load in the background for the factions in this game (old sprites stand in meanwhile).
+let armiesKey = '';
+function ensureArmies() {
+  if (THEME.id !== 'witcher' || !S) return;
+  const fs = S.players.map((p) => p.f); if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
+  const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
+  loadArmies(fs).then((ok) => { if (ok && S) render(); });
+}
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
+  ensureArmies();
   document.body.classList.toggle('spectate', !S.players.some(mine));
   syncHudIdle();
   syncSeason();
@@ -1671,16 +1684,19 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = fals
   const at = (d) => {
     let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
     const u = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
-    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0]];
+    return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]];
   };
   const g = fxEl('');
-  let frame = 0; let last = 0; let flip = x2 < x1;
+  let frame = 0; let last = 0; let flip = x2 < x1; let dir = directionFor(x2 - x1, y2 - y1);
+  const T = timing(f); const step = T.WALK_MS; const len = T.WALK_LEN;
   const near = CLEARINGS.reduce((b, c) => (Math.hypot(c.x - x1, c.y - y1) < Math.hypot(b.x - x1, b.y - y1) ? c : b), CLEARINGS[0]);
   await tween(ms, (t, now) => {
-    if (now - last > WALK_MS) { frame = (frame + 1) % WALK_LEN; last = now; }
-    const [x, y, dx] = at(t * total);
+    if (now - last > step) { frame = (frame + 1) % len; last = now; }
+    const [x, y, dx, dy] = at(t * total);
     if (Math.abs(dx) > 4) flip = dx < 0;
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
+    if (Math.hypot(dx, dy) > 4) dir = directionFor(dx, dy); // the 3D units face the way they walk
+    const turned = dir >= 0 && !!dirHref(f, 'walk', dir, 0);
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
   });
   g.remove();
 }
@@ -1768,6 +1784,22 @@ async function battleFx(e, ms) {
 }
 
 // A slain monster: hide the live figure, play the death over it, hold the corpse a moment, fade.
+// The newly fallen play their death through where they now lie, then hold still as the corpse (before any
+// monster drawn by the bloodshed appears). Only the 3D units have a death animation.
+async function dieFx(e) {
+  if (!e.w || THEME.id !== 'witcher') return;
+  const ims = [...document.querySelectorAll(`#dyn image.corpse[data-cc="${e.cid}"][data-cf="${e.f}"][data-age="0"]`)].slice(-Math.min(e.w, 10));
+  if (!ims.length) return;
+  const T = timing(e.f, +ims[0].dataset.cu);
+  const filt = ims.map((im) => im.getAttribute('filter'));
+  ims.forEach((im) => im.removeAttribute('filter')); // in their own colours as they fall
+  for (let i = 0; i < T.DEATH_LEN; i++) {
+    ims.forEach((im) => { if (im.isConnected) im.setAttribute('href', deathHref(e.f, i, +im.dataset.cu)); });
+    await sleep(T.DEATH_MS);
+  }
+  await sleep(350);
+  ims.forEach((im, k) => { if (im.isConnected && filt[k]) im.setAttribute('filter', filt[k]); });
+}
 async function monsterDeath(e) {
   const live = document.querySelector(`#dyn g.mon[data-cid="${e.cid}"] g.mfront`) || document.querySelector(`#dyn g.mon[data-cid="${e.cid}"]`);
   const img = live && live.querySelector('image');
@@ -1929,7 +1961,7 @@ async function fxBody(s, e, sc) {
     case 'monsterStrike': play('growl'); act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
     case 'monsterDie': await monsterDeath(e); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
-    case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
+    case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await Promise.all([ring(e.cid, '#c0392b', ms(350)), dieFx(e)]); await sleep(HURT_MS * 3); break;
     case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
     case 'place': play('place'); await ring(e.cid, FACTIONS[e.f].color, ms(320)); break;
     case 'recruit': play('place'); await Promise.all(e.cids.map((c) => ring(c, FACTIONS[e.f].color, ms(320)))); break;
@@ -2697,7 +2729,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S) };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {

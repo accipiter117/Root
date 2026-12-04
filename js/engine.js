@@ -532,7 +532,7 @@ export async function applyHits(s, f, cid, n, by, ctx = {}) {
     await removePieceAt(s, cid, pick[0], +pick.slice(1), by);
     left--; other++;
   }
-  if (w || other) await fx(s, { k: 'hit', cid, f });
+  if (w || other) await fx(s, { k: 'hit', cid, f, w });
   await afterRemoval(s, f, cid, w, other, by, ctx);
   return { w, other };
 }
