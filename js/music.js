@@ -12,7 +12,10 @@ export const TRACKS = {
   victory: { name: "The Victor's Dance", file: 'the-victors-dance' },
 };
 const SHUFFLE = ['war', 'cards', 'ale1', 'ale2'];
-const VOL = 0.45; const FADE = 1200;
+const FULL = 0.6; const FADE = 1200;
+// Music volume (0 to 1, saved as woodland-musicvol). Fades read it as they go, so the slider works mid-fade.
+let vol = (() => { try { const v = parseFloat(localStorage.getItem('woodland-musicvol')); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.75; } catch (_) { return 0.75; } })();
+const VOL = () => FULL * vol;
 
 let el = null; let cur = null; let started = false; let mode = 'game'; let listeners = []; let paused = false;
 let on = (() => { try { return localStorage.getItem('woodland-music') !== '0'; } catch (_) { return true; } })();
@@ -28,8 +31,14 @@ export function nextTrack(last, rnd = Math.random) {
 
 function fadeTo(a, to, ms, done) {
   const from = a.volume; const t0 = performance.now();
-  const step = (now) => { const t = Math.min(1, (now - t0) / ms); a.volume = Math.min(1, Math.max(0, from + (to - from) * t)); if (t < 1) requestAnimationFrame(step); else if (done) done(); };
+  const step = (now) => { const t = Math.min(1, (now - t0) / ms); const end = typeof to === 'function' ? to() : to; a.volume = Math.min(1, Math.max(0, from + (end - from) * t)); if (t < 1) requestAnimationFrame(step); else if (done) done(); };
   requestAnimationFrame(step);
+}
+export function musicVolume() { return vol; }
+export function setMusicVolume(v) {
+  vol = Math.min(1, Math.max(0, v));
+  try { localStorage.setItem('woodland-musicvol', String(vol)); } catch (_) { /* ignore */ }
+  if (el && !paused) el.volume = Math.min(1, VOL());
 }
 function playTrack(k, loop = false) {
   const old = el;

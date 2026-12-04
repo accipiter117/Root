@@ -42,6 +42,17 @@ const unlock = () => {
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
 try { muted = localStorage.getItem('woodland-mute') === '1'; } catch (_) { /* ignore */ }
+// Sound effects volume (0 to 1, saved as woodland-sfxvol): every effect and the ambience go through one
+// master gain, and the recorded dice follow it too.
+let sfxVol = (() => { try { const v = parseFloat(localStorage.getItem('woodland-sfxvol')); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8; } catch (_) { return 0.8; } })();
+let master = null;
+const sfxOut = () => { if (!master) { master = ctx.createGain(); master.gain.value = sfxVol; master.connect(ctx.destination); } return master; };
+export function sfxVolume() { return sfxVol; }
+export function setSfxVolume(v) {
+  sfxVol = Math.min(1, Math.max(0, v));
+  try { localStorage.setItem('woodland-sfxvol', String(sfxVol)); } catch (_) { /* ignore */ }
+  if (master && ctx) master.gain.setTargetAtTime(sfxVol, ctx.currentTime, 0.02);
+}
 
 function tone(t, start) {
   const osc = ctx.createOscillator(); const amp = ctx.createGain();
@@ -51,7 +62,7 @@ function tone(t, start) {
   amp.gain.setValueAtTime(0.0001, start + t.at);
   amp.gain.exponentialRampToValueAtTime(Math.max(0.0001, t.gain), start + t.at + 0.01);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + t.at + t.dur);
-  osc.connect(amp).connect(ctx.destination);
+  osc.connect(amp).connect(sfxOut());
   osc.start(start + t.at); osc.stop(start + t.at + t.dur + 0.05);
 }
 function noise(n, start) {
@@ -62,7 +73,7 @@ function noise(n, start) {
   const src = ctx.createBufferSource(); src.buffer = buf;
   const filter = ctx.createBiquadFilter(); filter.type = n.type || 'bandpass'; filter.frequency.value = n.filter ?? 2000;
   const amp = ctx.createGain(); amp.gain.value = n.gain;
-  src.connect(filter).connect(amp).connect(ctx.destination);
+  src.connect(filter).connect(amp).connect(sfxOut());
   src.start(start + n.at);
 }
 
@@ -82,7 +93,7 @@ const DICE = [1, 2, 3, 4].map((n) => `audio/dice-roll-${n}.mp3`);
 /** One of Matthew's dice recordings (shared with Grognards), at random. */
 export function playDice() {
   if (muted || !unlocked) return;
-  try { const a = new Audio(DICE[Math.floor(Math.random() * DICE.length)]); a.volume = 0.8; a.play().catch(() => {}); } catch (_) { /* no sound */ }
+  try { const a = new Audio(DICE[Math.floor(Math.random() * DICE.length)]); a.volume = 0.8 * sfxVol; a.play().catch(() => {}); } catch (_) { /* no sound */ }
 }
 
 // ---------------- Ambience ----------------
@@ -107,7 +118,7 @@ function chirp(start, base) {
     amp.gain.setValueAtTime(0.0001, t);
     amp.gain.exponentialRampToValueAtTime(0.035, t + 0.01);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-    osc.connect(amp).connect(ctx.destination);
+    osc.connect(amp).connect(sfxOut());
     osc.start(t); osc.stop(t + 0.09);
   }
 }
@@ -127,7 +138,7 @@ function caw(start, far) {
   const n = 1 + Math.floor(wobble() * 4);
   const base = 340 + wobble() * 120;
   const out = ctx.createBiquadFilter(); out.type = 'lowpass'; out.frequency.value = far ? 2200 : 4200;
-  out.connect(ctx.destination);
+  out.connect(sfxOut());
   let t = start;
   for (let i = 0; i < n; i++) {
     const dur = 0.26 + wobble() * 0.12;
@@ -174,7 +185,7 @@ function bell(start) {
   const base = 196 + Math.floor(wobble() * 3) * 33;
   const tolls = 1 + Math.floor(wobble() * 3);
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
-  lp.connect(ctx.destination);
+  lp.connect(sfxOut());
   for (let k = 0; k < tolls; k++) {
     const t = start + k * 2.6;
     for (const [ratio, level, decay] of BELL) {

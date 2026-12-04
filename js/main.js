@@ -1,5 +1,5 @@
 import { RIFTS } from './hunt.js';
-import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong } from './music.js';
+import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath } from './engine.js';
@@ -22,7 +22,7 @@ import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
-import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
+import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 
@@ -2208,6 +2208,12 @@ onMusicChange((n) => drawMusic(n));
 initMusic(); drawMusic();
 startAmbience();
 $('btnSound').addEventListener('click', () => { setMuted(!isMuted()); drawSound(); play('click'); });
+// Volume sliders: the music changes as you drag; the sound slider plays a click when you let go so you
+// can hear the new level. Raising a slider turns that sound back on if it was switched off.
+$('volMusic').value = Math.round(musicVolume() * 100); $('volSfx').value = Math.round(sfxVolume() * 100);
+$('volMusic').addEventListener('input', (e) => { const v = e.target.value / 100; setMusicVolume(v); if (v > 0 && !musicOn()) { setMusic(true); drawMusic(); } });
+$('volSfx').addEventListener('input', (e) => { const v = e.target.value / 100; setSfxVolume(v); if (v > 0 && isMuted()) { setMuted(false); drawSound(); } });
+$('volSfx').addEventListener('change', () => play('click'));
 drawSound();
 $('btnRestart').addEventListener('click', () => {
   if (!pending || !turnSnap) return;

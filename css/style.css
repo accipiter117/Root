@@ -1049,3 +1049,9 @@ body.m #hud #rbar { right: 0; padding-right: calc(6px + env(safe-area-inset-righ
 .crest:hover .sigil { filter: drop-shadow(0 0 6px rgba(230,200,106,.7)); }
 body.m #opps .tile { transform: translateX(calc(100% - 38px)); }
 body.m #opps .tile .t-sig .sigil { width: 26px; height: 30px; }
+
+/* Volume sliders in the menu: a label and a wide gold track, tall enough to drag with a finger. */
+#menuPop .mvol { min-height: 32px; font-size: 12px; color: #efe4c6; cursor: pointer; }
+#menuPop .mvol span { flex: none; width: 46px; }
+#menuPop .mvol input[type=range] { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: #c9a24a; cursor: pointer; }
+body.m #menuPop .mvol { min-height: 40px; }
