@@ -223,12 +223,12 @@ Object.assign(GUIDES, {
 GUIDES.marquise.campaign = {
   setup: ['The Imperial Palace in Vizima, and a lumber camp, a forge and barracks, each in Vizima or a region beside it that you hold.', 'Garrisons across Temeria, Aedirn, Velen, Cintra and Verden: 4 soldiers in Vizima, 2 in Vengerberg and Cintra, 1 in each other region.', 'A timber at the Palace, so you can build on your first turn.', '60 soldiers, 20 timber and up to 12 of each building.'],
   score: ['Each building scores as you place it, each of a kind worth more than the last (up to 8 VP for the twelfth lumber camp or forge).', 'Crafting.'],
-  turn: ['5 actions every Day. Buildings cost 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6 timber.'],
+  turn: ['5 actions every Day. Buildings cost 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6 timber.', 'Imperial forts: your soldiers defending a region with barracks or the Imperial Palace deal one hit more.'],
 };
 GUIDES.eyrie.campaign = {
   setup: ['An outpost and 5 soldiers in Tretogor, 3 soldiers in Ard Carraigh, and 2 each in Oxenfurt, Rinde, Baldhorn and Drakenborg.', '45 soldiers and 15 outposts.', 'Choose a leader. Their two Royal Advisors start the Edict.'],
   score: ['Every Dusk, by outposts on the map (0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8).', 'Crafting.'],
-  turn: ['Add one to three cards to the Edict each Dawn.'],
+  turn: ['Add one to three cards to the Edict each Dawn.', 'A Political Coup costs you at most 3 VP.'],
 };
 GUIDES.alliance.campaign = {
   setup: ['Choose Dol Blathanna or Brokilon: one insurgency token there.', 'Draw 3 cards as your Refugees.', '25 soldiers and 25 insurgency tokens.'],
@@ -237,7 +237,7 @@ GUIDES.alliance.campaign = {
 };
 GUIDES.vagabond.campaign = {
   setup: ['You start in Kaer Morhen.', 'Fourteen ruins across the Continent, each with an item.'],
-  turn: ['The realm suffers monsters: you lose half a VP for every soldier any faction loses to a monster (not with the Proposed campaign rules).', 'In winter the Wild Hunt rides for you, harder if you play Ciri.'],
+  turn: ['You lose no points when other factions lose soldiers to monsters (the Northern Realms keep that rule).', 'In winter the Wild Hunt rides for you, harder if you play Ciri.'],
 };
 export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
 // The Wild Hunt (campaign winters), in every guide next to the monsters.

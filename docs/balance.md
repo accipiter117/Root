@@ -3,12 +3,12 @@
 The campaign (all eight factions on the Continent, 100 VP) had Nilfgaard and Redania winning 6% and 8%
 of bot games while the Church won 29% and the Scoia'tael 26%. This pass brings every faction to
 between 8% and 18% of 400-game bot runs (an even share is 12.5%), mostly by fixing what the bots did
-badly and by the start, without touching the original four factions' rules. Changes to the original
-four are kept as proposals behind a switch.
+badly and by the start, without touching the original four factions' rules. Three changes to the original
+four were trialled as proposals and, after Matthew's review on 4 Dec, are now the campaign's rules.
 
 ## Results (400 bot games each, seeds 9100 to 9499)
 
-| Faction | Before | Standard rules now | With the proposals |
+| Faction | Before | Without the three rules | Now (with them) |
 |---|---|---|---|
 | Nilfgaard | 6% | 13% | 16% |
 | Redania | 8% | 18% | 17% |
@@ -26,7 +26,7 @@ feeds on whoever is weakest round the coast.
 
 The Witcher is the one faction the standard rules can't fix: in the campaign he loses half a VP for
 every soldier any faction loses to a monster, which comes to about 22 VP a game with seven armies on
-the map. Without that he wins 12% to 15%. That is the main proposal to review.
+the map. Without that he wins 12% to 15%. That is why the Witcher rule below was adopted.
 
 ## What changed, and why
 
@@ -76,10 +76,10 @@ flowing in Aedirn), Redania with two extra outposts but no extra soldiers (9%, a
   ruled, with those held alone counting twice (16% to 22%).
 - **Church:** no change needed once the others caught up (29% fell to 13% to 15%).
 
-## Proposals for the original four (js/proposals.js)
+## Campaign rules for the original four (js/proposals.js)
 
-Off in the standard rules. On with "Campaign rules: Proposed" on the setup screen (saved as
-`woodland-proposals`), or `opts.proposals: true`; each can be set alone by its key.
+Approved by Matthew on 4 Dec 2026 and on in every campaign (the Northern Realms are unchanged).
+`opts.proposals: false` turns all three off for tests; each can be set alone by its key.
 
 | Key | Change | Lore | Effect alone |
 |---|---|---|---|
