@@ -1,11 +1,12 @@
 // The world map viewer: pan and zoom over the painted Continent, with the living layer
 // (water, smoke, banners, ships, clouds, birds and dragons) and the names on top.
-import { W, H, D, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
+import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME } from './world-data.js';
 
 const view = document.getElementById('view');
 const ctx = view.getContext('2d');
-const art = document.createElement('canvas');
+let art = null; // the painted season on screen (a canvas or a decoded image)
+let prevArt = null; let fadeT0 = 0; // the season fading out
 const status = document.getElementById('status');
 let live = null; // smoke, banners, mills, forges, ships from the painter
 let season = new URLSearchParams(location.search).get('season') || 'summer';
@@ -63,25 +64,146 @@ view.addEventListener('pointerup', up);
 view.addEventListener('pointercancel', up);
 window.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.4, sw / 2, sh / 2); if (e.key === '-') zoomAt(1 / 1.4, sw / 2, sh / 2); if (e.key === '0') frame(0, 0, W, H); if (e.key === 'h') frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); });
 
-// ---------------- Painting (a step at a time, so the page stays responsive) ----------------
-let painting = null;
-function paint(name) {
-  season = name; document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('on', b.dataset.s === name));
-  status.textContent = 'Painting the Continent…'; status.hidden = false;
-  const fresh = document.createElement('canvas');
-  const gen = paintSteps(name, fresh); const me = {}; painting = me;
-  const run = () => {
-    if (painting !== me) return;
-    const t0 = performance.now();
-    let r;
-    do { r = gen.next(); } while (!r.done && performance.now() - t0 < 30);
-    if (!r.done) { setTimeout(run, 0); return; }
-    live = r.value; art.width = fresh.width; art.height = fresh.height; art.getContext('2d').drawImage(fresh, 0, 0);
-    makeClouds(); status.hidden = true; painting = null;
-  };
-  run();
+// ---------------- Seasons: painted once, then kept in the browser ----------------
+// A season takes a second or two to paint, so each one is painted once in the background and kept:
+// in memory for this visit (laptops keep every season ready to show; phones keep them compressed)
+// and in the browser's own storage (IndexedDB) for the next visit, so changing season is instant.
+// The stored copies are tied to a fingerprint of the map's source files and repainted when they change.
+const KEEP = !matchMedia('(pointer: coarse)').matches;
+const SEAS = {}; // name -> { name, ops, refs, live, bitmap?, artBlob?, groundBlob?, ground? }
+let shown = null; // the season record on screen
+let want = season; // the season asked for
+let VER = '';
+async function sourceVersion() {
+  const files = ['paint.js', 'world-data.js', 'geo-data.js', 'regions-data.js', 'sprites/buildings.js', 'sprites/mountains.js', 'sprites/trees.js'];
+  let h = 2166136261;
+  for (const f of files) {
+    try { const t = await (await fetch(new URL(f, import.meta.url))).text(); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } } catch { return ''; }
+  }
+  return 'v' + (h >>> 0).toString(36);
 }
-document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('click', () => paint(b.dataset.s)));
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res) => { try { const r = indexedDB.open('continent-map', 1); r.onupgradeneeded = () => r.result.createObjectStore('seasons'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch { res(null); } });
+  return dbp;
+}
+async function idb(mode, fn) {
+  const d = await db(); if (!d) return null;
+  return new Promise((res) => { try { const tx = d.transaction('seasons', mode); const q = fn(tx.objectStore('seasons')); tx.oncomplete = () => res(q ? q.result : null); tx.onerror = tx.onabort = () => res(null); } catch { res(null); } });
+}
+const idbGet = (k) => idb('readonly', (st) => st.get(k));
+const idbPut = (k, v) => idb('readwrite', (st) => { st.put(v, k); return null; });
+const idbPrune = () => idb('readwrite', (st) => { const q = st.getAllKeys(); q.onsuccess = () => q.result.forEach((k) => { if (!String(k).startsWith(VER + '|')) st.delete(k); }); return null; });
+const toBlob = (c) => new Promise((res) => c.toBlob(res));
+async function groundBlob(px) { const c = document.createElement('canvas'); c.width = FW; c.height = FH; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length * 4), FW, FH), 0, 0); return toBlob(c); }
+async function groundPixels(blob) { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = FW; c.height = FH; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bm, 0, 0); bm.close?.(); return new Uint32Array(g.getImageData(0, 0, FW, FH).data.buffer); }
+
+// Painting, one season at a time, a slice at a time so the map keeps moving.
+let job = null; const queue = [];
+function startJob(name, fg) { const canvas = document.createElement('canvas'); job = { name, gen: paintSteps(name, canvas), canvas, fg }; pump(job); }
+function pump(me) {
+  if (job !== me) return;
+  const t0 = performance.now(); let r;
+  do { r = me.gen.next(); } while (!r.done && performance.now() - t0 < (me.fg ? 30 : 8));
+  if (!r.done) { setTimeout(() => pump(me), me.fg ? 0 : 12); return; }
+  job = null; finished(me.name, me.canvas, r.value);
+}
+function nextJob() { if (job) return; let n; while ((n = queue.shift())) if (!SEAS[n]) { startJob(n, false); return; } }
+async function finished(name, canvas, res) {
+  const rec = { name, ops: res.ops, refs: res.refs, live: res.live, bitmap: canvas, ground: res.ground };
+  SEAS[name] = rec;
+  if (name === want) swapArt(rec);
+  rec.artBlob = await toBlob(canvas);
+  rec.groundBlob = await groundBlob(res.ground);
+  if (VER) idbPut(VER + '|' + name, { art: rec.artBlob, ground: rec.groundBlob, ops: rec.ops.buffer, refs: rec.refs, live: rec.live });
+  if (rec !== shown) { rec.ground = null; if (!KEEP) rec.bitmap = null; }
+  nextJob();
+}
+function setButtons(name) { document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('on', b.dataset.s === name)); }
+async function choose(name) {
+  want = name; setButtons(name);
+  const rec = SEAS[name];
+  if (rec) {
+    if (!rec.bitmap) { const bm = await createImageBitmap(rec.artBlob); if (want !== name) { bm.close?.(); return; } rec.bitmap = bm; }
+    swapArt(rec); return;
+  }
+  if (job && job.name === name) { job.fg = true; status.hidden = false; return; }
+  if (job) { job.gen.return(); queue.unshift(job.name); job = null; }
+  status.textContent = 'Painting the Continent…'; status.hidden = false;
+  startJob(name, true);
+}
+function swapArt(rec) {
+  const old = shown;
+  prevArt = art; fadeT0 = performance.now();
+  art = rec.bitmap; shown = rec; season = rec.name; live = rec.live; status.hidden = true;
+  if (old && old !== rec) { old.ground = null; if (!KEEP) old.bitmap = null; }
+  TILES.clear(); gusts.length = 0;
+  if (!rec.tiles) indexTiles(rec);
+  if (!rec.ground && rec.groundBlob) groundPixels(rec.groundBlob).then((px) => { if (shown === rec) rec.ground = px; });
+  makeClouds();
+}
+async function start() {
+  VER = await sourceVersion();
+  if (VER) {
+    idbPrune();
+    await Promise.all(SEASON_NAMES.map(async (n) => { const v = await idbGet(VER + '|' + n); if (v && v.art && v.ground) SEAS[n] = { name: n, artBlob: v.art, groundBlob: v.ground, ops: new Int32Array(v.ops), refs: v.refs, live: v.live }; }));
+  }
+  await choose(want);
+  for (const n of [...SEASON_NAMES.slice(SEASON_NAMES.indexOf(want) + 1), ...SEASON_NAMES]) if (!SEAS[n] && n !== want && !queue.includes(n)) queue.push(n);
+  nextJob();
+}
+document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('click', () => choose(b.dataset.s)));
+
+// ---------------- Wind in the trees ----------------
+// Gusts roll across the map from the west. Inside a gust the trees run through their sway (the
+// pieces' own idle frames): each tile of the map under the gust is redrawn with its trees leaning,
+// made a moment before the gust arrives and kept for a while (TILES).
+const TILES = new Map(); const TILE_MAX = 220;
+const gusts = []; let gustNext = 0; let swayTick = 0; let swayLast = 0; let windLast = 0; const windR = rng(4242);
+const TA = TILE / D; // a tile's size in art pixels
+function tileCanvas(t, pose, make) {
+  const key = t * 4 + pose; let c = TILES.get(key);
+  if (c) { TILES.delete(key); TILES.set(key, c); return c; }
+  if (!make) return null;
+  const tp = tilePixels(shown, t, pose);
+  c = document.createElement('canvas'); c.width = tp.w; c.height = tp.h;
+  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tp.px.buffer), tp.w, tp.h), 0, 0);
+  c.tx = tp.x; c.ty = tp.y;
+  TILES.set(key, c); if (TILES.size > TILE_MAX) TILES.delete(TILES.keys().next().value);
+  return c;
+}
+function tilesUnder(x0, y0, x1, y1) {
+  const vx0 = Math.max(x0, cam.x); const vx1 = Math.min(x1, cam.x + sw / cam.s); const vy0 = Math.max(y0, cam.y); const vy1 = Math.min(y1, cam.y + sh / cam.s);
+  const out = []; if (vx0 >= vx1 || vy0 >= vy1) return out;
+  for (let ty = Math.max(0, Math.floor(vy0 / TA)); ty <= Math.floor(vy1 / TA); ty++) for (let tx = Math.max(0, Math.floor(vx0 / TA)); tx <= Math.min(TCOLS - 1, Math.floor(vx1 / TA)); tx++) { const t = ty * TCOLS + tx; if (shown.treeTiles.has(t)) out.push(t); }
+  return out;
+}
+function wind(g, now) {
+  const dt = Math.min(100, now - (windLast || now)); windLast = now;
+  if (!shown || !shown.ground || !shown.tiles) return;
+  const on = cam.s * dpr >= 0.9; // further out a lean is under a screen pixel
+  const vx0 = cam.x; const vw = sw / cam.s; const vy0 = cam.y; const vh = sh / cam.s;
+  if (on && gusts.length < 2 && now > gustNext) {
+    const r = 45 + windR() * 50;
+    gusts.push({ x: vx0 - r, y: vy0 + r * 0.4 + windR() * Math.max(1, vh - r * 0.8), r, v: 0.07 + windR() * 0.05 });
+    gustNext = now + 1200 + windR() * 2600;
+  }
+  if (now - swayLast > 220) { swayTick++; swayLast = now; }
+  const pose = SWAY_SEQ[swayTick % SWAY_SEQ.length];
+  // make the tiles each gust will need over the next second and a half, a few at a time
+  const t0 = performance.now();
+  for (const gu of gusts) {
+    for (const t of tilesUnder(gu.x - gu.r, gu.y - gu.r * 0.7, gu.x + gu.r + gu.v * 1500, gu.y + gu.r * 0.7)) for (const p of [1, 2]) { if (performance.now() - t0 > 6) break; tileCanvas(t, p, true); }
+  }
+  for (let i = gusts.length - 1; i >= 0; i--) {
+    const gu = gusts[i]; gu.x += gu.v * dt;
+    if (gu.x - gu.r > vx0 + vw || !on) { gusts.splice(i, 1); continue; }
+    if (!pose) continue;
+    g.save(); g.beginPath(); g.ellipse(gu.x * D, gu.y * D, gu.r * D, gu.r * 0.7 * D, 0, 0, Math.PI * 2); g.clip();
+    for (const t of tilesUnder(gu.x - gu.r, gu.y - gu.r * 0.7, gu.x + gu.r, gu.y + gu.r * 0.7)) { const c = tileCanvas(t, pose, false); if (c) g.drawImage(c, c.tx, c.ty); }
+    g.restore();
+  }
+}
 
 // ---------------- The living layer ----------------
 const SEA_GLINT = []; const COAST = [];
@@ -135,11 +257,13 @@ function draw(now) {
   if (now - lastTick > 130) { tick++; lastTick = now; }
   const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#0c1012'; g.fillRect(0, 0, view.width, view.height);
-  if (!art.width) return;
+  if (!art) return;
   const k = cam.s * dpr;
   g.imageSmoothingEnabled = cam.s * dpr < D * 0.9;
   g.setTransform(k / D, 0, 0, k / D, -cam.x * k, -cam.y * k);
-  g.drawImage(art, 0, 0); edgeFade(g);
+  g.drawImage(art, 0, 0); wind(g, now);
+  if (prevArt) { const f = (now - fadeT0) / 700; if (f >= 1) prevArt = null; else { g.globalAlpha = 1 - f; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; } }
+  edgeFade(g);
   g.imageSmoothingEnabled = false;
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   if (live) livingLayer(g);
@@ -320,6 +444,6 @@ function labels(g) {
 }
 
 // ---------------- Start ----------------
-document.fonts.load("16px 'Fell SC'").finally(() => paint(season));
+document.fonts.load("16px 'Fell SC'").finally(start);
 requestAnimationFrame(draw);
-window.__world = { cam, frame, paint, get live() { return live; } };
+window.__world = { cam, frame, choose, get live() { return live; }, get seasons() { return Object.fromEntries(Object.entries(SEAS).map(([k, v]) => [k, { mem: !!v.bitmap, stored: !!v.artBlob }])); }, get job() { return job && job.name; }, get tiles() { return TILES.size; }, get gusts() { return gusts.length; } };

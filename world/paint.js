@@ -10,7 +10,7 @@ import * as ST from './sprites/trees.js';
 
 export { W, H };
 export const D = 2; // device pixels per art pixel
-const FW = W * D; const FH = H * D;
+export const FW = W * D; export const FH = H * D;
 
 // ---------------- Small tools ----------------
 export function rng(seed) {
@@ -127,8 +127,11 @@ function blend(i, c, a) {
   const r = (d & 255) * (1 - a) + (c & 255) * a; const g = ((d >> 8) & 255) * (1 - a) + ((c >> 8) & 255) * a; const b = ((d >> 16) & 255) * (1 - a) + ((c >> 16) & 255) * a;
   BUF[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 }
-function dpx(x, y, c, a = 1) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= FW || y >= FH) return; if (a >= 1) BUF[y * FW + x] = C(c); else blend(y * FW + x, C(c), a); }
-function drect(x, y, w, h, c, a = 1) { x = Math.round(x); y = Math.round(y); const v = C(c); for (let j = Math.max(0, y); j < Math.min(FH, y + h); j++) for (let i = Math.max(0, x); i < Math.min(FW, x + w); i++) { if (a >= 1) BUF[j * FW + i] = v; else blend(j * FW + i, v, a); } }
+// While the scenery sprites go down, every draw is also recorded (REC), so a patch of the map can be
+// redrawn later from the bare ground with the trees in another pose of their sway.
+let REC = null;
+function dpx(x, y, c, a = 1) { if (REC) REC.push({ r: [Math.round(x), Math.round(y), 1, 1, C(c), a] }); x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= FW || y >= FH) return; if (a >= 1) BUF[y * FW + x] = C(c); else blend(y * FW + x, C(c), a); }
+function drect(x, y, w, h, c, a = 1) { x = Math.round(x); y = Math.round(y); const v = C(c); if (REC) REC.push({ r: [x, y, w, h, v, a] }); for (let j = Math.max(0, y); j < Math.min(FH, y + h); j++) for (let i = Math.max(0, x); i < Math.min(FW, x + w); i++) { if (a >= 1) BUF[j * FW + i] = v; else blend(j * FW + i, v, a); } }
 // Art-pixel drawing (each art pixel is a D x D block).
 const px = (x, y, c, a) => drect(Math.round(x) * D, Math.round(y) * D, D, D, c, a);
 const rect = (x, y, w, h, c, a) => drect(Math.round(x) * D, Math.round(y) * D, w * D, h * D, c, a);
@@ -137,14 +140,14 @@ function disc(x, y, r, c) { const ri = Math.ceil(r); for (let dy = -ri; dy <= ri
 // ---------------- Ground ----------------
 const SAND = ['#cdbb8c', '#c3b07f', '#d6c697', '#b9a676'];
 const ROCKY = ['#77746a', '#6c695f', '#817d72'];
-function ground(rand) {
+function* ground() {
   const grass = SEAS.grass.map(C); const dry = SEAS.dry.map(C);
   const sand = SAND.map(C); const rocky = ROCKY.map(C);
   const deep = [C('#183a48'), C('#1b3f4e'), C('#1a3c4a')]; const mid = [C('#22505c'), C('#245460')]; const shallow = [C('#2f6a72'), C('#33707a')];
   const snowC = [C('#e4e9ec'), C('#d4dbe0'), C('#c6ced4')];
   const marsh = [C('#4a5434'), C('#434d30'), C('#55593a')];
   const lakeC = [C('#2c6273'), C('#2a5d6e')]; const iceC = [C('#c9dbe3'), C('#b8ccd6'), C('#dbe7ec')];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (y % 40 === 39) yield 'ground'; for (let x = 0; x < W; x++) {
     const i = idx(x, y); let c;
     const h = hash(x, y, 7);
     if (SEA[i]) {
@@ -177,7 +180,7 @@ function ground(rand) {
     const s = snowAt(x, y);
     if (s > 0.25 && hash(x, y, 16) < s * 1.1) c = snowC[Math.floor(hash(x, y, 17) * 3)];
     BUF_ART(x, y, c);
-  }
+  } }
 }
 function BUF_ART(x, y, c) { const b = y * D * FW + x * D; BUF[b] = c; BUF[b + 1] = c; BUF[b + FW] = c; BUF[b + FW + 1] = c; }
 
@@ -291,20 +294,22 @@ function parseCol(c) {
   const v = c.slice(c.indexOf('(') + 1, -1).split(',').map(Number);
   return [(((255 << 24) | (v[2] << 16) | (v[1] << 8) | v[0]) >>> 0), v[3] ?? 1];
 }
-function spriteOf(mod, id) {
-  const key = id; let s = SPRITES.get(key); if (s) return s;
+// pose null is the still picture; a number is that frame of the piece's idle (its sway in the wind).
+function spriteOf(mod, id, pose = null) {
+  const key = `${id}|${pose}`; let s = SPRITES.get(key); if (s) return s;
   if (!mod.hasSprite(id)) return null;
-  const rows = mod.framePixels(id, 'walk', 0); const h = rows.length; const w = rows[0].length;
+  const rows = pose === null ? mod.framePixels(id, 'walk', 0) : mod.framePixels(id, 'idle', pose); const h = rows.length; const w = rows[0].length;
   const col = new Uint32Array(w * h); const alpha = new Float32Array(w * h);
   let foot = 0; let minX = w; let maxX = 0;
   rows.forEach((r, y) => r.forEach((c, x) => { const pc = parseCol(c); if (!pc) return; col[y * w + x] = pc[0]; alpha[y * w + x] = pc[1]; if (pc[1] >= 1) { foot = Math.max(foot, y); minX = Math.min(minX, x); maxX = Math.max(maxX, x); } }));
   const d = mod.dims ? mod.dims(id) : { ox: 2, oy: 10 };
-  s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D };
+  s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D, id, tree: mod === ST, m: mod === SB ? 'B' : mod === SM ? 'M' : 'T' };
   SPRITES.set(key, s); return s;
 }
 // Draw a sprite with its foot at art pixel (x, y); returns the top-left corner in device pixels.
 function blit(s, x, y) {
   const X0 = Math.round(x * D) - s.fx; const Y0 = Math.round(y * D) - s.fy;
+  if (REC) REC.push({ s, X: X0, Y: Y0 });
   for (let j = 0; j < s.h; j++) { const Y = Y0 + j; if (Y < 0 || Y >= FH) continue; for (let i = 0; i < s.w; i++) { const k = j * s.w + i; const a = s.alpha[k]; if (!a) continue; const X = X0 + i; if (X < 0 || X >= FW) continue; if (a >= 1) BUF[Y * FW + X] = s.col[k]; else blend(Y * FW + X, s.col[k], a); } }
   return [X0, Y0];
 }
@@ -342,9 +347,9 @@ function drawTree(x, y, kind, snow) {
 }
 
 const WOODINESS = { Kaedwen: 0.34, Temeria: 0.22, Redania: 0.12, Kovir: 0.14, Hengfors: 0.3, Aedirn: 0.24, Lyria: 0.16, 'Dol Blathanna': 0.12, South: 0.12, Cidaris: 0.16, Kerack: 0.22, Verden: 0.26, Brokilon: 0.6, Skellige: 0.4 };
-function treeSpots(rand) {
-  const out = [];
-  for (let gy = 4; gy < H; gy += 3.4) for (let gx = 2; gx < W; gx += 3.8) {
+function* treeSpots(rand) {
+  const out = []; let row = 0;
+  for (let gy = 4; gy < H; gy += 3.4) { if (++row % 40 === 0) yield 'woods'; for (let gx = 2; gx < W; gx += 3.8) {
     const x = Math.round(gx + (rand() - 0.5) * 3); const y = Math.round(gy + (rand() - 0.5) * 2.4);
     if (!inMap(x, y) || !inMap(x, y - 6)) continue;
     const i = idx(x, y);
@@ -363,7 +368,7 @@ function treeSpots(rand) {
     if (kind === 'dead') k = 'dead';
     if (kind === 'wet') { const hw = hash(x, y, 36); if (hw < 0.25) k = 'dead'; else if (hw < 0.75) k = 'willow'; }
     out.push([x, y, k, (rand() - 0.5) * 0.08]);
-  }
+  } }
   return out;
 }
 
@@ -482,8 +487,9 @@ export function* paintSteps(seasonName, canvas) {
   SMOKE.length = 0; BANNERS.length = 0; MILLS.length = 0; FORGES.length = 0; SHIPS_AT.length = 0;
   if (!ROADS_READY) { planRoads(); ROADS_READY = true; }
   yield 'ground';
-  ground(step(1)); yield 'fields';
-  landUse(step(2)); borders(); rivers(); roads(); yield 'woods';
+  yield* ground(); yield 'fields';
+  landUse(step(2)); borders(); rivers(); roads();
+  const bare = BUF.slice(); yield 'woods';
   const sprites = [];
   // mountains and hills
   RANGES.forEach((r, k) => {
@@ -510,17 +516,74 @@ export function* paintSteps(seasonName, canvas) {
     const n = Math.max(2, Math.round((rx * ry) / 40));
     for (let i = 0; i < n; i++) { const a = rand() * 6.283; const rr = Math.sqrt(rand()); const x = Math.round(cx + Math.cos(a) * rr * rx); const y = Math.round(cy + Math.sin(a) * rr * ry); if (!inMap(x, y) || SEA[idx(x, y)] || RIVER[idx(x, y)] || CLEAR[idx(x, y)]) continue; const r2 = rng(Math.floor(rand() * 1e9)); sprites.push({ x, by: y, draw: () => drawHill(x, y, r2) }); }
   });
-  const trees = treeSpots(step(9));
+  yield 'woods';
+  const trees = yield* treeSpots(step(9));
   for (const [x, y, k] of trees) { const sn = snowAt(x, y) > 0.35; sprites.push({ x, by: y, draw: () => drawTree(x, y, k, sn) }); }
   sprites.push(...buildingSprites(step(7)));
   yield 'building';
   sprites.sort((a, b) => a.by - b.by || a.x - b.x);
-  for (let i = 0; i < sprites.length; i++) { sprites[i].draw({}); if (i % 20000 === 19999) yield 'building'; }
+  const ops = []; REC = ops;
+  try { for (let i = 0; i < sprites.length; i++) { sprites[i].draw({}); if (i % 20000 === 19999) yield 'building'; } } finally { REC = null; }
   yield 'finishing';
   const ctx = canvas.getContext('2d');
   canvas.width = FW; canvas.height = FH;
   ctx.putImageData(new ImageData(new Uint8ClampedArray(BUF.buffer), FW, FH), 0, 0);
-  return { smoke: SMOKE.slice(), banners: BANNERS.slice(), mills: MILLS.slice(), forges: FORGES.slice(), ships: SHIPS_AT.slice() };
+  const live = { smoke: SMOKE.slice(), banners: BANNERS.slice(), mills: MILLS.slice(), forges: FORGES.slice(), ships: SHIPS_AT.slice() };
+  return { name: seasonName, live, ground: bare, ...packOps(ops) };
+}
+
+// ---------------- Wind in the trees ----------------
+// Every tree piece shares one idle timeline with three poses: still, leaning one way and leaning the
+// other (frames 0, 1 and 3). The still map has every tree at rest; the map is cut into tiles, and a
+// tile in a leaning pose is redrawn from the bare ground with all its recorded draws, trees leaning.
+export const TILE = 256; // device pixels
+export const TCOLS = Math.ceil(FW / TILE); export const TROWS = Math.ceil(FH / TILE);
+export const POSE_FRAMES = [1, 3];
+export const SWAY_SEQ = [0, 1, 1, 2, 0, 2, 1, 1]; // the pose for each idle frame (0 still, 1 and 2 leaning)
+// Ops packed into numbers so a painted season can be kept in the browser's storage:
+// per op [kind, a, b, c, d, e, f] with kind 0 a sprite (a = index into refs, b, c = top left) and
+// kind 1 a rectangle (a..f = x, y, w, h, colour, alpha x 1000).
+function packOps(ops) {
+  const refs = []; const refIdx = new Map();
+  const n = new Int32Array(ops.length * 7);
+  ops.forEach((o, i) => {
+    const k = i * 7;
+    if (o.s) { const key = `${o.s.m}:${o.s.id}`; let r = refIdx.get(key); if (r === undefined) { r = refs.length; refs.push(key); refIdx.set(key, r); } n[k] = 0; n[k + 1] = r; n[k + 2] = o.X; n[k + 3] = o.Y; }
+    else { n[k] = 1; n.set([o.r[0], o.r[1], o.r[2], o.r[3], o.r[4] | 0, Math.round(o.r[5] * 1000)], k + 1); }
+  });
+  return { ops: n, refs };
+}
+const MODS = { B: SB, M: SM, T: ST };
+// Which ops touch which tile, and which tiles hold trees at all (only those ever sway).
+export function indexTiles(season) {
+  const tiles = Array.from({ length: TCOLS * TROWS }, () => []); const trees = new Set();
+  const n = season.ops; const sp = season.refs.map((k) => spriteOf(MODS[k[0]], k.slice(2)));
+  for (let i = 0; i < n.length; i += 7) {
+    let x0; let y0; let x1; let y1; let tree = false;
+    if (n[i] === 0) { const s = sp[n[i + 1]]; if (!s) continue; x0 = n[i + 2]; y0 = n[i + 3]; x1 = x0 + s.w; y1 = y0 + s.h; tree = s.tree; } else { x0 = n[i + 1]; y0 = n[i + 2]; x1 = x0 + n[i + 3]; y1 = y0 + n[i + 4]; }
+    for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty <= Math.min(TROWS - 1, Math.floor((y1 - 1) / TILE)); ty++) for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx <= Math.min(TCOLS - 1, Math.floor((x1 - 1) / TILE)); tx++) { tiles[ty * TCOLS + tx].push(i); if (tree) trees.add(ty * TCOLS + tx); }
+  }
+  season.tiles = tiles; season.treeTiles = trees; season.sp = sp;
+}
+// One tile with every tree in pose 1 or 2, as pixels ready for a canvas.
+export function tilePixels(season, t, pose) {
+  const tx = t % TCOLS; const ty = (t / TCOLS) | 0; const X0 = tx * TILE; const Y0 = ty * TILE;
+  const tw = Math.min(TILE, FW - X0); const th = Math.min(TILE, FH - Y0);
+  const out = new Uint32Array(tw * th); const g = season.ground;
+  for (let j = 0; j < th; j++) out.set(g.subarray((Y0 + j) * FW + X0, (Y0 + j) * FW + X0 + tw), j * tw);
+  const mix = (i, c, a) => { const d = out[i]; const r = (d & 255) * (1 - a) + (c & 255) * a; const gg = ((d >> 8) & 255) * (1 - a) + ((c >> 8) & 255) * a; const b = ((d >> 16) & 255) * (1 - a) + ((c >> 16) & 255) * a; out[i] = ((255 << 24) | (b << 16) | (gg << 8) | r) >>> 0; };
+  const n = season.ops; const frame = POSE_FRAMES[pose - 1];
+  for (const i of season.tiles[t]) {
+    if (n[i] === 0) {
+      let s = season.sp[n[i + 1]]; if (s.tree) s = spriteOf(ST, s.id, frame) || s;
+      const sx = n[i + 2] - X0; const sy = n[i + 3] - Y0;
+      for (let j = Math.max(0, -sy); j < Math.min(s.h, th - sy); j++) for (let k = Math.max(0, -sx); k < Math.min(s.w, tw - sx); k++) { const q = j * s.w + k; const a = s.alpha[q]; if (!a) continue; const o = (sy + j) * tw + sx + k; if (a >= 1) out[o] = s.col[q]; else mix(o, s.col[q], a); }
+    } else {
+      const rx = n[i + 1] - X0; const ry = n[i + 2] - Y0; const v = n[i + 5] >>> 0; const a = n[i + 6] / 1000;
+      for (let j = Math.max(0, ry); j < Math.min(th, ry + n[i + 4]); j++) for (let k = Math.max(0, rx); k < Math.min(tw, rx + n[i + 3]); k++) { if (a >= 1) out[j * tw + k] = v; else mix(j * tw + k, v, a); }
+    }
+  }
+  return { px: out, w: tw, h: th, x: X0, y: Y0 };
 }
 export const WHIRL = WHIRLPOOL;
 export const MARSH_LIST = MARSHES;
