@@ -1055,3 +1055,19 @@ body.m #opps .tile .t-sig .sigil { width: 26px; height: 30px; }
 #menuPop .mvol span { flex: none; width: 46px; }
 #menuPop .mvol input[type=range] { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: #c9a24a; cursor: pointer; }
 body.m #menuPop .mvol { min-height: 40px; }
+
+/* Whose turn: the faction's banner at the top centre (it slides out of the tile list and back). */
+.turn-banner { position: fixed; top: 14px; left: 50%; margin-left: -150px; width: 300px; z-index: 40; pointer-events: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 12px; border-radius: 12px; background: rgba(18,14,9,.86); border: 1px solid rgba(201,178,122,.55); border-left: 5px solid var(--fc); box-shadow: 0 6px 22px rgba(0,0,0,.5); color: #efe4c6; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.turn-banner .sigil { flex: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.turn-banner .tb-n { font: 22px 'Fell SC', Georgia, serif; line-height: 1.05; }
+.turn-banner .tb-s { font: 14px 'Fell SC', Georgia, serif; opacity: .8; margin-top: 2px; }
+#opps .tile.away { opacity: 0; transition: opacity .2s; }
+body.m .turn-banner { top: 6px; width: 230px; margin-left: -115px; padding: 5px 10px; }
+body.m .turn-banner .tb-n { font-size: 16px; }
+/* Points scored: gold words in the map's lettering, rising and fading. */
+.floatw.vpw { font-size: 132px; stroke-width: 24px; }
+.vp-pop { position: fixed; z-index: 41; pointer-events: none; transform: translate(-50%, 0); font: 700 26px 'Fell SC', Georgia, serif; color: #f2cf63; text-shadow: 0 0 6px rgba(0,0,0,.9), 0 2px 3px #000; animation: vpRise 1.8s ease-out forwards; }
+.vp-pop.side { transform: translate(-100%, -50%); }
+.vp-pop.neg { color: #ff6b5b; }
+@keyframes vpRise { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; margin-top: 0; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -26px; } }
+@media (prefers-reduced-motion: reduce) { .vp-pop { animation-duration: .01s; animation-delay: 1.2s; } }

@@ -450,6 +450,13 @@ function promptPoints(prompt) {
   return pts;
 }
 async function humanCam(prompt) {
+  // Already zoomed in and you pick another settlement: just pan across to centre it, keeping the zoom.
+  const pick = prompt && !isTop(prompt) && prompt.focus && prompt.focus.length ? prompt.focus[prompt.focus.length - 1] : null;
+  if (pick !== null && CLEARINGS[pick] && camOn && !quiet() && cam.z > 1.05) {
+    const c = CLEARINGS[pick];
+    if (Math.hypot(c.x - cam.cx, c.y - cam.cy) > 40) { cam = { z: cam.z, cx: c.x, cy: c.y }; camAuto = true; camApply(420); await sleep(420); }
+    return;
+  }
   const pts = promptPoints(prompt);
   if (pts.length && camOn && !quiet()) { await camTo(pts, 450); return; }
   if (camAuto) await camHome();
@@ -904,7 +911,7 @@ function renderOpps() {
   const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''} ${turnBanner && turnBanner.f === p.f ? 'away' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -1239,6 +1246,21 @@ function renderLog() {
   $('logPanel').scrollTop = 1e9;
 }
 
+// Points scored since the last draw: a gold pop and the coin jingle (and the turn banner's VP).
+function syncVP() {
+  let gained = false;
+  const show = animScale() > 0;
+  for (const q of S.players) {
+    if (lastVP[q.f] === undefined || q.vp === lastVP[q.f]) continue;
+    const d = q.vp - lastVP[q.f];
+    if (d > 0) gained = true;
+    if (show) vpPop(q.f, d);
+  }
+  if (gained && show) play('vp');
+  for (const q of S.players) lastVP[q.f] = q.vp;
+  bannerVP();
+  if (turnBanner && S.phase !== 'play') bannerHome();
+}
 function renderStatus() {
   // The bot feed was scrapped (Matthew, Dec 2026): the map and the pop-ups over the pieces tell the story.
   $('ticker').innerHTML = ''; $('ticker').classList.add('hidden'); return;
@@ -1250,10 +1272,6 @@ function renderStatus() {
   $('ticker').classList.toggle('hidden', !lines.length);
   $('btnRestart').disabled = !(p && mine(p) && turnSnap && S.phase === 'play');
   $('btnUndo').disabled = !(p && mine(p) && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
-  let gained = false;
-  for (const q of S.players) if (lastVP[q.f] !== undefined && q.vp > lastVP[q.f]) gained = true;
-  if (gained && animScale() > 0) play('score');
-  for (const q of S.players) lastVP[q.f] = q.vp;
 }
 
 // ---- Battle preview: likely hits each way, extras, and ambush risk ----
@@ -1375,6 +1393,25 @@ function showTip(html, x, y, anchor, pin = false) {
 function hideTip(force = false) { if (tipPinned && !force) return; tipPinned = false; tipKey = null; $('tip').classList.add('hidden'); $('tip').classList.remove('pinned'); }
 
 // The settlement under the pointer: its hit area, or failing that the nearest one (pieces can stand outside it).
+// World map places (world/world-data.js) for the campaign's hover names. Positions are art pixels:
+// map units = (art - ORIGIN) * K. The region hubs are settlements already, so they're left out.
+let WPLACES = null;
+import('../world/world-data.js').then((w) => { WPLACES = w.PLACES; }).catch(() => {});
+const KIND_WORD = { capital: 'Capital', city: 'City', town: 'Town', village: 'Village', hamlet: 'Hamlet', fort: 'Fort', castle: 'Castle', skcastle: 'Castle', longhouse: 'Longhouse', temple: 'Temple', tower: 'Tower', ruin: 'Ruins', landmark: 'Landmark', villa: 'Villa', palace: 'Palace', prison: 'Prison', witcher: 'Witcher keep', aretuza: 'School of sorceresses', dwarf: 'Dwarven hold', dwarftown: 'Dwarven town', elf: 'Elven ruins', elfcity: 'Elven city', elftower: 'Elven tower' };
+function worldPlaceAt(e) {
+  if (!WPLACES) return null;
+  const m = $('map').getScreenCTM && $('map').getScreenCTM(); if (!m) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const r = 18 * C_K / Math.sqrt(Math.max(1, cam.z)); // about the size of the building drawn there
+  let best = null; let bd = r;
+  for (const p of WPLACES) {
+    const x = (p.x - C_ORIGIN.x) * C_K; const y = (p.y - C_ORIGIN.y) * C_K; const d = Math.hypot(x - pt.x, y - (pt.y + 4 * C_K));
+    if (d < bd) { bd = d; best = { ...p, mx: x, my: y }; }
+  }
+  if (!best || CLEARINGS.some((c) => Math.hypot(c.x - best.mx, c.y - best.my) < 260)) return null; // a settlement's own hub
+  return best;
+}
+const placeTipHTML = (p) => `<div class="tip-h">${esc(p.n)}</div><div>${KIND_WORD[p.k] || 'Place'}${p.r ? ` in ${esc(p.r.replace(/(^|[ -])([a-z])/g, (_, a, b) => a + b.toUpperCase()))}` : ''}</div>`;
 function clearingUnder(e) {
   const g = e.target.closest && e.target.closest('[data-clearing]');
   if (g) return +g.dataset.clearing;
@@ -1394,6 +1431,11 @@ $('map').addEventListener('mousemove', (e) => {
   const pc = e.target.closest && e.target.closest('[data-pc]');
   if (pc && (cid !== null || pc.dataset.pc.startsWith('lair:'))) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
   if (ringAt !== null) { hideTip(); return; } // the ring of choices is out: no settlement tooltip over it
+  // The campaign map: the towns, castles and landmarks drawn on the world map name themselves on hover.
+  if (CONT() && !(e.target.closest && e.target.closest('[data-clearing]'))) {
+    const pl = worldPlaceAt(e);
+    if (pl) { const k = 'w' + pl.n; if (tipKey !== k) { tipKey = k; showTip(placeTipHTML(pl), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; }
+  }
   if (cid === null) { hideTip(); return; }
   if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
 });
@@ -1669,7 +1711,7 @@ function render() {
   syncHudIdle();
   syncSeason();
   renderRecap();
-  renderMap(); renderPhase(); renderEdict(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones();
+  renderMap(); renderPhase(); renderEdict(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones(); syncVP();
 }
 
 // ---------------- Animation ----------------
@@ -1890,12 +1932,14 @@ ctl.fx = async (s, e) => {
   }
   if (e.k === 'turn') {
     const p = s.players.find((x) => x.f === e.f);
+    await syncBanner(e.f);
     if (mine(p) && camAuto) await camHome();
     if (mine(p)) play('yourTurn'); else if (animScale() > 0) play('turn');
     return;
   }
+  noteAt(e);
   const sc = animScale();
-  if (!sc) return;
+  if (!sc) { if (turnBanner) bannerHome(); return; }
   // Fog of war: what happens out of your sight isn't shown.
   if (S.opts && S.opts.fog && e.f) {
     const me = S.players.find(mine);
@@ -1909,14 +1953,63 @@ ctl.fx = async (s, e) => {
   try { await fxBody(s, e, sc); } finally { if (hold) { hold = null; render(); } }
 }
 let hold = null; // a squad on its way somewhere, hidden at the destination until it gets there
+// Where each faction last did something (for the +VP pop): the settlement of its latest animated event.
+const lastAt = {};
+function noteAt(e) {
+  const f = e.f || e.att; if (!f) return;
+  const at = [e.cid, e.to && typeof e.to === 'object' ? (e.to.k === 'c' ? e.to.id : null) : e.to, e.cids && e.cids[0], typeof e.from === 'number' ? e.from : null].find((x) => typeof x === 'number' && CLEARINGS[x]);
+  if (at !== undefined) lastAt[f] = { cid: at, t: performance.now() };
+}
+// Points scored (or lost) pop up in gold where the faction last acted, or beside its banner or tile.
+function vpPop(f, d) {
+  const word = `${d > 0 ? '+' : ''}${d} VP`; const col = d > 0 ? '#f2cf63' : '#ff6b5b';
+  const l = lastAt[f];
+  if (l && performance.now() - l.t < 6000) { const c = CLEARINGS[l.cid]; floatWord(c.x, c.y - 420, word, col, 'vpw'); return; }
+  const anchor = (turnBanner && turnBanner.f === f && turnBanner.el) || document.querySelector(`#opps .tile[data-f="${f}"] .t-sig`);
+  const r = anchor && anchor.getBoundingClientRect(); if (!r) return;
+  const el = document.createElement('div'); el.className = `vp-pop${d < 0 ? ' neg' : ''}`; el.textContent = word;
+  el.style.left = `${anchor === (turnBanner && turnBanner.el) ? r.left + r.width / 2 : r.left - 10}px`; el.style.top = `${anchor === (turnBanner && turnBanner.el) ? r.bottom + 6 : r.top + r.height / 2}px`;
+  if (anchor !== (turnBanner && turnBanner.el)) el.classList.add('side');
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
+}
+// ---- Whose turn: the faction's tile slides out to the top centre for its turn, then back into the list ----
+let turnBanner = null; // { f, el }
+async function bannerHome() {
+  const b = turnBanner; if (!b) return; turnBanner = null;
+  const tile = document.querySelector(`#opps .tile[data-f="${b.f}"] .t-sig`);
+  const r0 = b.el.getBoundingClientRect(); const r1 = tile && tile.getBoundingClientRect();
+  const to = r1 && r1.width ? `translate(${r1.left + r1.width / 2 - (r0.left + r0.width / 2)}px, ${r1.top + r1.height / 2 - (r0.top + r0.height / 2)}px) scale(.35)` : 'translateY(-120%)';
+  await b.el.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.2 }], { duration: 420, easing: 'cubic-bezier(.5,0,.7,.4)', fill: 'forwards' }).finished.catch(() => {});
+  b.el.remove(); document.querySelectorAll('#opps .tile.away').forEach((t) => t.classList.remove('away'));
+}
+async function bannerOut(f) {
+  const p = S.players.find((x) => x.f === f); if (!p) return;
+  const el = document.createElement('div'); el.className = 'turn-banner'; el.style.setProperty('--fc', FACTIONS[f].color);
+  el.innerHTML = txH(`${sigil(f, FACTIONS[f].color, 46, THEME.id === 'witcher')}<div class="tb-t"><div class="tb-n">${esc(FACTIONS[f].name)}</div><div class="tb-s">${ONLINE && seatName(f) ? `${esc(seatName(f))}'s turn` : 'Their turn'} · ${p.vp} VP</div></div>`);
+  document.body.appendChild(el);
+  turnBanner = { f, el };
+  const tile = document.querySelector(`#opps .tile[data-f="${f}"]`); const sig = tile && tile.querySelector('.t-sig');
+  if (tile) tile.classList.add('away');
+  const r1 = el.getBoundingClientRect(); const r0 = sig && sig.getBoundingClientRect();
+  const from = r0 && r0.width ? `translate(${r0.left + r0.width / 2 - (r1.left + r1.width / 2)}px, ${r0.top + r0.height / 2 - (r1.top + r1.height / 2)}px) scale(.35)` : 'translateY(-120%)';
+  await el.animate([{ transform: from, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.catch(() => {});
+}
+async function syncBanner(f) {
+  const p = S && S.players.find((x) => x.f === f);
+  const want = p && !mine(p) && S.phase === 'play' && animScale() > 0 ? f : null;
+  if (turnBanner && turnBanner.f === want) return;
+  await bannerHome();
+  if (want) await bannerOut(want);
+}
+function bannerVP() { if (turnBanner) { const p = S.players.find((x) => x.f === turnBanner.f); const t = turnBanner.el.querySelector('.tb-s'); if (p && t) t.textContent = t.textContent.replace(/\d+ VP$/, `${p.vp} VP`); } }
 // ---- One-word pop-ups over the pieces (like Grognards): rise, hold, fade ----
 const FLOAT_C = { monster: '#e07a6a', hit: '#ff6b5b' };
-function floatWord(x, y, word, color) {
+function floatWord(x, y, word, color, cls = '') {
   if (!word) return;
   window.__floats = (window.__floats || 0) + 1;
   const g = $('floats'); if (!g) return;
   const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-  t.setAttribute('x', Math.round(x)); t.setAttribute('y', Math.round(y)); t.setAttribute('class', 'floatw');
+  t.setAttribute('x', Math.round(x)); t.setAttribute('y', Math.round(y)); t.setAttribute('class', `floatw ${cls}`);
   t.style.fill = color || '#f3ead7';
   t.textContent = tx(word);
   g.appendChild(t);
@@ -2229,6 +2322,14 @@ document.addEventListener('keydown', (e) => {
     const back = document.querySelector('#hud button.back'); if (back) back.click();
     return;
   }
+  // Arrow keys move the camera (zoomed out, the whole map already fits, so they zoom in a little first).
+  const AR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (AR && S) {
+    e.preventDefault();
+    const { sc } = mapBox(); const step = (Math.min(window.innerWidth, window.innerHeight) * 0.22) / ((cam.z || 1) * (sc || 1));
+    cam = { z: Math.max(cam.z, 1.5), cx: cam.cx + AR[0] * step, cy: cam.cy + AR[1] * step }; camAuto = false;
+    camApply(e.repeat ? 0 : 160); return;
+  }
   if (!pending) return;
   const btns = [...document.querySelectorAll('#acts button[data-opt], #prompt button[data-opt], #ring button[data-opt], #bend button[data-opt]')].filter((b) => !b.classList.contains('back'));
   if (/^[1-9]$/.test(e.key)) { const b = btns[+e.key - 1]; if (b) { e.preventDefault(); b.click(); } return; }
@@ -2285,8 +2386,11 @@ $('map').addEventListener('click', (e) => {
     const cid = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null;
     if (cid !== ringAt && !(cid !== null && hot.has(cid))) {
       const b = pending.prompt.options.find((o) => o.tone === 'back');
+      // Another settlement where you can act: back out and pick that one instead (the camera pans across).
+      const again = cid !== null && b && lastTop && lastTop.options.some((o) => o.id === `__c${cid}`);
+      if (again) queuedTop = `__c${cid}`;
       if (b) answer(b.id);
-      camHome(400);
+      if (!again) camHome(400);
       return;
     }
   }
@@ -2792,7 +2896,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); } };
+window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
