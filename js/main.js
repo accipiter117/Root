@@ -170,10 +170,51 @@ function roadD(a, b, sea) {
 }
 // Roads in full when a settlement is highlighted (hovered, picked or ringed); faint otherwise.
 let roadHover = null;
+// The region you've clicked (or that a choice is about) shows its open building spaces.
+let viewPick = null;
+function syncPicked() {
+  const sel = new Set([viewPick, ringAt, ...((pending && pending.prompt.focus) || [])].filter((x) => x !== null && x !== undefined));
+  for (const g of document.querySelectorAll('#dyn .clr')) g.classList.toggle('sel', sel.has(+g.dataset.clearing));
+}
+// What each building and token does, for its tooltip (Root words: txH turns them into the Witcher's).
+const PIECE_HELP = {
+  sawmill: ['Sawmill', 'Makes one wood here every Birdsong. Wood pays for new buildings, carried through connected clearings the Marquise rule.'],
+  workshop: ['Workshop', 'Gives the Marquise one crafting pip of this clearing\'s suit each turn, and scores when built.'],
+  recruiter: ['Recruiter', 'Recruit puts a warrior here. More recruiters mean more cards each Evening.'],
+  keep: ['The Keep', 'The Marquise\'s seat. Warriors removed elsewhere can return here by spending a matching card (Field Hospitals), and nobody else can place pieces in this clearing.'],
+  wood: ['Wood', 'Waiting to be spent on Marquise buildings.'],
+  roost: ['Roost', 'The Eyrie score for their roosts every Evening, recruit here and craft here. Lose them all and the Decree falls apart.'],
+  symp: ['Sympathy', 'Scores when placed and gives the Alliance a crafting pip. Revolts start from sympathy. Removing it costs the remover a card (Outrage).'],
+  base: ['Base', 'Where the Alliance recruit and train officers. Losing one costs supporters of its suit.'],
+  trade: ['Trading house', 'The Guilds score for each one they open, pay dividends once they have one, and recruit and craft here.'],
+  temple: ['Temple', 'Holy ground: the Church rule this region whoever has more soldiers. They craft and recruit here, and a rite scores 1 VP for each temple of its type.'],
+  citadel: ['Forge', 'Mahakam score when they build one, and each forge sends another dwarf into the Deep Halls every Dawn. Losing one sends their dearest elder home.'],
+  market: ['Trading hall', 'Mahakam score when they build one, craft here and draw a card more each Dusk for each; the Banker pays 1 VP for every hall.'],
+  shaft: ['Shaft', 'A way in and out of Mahakam\'s Deep Halls: dwarves rise here or go down here.'],
+  longhall: ['Longhall', 'Skellige score for each new one, recruit here every Dawn and craft here.'],
+  fire: ['Raiding fire', 'Every Dawn it may spread to a neighbouring region and burn an enemy building there.'],
+  raider: ['Raiders', 'Anyone but Skellige setting sail from this port pays Skellige a card or fights the Raiders.'],
+  jarl: ['The Jarl', 'Counts as two soldiers for rule and fights as two more. He can\'t be killed: left alone with enemies he goes home to Kaer Trolde.'],
+};
+function pieceTip(spec, cid) {
+  const [k, t, f] = spec.split(':'); const W2 = THEME.id === 'witcher';
+  if (k === 'space') return `<div class="tip-h">Open building space</div><div>A building can go here.</div>`;
+  if (t === 'ruin') return txH(`<div class="tip-h">Ruin</div><div>${W2 ? 'The Witcher can search it for an item. From round 3, monsters may crawl out of ruins nobody has searched.' : 'An item lies hidden in it for the Vagabond to find.'}</div>`);
+  if (t === 'fort') return `<div class="tip-h">${esc(FORT[f] || 'Fort')}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>Bought from the treasury: its defenders deal one hit more. It falls like any token once they are gone.</div>`;
+  let [name, text] = PIECE_HELP[t] || [];
+  if (!name) return '';
+  if (t === 'keep' && W2) { name = 'The Imperial Palace'; text = 'Nilfgaard\'s seat. Soldiers lost elsewhere can return here by spending a matching card, and nobody else can place pieces in this region.'; }
+  if (S && S.opts && S.opts.map === 'continent' && f === 'marquise' && (t === 'recruiter' || t === 'keep')) text += ' A fort: soldiers defending here deal one hit more.';
+  void cid;
+  return txH(`<div class="tip-h">${esc(name)}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>${esc(text)}</div>`);
+}
+// The hammer over a building space: your faction's colour (a pale one when watching).
+function myColour() { const p = S && S.players.find(mine); return p ? FACTIONS[p.f].color : '#f3ead7'; }
 function syncRoads() {
-  if (!CONT()) return;
+  if (!CONT()) { syncPicked(); return; }
   const on = new Set([roadHover, ringAt, ...((pending && pending.prompt.focus) || [])].filter((x) => x !== null && x !== undefined));
   for (const g of document.querySelectorAll('#ground .rd')) g.classList.toggle('on', on.has(+g.dataset.a) || on.has(+g.dataset.b));
+  syncPicked();
 }
 // Suit badges, on top of everything: at the start of each settlement's name, on the name's curve.
 function drawSigns() {
@@ -661,12 +702,13 @@ function renderMapSeen() {
       // Witcher: pixel-art pieces, a little bigger than the plot so they stand up off the ground
       if (W2 && pixelPieces) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit, pieceStyle); const k = 1.4; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
       // Witcher: an open building space is a faint patch of ground with a small hammer over it.
-      if (!b) h += W2 ? `<g class="bspot"><ellipse cx="${x + sw / 2}" cy="${y + sw / 2 + 20}" rx="${sw * 0.48}" ry="${sw * 0.32}" fill="rgba(240,228,196,.16)" stroke="rgba(240,228,196,.28)" stroke-width="5"/><g transform="rotate(-35 ${x + sw / 2} ${y + sw / 2 - 6})">${useIcon('hammer', x + sw / 2, y + sw / 2 - 6, 62, 'rgba(240,228,196,.8)')}</g></g>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
-      else if (b.t === 'ruin' && W2) h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#ebe3cf" stroke="#5a1a16" stroke-width="8"/>${useIcon('bird', x + sw / 2, y + sw / 2, 118, MONSTER_C)}`; // a bone-white ruin with the Monster claw
+      // Witcher: an open building space is only a hammer in your colour, shown once you pick the region.
+      if (!b) h += W2 ? `<g class="bspot" data-pc="space"><g transform="rotate(-35 ${x + sw / 2} ${y + sw / 2})">${useIcon('hammer', x + sw / 2, y + sw / 2, 96, myColour())}</g></g>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
+      else if (b.t === 'ruin' && W2) h += `<g data-pc="b:ruin"><rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#ebe3cf" stroke="#5a1a16" stroke-width="8"/>${useIcon('bird', x + sw / 2, y + sw / 2, 118, MONSTER_C)}</g>`; // a bone-white ruin with the Monster claw
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
       else {
-        h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;
-        h += b.t === 'base' ? useIcon(b.suit, x + sw / 2, y + sw / 2, 125, '#fff') : useIcon(b.t, x + sw / 2, y + sw / 2, 120, '#fff');
+        h += `<g data-pc="b:${b.t}:${b.f}"><rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="${FACTIONS[b.f].color}" stroke="#2e2618" stroke-width="8"/>`;
+        h += (b.t === 'base' ? useIcon(b.suit, x + sw / 2, y + sw / 2, 125, '#fff') : useIcon(b.t, x + sw / 2, y + sw / 2, 120, '#fff')) + '</g>';
       }
     });
     // Pieces still walking here aren't drawn at their destination until they arrive.
@@ -699,7 +741,7 @@ function renderMapSeen() {
       if (t === 'jarl' && hasSprite('jarl')) { h += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
       const own = st.tok.find((k) => k.t === t); const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
-      h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
+      h += `<g data-pc="t:${t}:${own && own.f ? own.f : ''}"><circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}</g>`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
     // The Wild Hunt: a rift (face down: you see where, not what) and the White Frost.
@@ -1302,9 +1344,13 @@ function clearingUnder(e) {
 }
 $('map').addEventListener('mousemove', (e) => {
   if (tipPinned || !S) return;
-  if (ringAt !== null || matchMedia('(hover: none)').matches) { hideTip(); return; } // ring out, or a touch screen (press and hold instead)
+  if (matchMedia('(hover: none)').matches) { hideTip(); return; } // a touch screen: press and hold instead
   const cid = clearingUnder(e);
   if (cid !== roadHover) { roadHover = cid; syncRoads(); }
+  // A building or token under the pointer gets its own tooltip: what it is and what it does (even with a ring out).
+  const pc = e.target.closest && e.target.closest('[data-pc]');
+  if (pc && cid !== null) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
+  if (ringAt !== null) { hideTip(); return; } // the ring of choices is out: no settlement tooltip over it
   if (cid === null) { hideTip(); return; }
   if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
 });
@@ -2097,8 +2143,10 @@ $('hud').addEventListener('click', (e) => {
   if (crest) { popFor = popFor === crest.dataset.f ? null : crest.dataset.f; render(); }
 });
 $('map').addEventListener('click', (e) => {
-  if (!pending) return;
   const g = e.target.closest('[data-clearing],[data-forest]');
+  // Any tap on a region shows its open building spaces (a tap elsewhere hides them), your turn or not.
+  viewPick = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null; syncPicked();
+  if (!pending) return;
   const { hc: hot } = hotSets();
   // Choices out round a settlement: a tap anywhere else puts them away (the old Back) and pulls the camera out.
   if (ringAt !== null) {

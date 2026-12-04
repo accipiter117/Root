@@ -1026,3 +1026,8 @@ body.m #hud #prompt.hint .cap { display: block; font-size: 10.5px; padding: 4px 
 @media (prefers-reduced-motion: reduce) { .dtab .dt-col.dt-on { animation: none; } }
 
 .eg-parts .eg-neg { color: #9a3b30; }
+
+/* Open building spaces: a hammer in your colour, only over the region you've picked. */
+.clr .bspot { display: none; filter: drop-shadow(0 0 5px rgba(255,248,226,.95)) drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+.clr.sel .bspot { display: inline; }
+.clr .bspot use { stroke: #fff8e2; stroke-width: 2.2px; paint-order: stroke; stroke-linejoin: round; }
