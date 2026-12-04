@@ -438,7 +438,7 @@ const FLAG = {
 // A building from the pack, in its snowy version where snow lies.
 const piece = (id, snow) => spriteOf(SB, snow ? `${id}-snow` : id) || spriteOf(SB, id);
 // Pack pieces into a cluster round the centre, keeping clear of water, and draw them back to front.
-function clusterSpots(p, rand, list, radius, reserved, snow, flag) {
+function clusterSpots(p, rand, list, radius, reserved, snow, flag, notIsles = false) {
   const placed = reserved.slice(); const out = [];
   // Pieces in different rows may overlap (the nearer one hides the foot of the one behind);
   // in the same row they need room side by side.
@@ -449,6 +449,7 @@ function clusterSpots(p, rand, list, radius, reserved, snow, flag) {
       const a = rand() * Math.PI * 2; const r = Math.sqrt(rand()) * radius;
       const x = Math.round(p.x + Math.cos(a) * r); const y = Math.round(p.y + Math.sin(a) * r * 0.8 + 3);
       if (!inMap(x, y) || SEA[idx(x, y)] || LAKE[idx(x, y)] || RIVER_CENTRE[idx(x, y)]) continue;
+      if (notIsles && NOVI.some(({ e }) => inIsle(e, x, y, -2))) continue;
       if (!free(x, y, w)) continue;
       placed.push({ x, by: y, w }); out.push({ x, by: y, draw: () => { const [X0, Y0] = blit(s, x, y); liveBits(s, X0, Y0, flag); } });
       break;
@@ -473,7 +474,8 @@ function buildingSprites(rand) {
         const id = p.k === 'palace' ? 'palace' : big ? (NORTH_STONE.has(p.r) ? 'capital-north' : p.r === 'temeria' || p.r === 'novigrad' || p.r === 'cintra' ? 'capital-red' : 'capital') : (hash(p.x, p.y, 3) < 0.5 ? 'city' : 'city-red');
         const set = p.k === 'palace' ? ['townhouse-blue', 'villa'] : NORTH_STONE.has(p.r) ? ['house-slate', 'townhouse', 'house-slate'] : ['house', 'townhouse', 'townhouse-blue', 'house'];
         const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
-        out.push(...clusterSpots(p, rand, [...houses((big ? 14 : 9) + (p.n === 'Novigrad' ? 6 : 0), set), 'temple'], R, [footOf(id, 2)], snow, flag));
+        if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 580, y: 573 }, rand, houses(8, set), 16, [], snow, flag, true)); break; }
+        out.push(...clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag));
         // the wall goes round in short pieces, each drawn at its own depth, so the castle and houses
         // stand in front of the far side and behind the near side
         if (!WATER_CITY.has(p.n)) for (let a = 0; a < Math.PI * 2; a += 0.05) { const xx = p.x + Math.cos(a) * (R + 2); const yy = p.y + Math.sin(a) * (R + 2) * 0.75 + 2; out.push({ x: xx, by: yy, draw: () => { rect(xx, yy - 1, 1, 2, '#6c665c'); px(xx, yy - 2, '#8a847a'); } }); }
@@ -522,6 +524,88 @@ function landmark(p, snow) {
   if (/Mountain/.test(p.n)) { for (const [dx, dy] of [[-4, 0], [-2, -2], [2, -2], [4, 0], [0, -3]]) { rect(p.x + dx, p.y + dy - 3, 1, 3, '#8a847a'); px(p.x + dx, p.y + dy - 4, '#b0aaa0'); } return; }
   if (/Isle/.test(p.n)) { const s = piece('ruins', snow); if (s) blit(s, p.x, p.y); return; }
   rect(p.x - 1, p.y - 3, 3, 4, '#8a847a');
+}
+
+
+// ---------------- Novigrad, drawn by hand ----------------
+// The greatest city of the North gets its own picture instead of a pack castle: each of its three
+// islands is walled along the shore and packed with steep roofs, with the Hierarch's keep on the
+// castle island, a cathedral spire on the eastern island and cranes and warehouses on the harbour
+// island. Drawn in device pixels (half an art pixel) so the roofs can be fine.
+const NOVI = WATER_EDITS.filter((w) => w.city);
+const inIsle = (e, x, y, inset = 0) => ((x - e[0]) / (e[2] - inset)) ** 2 + ((y - e[1]) / (e[3] - inset)) ** 2 <= 1;
+const dr = (x, y, w, h, c, a) => drect(Math.round(x), Math.round(y), w, h, c, a); // device pixels
+const ROOFS = [['#a3423a', '#7e2f2a'], ['#9a4a34', '#743828'], ['#5f6a7a', '#465060'], ['#3f5f8f', '#2f476c'], ['#8a5a3a', '#684228']];
+// A narrow city house at the pack's scale (12 device pixels wide): plastered front, two rows of windows,
+// a steep roof. X, Y: device pixels of the front's bottom left.
+function cityHouse(X, Y, roof, h, snow) {
+  const tall = h > 0.55; const wallH = tall ? 13 : 9; const [r1, r2] = snow ? ['#e8ecef', '#c9d0d6'] : roof;
+  const plaster = h < 0.2 ? '#d9cfb8' : h < 0.45 ? '#cbbf9f' : h < 0.7 ? '#e2d8c2' : '#b9ad92';
+  dr(X - 1, Y - wallH - 1, 14, wallH + 2, '#2a2018'); dr(X, Y - wallH, 12, wallH, plaster); dr(X + 10, Y - wallH, 2, wallH, '#a89a7a');
+  if (h > 0.3 && h < 0.75) for (let k = 0; k < 3; k++) dr(X + 1 + k * 4, Y - wallH, 1, wallH, '#7a5a3a'); // timber framing
+  for (let row = 0; row < (tall ? 2 : 1); row++) for (const wx of [2, 7]) dr(X + wx, Y - wallH + 2 + row * 5, 2, 3, hash(X + wx, Y + row, 62) < 0.3 ? '#f3d37a' : '#3a3028');
+  dr(X + 5, Y - 4, 2, 4, '#4a3220');
+  for (let k = 0; k < 7; k++) { const w = 14 - k * 2; if (w <= 0) break; dr(X - 1 + k, Y - wallH - 1 - k, w, 1, k < 2 ? r1 : k % 2 ? r2 : r1); }
+  dr(X + 6, Y - wallH - 7, 7 - 1, 1, r2);
+  if (h > 0.85) { dr(X + 8, Y - wallH - 9, 2, 4, '#6a5040'); }
+}
+function novigrad(rand) {
+  const out = []; const snow = SEAS.id === 'winter'; const flag = FLAG.novigrad;
+  for (const { e, city } of NOVI) {
+    const [cx, cy, rx, ry] = e;
+    // the landmark's ground, kept clear of houses (art pixels: centre x, base y, half width, depth)
+    const keep = city === 'castle' ? [cx + 2, cy + 4, 22, 8] : city === 'cathedral' ? [cx + 2, cy + 3, 11, 6] : [cx + 9, cy + 2, 13, 4];
+    const draw = () => {
+      for (let a = 0; a < Math.PI * 2; a += 0.012) { // quay walls all round the shore
+        const X = (cx + Math.cos(a) * (rx - 0.7)) * D; const Y = (cy + Math.sin(a) * (ry - 0.7)) * D;
+        dr(X, Y, 2, 2, Math.sin(a) > 0 ? '#7f7a70' : '#9a958a'); if (Math.sin(a) > 0.15) dr(X, Y + 2, 2, 2, '#4f4a42');
+      }
+      const homes = [];
+      for (let Y = Math.floor((cy - ry) * D) + 16; Y <= (cy + ry) * D - 2; Y += 8) {
+        const off = (Y >> 3) % 2 ? 0 : 6;
+        for (let X = Math.floor((cx - rx) * D) + off; X <= (cx + rx) * D - 12; X += 12) {
+          const ay = Y / D; if (!inIsle(e, X / D, ay, 1.2) || !inIsle(e, (X + 12) / D, ay, 1.2)) continue;
+          if (Math.abs((X + 6) / D - keep[0]) < keep[2] / 2 + 3 && ay > keep[1] - keep[3] && ay < keep[1] + 1) { homes.push(null); continue; }
+          homes.push([X, Y]);
+        }
+      }
+      const landmark = () => {
+        if (city === 'castle') { // the keep: a great tower with four turrets behind a curtain wall
+          const X = (keep[0] - 18) * D + 4; const Y = keep[1] * D; const sw = snow ? '#e8ecef' : '#7e2f2a'; const sd = snow ? '#d4dbe0' : '#5e2420';
+          dr(X - 2, Y - 74, 76, 2, '#2a2018');
+          for (const tx of [0, 58]) { dr(X + tx - 1, Y - 66, 16, 66, '#2a2018'); dr(X + tx, Y - 65, 14, 65, '#a39d92'); dr(X + tx + 10, Y - 65, 4, 65, '#837d72'); for (let k = 0; k < 9; k++) dr(X + tx - 2 + k, Y - 66 - k * 2, 18 - k * 2, 2, k % 2 ? sd : sw); dr(X + tx + 6, Y - 50, 2, 4, '#3a2a1a'); dr(X + tx + 6, Y - 34, 2, 4, '#f3d37a'); }
+          dr(X + 13, Y - 84, 46, 84, '#2a2018'); dr(X + 14, Y - 83, 44, 83, '#aaa499'); dr(X + 50, Y - 83, 8, 83, '#8a8478');
+          for (let i = 14; i < 58; i += 5) dr(X + i, Y - 87, 3, 4, '#bcb6aa');
+          for (const tx of [10, 52]) { dr(X + tx, Y - 98, 10, 20, '#9a958a'); for (let k = 0; k < 6; k++) dr(X + tx - 1 + k, Y - 100 - k * 2, 12 - k * 2, 2, k % 2 ? sd : sw); }
+          for (const wy of [16, 34, 52]) for (const wx of [22, 32, 42]) dr(X + wx, Y - 83 + wy, 3, 5, wy === 34 && wx === 32 ? '#f3d37a' : '#3a2a1a');
+          dr(X - 2, Y - 22, 78, 22, '#2a2018'); dr(X - 1, Y - 21, 76, 21, '#958f84'); dr(X + 60, Y - 21, 15, 21, '#7d776d');
+          for (let i = -1; i < 75; i += 5) dr(X + i, Y - 25, 3, 4, '#aaa499');
+          dr(X + 30, Y - 15, 12, 15, '#3a2a1a'); dr(X + 32, Y - 17, 8, 2, '#3a2a1a');
+          BANNERS.push([(X + 36) / D, (Y - 90) / D, flag]); BANNERS.push([(X + 15) / D, (Y - 112) / D, flag]); BANNERS.push([(X + 57) / D, (Y - 112) / D, flag]);
+        } else if (city === 'cathedral') { // a cathedral with a tall spire
+          const X = (keep[0] - 10) * D; const Y = keep[1] * D; const rf = snow ? '#e8ecef' : '#5f6a7a'; const rd = snow ? '#d4dbe0' : '#465060';
+          dr(X - 1, Y - 30, 42, 30, '#2a2018'); dr(X, Y - 29, 40, 29, '#d8d0bf'); dr(X + 32, Y - 29, 8, 29, '#b8ae9a');
+          for (let k = 0; k < 8; k++) dr(X - 2 + k, Y - 30 - k * 2, 44 - k * 2, 2, k % 2 ? rd : rf);
+          dr(X + 13, Y - 68, 14, 40, '#2a2018'); dr(X + 14, Y - 67, 12, 39, '#d0c8b6'); dr(X + 22, Y - 67, 4, 39, '#b0a690');
+          for (let k = 0; k < 30; k++) { const w = Math.max(2, 14 - Math.floor(k / 2.3)); dr(X + 20 - w / 2, Y - 68 - k, w, 1, k % 3 ? rd : rf); }
+          dr(X + 19, Y - 104, 2, 6, '#d9b860'); dr(X + 17, Y - 101, 6, 2, '#d9b860');
+          dr(X + 18, Y - 56, 4, 6, '#f3d37a'); for (const wx of [4, 10, 28, 34]) dr(X + wx, Y - 22, 3, 9, '#5a7aa8'); dr(X + 17, Y - 12, 6, 12, '#4a3220');
+        } else { // the harbour: warehouses and two cranes
+          const X = (keep[0] - 12) * D; const Y = keep[1] * D; const rf = snow ? '#e8ecef' : '#5e4630';
+          dr(X - 1, Y - 17, 44, 17, '#2a2018'); dr(X, Y - 16, 42, 16, '#8a7458'); dr(X + 34, Y - 16, 8, 16, '#6e5c46');
+          for (let k = 0; k < 5; k++) dr(X - 2 + k, Y - 18 - k * 2, 46 - k * 2, 2, rf);
+          for (const dx of [6, 18, 30]) dr(X + dx, Y - 10, 5, 10, '#3a2a1a');
+          for (const kx of [-16, 50]) { dr(X + kx, Y - 34, 3, 34, '#6a4a2a'); dr(X + kx - 10, Y - 34, 22, 3, '#6a4a2a'); dr(X + kx - 9, Y - 31, 1, 12, '#3a2a1a'); dr(X + kx - 11, Y - 19, 5, 4, '#8a6a3a'); }
+        }
+      };
+      // back rows of houses, then the landmark, then the front rows
+      let drawn = false;
+      for (const h of homes) { if (!h) continue; const [X, Y] = h; if (!drawn && Y / D > keep[1]) { landmark(); drawn = true; } const v = hash(X, Y, 61); cityHouse(X, Y, ROOFS[Math.floor(v * ROOFS.length)], v, snow); if (v > 0.85) SMOKE.push([(X + 9) / D, (Y - 30) / D]); }
+      if (!drawn) landmark();
+    };
+    out.push({ x: cx, by: cy + ry, draw });
+  }
+  return out;
 }
 
 // ---------------- Putting it together ----------------

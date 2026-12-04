@@ -253,8 +253,8 @@ function seaDistApprox(x, y) { for (let r = 2; r < 40; r += 4) for (let a = 0; a
 const DRAGONS = [{ cx: 560, cy: 30, r: 46, ph: 0, sp: 0.004 }, { cx: 1150, cy: 34, r: 60, ph: 2, sp: -0.0035 }];
 // Ships ply between the ports.
 const LANES = [
-  [[560, 512], [470, 600], [330, 760]], [[560, 512], [520, 470], [430, 330], [420, 262]], [[396, 160], [380, 210], [420, 258]],
-  [[330, 820], [470, 860], [610, 905]], [[560, 690], [480, 760], [600, 880]], [[505, 610], [470, 560], [550, 515]], [[620, 1000], [560, 1100], [600, 1300]],
+  [[526, 530], [470, 600], [330, 760]], [[526, 530], [520, 470], [430, 330], [420, 262]], [[396, 160], [380, 210], [420, 258]],
+  [[330, 820], [470, 860], [610, 905]], [[560, 690], [480, 760], [600, 880]], [[505, 610], [470, 560], [528, 522]], [[620, 1000], [560, 1100], [600, 1300]],
 ];
 const ships = LANES.map((l, i) => ({ lane: l, t: (i * 0.37) % 1, v: 0.00012 + (i % 3) * 0.00004, dir: 1, sail: ['#d8d0bc', '#a3262b', '#2f4f6a', '#d8d0bc', '#1b1b1d', '#6a3a7a', '#d8d0bc'][i] }));
 function laneAt(l, t) { const n = l.length - 1; const f = Math.max(0, Math.min(0.9999, t)) * n; const k = Math.floor(f); const u = f - k; return [l[k][0] + (l[k + 1][0] - l[k][0]) * u, l[k][1] + (l[k + 1][1] - l[k][1]) * u, Math.sign(l[k + 1][0] - l[k][0]) || 1]; }
@@ -279,7 +279,7 @@ function draw(now) {
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   if (live) livingLayer(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
-  regionLayer(g, now);
+  if (showRegions) regionLayer(g, now); else { g.save(); armyLayer(g, now); g.restore(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   labels(g);
 }
@@ -544,7 +544,7 @@ function regionLayer(g, now) {
   g.restore();
 }
 
-// ---------------- Armies at their starting regions (shown with the Regions view) ----------------
+// ---------------- Armies at their starting regions (always shown) ----------------
 // Each faction's soldiers stand under their hub, the three unit types taking turns as in the game,
 // plus the special figures: the Witcher at Kaer Morhen, the Jarl and a longship at Kaer Trolde, the
 // Fire priest at Temple Isle and a Guild barge in Novigrad's harbour. Sprites are drawn at the same
@@ -563,21 +563,24 @@ function figImg(mod, id, step) {
   im = new Image(); im.src = mod.idleHref(id, k); FIG_IMG.set(key, im); return im;
 }
 const seaNear = (x, y, r0 = 10, r1 = 40) => { for (let r = r0; r <= r1; r += 2) for (let a = Math.PI; a < Math.PI * 3; a += 0.25) { const sx = x + Math.cos(a) * r; const sy = y + Math.sin(a) * r * 0.8; let ok = true; for (let dx = -12; dx <= 12 && ok; dx += 4) if (!isSea(sx + dx, sy)) ok = false; if (ok) return [sx, sy]; } return null; };
+// Where a region's soldiers stand, from its hub, when east of it would cover something (Novigrad's
+// guards on the north bank quay, the Church's Faithful on the south bank opposite Temple Isle).
+const ARMY_AT = { Novigrad: [-16, 11], 'Temple Isle': [6, 16] };
 const FIGS = []; // positions relative to the hub (hx, hy), so they can spread when drawn larger
 for (const r of REGS) {
   const army = ARMIES[r.owner]; const add = (f) => FIGS.push({ hx: r.x, hy: r.y, ...f });
   if (army && r.troops) {
     const n = Math.min(4, r.troops);
-    for (let i = 0; i < n; i++) add({ mod: army[0], id: army[1][(i + r.i) % 3], dx: 12 + i * 6.5, dy: 7 + (i % 2) * 2, ph: r.i * 5 + i * 3 });
+    const [bx, by] = ARMY_AT[r.hub] || [12, 7];
+    for (let i = 0; i < n; i++) add({ mod: army[0], id: army[1][(i + r.i) % 3], dx: bx + i * 6.5, dy: by + (i % 2) * 2, ph: r.i * 5 + i * 3 });
   }
   if (r.pawn === 'witcher') add({ mod: A_WIT, id: 'veteran', dx: 12, dy: 7, ph: 2 });
-  if (r.hub === 'Temple Isle') add({ mod: A_CHU, id: 'priest', dx: 12 + Math.min(4, r.troops) * 6.5, dy: 4, ph: 7 });
+  if (r.hub === 'Temple Isle') add({ mod: A_CHU, id: 'priest', dx: (ARMY_AT[r.hub] || [12])[0] + Math.min(4, r.troops) * 6.5, dy: (ARMY_AT[r.hub] || [0, 7])[1] - 3, ph: 7 });
   if (r.hub === 'Kaer Trolde') { add({ mod: A_SKE, id: 'jarl-sea', dx: 12 + Math.min(4, r.troops) * 6.5 + 2, dy: 6, ph: 4 }); const w = seaNear(r.x, r.y, 16, 50); if (w) add({ mod: A_SKE, id: 'longship', dx: w[0] - r.x, dy: w[1] + 4 - r.y, ph: 1, ship: true }); }
-  if (r.hub === 'Novigrad') { const w = seaNear(r.x, r.y, 12, 40); if (w) add({ mod: A_GUI, id: 'barge', dx: w[0] - r.x, dy: w[1] + 4 - r.y, ph: 3, ship: true }); }
+  if (r.hub === 'Novigrad') add({ mod: A_GUI, id: 'barge', dx: 528 - r.x, dy: 548 - r.y, ph: 3, ship: true });
 }
 FIGS.sort((a, b) => a.hy + a.dy - (b.hy + b.dy));
 function armyLayer(g, now) {
-  if (!showRegions) return;
   const k = cam.s * dpr; if (cam.s < 0.5) return;
   g.save(); g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k); g.imageSmoothingEnabled = false;
   // zoomed out, figures grow so a soldier stays at least about 20 screen pixels tall
