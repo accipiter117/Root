@@ -631,7 +631,11 @@ function renderEdict() {
   el.innerHTML = me && me.f === 'eyrie' && me.ey && S.phase === 'play' ? txH(decreeTable(me)) : '';
 }
 function decreeTable(p) {
-  return `<span class="dtab" data-tip="edict" data-f="${p.f}">${EYRIE.columns.map((k) => `<span class="dt-col"><span class="dt-h">${k}</span><span class="dt-c">${p.ey.decree[k].length ? p.ey.decree[k].map((c) => (c.vizier ? ic('crown', '#e6c86a', 13) : suitIc(c.suit, 13))).join('') : '<i>–</i>'}</span></span>`).join('')}</span>`;
+  // While the Decree is being carried out, its column is lit and the cards already used are dimmed.
+  const run = S.ts && S.ts.f === p.f && S.ts.decree;
+  const col = (k) => (run ? (run.col === k ? ' dt-on' : EYRIE.columns.indexOf(k) < EYRIE.columns.indexOf(run.col) ? ' dt-past' : '') : '');
+  const used = (k, i) => (run && (run.col === k ? run.done.includes(i) : EYRIE.columns.indexOf(k) < EYRIE.columns.indexOf(run.col)) ? ' class="dt-used"' : '');
+  return `<span class="dtab${run ? ' dt-run' : ''}" data-tip="edict" data-f="${p.f}">${EYRIE.columns.map((k) => `<span class="dt-col${col(k)}"><span class="dt-h">${k}</span><span class="dt-c">${p.ey.decree[k].length ? p.ey.decree[k].map((c, i) => `<span${used(k, i)}>${c.vizier ? ic('crown', '#e6c86a', 13) : suitIc(c.suit, 13)}</span>`).join('') : '<i>–</i>'}</span></span>`).join('')}</span>`;
 }
 function edictTip(p) {
   const name = (c) => (c.vizier ? 'Loyal Vizier' : `${CARD_INFO[c.key] ? CARD_INFO[c.key].name : 'card'} (${c.suit})`);

@@ -151,20 +151,23 @@ export async function turn(s) {
   let failed = false;
   outer: for (const col of COLS) {
     const pending = e.decree[col].slice();
+    s.ts.decree = { col, done: [] }; // for the UI: the column being carried out and the cards already used
     while (pending.length) {
-      // choose which card next (suit order matters little; resolve specific suits before birds)
+      // Bots resolve specific suits before birds. A human just picks a settlement: every card left in
+      // the column offers its settlements at once, and the one picked spends the card of its own suit
+      // (a bird only when no suited card matches).
       pending.sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
-      let card = pending[0];
-      // You choose the order within a column (bots resolve specific suits before birds).
+      let card = pending[0]; let opts;
       if (p.human && new Set(pending.map((c) => c.suit)).size > 1) {
-        const opts = [...new Set(pending.map((c) => c.suit))].map((su) => ({ id: su, label: decreeWhere(col, su) }));
-        const su = await ask(s, 'eyrie', { type: 'decreeOrder', text: `Decree, ${col} column: which card next?`, options: opts });
-        card = pending.find((c) => c.suit === su);
-      }
-      pending.splice(pending.indexOf(card), 1);
-      const opts = optionsFor(s, col, card.suit);
+        const seen = new Set(); opts = [];
+        for (const su of new Set(pending.map((c) => c.suit))) for (const o of optionsFor(s, col, su)) { const k = o.path.map((x) => x.v).join('|'); if (!seen.has(k)) { seen.add(k); opts.push(o); } }
+      } else opts = optionsFor(s, col, card.suit);
       if (!opts.length) { failed = true; log(s, `Eyrie cannot ${col} in a ${card.suit === 'bird' ? 'any' : card.suit} clearing.`); break outer; }
-      const a = await chooseAction(s, 'eyrie', opts, `Decree: ${col} (${card.suit})`, { decree: col });
+      const left = pending.length > 1 ? ` (${pending.length} cards left)` : '';
+      const a = await chooseAction(s, 'eyrie', opts, p.human ? `Decree: ${col}${left}.` : `Decree: ${col} (${card.suit})`, { decree: col });
+      if (p.human) { const at = a.type === 'move' ? a.from : a.cid; card = pending.find((c) => c.suit !== 'bird' && c.suit === suitOf(at)) || pending.find((c) => c.suit === 'bird') || card; }
+      pending.splice(pending.indexOf(card), 1);
+      s.ts.decree.done.push(e.decree[col].indexOf(card));
       if (a.type === 'recruit') {
         const n = Math.min(recruitN(s, a.cid), supply(s));
         C(s, a.cid).w.eyrie = (C(s, a.cid).w.eyrie || 0) + n;
@@ -180,6 +183,7 @@ export async function turn(s) {
       await step(s);
     }
   }
+  delete s.ts.decree;
   if (failed) await turmoil(s);
   s.ts.phase = 'Evening';
   await cobbler(s, 'eyrie');
