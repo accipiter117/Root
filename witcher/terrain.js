@@ -674,14 +674,18 @@ function treeSpots(rand) {
   return spots.sort((a, b) => a[1] - b[1]);
 }
 const LEAN = [0, 1, 0, -1];
-const TREE_FRAMES = [0, 2, 4, 6]; // the four gust frames are steps of the pieces' own sway
+// Trees are the hand-made pixel trees, swaying by a pixel in gusts, each a step out of time with
+// its neighbours (LEAN). In winter the leafless broadleaf trees are Sprite Forge pieces (bare limbs
+// with snow), drawn at double detail and swaying the same way through the piece's own lean frames.
+const BARE_LEAN = [null, 1, null, 3]; // still, lean one way, still, lean the other: the pieces' idle frames
 function drawTrees(ctx, spots, f) {
-  for (const [x, y, k] of spots) {
-    const con = isConifer(x, y, k); const snow = snowCover(x, y) > 0.35; const h = hash(x, y, 51);
-    let id;
-    if (con) id = `pine-${h < 0.5 ? 0 : 1}-${snow ? 'snow' : 'green'}`;
-    else { id = `broad-${h < 0.6 ? 0 : 1}-${SEA.id}`; if (SEA.id === 'autumn') { const v = hash(x, y, 52); if (v < 0.3) id += '-rust'; else if (v < 0.5) id += '-late'; } }
-    const sp = spr(ST, id, f === null ? null : TREE_FRAMES[f % 4]); if (sp) stamp(ctx, sp, x, y);
+  for (const [x, y, k, t] of spots) {
+    const con = isConifer(x, y, k); const step = f === null ? 0 : (f + Math.floor(x / 5) + (con ? 1 : 0)) % 4;
+    if (SEA.id === 'winter' && !con) {
+      const id = `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}-winter`;
+      const sp = spr(ST, id, BARE_LEAN[step]); if (sp) { stamp(ctx, sp, x, y); continue; }
+    }
+    ctx.save(); ctx.scale(HI, HI); tree(ctx, x, y, k, t, LEAN[step], snowCover(x, y) > 0.35, con); ctx.restore();
   }
 }
 
