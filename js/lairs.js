@@ -22,7 +22,7 @@ import { SEA_PATHS } from '../campaign/map-data.js';
 const KINDS = {
   forest: [['nekker', 3, 4], ['ghoul', 2, 3]],
   wet: [['drowner', 2, 3], ['hag', 1, 1]],
-  mountain: [['griffin', 1, 1], ['wyvern', 1, 1]],
+  mountain: [['griffin', 1, 1], ['harpy', 2, 3]],
   sea: [['siren', 1, 2], ['serpent', 1, 1]],
 };
 // Each wild's ground, by its index: worked out from the world map's mountain outlines (within about
