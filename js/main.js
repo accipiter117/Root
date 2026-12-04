@@ -586,7 +586,7 @@ function squad(x, y, f, n, opts = {}) {
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i + u0}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i + u0)}" ${pos}/>`; }
   });
   h += '</g>';
-  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
+  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
   return h;
 }
 // A monster pack standing in a settlement: the front one's feet at (x, y), the rest behind it to the
@@ -604,7 +604,7 @@ function monsterFig(x, y, cid, m, face = 1) {
   }
   const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
   if (max > 1) h += `<g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
-  if (monsterN(m) > 1) h += `<g class="pc"><circle cx="${x - 120}" cy="${y - 260}" r="56" fill="#6b1014" stroke="#fff" stroke-width="10"/><text x="${x - 120}" y="${y - 258}" class="cnt" font-size="72">${monsterN(m)}</text></g>`;
+  // (no count badge: the figures show how many there are, and packs are small; the tooltip gives the number)
   return h + '</g>';
 }
 // ---------- The fallen (Witcher, looks only) ----------
@@ -695,12 +695,13 @@ function fallenHTML(c, core) {
 async function goFight(e, sc) {
   const A = ANCHORS[e.cid]; if (THEME.id !== 'witcher' || !A || !A[e.att]) return;
   const tgt = e.def === 'monster' ? A.monster : A[e.def]; if (!tgt) return;
+  if (e.def === 'monster') { const m = monsterAt(S, e.cid); if (m && ['serpent', 'siren'].includes(m.t)) return; } // nobody wades out to a sea beast: they fight it from the shore
   const [x0, y0] = A[e.att]; const dx = tgt[0] - x0; const dy = tgt[1] - y0; const d = Math.hypot(dx, dy);
   if (d < 200) return; // close enough already
   const n = e.att === 'vagabond' ? 1 : warriors(S, e.cid, e.att); if (!n) return;
   const stop = [tgt[0] - (dx / d) * 190, tgt[1] - (dy / d) * 70];
   away = { cid: e.cid, f: e.att }; render();
-  await walkSquad(e.att, Math.min(n, 3), [x0, y0], stop, 450 * sc);
+  await walkSquad(e.att, n, [x0, y0], stop, 450 * sc);
   away = null; visit = { cid: e.cid, f: e.att, x: stop[0], y: stop[1], from: [x0, y0] }; render();
 }
 async function comeBack() {
@@ -709,7 +710,30 @@ async function comeBack() {
   if (!n || !animScale()) { render(); return; }
   away = { cid: v.cid, f: v.f }; render(); // anchors are worked out afresh: this is where they belong now
   const home = (ANCHORS[v.cid] && ANCHORS[v.cid][v.f]) || v.from;
-  try { await walkSquad(v.f, Math.min(n, 3), [v.x, v.y], home, 400); } finally { away = null; render(); }
+  try { await walkSquad(v.f, n, [v.x, v.y], home, 400); } finally { away = null; render(); }
+}
+// Open water off a port for a sea creature: the nearest spot (about two lengths of one clear of the
+// coast) found by searching rings round the settlement on the world map's sea mask, leaning towards
+// its sea lane. A sea beast never stands on land. Cached per settlement once the world map is loaded.
+const SEA_SPOT = {};
+function seaSpot(c, core, toward) {
+  const dx0 = toward.x - c.x; const dy0 = toward.y - c.y; const a0 = Math.atan2(dy0, dx0);
+  const along = [c.x + (dx0 / (Math.hypot(dx0, dy0) || 1)) * (core + 330), c.y + (dy0 / (Math.hypot(dx0, dy0) || 1)) * (core + 330) + 80];
+  if (!WORLD || !WORLD.isSea) return along;
+  if (SEA_SPOT[c.id]) return SEA_SPOT[c.id];
+  const wet = (x, y) => WORLD.isSea(x / C_K + C_ORIGIN.x, y / C_K + C_ORIGIN.y);
+  const open = (x, y) => { for (let a = 0; a < 6.28; a += 0.785) if (!wet(x + Math.cos(a) * 240, y + Math.sin(a) * 150)) return false; return wet(x, y); };
+  let best = null; let bs = Infinity;
+  for (let r = core + 200; r <= core + 2400; r += 60) {
+    for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2; const x = c.x + Math.cos(a) * r; const y = c.y + Math.sin(a) * r * 0.85;
+      if (!open(x, y)) continue;
+      let da = Math.abs(a - a0) % (Math.PI * 2); if (da > Math.PI) da = Math.PI * 2 - da;
+      const sc = r + da * 260; if (sc < bs) { bs = sc; best = [Math.round(x), Math.round(y)]; }
+    }
+    if (best && r > bs) break; // nothing further out can beat it
+  }
+  return (SEA_SPOT[c.id] = best || along);
 }
 // Where each army (and any monster) stands in a settlement on the Witcher maps; kept for the battle walk.
 const ANCHORS = {}; let visit = null; let away = null;
@@ -722,7 +746,7 @@ function anchorsFor(c, st, core, spots, sw, here, mon) {
   const ruin = st.b.findIndex((b) => b && b.t === 'ruin');
   // a sea serpent rises in the water off a port, out along a sea lane
   const lane = mon && ['serpent', 'siren'].includes(mon.t) && SEA_PATHS.find(([a, b]) => a === c.id || b === c.id);
-  if (lane) { const o = CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]; const dx = o.x - c.x; const dy = o.y - c.y; const d = Math.hypot(dx, dy) || 1; take('monster', [c.x + (dx / d) * (core + 330), c.y + (dy / d) * (core + 330) + 80]); }
+  if (lane) { const o = CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]; take('monster', seaSpot(c, core, o)); }
   else if (mon) take('monster', ruin >= 0 && spots[ruin] && !MONSTERS[mon.t].hunt ? [spots[ruin].x + sw / 2 + 120, spots[ruin].y + sw / 2 + 60] : [c.x + core + 250, c.y + 90]); // east of the settlement, below its tokens
   const toks = [...new Set(st.tok.map((t) => t.t))];
   const tokAt = (t) => { const i = toks.indexOf(t); return [c.x + core * 0.75 + i * 170, c.y - core * 0.55 + 150]; };
@@ -786,7 +810,8 @@ function renderMapSeen() {
   // forests are only interactive for the Vagabond
   for (const f of FORESTS) {
     const hot = hf.has(f.id);
-    if (hot) h += `<g class="forest hot" data-forest="${f.id}"><circle cx="${f.x}" cy="${f.y}" r="150"/></g>`;
+    // a wild you can go into (the Witcher): a marching gold ring like a settlement you can pick, named on hover
+    if (hot) h += `<g class="forest hot" data-forest="${f.id}"><title>${escT(forestName(f.id))}: tap to go into the wild</title><circle cx="${f.x}" cy="${f.y}" r="${THEME.id === 'witcher' ? 190 : 150}"/></g>`;
   }
   for (const c of CLEARINGS) {
     const st = S.board[c.id];
@@ -1873,7 +1898,7 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = fals
     if (Math.abs(dx) > 4) flip = dx < 0;
     if (Math.hypot(dx, dy) > 4) dir = directionFor(dx, dy); // the 3D units face the way they walk
     const turned = dir >= 0 && !!dirHref(f, 'walk', dir, 0);
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: near.id * 5, badge: n > 3 ? true : undefined, scale: figK() });
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: near.id * 5, badge: n > 3 ? n : undefined, scale: figK() }); // the badge counts the whole column, not the three drawn
   });
   g.remove();
 }

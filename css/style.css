@@ -65,7 +65,8 @@ body.cont .wname { font-size: 62px; stroke-width: 9px; letter-spacing: 3px; }
 .clr .sign, #signs .sign { filter: drop-shadow(0 6px 6px rgba(30,20,5,.3)); }
 .clr .sign .bsc { transform: scale(var(--bz, 1)); }
 #cam.glide .clr .sign .bsc { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
-.forest.hot circle { fill: rgba(255,250,240,.35); stroke: #1f8f5f; stroke-width: 40; cursor: pointer; filter: drop-shadow(0 0 30px #4fd19a); }
+.forest.hot circle { fill: rgba(255,250,240,.01); stroke: #ffe680; stroke-width: 22; stroke-dasharray: 60 40; cursor: pointer; filter: drop-shadow(0 0 18px rgba(255,214,90,.8)); animation: march 1.6s linear infinite; }
+.forest.hot:hover circle { stroke-width: 30; fill: rgba(255,240,200,.08); }
 .path-edge { stroke: #6f5a35; stroke-width: 120; stroke-linecap: round; opacity: .55; }
 .path { stroke: #d8c08c; stroke-width: 88; stroke-linecap: round; }
 .river { stroke: #6fb0d8; stroke-width: 70; stroke-linecap: round; opacity: .85; }

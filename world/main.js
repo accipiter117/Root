@@ -754,3 +754,4 @@ export const setSeason = (name) => choose(name);
 export const currentSeason = () => season;
 export function stop() { cancelAnimationFrame(raf); raf = 0; HOST = null; }
 export { REGS };
+export { isSea }; // for the game: where open water is (art pixels)
