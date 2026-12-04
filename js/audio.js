@@ -223,3 +223,5 @@ export function sample(kind) {
   const now = ctx.currentTime + 0.05;
   if (kind === 'caw') caw(now, false); else if (kind === 'bell') bell(now); else chirp(now, 3000);
 }
+/** The AudioContext for other sound modules (voices), or null while sound is muted or not yet allowed. */
+export function audioCtx() { return !muted && unlocked && ctx ? ctx : null; }

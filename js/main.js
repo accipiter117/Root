@@ -2,7 +2,7 @@ import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
-import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath } from './engine.js';
+import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
@@ -22,7 +22,8 @@ import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
-import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume } from './audio.js';
+import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
+import { say, selectVoice, voiceVolume, setVoiceVolume } from './voices.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 
@@ -1851,6 +1852,36 @@ function floatFor(e) {
     default: break;
   }
 }
+// Unit voices (js/voices.js): your own troops always answer; bots now and then, more softly.
+// Panned by where the region sits on screen.
+function panOf(cid) {
+  const el = cid !== undefined && cid !== null && document.querySelector(`#map [data-clearing="${cid}"] .hit`);
+  if (!el) return 0;
+  const r = el.getBoundingClientRect(); return ((r.left + r.width / 2) / window.innerWidth) * 1.6 - 0.8;
+}
+function voice(f, kind, cid, delay = 0) {
+  const ac = audioCtx(); if (!ac || !f || quiet()) return;
+  const p = S && S.players.find((x) => x.f === f);
+  const o = { pan: panOf(cid), quiet: !(p && mine(p)), rule: THEME.id === 'witcher' ? 'witcher' : 'root' };
+  if (delay) setTimeout(() => say(audioCtx(), f, kind, o), delay); else say(ac, f, kind, o);
+}
+function voiceFor(e, sc) {
+  switch (e.k) {
+    case 'move': voice(e.f, 'march', e.from); break;
+    case 'vbmove': if (e.from && e.from.k === 'c') voice('vagabond', 'march', e.from.id); break;
+    case 'battle':
+      voice(e.att, 'attack', e.cid, 300 * sc);
+      if (e.def && e.def !== 'monster') voice(e.def, 'defend', e.cid, 900 * sc);
+      break;
+    case 'ambush': voice(e.f, 'attack', e.cid); break;
+    case 'hit': voice(e.f, 'hurt', e.cid); break;
+    case 'build': voice(e.f, 'build', e.cid); break;
+    case 'place': voice(e.f, e.f === 'vagabond' ? 'explore' : 'build', e.cid); break;
+    case 'recruit': voice(e.f, 'recruit', e.cids && e.cids[0]); break;
+    case 'monster': { const p = S.players.find((x) => warriors(S, e.cid, x.f) > 0); if (p) voice(p.f, 'alarm', e.cid, 500 * sc); break; }
+    default: break;
+  }
+}
 async function fxBody(s, e, sc) {
   render();
   const ms = (b) => b * sc;
@@ -1864,6 +1895,7 @@ async function fxBody(s, e, sc) {
     else if (e.cid !== undefined && e.cid !== null && ['battle', 'ambush', 'build', 'place', 'monster', 'monsterStrike'].includes(e.k)) await camTo([C(e.cid)], glide);
   }
   floatFor(e); // moves pop up over the soldiers as they set off
+  voiceFor(e, sc);
   switch (e.k) {
     case 'move': {
       play('move');
@@ -2147,6 +2179,10 @@ $('map').addEventListener('click', (e) => {
   const g = e.target.closest('[data-clearing],[data-forest]');
   // Any tap on a region shows its open building spaces (a tap elsewhere hides them), your turn or not.
   viewPick = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null; syncPicked();
+  if (viewPick !== null && S && S.phase === 'play') { // your own soldiers there answer
+    const me = S.players.find(mine);
+    if (me && (warriors(S, viewPick, me.f) > 0 || (me.f === 'vagabond' && vbAt(S, viewPick)))) selectVoice(audioCtx(), me.f, viewPick, { pan: panOf(viewPick), rule: THEME.id === 'witcher' ? 'witcher' : 'root' });
+  }
   if (!pending) return;
   const { hc: hot } = hotSets();
   // Choices out round a settlement: a tap anywhere else puts them away (the old Back) and pulls the camera out.
@@ -2214,6 +2250,9 @@ $('volMusic').value = Math.round(musicVolume() * 100); $('volSfx').value = Math.
 $('volMusic').addEventListener('input', (e) => { const v = e.target.value / 100; setMusicVolume(v); if (v > 0 && !musicOn()) { setMusic(true); drawMusic(); } });
 $('volSfx').addEventListener('input', (e) => { const v = e.target.value / 100; setSfxVolume(v); if (v > 0 && isMuted()) { setMuted(false); drawSound(); } });
 $('volSfx').addEventListener('change', () => play('click'));
+$('volVoice').value = Math.round(voiceVolume() * 100);
+$('volVoice').addEventListener('input', (e) => { setVoiceVolume(e.target.value / 100); if (e.target.value > 0 && isMuted()) { setMuted(false); drawSound(); } });
+$('volVoice').addEventListener('change', () => { const me = S && S.players.find(mine); say(audioCtx(), me ? me.f : 'marquise', 'select', { rule: THEME.id === 'witcher' ? 'witcher' : 'root' }); });
 drawSound();
 $('btnRestart').addEventListener('click', () => {
   if (!pending || !turnSnap) return;
