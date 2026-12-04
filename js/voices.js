@@ -169,3 +169,67 @@ export function selectVoice(ac, f, cid, o = {}) {
 }
 /** Forget who spoke last (for tests that render lines one after another). */
 export function resetVoices() { for (const k of Object.keys(last)) delete last[k]; busy = 0; }
+
+// ---------------- Monsters: growls, snarls, shrieks and hisses ----------------
+// Each kind has its own throat: base pitch (Hz) and where it slides to, the wave, how much breath and
+// rasp (noise through a band), a tremolo (gurgling drowners, chittering nekkers), and a low-pass.
+const BEASTS = {
+  nekker: { f0: 260, f1: 180, wave: 'sawtooth', rasp: 0.7, band: 1800, trem: 22, lp: 3200, len: 0.5 },
+  ghoul: { f0: 95, f1: 70, wave: 'sawtooth', rasp: 0.8, band: 600, trem: 9, lp: 1400, len: 0.8 },
+  drowner: { f0: 120, f1: 85, wave: 'square', rasp: 0.6, band: 700, trem: 16, lp: 1200, len: 0.8, wet: true },
+  hag: { f0: 330, f1: 520, wave: 'sawtooth', rasp: 0.5, band: 2200, trem: 7, lp: 3600, len: 0.9, cackle: true },
+  fleder: { f0: 900, f1: 420, wave: 'sawtooth', rasp: 0.6, band: 3200, trem: 0, lp: 5200, len: 0.6 },
+  harpy: { f0: 1200, f1: 760, wave: 'square', rasp: 0.5, band: 3800, trem: 12, lp: 6000, len: 0.55 },
+  griffin: { f0: 700, f1: 240, wave: 'sawtooth', rasp: 0.7, band: 2400, trem: 0, lp: 4200, len: 1.0, roar: true },
+  wyvern: { f0: 520, f1: 210, wave: 'sawtooth', rasp: 0.7, band: 2000, trem: 0, lp: 3800, len: 0.9, roar: true },
+  serpent: { f0: 55, f1: 45, wave: 'sawtooth', rasp: 1, band: 500, trem: 5, lp: 900, len: 1.3, hiss: true },
+  siren: { f0: 620, f1: 880, wave: 'sine', rasp: 0.15, band: 2600, trem: 6, lp: 4200, len: 1.4, song: true },
+  rider: { f0: 110, f1: 95, wave: 'sawtooth', rasp: 0.5, band: 1200, trem: 0, lp: 1800, len: 0.7 },
+  eredin: { f0: 80, f1: 70, wave: 'sawtooth', rasp: 0.6, band: 900, trem: 0, lp: 1500, len: 1.1 },
+};
+// What each moment does to the throat: length, loudness, pitch and how it ends.
+const BEAST_MOMENTS = {
+  appear: { len: 1.2, loud: 1.0, up: 1.0 }, // a roar as it shows itself
+  growl: { len: 0.8, loud: 0.7, up: 0.9 }, // tapped, or lurking
+  strike: { len: 0.7, loud: 1.0, up: 1.15 },
+  hurt: { len: 0.4, loud: 0.9, up: 1.35 },
+  die: { len: 1.3, loud: 0.95, up: 1.1, fall: true },
+};
+const lastBeast = {};
+/** A monster's voice. t: the monster kind; moment: a BEAST_MOMENTS key; o.pan as for say(). */
+export function beast(ac, t, moment, o = {}) {
+  if (!ac || vol <= 0) return;
+  const B = BEASTS[t] || BEASTS.ghoul; const M = BEAST_MOMENTS[moment] || BEAST_MOMENTS.growl;
+  const now = ac.currentTime;
+  if (lastBeast[t] !== undefined && now - lastBeast[t] < 0.35) return;
+  lastBeast[t] = now; spoken['beast:' + moment] = (spoken['beast:' + moment] || 0) + 1;
+  setup(ac);
+  const at = now + 0.02; const dur = B.len * M.len * rnd(0.9, 1.15); const end = at + dur;
+  const f0 = B.f0 * M.up * rnd(0.92, 1.08); const f1 = B.f1 * (M.fall ? 0.55 : 1) * M.up;
+  const osc = ctx.createOscillator(); osc.type = B.wave;
+  osc.frequency.setValueAtTime(f0, at);
+  if (B.song) { osc.frequency.linearRampToValueAtTime(f1, at + dur * 0.45); osc.frequency.linearRampToValueAtTime(f0 * 1.05, at + dur * 0.8); osc.frequency.linearRampToValueAtTime(f1 * 0.9, end); }
+  else if (B.cackle) { for (let k = 0; k < 6; k++) osc.frequency.setValueAtTime(k % 2 ? f1 : f0, at + (dur / 6) * k); }
+  else osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), end);
+  const tone = ctx.createGain(); tone.gain.value = B.hiss ? 0.35 : 0.9;
+  osc.connect(tone);
+  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true; hiss.loopStart = Math.random() * 0.5;
+  const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = B.band; band.Q.value = B.hiss ? 0.7 : 1.4;
+  const raspG = ctx.createGain(); raspG.gain.value = B.rasp * (B.hiss ? 1.4 : 0.9);
+  hiss.connect(band).connect(raspG);
+  const mix = ctx.createGain(); mix.gain.value = 1; tone.connect(mix); raspG.connect(mix);
+  // tremolo: gurgle, chitter or the hag's shake
+  let lfo = null;
+  if (B.trem) { lfo = ctx.createOscillator(); lfo.frequency.value = B.trem * rnd(0.85, 1.15); const depth = ctx.createGain(); depth.gain.value = B.wet ? 0.6 : 0.4; lfo.connect(depth).connect(mix.gain); }
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = B.lp;
+  const env = ctx.createGain(); env.gain.value = 0;
+  const peak = 0.5 * M.loud * (o.quiet ? 0.6 : 1);
+  env.gain.setValueAtTime(0, at); env.gain.linearRampToValueAtTime(peak, at + Math.min(0.08, dur * 0.15));
+  env.gain.setTargetAtTime(peak * 0.7, at + dur * 0.3, dur * 0.2);
+  env.gain.setTargetAtTime(0, at + dur * 0.75, dur * 0.12);
+  const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  mix.connect(lp).connect(env);
+  if (panner) { panner.pan.value = Math.max(-1, Math.min(1, o.pan || 0)); env.connect(panner).connect(out); } else env.connect(out);
+  const stopAt = end + 0.4;
+  for (const n of [osc, hiss, lfo].filter(Boolean)) { n.start(at); n.stop(stopAt); }
+}

@@ -23,7 +23,7 @@ import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
-import { say, selectVoice, voiceVolume, setVoiceVolume } from './voices.js';
+import { say, selectVoice, voiceVolume, setVoiceVolume, beast } from './voices.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
@@ -663,6 +663,53 @@ function fallenHTML(c, core) {
 }
 // Lairs (js/lairs.js): monsters in the wilds stand a little east of the wild's middle (the Witcher stands
 // in the middle when he goes in); sea beasts lie off their lane, out on the water.
+// A battle on the Witcher maps: the attackers walk over to their target, fight there, and walk back
+// once the hits are dealt (comeBack(), from the next unrelated event or your next decision).
+async function goFight(e, sc) {
+  const A = ANCHORS[e.cid]; if (THEME.id !== 'witcher' || !A || !A[e.att]) return;
+  const tgt = e.def === 'monster' ? A.monster : A[e.def]; if (!tgt) return;
+  const [x0, y0] = A[e.att]; const dx = tgt[0] - x0; const dy = tgt[1] - y0; const d = Math.hypot(dx, dy);
+  if (d < 200) return; // close enough already
+  const n = e.att === 'vagabond' ? 1 : warriors(S, e.cid, e.att); if (!n) return;
+  const stop = [tgt[0] - (dx / d) * 190, tgt[1] - (dy / d) * 70];
+  away = { cid: e.cid, f: e.att }; render();
+  await walkSquad(e.att, Math.min(n, 3), [x0, y0], stop, 450 * sc);
+  away = null; visit = { cid: e.cid, f: e.att, x: stop[0], y: stop[1], from: [x0, y0] }; render();
+}
+async function comeBack() {
+  const v = visit; if (!v) return; visit = null;
+  const n = v.f === 'vagabond' ? (vbAt(S, v.cid) ? 1 : 0) : warriors(S, v.cid, v.f);
+  if (!n || !animScale()) { render(); return; }
+  away = { cid: v.cid, f: v.f }; render(); // anchors are worked out afresh: this is where they belong now
+  const home = (ANCHORS[v.cid] && ANCHORS[v.cid][v.f]) || v.from;
+  try { await walkSquad(v.f, Math.min(n, 3), [v.x, v.y], home, 400); } finally { away = null; render(); }
+}
+// Where each army (and any monster) stands in a settlement on the Witcher maps; kept for the battle walk.
+const ANCHORS = {}; let visit = null; let away = null;
+function anchorsFor(c, st, core, spots, sw, here, mon) {
+  const A = {}; const used = [];
+  const free = (x, y, gap = 270) => used.every(([ux, uy]) => Math.hypot(ux - x, uy - y) >= gap);
+  const take = (k, p) => { A[k] = p; used.push(p); };
+  const below = (i) => [spots[i].x, spots[i].y + sw / 2 + 95]; // feet just under a building square
+  // a monster from the ruins lurks by the ruin; otherwise east of the middle as before
+  const ruin = st.b.findIndex((b) => b && b.t === 'ruin');
+  // a sea serpent rises in the water off a port, out along a sea lane
+  const lane = mon && ['serpent', 'siren'].includes(mon.t) && SEA_PATHS.find(([a, b]) => a === c.id || b === c.id);
+  if (lane) { const o = CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]; const dx = o.x - c.x; const dy = o.y - c.y; const d = Math.hypot(dx, dy) || 1; take('monster', [c.x + (dx / d) * (core + 330), c.y + (dy / d) * (core + 330) + 80]); }
+  else if (mon) take('monster', ruin >= 0 && spots[ruin] && !MONSTERS[mon.t].hunt ? [spots[ruin].x + sw / 2 + 120, spots[ruin].y + sw / 2 + 60] : [c.x + core * 0.72, c.y + core * 0.28]);
+  const toks = [...new Set(st.tok.map((t) => t.t))];
+  const tokAt = (t) => { const i = toks.indexOf(t); return [c.x + core * 0.75 + i * 170, c.y - core * 0.55 + 150]; };
+  // the rim, south first, then round each way
+  const R2 = core + 230; // just outside the settlement itself
+  const rim = [Math.PI / 2, Math.PI / 2 - 0.62, Math.PI / 2 + 0.62, Math.PI / 2 - 1.2, Math.PI / 2 + 1.2, 0, Math.PI, -0.55, Math.PI + 0.55].map((a) => [c.x + Math.cos(a) * R2, c.y + 60 + Math.sin(a) * R2 * 0.8]);
+  const general = [...st.b.map((b, i) => (!b && spots[i] ? below(i) : null)).filter(Boolean), ...st.b.map((b, i) => (b && b.t === 'ruin' && spots[i] ? below(i) : null)).filter(Boolean), ...rim];
+  for (const u of here) {
+    const own = [...st.b.map((b, i) => (b && b.f === u.f && spots[i] ? below(i) : null)).filter(Boolean), ...st.tok.filter((t) => t.f === u.f).map((t) => tokAt(t.t))];
+    const p = own.find((q) => free(q[0], q[1])) || general.find((q) => free(q[0], q[1])) || general.find((q) => free(q[0], q[1], 150)) || [c.x, c.y + core * 0.72];
+    take(u.f, p);
+  }
+  return A;
+}
 function lairXY(L) {
   if (L.at.k === 'f') { const f = FORESTS[L.at.id]; return [f.x + 230, f.y + 60]; }
   const a = CLEARINGS[L.at.a]; const b = CLEARINGS[L.at.b]; const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1;
@@ -750,29 +797,38 @@ function renderMapSeen() {
     const vbHere = vl && vl.k === 'c' && vl.id === c.id && !(hold && hold.vb);
     const count = units.length + (vbHere ? 1 : 0);
     const K = figK();
-    const widths = units.map((u) => squadWidth(u.n) * K);
-    if (vbHere) widths.push(squadWidth(1) * K);
-    const total = widths.reduce((a, b) => a + b, 0);
-    const scale = Math.min(1, 620 / total);
     h += fallenHTML(c, W2 ? core : R);
-    let cx = c.x - (total * scale) / 2;
-    const uy = W2 ? c.y + core * 0.72 : c.y + 110; // on the Witcher map they stand at the settlement's southern edge
-    // Everyone sharing a settlement turns to face the others (the sprites mirror; there are no new frames):
-    // a squad faces the middle of the rest, and in a battle the two sides face each other.
     const mon = monsterAt(S, c.id);
-    const monX = c.x + (W2 ? core * 0.72 : R * 0.5);
+    const fight = fightAt[c.id];
     const here = units.map((u) => ({ f: u.f, n: u.n }));
     if (vbHere) here.push({ f: 'vagabond', n: 1 });
-    here.forEach((u, i) => { const w = widths[i] * scale; u.x = cx + w / 2; cx += w; });
-    const fight = fightAt[c.id];
+    let monX = c.x + (W2 ? core * 0.72 : R * 0.5); let monY = W2 ? c.y + core * 0.28 : c.y + 20;
+    if (W2) {
+      // Witcher maps: each army gathers at a spot of its own, spread round the settlement: by one of its
+      // own buildings or tokens if it has any here, otherwise by an open building space, a ruin or a point
+      // on the rim. A monster that crawled out of a ruin lurks beside it.
+      const A = anchorsFor(c, st, core, spots, sw, here, mon);
+      ANCHORS[c.id] = A;
+      if (A.monster) [monX, monY] = A.monster;
+      for (const u of here) { const v = visit && visit.cid === c.id && visit.f === u.f ? [visit.x, visit.y] : A[u.f]; u.x = v[0]; u.y = v[1]; }
+    } else {
+      const widths = here.map((u) => squadWidth(u.n) * K);
+      const total = widths.reduce((a, b) => a + b, 0);
+      const scale = Math.min(1, 620 / total);
+      let cx = c.x - (total * scale) / 2;
+      here.forEach((u, i) => { const w = widths[i] * scale; u.x = cx + w / 2; u.y = c.y + 110; u.sc = scale; cx += w; });
+    }
+    // Everyone sharing a settlement turns to face the others (the sprites mirror; there are no new frames):
+    // a squad faces the middle of the rest, and in a battle the two sides face each other.
     const xOf = (f) => (f === 'monster' ? (mon ? monX : null) : (here.find((u) => u.f === f) || {}).x ?? null);
     for (const u of here) {
+      if (away && away.cid === c.id && away.f === u.f) continue; // off fighting (or walking back)
       let tx = null;
       if (fight && (u.f === fight.a || u.f === fight.d)) tx = xOf(u.f === fight.a ? fight.d : fight.a);
       if (tx === null) { const o = here.filter((v) => v !== u).map((v) => v.x).concat(mon ? [monX] : []); if (o.length) tx = o.reduce((a, b) => a + b, 0) / o.length; }
-      h += squad(u.x, uy, u.f, u.n, { scale: scale * K, cid: c.id, flip: tx !== null && tx < u.x - 1 });
+      h += squad(u.x, u.y, u.f, u.n, { scale: (u.sc || 1) * K, cid: c.id, flip: tx !== null && tx < u.x - 1 });
     }
-    if (mon) h += monsterFig(monX, W2 ? c.y + core * 0.28 : c.y + 20, c.id, mon, here.length ? -1 : 1); // a monster turns on whoever is there
+    if (mon) h += monsterFig(monX, monY, c.id, mon, here.length ? (here.reduce((a, u) => a + u.x, 0) / here.length < monX ? -1 : 1) : 1); // a monster turns on whoever is there
     const toks = {};
     for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
     const tl = Object.entries(toks);
@@ -799,7 +855,7 @@ function renderMapSeen() {
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
       h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
-    if (S.ruinItems[c.id]?.length) h += W2 ? useIcon('question', c.x - core * 0.7, c.y - core * 0.6, 100, '#d6c9a4') : useIcon('question', c.x + R - 70, c.y + R - 70, 100, '#7a7466');
+    // (No question mark over a ruin: the ruin marker itself says there's something to find.)
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += '</g>';
   }
@@ -1353,7 +1409,7 @@ function clearingTipSeen(cid) {
   if (Object.keys(tk).length) rows.push(`<div>Tokens: ${Object.entries(tk).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`).join(', ')}</div>`);
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
   const mon = monsterAt(S, cid);
-  if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: ${monsterN(mon) > 1 ? 'deal' : 'deals'} ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. ${MONSTERS[mon.t].rare ? 2 : 1} VP for each one slain${mon.hp < monsterHP(mon) ? ' (the front one is wounded)' : ''}.</div>`);
+  if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: ${monsterN(mon) > 1 ? 'deal' : 'deals'} ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. ${MONSTERS[mon.t].vp ?? (MONSTERS[mon.t].rare ? 2 : 1)} VP for each one slain${mon.hp < monsterHP(mon) ? ' (the front one is wounded)' : ''}.</div>`);
   const rift = S.hunt && S.hunt.rifts && S.hunt.rifts.find((r) => r.cid === cid);
   if (rift) rows.push(`<div style="color:#9fd8ff"><b>A rift</b>${rift.known ? `: ${RIFTS[rift.kind]} (revealed)` : ' (what it holds is hidden)'}. Expose it under Deals.</div>`);
   const fort = st.tok.find((t) => t.t === 'fort');
@@ -1710,7 +1766,14 @@ function animScale() {
   if (p && mine(p)) return 1;
   if (ONLINE && p && p.human) return 1; // another player's turn: always shown in full, camera and all
   if (delay === 0 || skipping) return 0;
-  return delay < 200 ? 0.65 : 1.25;
+  return delay < 200 ? 0.65 : 1.6; // Watch is paced for a single-player campaign: everything plays out in full
+}
+// How long a march takes: by the length of the road, at a walking pace that suits the speed setting
+// (Watch is slow and unhurried; Fast keeps things moving), never shorter than the base time.
+function walkTime(total, base) {
+  const sc = animScale();
+  const [speed, max] = sc >= 1.5 ? [520, 7000] : sc >= 1 ? [850, 4200] : [1600, 2500];
+  return Math.max(base, Math.min(max, (total / speed) * 1000));
 }
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 function tween(ms, fn) {
@@ -1741,6 +1804,7 @@ function shipHref(f, left, up) {
   return SHIPS[k];
 }
 async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false) {
+  { const pts0 = route && route.length > 1 ? route : [[x1, y1], [x2, y2]]; let d = 0; for (let i = 1; i < pts0.length; i++) d += Math.hypot(pts0[i][0] - pts0[i - 1][0], pts0[i][1] - pts0[i - 1][1]); ms = walkTime(d, ms); }
   if (ship) return sailSquad(f, n, route && route.length > 1 ? route : [[x1, y1], [x2, y2]], ms);
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
   const pts = route && route.length > 1 ? route : [[x1, y1], [x2, y2]];
@@ -1854,13 +1918,13 @@ async function lairFightFx(e, sc) {
   if (!at && !g) return;
   const [x, y] = at || [0, 0];
   if (at && !mine(S.players[S.cur])) await camTo([[x, y]], Math.max(260, 520 * sc));
-  play('growl'); await sleep(350 * Math.max(0.4, sc));
+  if (L) mvoice(L.t, 'growl', [x, y]); await sleep(350 * Math.max(0.4, sc));
   play('clash'); act('L' + e.id, 'monster', 'attack', 200);
   floatWord(x, y - 250, `${e.hi} and ${e.lo}: ${e.aHits} hit${e.aHits === 1 ? '' : 's'}`, '#f3ead7');
   await sleep(700 * Math.max(0.4, sc));
   if (e.mHits) floatWord(x - 300, y - 150, `-${e.mHits} item${e.mHits > 1 ? 's' : ''}`, FLOAT_C.hit);
   if (e.slain) {
-    play('shriek'); floatWord(x, y - 120, e.gone ? 'Cleared!' : 'Slain', '#f3ead7');
+    if (L) mvoice(L.t, 'die', [x, y]); floatWord(x, y - 120, e.gone ? 'Cleared!' : 'Slain', '#f3ead7');
     const front = g && (g.querySelector('g.mfront') || g); const img = front && front.querySelector('image');
     if (img && L) {
       for (let i = 0; i < MONSTER_DEATH_LEN; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MONSTER_DEATH_MS); }
@@ -1876,7 +1940,7 @@ async function monsterDeath(e) {
   const at = ['x', 'y', 'width', 'height'].map((k) => img.getAttribute(k));
   const tf = img.parentNode.getAttribute('transform') || ''; // the same enlargement as the live figure (the front of a pack)
   live.style.display = 'none';
-  play('shriek');
+  mvoice(e.t, 'die', e.cid);
   const g = fxEl('');
   for (let i = 0; i < MONSTER_DEATH_LEN; i++) {
     g.innerHTML = `<g transform="${tf}"><image class="px" href="${monsterHref(e.t, 'death', i)}" x="${at[0]}" y="${at[1]}" width="${at[2]}" height="${at[3]}"/></g>`;
@@ -1888,6 +1952,8 @@ async function monsterDeath(e) {
 }
 ctl.fx = async (s, e) => {
   await drainCards();
+  // Attackers who went over to fight walk back once the fight (its hits and any deaths) is done.
+  if (visit && !(['hit', 'monster', 'monsterDie', 'ambush'].includes(e.k) && e.cid === visit.cid)) await comeBack();
   if (e.k === 'season') {
     if (THEME.id !== 'witcher') return;
     const sc0 = animScale();
@@ -2011,6 +2077,14 @@ function panOf(cid) {
   if (!el) return 0;
   const r = el.getBoundingClientRect(); return ((r.left + r.width / 2) / window.innerWidth) * 1.6 - 0.8;
 }
+// A monster's growl, snarl or death cry (voices.js beast()), panned to where it is; quiet while replaying.
+function mvoice(t, moment, where = null, delay = 0) {
+  if (!t || quiet()) return;
+  const pan = typeof where === 'number' ? panOf(where) : Array.isArray(where) ? panAt(where) : 0;
+  const go = () => beast(audioCtx(), t, moment, { pan });
+  if (delay) setTimeout(go, delay); else go();
+}
+function panAt([x, y]) { const m = $('map').getScreenCTM && $('map').getScreenCTM(); if (!m) return 0; const p = new DOMPoint(x, y).matrixTransform(m); return (p.x / window.innerWidth) * 1.6 - 0.8; }
 function voice(f, kind, cid, delay = 0) {
   const ac = audioCtx(); if (!ac || !f || quiet()) return;
   const p = S && S.players.find((x) => x.f === f);
@@ -2053,7 +2127,11 @@ async function fxBody(s, e, sc) {
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
       const route = pathBetween(e.from, e.to); const sea = seaPath(e.from, e.to); const dy = sea ? 0 : 110; // across the sea they go by ship
-      await walkSquad(e.f, e.n, [a.x, a.y + dy], [b.x, b.y + dy], ms(950), route && route.map(([x, y]) => [x, y + dy]), sea);
+      // On the Witcher maps they set off from their spot in the settlement and head for where their side gathers there.
+      const s0 = !sea && ANCHORS[e.from] && ANCHORS[e.from][e.f]; const s1 = !sea && ANCHORS[e.to] && ANCHORS[e.to][e.f];
+      const p0 = s0 || [a.x, a.y + dy]; const p1 = s1 || [b.x, b.y + dy];
+      const r = route && route.map(([x, y]) => [x, y + dy]);
+      await walkSquad(e.f, e.n, p0, p1, ms(950), r ? [p0, ...r.slice(1, -1), p1] : null, sea);
       break;
     }
     case 'vbmove': {
@@ -2069,8 +2147,9 @@ async function fxBody(s, e, sc) {
     case 'battle': {
       // The dice roll first; with the hits known, both sides swing (the defender a beat later), and the
       // hits that follow resolve it. The dice stay up during the fight, then fade.
-      if (e.def === 'monster') { play('growl'); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
+      if (e.def === 'monster') { const mm = monsterAt(S, e.cid); mvoice(mm ? mm.t : 'ghoul', 'growl', e.cid); mvoice(mm ? mm.t : 'ghoul', 'hurt', e.cid, 1900 * sc); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
       fightAt[e.cid] = { a: e.att, d: e.def }; render();
+      await goFight(e, sc); // the attackers walk over to who they're attacking
       const dice = await battleFx(e, ms(1500));
       act(e.cid, e.att, 'attack'); act(e.cid, e.def, 'attack', 260 * sc);
       play('clash');
@@ -2079,10 +2158,10 @@ async function fxBody(s, e, sc) {
       delete fightAt[e.cid];
       break;
     }
-    case 'monster': play('growl'); render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
-    case 'monsterStrike': play('growl'); act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
+    case 'monster': { const mm = monsterAt(S, e.cid); mvoice(mm ? mm.t : 'ghoul', 'appear', e.cid); } render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
+    case 'monsterStrike': { const mm = monsterAt(S, e.cid); mvoice(mm ? mm.t : 'ghoul', 'strike', e.cid); } act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
     case 'monsterDie': await monsterDeath(e); break;
-    case 'lair': { const L = (S.lairs || []).find((x) => x.id === e.id); if (L) { const [x, y] = lairXY(L); play('growl'); floatWord(x, y - 260, `${MONSTERS[L.t].name}!`, FLOAT_C.monster); await sleep(ms(700)); } break; }
+    case 'lair': { const L = (S.lairs || []).find((x) => x.id === e.id); if (L) { const [x, y] = lairXY(L); mvoice(L.t, 'appear', [x, y]); floatWord(x, y - 260, `${MONSTERS[L.t].name}!`, FLOAT_C.monster); await sleep(ms(700)); } break; }
     case 'lairFight': await lairFightFx(e, sc); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
     case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await ring(e.cid, '#c0392b', ms(350)); await sleep(HURT_MS * 3); break;
@@ -2343,6 +2422,9 @@ $('map').addEventListener('click', (e) => {
   const g = e.target.closest('[data-clearing],[data-forest]');
   // Any tap on a region shows its open building spaces (a tap elsewhere hides them), your turn or not.
   viewPick = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null; syncPicked();
+  { const lg = e.target.closest && e.target.closest('g.lair'); const mg = e.target.closest && e.target.closest('image.mfig');
+    if (lg) { const L = (S.lairs || []).find((x) => x.id === +lg.dataset.lair); if (L) mvoice(L.t, 'growl', lairXY(L)); }
+    else if (mg && g) { const mm = monsterAt(S, +g.dataset.clearing); if (mm) mvoice(mm.t, 'growl', +g.dataset.clearing); } }
   if (viewPick !== null && S && S.phase === 'play') { // your own soldiers there answer
     const me = S.players.find(mine);
     if (me && (warriors(S, viewPick, me.f) > 0 || (me.f === 'vagabond' && vbAt(S, viewPick)))) selectVoice(audioCtx(), me.f, viewPick, { pan: panOf(viewPick), rule: THEME.id === 'witcher' ? 'witcher' : 'root' });
@@ -2486,6 +2568,7 @@ async function askLocal(s, f, prompt) {
   }
   queuedTop = null;
   await drainCards();
+  if (visit) await comeBack();
   await humanCam(prompt);
   return new Promise((resolve, reject) => {
     pending = { prompt, f, resolve: (id) => { turnAnswers.push({ id, top: !!prompt.top }); resolve(id); }, reject };

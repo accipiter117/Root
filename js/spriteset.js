@@ -63,7 +63,7 @@ export const MONSTER_DEATH_MS = MON.DEATH_MS; export const MONSTER_DEATH_LEN = M
 const HUNT_IDS = { rider: 'rider', eredin: 'king' };
 // Lair monsters with no sprite of their own yet borrow one (new sea and flying monsters are on the way):
 // once a sprite with the kind's own id exists in the monster set, it is used instead.
-const STAND_IN = { griffin: 'fleder', wyvern: 'fleder', siren: 'hag', serpent: 'drowner' };
+const STAND_IN = { griffin: 'fleder', wyvern: 'fleder', harpy: 'fleder', siren: 'hag', serpent: 'drowner' };
 const monId = (t) => (MON.hasSprite(t) ? t : STAND_IN[t] || t);
 export function monsterHref(t, anim, i) { return HUNT_IDS[t] ? HUNT.animHref(HUNT_IDS[t], anim, i) : MON.animHref(monId(t), anim, i); }
 export function monsterDims(t) { return HUNT_IDS[t] ? HUNT.dims(HUNT_IDS[t]) : MON.dims(monId(t)); }

@@ -12,11 +12,23 @@ export const cNameRadius = (id) => cCoreOf(id) * 8 + 110;
 
 const SQ = 190; // a building square plus a gap
 const cache = new Map();
+// Every settlement's spaces are laid out together, so neighbours' squares never land on each other
+// (Ellander and Flotsam used to stack). The biggest settlements choose first.
+const taken = [];
+let laid = false;
+function layAll() {
+  laid = true;
+  const order = CPLACES.map((c) => c.id).sort((a, b) => cCoreOf(b) - cCoreOf(a) || a - b);
+  for (const id of order) { const out = layOut(id); cache.set(id, out); taken.push(...out); }
+}
 export function cSlotSpots(id) {
-  if (cache.has(id)) return cache.get(id);
+  if (!laid) layAll();
+  return cache.get(id) || [];
+}
+function layOut(id) {
   const c = CPLACES[id]; const r0 = cCoreOf(id) * 8 + 120;
   const out = [];
-  const clear = (x, y) => Math.hypot(x - c.x, y - c.y) >= r0 - 1 && out.every((p) => Math.hypot(p.x - x, p.y - y) >= SQ)
+  const clear = (x, y) => Math.hypot(x - c.x, y - c.y) >= r0 - 1 && out.every((p) => Math.hypot(p.x - x, p.y - y) >= SQ) && taken.every((p) => Math.hypot(p.x - x, p.y - y) >= SQ + 40)
     && CPLACES.every((o) => o.id === id || Math.hypot(o.x - x, o.y - y) >= cCoreOf(o.id) * 8 + 140);
   // the real build spots, pushed out from the hub to its rim if they sit on it
   for (const [sx, sy] of c.spots.slice(0, c.slots)) {
@@ -41,6 +53,5 @@ export function cSlotSpots(id) {
     }
     out.push(best || { x: c.x + 60 * out.length, y: c.y + r0 });
   }
-  cache.set(id, out);
   return out;
 }

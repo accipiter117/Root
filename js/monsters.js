@@ -12,25 +12,32 @@ import { hasUp } from './treasury.js';
 import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
+import { SEA_PATHS } from '../campaign/map-data.js';
 import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell } from './engine.js';
 
 export const MONSTERS = {
   nekker: { plural: 'Nekkers', name: 'Nekker', rare: false },
   ghoul: { plural: 'Ghouls', name: 'Ghoul', rare: false },
   drowner: { plural: 'Drowners', name: 'Drowner', rare: false },
-  hag: { plural: 'Water hags', name: 'Water hag', rare: true },
+  hag: { plural: 'Water hags', name: 'Water hag', rare: true, solitary: true },
   fleder: { plural: 'Fleders', name: 'Fleder', rare: true },
   // Lair monsters (lairs.js): they live in the wilds and at sea and only the Witcher hunts them.
-  griffin: { plural: 'Griffins', name: 'Griffin', rare: true, lair: true, hp: 3, power: 2, vp: 3 },
-  wyvern: { plural: 'Wyverns', name: 'Wyvern', rare: true, lair: true, hp: 2, power: 2, vp: 2 },
+  griffin: { plural: 'Griffins', name: 'Griffin', rare: true, lair: true, solitary: true, hp: 3, power: 2, vp: 3 },
+  harpy: { plural: 'Harpies', name: 'Harpy', rare: false, lair: true, hp: 1, power: 1, vp: 1 },
+  wyvern: { plural: 'Wyverns', name: 'Wyvern', rare: true, lair: true, hp: 2, power: 2, vp: 2 }, // only in games from before harpies took the mountains
   siren: { plural: 'Sirens', name: 'Siren', rare: false, lair: true, hp: 2, power: 1, vp: 2 },
-  serpent: { plural: 'Sea serpents', name: 'Sea serpent', rare: true, lair: true, hp: 3, power: 3, vp: 4 },
+  // The sea serpent also surfaces in ports (newBeasts): armies need 3 hits to kill it, the Witcher 2.
+  serpent: { plural: 'Sea serpents', name: 'Sea serpent', rare: true, lair: true, solitary: true, hp: 3, power: 2, vp: 4, witcherHits: 1 },
   // The Wild Hunt (campaign winters, hunt.js): its Red Riders, and Eredin himself.
   rider: { plural: 'Red Riders', name: 'Red Rider', rare: false, hunt: true, vp: 1 },
   eredin: { plural: 'Eredins', name: 'Eredin', rare: true, hunt: true, hp: 3, power: 3, vp: 4 },
 };
 // Settlements on the Pontar or in the Velen bogs, where drowners and water hags turn up:
 // Crow's Perch, Daevon, Novigrad, Oxenfurt, La Valette.
+// The newer monster rules (Dec 2026) come with lairs, so games from before them play on unchanged.
+const newBeasts = (s) => s.opts && s.opts.lairs === true;
+// Campaign ports: settlements at either end of a sea lane, where a sea serpent can surface.
+export const isPort = (cid) => THEME.map === 'continent' && SEA_PATHS.some(([a, b]) => a === cid || b === cid);
 const isWater = (cid) => (THEME.start?.water || [3, 7, 8, 9, 10]).includes(cid); // settlements by a river, lake or the sea
 
 // Seasons (Witcher ruleset): spring, summer, autumn, winter, each lasting opts.seasonLen rounds
@@ -57,7 +64,7 @@ export const monsterAt = (s, cid) => (s.monsters && s.monsters[cid]) || null;
 // A settlement holds a pack of one kind: m.n monsters (1 if unset), the front one with m.hp hits left.
 export const monsterN = (m) => m.n ?? 1; // (?? not ||: a pack down to 0 is gone)
 export const monsterHP = (m) => MONSTERS[m.t].hp ?? (MONSTERS[m.t].rare ? 2 : 1); // hits to kill one
-export const monsterPower = (m) => (MONSTERS[m.t].power ?? (MONSTERS[m.t].rare ? 2 : 1)) * monsterN(m); // hits the whole pack deals
+export const monsterPower = (m) => (MONSTERS[m.t].power ?? (MONSTERS[m.t].rare ? 2 : 1)) * monsterN(m) + (m.fury || 0); // hits the whole pack deals (a solitary one grows fiercer instead of breeding)
 export const monsterVP = (m) => MONSTERS[m.t].vp ?? (MONSTERS[m.t].rare ? 2 : 1); // per monster slain
 export const monsterName = (m) => (monsterN(m) > 1 ? `${monsterN(m)} ${MONSTERS[m.t].plural}` : MONSTERS[m.t].name);
 export const monsterCount = (s) => Object.values(s.monsters || {}).reduce((t, m) => t + monsterN(m), 0);
@@ -69,6 +76,13 @@ function spawn(s, cid, why) {
   if (monsterCount(s) >= (s.opts.monsterMax ?? 10)) return null;
   const here = monsterAt(s, cid);
   if (here && MONSTERS[here.t].hunt) return null; // the Hunt's riders keep their own company
+  if (here && newBeasts(s) && MONSTERS[here.t].solitary) { // a hag, griffin or serpent never shares: it grows fiercer instead
+    if ((here.fury || 0) >= 2) return null;
+    here.fury = (here.fury || 0) + 1;
+    s.monsterSpawns = (s.monsterSpawns || 0) + 1;
+    log(s, `The ${MONSTERS[here.t].name.toLowerCase()} in ${cname(cid)} grows fiercer: it now deals ${monsterPower(here)} hits.`);
+    return here;
+  }
   if (here) { // another joins the pack, up to monsterPack (4) in one settlement
     if (monsterN(here) >= (s.opts.monsterPack ?? 4)) return null;
     here.n = monsterN(here) + 1;
@@ -78,9 +92,9 @@ function spawn(s, cid, why) {
   }
   const water = isWater(cid);
   let t;
-  if (rand(s) < (s.opts.monsterRare ?? 0.2)) t = water ? 'hag' : 'fleder';
+  if (rand(s) < (s.opts.monsterRare ?? 0.2)) t = water ? (newBeasts(s) && isPort(cid) && rand(s) < 0.5 ? 'serpent' : 'hag') : 'fleder';
   else t = water ? 'drowner' : why === 'battle' ? 'ghoul' : 'nekker';
-  const m = { t, hp: MONSTERS[t].rare ? 2 : 1, n: 1 };
+  const m = { t, hp: monsterHP({ t }), n: 1 };
   (s.monsters ||= {})[cid] = m;
   s.monsterSpawns = (s.monsterSpawns || 0) + 1;
   log(s, why === 'battle' ? `Drawn by the dead, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : why === 'spread' ? `Drawn by the monster's kills, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : `A ${monsterName(m).toLowerCase()} crawls out of the ruins in ${cname(cid)}.`);
@@ -164,7 +178,7 @@ export async function fightMonster(s, att, cid) {
   const d1 = rint(s, 4); const d2 = rint(s, 4);
   const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
   const str = att === 'vagabond' ? undamaged(s, 'sword').length : warriors(s, cid, att);
-  const aHits = Math.min(hi, str) + (hasUp(s, att, 'mon1') ? 1 : 0); // Mutagens (treasury.js)
+  const aHits = Math.min(hi, str) + (hasUp(s, att, 'mon1') ? 1 : 0) + (att === 'vagabond' && hi > 0 ? MONSTERS[m.t].witcherHits || 0 : 0); // Mutagens (treasury.js); the Witcher knows how to kill a sea serpent
   const power = monsterPower(m);
   let mHits = Math.min(lo, power);
   const blocked = Math.min(mHits, shield(att));
