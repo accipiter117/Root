@@ -1,6 +1,5 @@
 import { THEME } from './theme.js';
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
-import { REDANIA_GARRISON } from '../witcher/map.js';
 import { EYRIE, ADJ, CLEARINGS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
@@ -44,14 +43,14 @@ export async function setup(s) {
   p.ey = { leader: null, usedLeaders: [], decree: { recruit: [], move: [], battle: [], build: [] } };
   let corner;
   const keep = s.board.findIndex((c) => c.tok.some((t) => t.t === 'keep'));
-  if (s.opts && s.opts.ruleset === 'witcher') corner = 0; // Redania's capital, Tretogor
+  if (s.opts && s.opts.ruleset === 'witcher' && THEME.start) corner = THEME.start.roost; // Redania's capital, Tretogor
   else if (keep >= 0) corner = CLEARINGS[keep].opposite;
   else corner = await ask(s, 'eyrie', { type: 'eyrieCorner', text: 'Eyrie: choose a corner to start.', options: [0, 1, 2, 3].map((c) => ({ id: c, label: cname(c), clearing: c })) });
   const c = C(s, corner);
   c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
-  c.w.eyrie = 6;
+  c.w.eyrie = (s.opts && s.opts.ruleset === 'witcher' && THEME.start && THEME.start.roostN) || 6;
   // The Witcher: Redania also garrisons its northern towns and the Kaedwen it has taken.
-  if (s.opts && s.opts.ruleset === 'witcher' && s.opts.redGarrison !== false) for (const id of (Array.isArray(s.opts.redGarrison) ? s.opts.redGarrison : REDANIA_GARRISON)) C(s, id).w.eyrie = (C(s, id).w.eyrie || 0) + 1;
+  if (s.opts && s.opts.ruleset === 'witcher' && s.opts.redGarrison !== false) for (const [id, n] of (Array.isArray(s.opts.redGarrison) ? s.opts.redGarrison.map((c) => [c, 1]) : Object.entries(THEME.start.garrison.eyrie))) C(s, +id).w.eyrie = (C(s, +id).w.eyrie || 0) + n;
   log(s, `Eyrie take roost in ${cname(corner)}.`);
   await chooseLeader(s);
 }

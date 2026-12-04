@@ -5,7 +5,9 @@ import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
 import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
-import { coreOf, slotSpots, ISLANDS, nameRadius, BADGE_ANGLE } from '../witcher/map.js';
+import { coreOf as wCoreOf, slotSpots as wSlotSpots, ISLANDS as W_ISLANDS, nameRadius as wNameRadius, BADGE_ANGLE } from '../witcher/map.js';
+import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS } from '../campaign/map-data.js';
+import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
 import { pieceHref } from '../witcher/pieces.js';
@@ -97,12 +99,33 @@ function animateFigures(now) {
 requestAnimationFrame(animateFigures);
 function act(cid, f, kind, delay = 0) { acting[`${cid}:${f}`] = { kind, t0: performance.now() + delay }; }
 
+// ---------------- Map layout (Northern Realms or the campaign's Continent) ----------------
+const CONT = () => THEME.map === 'continent';
+const coreOf = (id) => (CONT() ? cCoreOf(id) : wCoreOf(id));
+const slotSpots = (id) => (CONT() ? cSlotSpots(id) : wSlotSpots(id));
+const nameRadius = (id) => (CONT() ? cNameRadius(id) : wNameRadius(id));
+const ISLANDS = new Proxy({}, { get: (_, k) => (CONT() ? undefined : W_ISLANDS[k]) });
+// The scenery past the board's edges, in map units (left, top, right, bottom).
+function scenePad() {
+  if (CONT()) return { l: CPAD.l * C_K, t: CPAD.t * C_K, r: CPAD.r * C_K, b: CPAD.b * C_K };
+  if (THEME.id === 'witcher') return { l: WPAD.x, t: WPAD.y, r: WPAD.x, b: WPAD.y };
+  return { l: 0, t: 0, r: 0, b: 0 };
+}
+const MAX_ZOOM = () => (CONT() ? 4.5 : 3.2); const FOLLOW_ZOOM = () => (CONT() ? 2.8 : 1.9);
+
 // ---------------- Static map layers ----------------
 const R = 330;
 // Paths and the river are drawn in pixels with the woods (trees.js).
 // On the Witcher map the clearing names are drawn here too, curving over each settlement.
 function drawGround() {
+  $('ground').innerHTML = '';
   if (THEME.id !== 'witcher') { $('names').innerHTML = ''; return; }
+  // The campaign's roads and sea lanes (the world map's painted roads are not the game's paths).
+  if (CONT()) {
+    const sea = new Set(SEA_PATHS.map(([a, b]) => a + ',' + b)); let g = '';
+    for (const [a, b] of PATHS) { const A = CLEARINGS[a]; const B = CLEARINGS[b]; const w = sea.has(a + ',' + b); g += `<line class="${w ? 'lane' : 'road'}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`; }
+    $('ground').innerHTML = g;
+  }
   let h = '';
   for (const c of CLEARINGS) {
     const rr = nameRadius(c.id);
@@ -112,14 +135,32 @@ function drawGround() {
 }
 let stopScenery = null; let sceneryFor = null;
 function mountScenery() {
-  if (sceneryFor === THEME.id) return;
+  if (sceneryFor === THEME.map) { drawGround(); fitWoods(); return; }
   if (stopScenery) stopScenery();
   const old = $('woods'); const fresh = old.cloneNode(false); old.replaceWith(fresh); // a clean canvas
-  stopScenery = (THEME.id === 'witcher' ? (cv) => mountWitcherMap(cv, curSeason() || 'summer') : mountTrees)(fresh) || null;
-  sceneryFor = THEME.id;
+  $('worldbg').classList.toggle('hidden', !CONT()); fresh.classList.toggle('hidden', CONT());
+  stopScenery = (CONT() ? mountContinent : THEME.id === 'witcher' ? (cv) => mountWitcherMap(cv, curSeason() || 'summer') : mountTrees)(fresh) || null;
+  sceneryFor = THEME.map;
   drawGround(); fitWoods();
 }
-function useTheme(id) { applyTheme(id); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); setSoundTheme(THEME.id);
+// The campaign's scenery is the world map itself, drawn by its own renderer (world/main.js) on a
+// canvas behind the board, following the camera every frame (read from #cam's live transform, so
+// it keeps step through camera glides too). Loaded only when a campaign is played.
+let WORLD = null; let worldBox = null;
+function worldView() {
+  if (!worldBox) return null;
+  const t = getComputedStyle($('cam')).transform; const m = t && t !== 'none' ? new DOMMatrixReadOnly(t) : { a: 1, e: 0, f: 0 };
+  const { sc, ox, oy } = worldBox;
+  return { x: C_ORIGIN.x + (-m.e / m.a - ox) / sc / C_K, y: C_ORIGIN.y + (-m.f / m.a - oy) / sc / C_K, s: m.a * sc * C_K };
+}
+function mountContinent() {
+  let alive = true;
+  import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring' }); });
+  return () => { alive = false; if (WORLD) WORLD.stop(); WORLD = null; };
+}
+const setSeasonArt = (name, ms) => (CONT() ? (WORLD ? WORLD.setSeason(name) : Promise.resolve()) : setWitcherSeason(name, ms));
+const seasonArt = () => (CONT() ? (WORLD ? WORLD.currentSeason() : null) : getWitcherSeason());
+function useTheme(id, map) { applyTheme(id, map); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); document.body.classList.toggle('cont', CONT()); setSoundTheme(THEME.id);
   $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
   for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
@@ -134,7 +175,7 @@ function guideHTML(f) {
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
   h += `<h4>How you score</h4>${li(g.score)}<h4>Special rules</h4>${rules(g.rules)}`;
   h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
-  if (g.unrest) h += `<h4>Unrest</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
+  if (g.unrest) h += `<h4>${THEME.id === 'witcher' ? 'Political Coup' : 'Unrest'}</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
   h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
@@ -155,7 +196,7 @@ $('guide').addEventListener('click', (e) => {
 });
 $('btnGuide').addEventListener('click', () => { const me = S && S.players && S.players.find(mine); menuOpen(false); openGuide(me ? me.f : 'marquise'); });
 $('btnGuideSetup').addEventListener('click', () => openGuide(pick.me && pick.me !== 'spectate' ? pick.me : 'marquise'));
-const pathBetween = (a, b) => (THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
+const pathBetween = (a, b) => (CONT() ? [[CLEARINGS[a].x, CLEARINGS[a].y], [CLEARINGS[b].x, CLEARINGS[b].y]] : THEME.id === 'witcher' ? witcherPathBetween(a, b) : rootPath(a, b));
 
 // Keep the tree canvas exactly under the SVG's drawing area. Both sit in #cam, so layout
 // sizes (not screen rects, which include the camera zoom) decide where the canvas goes.
@@ -173,21 +214,23 @@ function mapBox() {
   const cam = $('cam'); const cw = cam.clientWidth; const ch = cam.clientHeight;
   const { l, r } = sideInsets(); const vw = Math.max(100, cw - l - r);
   if (THEME.id === 'witcher') {
-    const WW = MAP_W + 2 * WPAD.x; const WH = MAP_H + 2 * WPAD.y;
+    const P = scenePad(); const WW = MAP_W + P.l + P.r; const WH = MAP_H + P.t + P.b;
     const sc = Math.min(Math.max(cw / WW, ch / WH), Math.min(cw / MAP_W, ch / MAP_H) * 1.03); // may trim a sliver of the board's top and bottom on very wide screens
-    return { cw, ch, sc, ox: (cw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, px: WPAD.x, py: WPAD.y };
+    return { cw, ch, sc, ox: (cw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, pad: P };
   }
   const sc = Math.min(vw / MAP_W, ch / MAP_H);
-  return { cw, ch, sc, ox: l + (vw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, px: 0, py: 0 };
+  return { cw, ch, sc, ox: l + (vw - MAP_W * sc) / 2, oy: (ch - MAP_H * sc) / 2, vl: l, vw, pad: scenePad() };
 }
 function fitWoods() {
   const { sc, ox, oy } = mapBox();
   const c = $('woods');
   // The Witcher scenery runs on past the board, so it fills the screen whatever its shape.
-  const px = THEME.id === 'witcher' ? WPAD.x : 0; const py = THEME.id === 'witcher' ? WPAD.y : 0;
-  c.style.width = `${(MAP_W + 2 * px) * sc}px`; c.style.height = `${(MAP_H + 2 * py) * sc}px`;
-  c.style.left = `${ox - px * sc}px`; c.style.top = `${oy - py * sc}px`;
-  const m = $('map'); m.style.width = `${MAP_W * sc}px`; m.style.height = `${MAP_H * sc}px`; m.style.left = `${ox}px`; m.style.top = `${oy}px`;
+  const P = scenePad();
+  c.style.width = `${(MAP_W + P.l + P.r) * sc}px`; c.style.height = `${(MAP_H + P.t + P.b) * sc}px`;
+  c.style.left = `${ox - P.l * sc}px`; c.style.top = `${oy - P.t * sc}px`;
+  const cm = $('cam'); const wb = $('worldbg'); worldBox = { sc, ox, oy };
+  wb.style.left = cm.offsetLeft + 'px'; wb.style.top = cm.offsetTop + 'px'; wb.style.width = cm.clientWidth + 'px'; wb.style.height = cm.clientHeight + 'px';
+  const m = $('map'); m.setAttribute('viewBox', `0 0 ${MAP_W} ${MAP_H}`); m.style.width = `${MAP_W * sc}px`; m.style.height = `${MAP_H * sc}px`; m.style.left = `${ox}px`; m.style.top = `${oy}px`;
   camApply(false);
 }
 new ResizeObserver(fitWoods).observe($('mapWrap'));
@@ -204,17 +247,17 @@ try { camOn = localStorage.getItem('woodland-cam') !== '0'; } catch (_) { /* ign
 let cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 }; // zoom and the map point at the centre of the view
 let camAuto = false; // true when the bots moved the camera, false when you did
 function camTransform(v) {
-  const { cw, ch, sc, ox, oy, vl, vw, px, py } = mapBox();
+  const { cw, ch, sc, ox, oy, vl, vw, pad } = mapBox();
   const z = v.z;
   // Aim at the middle of the strip between the columns, but only keep the edge of the world (the scenery,
   // or Root's board) from coming into the frame, so the camera can bring any settlement out from under the HUD.
-  const fit = (v0, view, aim, off, len, c, pad) => {
-    const wOff = off - pad * sc; const wLen = len + 2 * pad; const lo = z * wOff; const span = z * wLen * sc;
+  const fit = (v0, view, aim, off, len, c, pa, pb) => {
+    const wOff = off - pa * sc; const wLen = len + pa + pb; const lo = z * wOff; const span = z * wLen * sc;
     if (span <= view) return v0 + (view - span) / 2 - lo; // smaller than the frame: keep it centred
     const t = aim - z * (off + c * sc);
     return Math.min(v0 - lo, Math.max(v0 + view - lo - span, t));
   };
-  return { tx: fit(0, cw, vl + vw / 2, ox, MAP_W, v.cx, px), ty: fit(0, ch, ch / 2, oy, MAP_H, v.cy, py), z };
+  return { tx: fit(0, cw, vl + vw / 2, ox, MAP_W, v.cx, pad.l, pad.r), ty: fit(0, ch, ch / 2, oy, MAP_H, v.cy, pad.t, pad.b), z };
 }
 function camApply(glideMs) {
   const el = $('cam');
@@ -226,6 +269,7 @@ function camApply(glideMs) {
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
   el.style.setProperty('--bz', (1 / Math.pow(z, 0.85)).toFixed(3)); // suit badges stay about the same size on screen
+  el.classList.toggle('far', CONT() && z < 1.6); // the campaign's names only show once you zoom in (too small to read further out)
 }
 // Frame a set of map points (clearings, forests) with room around them.
 async function camTo(pts, glide) {
@@ -235,7 +279,7 @@ async function camTo(pts, glide) {
   const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad;
   const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
   const { ch, sc, vl, vw } = mapBox();
-  const z = Math.max(1, Math.min(1.9, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+  const z = Math.max(1, Math.min(FOLLOW_ZOOM(), vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
   const next = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 };
   // Already showing all of it at a similar zoom? Then hold still rather than nudge.
   const cur = camTransform(cam); const { ox, oy } = mapBox();
@@ -292,7 +336,7 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
   const mapAt = ([px, py]) => { const { sc, ox, oy } = mapBox(); const t = camTransform(cam); return [((px - t.tx) / t.z - ox) / sc, ((py - t.ty) / t.z - oy) / sc]; };
   const zoomAbout = (z, anchor, at) => {
     const { ch, sc, vl, vw } = mapBox();
-    z = Math.max(1, Math.min(3.2, z));
+    z = Math.max(1, Math.min(MAX_ZOOM(), z));
     cam = { z, cx: anchor[0] - (at[0] - (vl + vw / 2)) / (z * sc), cy: anchor[1] - (at[1] - ch / 2) / (z * sc) };
     camAuto = false; camApply(0);
   };
@@ -440,7 +484,7 @@ function renderMapSeen() {
     // The glade itself is pixel art on the woods canvas; here is just its hit area, its highlight and its sign.
     const W2 = THEME.id === 'witcher';
     const core = W2 ? (ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8) : 0; // how far the settlement reaches (map units)
-    const hitR = W2 ? core + 230 : GLADE_R;
+    const hitR = W2 ? core + (CONT() ? 130 : 230) : GLADE_R; // the campaign's regions sit closer together
     h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${hitR - 20}"/><circle class="fring" cx="${c.x}" cy="${c.y}" r="${hitR - 50}"/>`;
     if (W2) {
@@ -1281,8 +1325,8 @@ const curSeason = () => (S && S.opts && S.opts.ruleset === 'witcher' ? S.season 
 let seasonTurning = false;
 function syncSeason() {
   const want = curSeason();
-  if (!want || seasonTurning || THEME.id !== 'witcher' || !getWitcherSeason()) return;
-  if (getWitcherSeason() !== want) setWitcherSeason(want, 0);
+  if (!want || seasonTurning || THEME.id !== 'witcher' || !seasonArt()) return;
+  if (seasonArt() !== want) setSeasonArt(want, 0);
 }
 const SEASON_LINE = {
   spring: ['Spring', 'The thaw comes to the North.'],
@@ -1461,8 +1505,8 @@ ctl.fx = async (s, e) => {
     const sc0 = animScale();
     seasonTurning = true;
     try {
-      if (sc0) { play('turn'); await Promise.all([seasonBanner(e.season, 2600), setWitcherSeason(e.season, 2200)]); }
-      else await setWitcherSeason(e.season, 0);
+      if (sc0) { play('turn'); await Promise.all([seasonBanner(e.season, 2600), setSeasonArt(e.season, 2200)]); }
+      else await setSeasonArt(e.season, 0);
     } finally { seasonTurning = false; }
     return;
   }
@@ -1978,7 +2022,11 @@ ctl.onStep = async (s) => {
 
 // ---------------- Setup screen ----------------
 let savedRules = 'root';
-try { savedRules = new URLSearchParams(location.search).has('witcher') ? 'witcher' : (localStorage.getItem('woodland-ruleset') || 'root'); } catch (_) { /* ignore */ }
+try { const q = new URLSearchParams(location.search); savedRules = q.has('campaign') ? 'campaign' : q.has('witcher') ? 'witcher' : (localStorage.getItem('woodland-ruleset') || 'root'); } catch (_) { /* ignore */ }
+// The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
+const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
+// The options a new game takes from the current theme (and the length picked).
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -1989,15 +2037,15 @@ try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { p
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
-  $('vbRow').querySelector('h3').textContent = pick.rules === 'witcher' ? 'Which witcher' : 'Vagabond character';
-  $('setupSub').textContent = pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
+  $('vbRow').querySelector('h3').textContent = pick.rules !== 'root' ? 'Which witcher' : 'Vagabond character';
+  $('setupSub').textContent = pick.rules === 'campaign' ? "The whole Continent: 44 regions from Kovir to Cintra, played to 100 VP." : pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
   $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('')
     + `<button data-f="spectate" class="spec ${pick.me === 'spectate' ? 'on' : ''}" title="Watch the bots play each other">Spectate</button>`;
   $('oppHead').textContent = pick.me === 'spectate' ? 'Factions (all AI)' : 'Opponents (AI)';
   $('pickOpp').innerHTML = ORDER.filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
-  $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher');
+  $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher'); // the campaign is always 100 VP
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
@@ -2012,7 +2060,7 @@ $('pickRules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   pick.rules = b.dataset.r;
   try { localStorage.setItem('woodland-ruleset', pick.rules); } catch (_) { /* ignore */ }
-  useTheme(pick.rules); drawSetup();
+  useTheme(...RULE(pick.rules)); drawSetup();
 });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
@@ -2070,7 +2118,7 @@ async function host(fresh) {
   else $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
-    useTheme(opts.ruleset || 'root');
+    useTheme(opts.ruleset || 'root', opts.map);
     S = createGame(opts); recap = null; lastVP = {}; turnAnswers = [];
     render(); camHome(0); host(true);
   });
@@ -2080,8 +2128,8 @@ async function host(fresh) {
 $('btnStart').addEventListener('click', () => {
   // Spectate: every faction is a bot and you just watch.
   const factions = pick.me === 'spectate' ? ORDER.filter((f) => pick.opp.has(f)).map((f) => ({ f, human: false })) : [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
-  useTheme(pick.rules);
-  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? lengthOpts(pick.len) : {}), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
+  useTheme(...RULE(pick.rules));
+  S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ...gameOpts(), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(true);
@@ -2096,10 +2144,10 @@ async function online(fn) {
 }
 $('btnOnline').addEventListener('click', () => online(async (be) => {
   await be.signIn(); const name = askName();
-  useTheme(pick.rules);
+  useTheme(...RULE(pick.rules));
   const order = ORDER.filter((f) => f === pick.me || pick.opp.has(f));
   if (pick.me === 'spectate' || order.length < 2) throw new Error('Pick your faction and at least one other.');
-  const opts = { seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ruleset: THEME.id, ...(THEME.id === 'witcher' ? lengthOpts(pick.len) : {}), order };
+  const opts = { seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ...gameOpts(), order };
   const game = await be.createGame({ code: newCode(), ruleset: THEME.id, opts }, order.map((f) => ({ faction: f, user_id: f === pick.me ? be.uid : null, name: f === pick.me ? name : null })));
   history.replaceState(null, '', joinLink(game.code));
   openLobby(be, game);
@@ -2119,7 +2167,7 @@ function joinByCode(code) {
 }
 async function openLobby(be, game) {
   if (lobby) { lobby.unsub(); clearInterval(lobby.poll); }
-  useTheme(game.ruleset);
+  useTheme(game.ruleset, game.opts && game.opts.map);
   lobby = { be, game, seats: await be.seats(game.id) };
   const refresh = async () => {
     const l0 = lobby; let g; let st;
@@ -2166,7 +2214,7 @@ function drawLobby() {
   });
 }
 async function startOnline(be, game, seats) {
-  useTheme(game.ruleset);
+  useTheme(game.ruleset, game.opts && game.opts.map);
   MINE = new Set(seats.filter((s) => s.user_id === be.uid).map((s) => s.faction));
   const moves = await be.moves(game.id);
   ONLINE = { be, game, seats, seq: 0, inbox: new Map(moves.map((m) => [m.seq, m])), known: moves.length, wake: null, waiting: null };
@@ -2196,7 +2244,7 @@ const QS0 = new URLSearchParams(location.search);
 if (QS0.get('join')) setTimeout(() => joinByCode(QS0.get('join').toUpperCase()), 0); else setTimeout(listMyGames, 0);
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
-  useTheme((S.opts && S.opts.ruleset) || 'root');
+  useTheme((S.opts && S.opts.ruleset) || 'root', S.opts && S.opts.map);
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(false);
@@ -2250,10 +2298,10 @@ try {
   if (sp !== null) { $('speed').value = sp; delay = +sp; }
   // A save from before the Witcher map grew to 20 settlements can't be resumed.
   const old = JSON.parse(localStorage.getItem(SAVE) || 'null');
-  if (old && old.opts && old.opts.ruleset === 'witcher' && old.board.length !== 20) localStorage.removeItem(SAVE);
+  if (old && old.opts && old.opts.ruleset === 'witcher' && old.board.length !== (old.opts.map === 'continent' ? 44 : 20)) localStorage.removeItem(SAVE);
   if (localStorage.getItem(SAVE)) $('resumeRow').classList.remove('hidden');
 } catch (_) { /* ignore */ }
-useTheme(pick.rules); drawSetup();
+useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
 window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), hash: () => S && stateHash(S) };
 

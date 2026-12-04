@@ -1,4 +1,5 @@
 // Core rules engine shared by all factions.
+import { swornAllies } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES,
@@ -268,7 +269,7 @@ export function countOnMap(s, f, t) {
   return n;
 }
 export function clearingsWith(s, pred) { return s.board.filter((c) => pred(c)).map((c) => c.id); }
-export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && hasPieces(s, cid, g)); }
+export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && hasPieces(s, cid, g) && !swornAllies(s, f, g)); } // sworn allies never fight
 
 // ---------- Scoring ----------
 // Where points came from, grouped for the end-of-game breakdown.

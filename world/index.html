@@ -34,6 +34,10 @@
 <div id="legend" hidden></div>
 <div id="rtip" hidden></div>
 <div id="status">Painting the Continent…</div>
-<script type="module" src="main.js"></script>
+<script type="module">
+  import { init } from './main.js';
+  const q = new URLSearchParams(location.search);
+  init({ canvas: document.getElementById('view'), status: document.getElementById('status'), season: q.get('season') || 'summer' });
+</script>
 </body>
 </html>

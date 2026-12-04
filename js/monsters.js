@@ -8,6 +8,7 @@
 // monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
 import { settleMonsterContract } from './deals.js';
+import { THEME } from './theme.js';
 import { ADJ } from './data.js';
 import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged } from './engine.js';
 
@@ -20,7 +21,7 @@ export const MONSTERS = {
 };
 // Settlements on the Pontar or in the Velen bogs, where drowners and water hags turn up:
 // Crow's Perch, Daevon, Novigrad, Oxenfurt, La Valette.
-const WATER = new Set([3, 7, 8, 9, 10]);
+const isWater = (cid) => (THEME.start?.water || [3, 7, 8, 9, 10]).includes(cid); // settlements by a river, lake or the sea
 
 // Seasons (Witcher ruleset): spring, summer, autumn, winter, each lasting opts.seasonLen rounds
 // (2), starting in spring. Monsters come twice as often in autumn and winter.
@@ -63,7 +64,7 @@ function spawn(s, cid, why) {
     log(s, `Another ${MONSTERS[here.t].name.toLowerCase()} joins the pack in ${cname(cid)}: ${monsterName(here).toLowerCase()} now.`);
     return here;
   }
-  const water = WATER.has(cid);
+  const water = isWater(cid);
   let t;
   if (rand(s) < (s.opts.monsterRare ?? 0.2)) t = water ? 'hag' : 'fleder';
   else t = water ? 'drowner' : why === 'battle' ? 'ghoul' : 'nekker';

@@ -1,6 +1,7 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
+import { THEME } from './theme.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
@@ -25,8 +26,9 @@ export async function setup(s, opts = {}) {
   s.questDeck = shuffle(s, QUESTS.map((q, i) => ({ id: i, suit: q[0], name: q[1], req: q[2] })));
   p.vb.quests = s.questDeck.splice(0, 3);
   if (s.opts && s.opts.ruleset === 'witcher') { // the Witcher sets out from Kaer Morhen
-    p.vb.loc = { k: 'c', id: 1 };
-    log(s, `The ${VAGABOND.characters[ch].name} sets out from ${cname(1)}.`);
+    const home = THEME.start ? THEME.start.witcher : 1;
+    p.vb.loc = { k: 'c', id: home };
+    log(s, `The ${VAGABOND.characters[ch].name} sets out from ${cname(home)}.`);
     return;
   }
   const f = await ask(s, 'vagabond', { type: 'vbForest', text: 'Vagabond: choose a forest to start in.', options: FORESTS.map((x) => ({ id: x.id, label: forestName(x.id), forest: x.id })) });

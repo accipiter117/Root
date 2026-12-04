@@ -197,6 +197,12 @@ export function scoreMove(s, f, m) {
     if (remain === 0) v -= 2;
   }
   if (remain === 0 && !ownB) v -= 0.2;
+  // On the big campaign map, empty land is everywhere: don't trade rule of one region for another
+  // (bots walked one soldier back and forth), and builders look for room to build.
+  if (s.opts && s.opts.map === 'continent') {
+    if (remain === 0 && ruler(s, from) === f) v -= 1.0;
+    if ((f === 'marquise' || f === 'eyrie') && ruler(s, to) !== f && after > enemyMax) v += openSlotsAt(s, to) * 0.25;
+  }
   if (n === 1 && after <= enemyMax) v -= 0.5;
   // Prefer moving surplus, not everything.
   v -= Math.abs(n - Math.max(1, cur - 1)) * 0.05;

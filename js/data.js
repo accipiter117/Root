@@ -5,7 +5,8 @@ export const SUIT_ICON = { fox: '🦊', rabbit: '🐰', mouse: '🐭', bird: '�
 
 // Autumn map, laid out landscape on a MAP_W x MAP_H canvas. The raw positions
 // below come from the square board and are stretched to fit by fitMap().
-export const MAP_W = 5800; export const MAP_H = 4400;
+export let MAP_W = 5800; export let MAP_H = 4400; // the campaign map is bigger (theme.js)
+export function setMapSize(w, h) { MAP_W = w; MAP_H = h; }
 const fitX = (x) => Math.round(520 + ((x - 508) / (4364 - 508)) * (MAP_W - 1040));
 const fitY = (y) => Math.round(520 + ((y - 446) / (3926 - 446)) * (MAP_H - 1040));
 export const CLEARINGS = [

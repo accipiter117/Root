@@ -41,6 +41,14 @@ button:disabled { opacity: .45; cursor: default; }
 #cam.glide { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 #woods { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 14px; box-shadow: 0 2px 14px rgba(40,30,10,.25); }
 #map { position: relative; z-index: 1; }
+/* The campaign: the world map drawn behind the board (it follows the camera itself) */
+#worldbg { position: absolute; z-index: 0; display: block; image-rendering: pixelated; }
+#worldbg.hidden, #woods.hidden { display: none; }
+body.cont #names { transition: opacity .35s; }
+body.cont #cam.far #names { opacity: 0; }
+body.cont .wname { font-size: 62px; stroke-width: 9px; letter-spacing: 3px; }
+#ground .road { stroke: rgba(240,226,190,.55); stroke-width: 22; stroke-linecap: round; stroke-dasharray: 2 46; fill: none; }
+#ground .lane { stroke: rgba(160,215,236,.6); stroke-width: 18; stroke-linecap: round; stroke-dasharray: 70 60; fill: none; }
 .clr .hit { fill: transparent; }
 .clr .ring { fill: none; stroke: none; }
 .clr.hot { cursor: pointer; }

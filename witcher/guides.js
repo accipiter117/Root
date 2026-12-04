@@ -47,7 +47,7 @@ export const GUIDES = {
   eyrie: {
     title: 'Redania',
     tag: 'The Crown',
-    who: 'A proud kingdom that does everything by royal Edict, and falls into unrest when the Edict can\'t be kept.',
+    who: 'A proud kingdom that does everything by royal Edict, and suffers a political coup when the Edict can\'t be kept.',
     setup: [
       'An outpost and 6 soldiers in Tretogor, and a soldier each in Rinde, Oxenfurt and Ard Carraigh, the capital of conquered Kaedwen.',
       '30 soldiers and 10 outposts.',
@@ -71,7 +71,7 @@ export const GUIDES = {
       ],
       Dusk: ['Score your outposts, then draw a card plus any draw bonus your outposts have unlocked. Discard down to 5.'],
     },
-    unrest: 'If you can\'t carry out an Edict card: lose 1 VP for each monster card in the Edict (advisors included), discard the Edict except the advisors, your leader falls and you choose a new one, then go straight to Dusk.',
+    unrest: 'Political Coup. If you can\'t carry out an Edict card, the court turns on the crown: lose 1 VP for each monster card in the Edict (advisors included), discard the Edict except the advisors, your leader is overthrown and a new one takes the throne, then go straight to Dusk.',
     leaders: [
       ['King Vizimir', 'Crafted items score their full VP. Advisors: recruit, move.'],
       ['Dijkstra', 'Recruit places two soldiers. Advisors: recruit, battle.'],
@@ -80,11 +80,11 @@ export const GUIDES = {
     ],
     as: [
       'Grow the Edict slowly: every card must be carried out, every turn.',
-      'Monster cards make the Edict flexible, but each one costs a VP in unrest.',
+      'Monster cards make the Edict flexible, but each one costs a VP if a coup comes.',
       'Your outposts are your score. Protect them first.',
     ],
     against: [
-      'Read their Edict and clear the one settlement a card needs to force unrest.',
+      'Read their Edict and clear the one settlement a card needs to force a coup.',
       'Destroy outposts: their Dusk score drops straight away.',
       'Ties go their way, so outnumber them instead of matching them.',
     ],

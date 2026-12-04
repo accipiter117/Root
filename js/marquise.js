@@ -1,5 +1,5 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
-import { PALACE, NILF_START } from '../witcher/map.js';
+import { THEME } from './theme.js';
 import { MARQUISE, ADJ, CLEARINGS, CARD_INFO } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
@@ -16,15 +16,17 @@ export const keepClearing = (s) => s.board.findIndex((c) => c.tok.some((t) => t.
 export async function setup(s) {
   const corners = [0, 1, 2, 3];
   // The Witcher: Nilfgaard always holds Vizima.
-  const W = s.opts && s.opts.ruleset === 'witcher';
-  const k = W ? PALACE : await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  const W = s.opts && s.opts.ruleset === 'witcher' && THEME.start; // the map says where Nilfgaard starts
+  const k = W ? W.palace : await ask(s, 'marquise', { type: 'keepCorner', text: 'Marquise: choose a corner clearing for your Keep.', options: corners.map((c) => ({ id: c, label: cname(c), clearing: c })) });
   C(s, k).tok.push({ t: 'keep', f: 'marquise' });
   const opp = CLEARINGS[k].opposite;
   // The Witcher: Nilfgaard garrisons Temeria and Aedirn, south of the Pontar.
-  for (const c of s.board) if (W ? NILF_START.includes(c.id) : c.id !== opp) c.w.marquise = 1;
-  for (const t of TYPES) {
-    const opts = [k, ...ADJ[k]].filter((c) => openSlots(s, c) > 0);
-    const cid = await ask(s, 'marquise', { type: 'setupBuilding', bt: t, text: `Marquise: place your starting ${t}.`, options: opts.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+  if (W) for (const [c, n] of Object.entries(W.garrison.marquise)) C(s, +c).w.marquise = n;
+  else for (const c of s.board) if (c.id !== opp) c.w.marquise = 1;
+  // The campaign: a second set of buildings runs the other occupied kingdom (Aedirn, from Vengerberg).
+  for (const at of [k, ...(W && W.second !== undefined && s.opts.nilSecond !== false ? [W.second] : [])]) for (const t of TYPES) {
+    const opts = [at, ...ADJ[at]].filter((c) => openSlots(s, c) > 0 && (at === k || W.garrison.marquise[c]));
+    const cid = await ask(s, 'marquise', { type: 'setupBuilding', bt: t, text: `Marquise: place your starting ${t}${at === k ? '' : ` near ${cname(at)}`}.`, options: opts.map((c) => ({ id: c, label: cname(c), clearing: c })) });
     placeBuilding(s, cid, t);
   }
   log(s, `Marquise set up the Keep in ${cname(k)}.`);

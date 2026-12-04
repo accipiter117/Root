@@ -56,7 +56,7 @@ export const LEADERS = {
   builder: { name: 'King Vizimir', text: 'A wealthy, steady king who fills the treasury: crafted items score their full VP.' }, // advisors recruit and move
   charismatic: { name: 'Dijkstra', text: 'The spymaster pays for every blade he can find: recruit places two warriors.' }, // recruit and battle
   commander: { name: 'Philippa', text: 'Sorceress and strategist, her spells strike first: deal an extra hit as attacker.' }, // move and battle
-  despot: { name: 'Radovid', text: 'Witch hunts and pyres: +1 VP when you remove a building or token in battle.' }, // move and build
+  despot: { name: 'Radovid', text: 'Purges: +1 VP when you remove a building or token in battle.' }, // move and build
 };
 
 // The Witcher's characters (the Vagabond's) and their specials.
@@ -114,7 +114,7 @@ export const TERMS = [
   // Redania's
   [/\ba roost\b/g, 'an outpost'], [/\bA roost\b/g, 'An outpost'], [/\ban officer\b/g, 'a commando'], [/\bAn officer\b/g, 'A commando'],
   w('roosts', 'outposts'), w('roost', 'outpost'), w('Roosts', 'Outposts'), w('Roost', 'Outpost'),
-  w('Decree', 'Edict'), w('decree', 'edict'), w('Turmoil', 'Unrest'), w('turmoil', 'unrest'),
+  w('Decree', 'Edict'), w('decree', 'edict'), w('fall into Turmoil', 'suffer a Political Coup'), w('fall into turmoil', 'suffer a political coup'), w('Turmoil', 'Coup'), w('turmoil', 'coup'),
   w('Loyal Viziers', 'Royal Advisors'), w('Loyal Vizier', 'Royal Advisor'), w('viziers', 'advisors'), w('vizier', 'advisor'), w('Viziers', 'Advisors'), w('Vizier', 'Advisor'),
   [/\bcrown the (Builder|Charismatic|Commander|Despot|King Vizimir|Dijkstra|Philippa|Radovid)\b/g, (m, n) => `now answer to ${LEADERS[{ Builder: 'builder', Charismatic: 'charismatic', Commander: 'commander', Despot: 'despot' }[n]]?.name || n}`],
   w('Builder', 'King Vizimir'), w('Charismatic', 'Dijkstra'), w('Commander', 'Philippa'), w('Despot', 'Radovid'),

@@ -20,6 +20,7 @@ import {
 } from './engine.js';
 import { ADJ } from './data.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
+import { swornEnemies, swornAllies } from './relations.js';
 const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : fname(b.target));
 
 export const dealsOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.deals !== false);
@@ -85,7 +86,7 @@ export function dealActions(s, f) {
     // Offer a truce to a neighbouring faction.
     if (!s.opts.noTruce && !done.truce && p.hand.length) {
       for (const o of s.players) {
-        if (o.f === f || pactBetween(s, f, o.f)) continue;
+        if (o.f === f || pactBetween(s, f, o.f) || swornEnemies(s, f, o.f) || swornAllies(s, f, o.f)) continue; // sworn enemies never deal; sworn allies need no truce
         // You can also pay the Witcher off, if he's in or next to one of your settlements.
         const near = o.f === 'vagabond' ? vc !== null && [vc, ...ADJ[vc]].some((n) => piecesAt(s, n, f))
           : s.board.some((c) => piecesAt(s, c.id, f) && [c.id, ...ADJ[c.id]].some((n) => piecesAt(s, n, o.f)));

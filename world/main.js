@@ -14,13 +14,15 @@ import * as A_CHU from '../witcher/sprites/church.js';
 import * as A_MAH from '../witcher/sprites/mahakam.js';
 import * as A_SKE from '../witcher/sprites/skellige.js';
 
-const view = document.getElementById('view');
-const ctx = view.getContext('2d');
+// The page wiring (input, buttons, the Regions view, names) runs only on the standalone world map.
+// The campaign game hosts the same map as its scenery: init({ canvas, view }) with view() giving the
+// camera every frame, and none of the page's own controls.
+let view = null; let ctx = null; let HOST = null; let raf = 0;
 let art = null; // the painted season on screen (a canvas or a decoded image)
 let prevArt = null; let fadeT0 = 0; // the season fading out
-const status = document.getElementById('status');
+let status = { hidden: true, textContent: '' };
 let live = null; // smoke, banners, mills, forges, ships from the painter
-let season = new URLSearchParams(location.search).get('season') || 'summer';
+let season = 'summer';
 if (!SEASON_NAMES.includes(season)) season = 'summer';
 
 // ---------------- Camera ----------------
@@ -29,7 +31,7 @@ const cam = { x: 0, y: 0, s: 1 }; // top-left in art pixels, s = screen px per a
 let sMin = 0.2; const sMax = 12;
 function resize() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
-  sw = window.innerWidth; sh = window.innerHeight;
+  sw = HOST ? view.clientWidth : window.innerWidth; sh = HOST ? view.clientHeight : window.innerHeight;
   view.width = Math.round(sw * dpr); view.height = Math.round(sh * dpr);
   view.style.width = sw + 'px'; view.style.height = sh + 'px';
   sMin = Math.min(sw / W, sh / H);
@@ -42,39 +44,6 @@ function clamp() {
   cam.y = vh >= H ? (H - vh) / 2 : Math.max(0, Math.min(H - vh, cam.y));
 }
 function zoomAt(f, mx, my) { const ax = cam.x + mx / cam.s; const ay = cam.y + my / cam.s; cam.s *= f; clamp(); cam.x = ax - mx / cam.s; cam.y = ay - my / cam.s; clamp(); }
-resize(); frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); // fills the screen, mostly the Northern Kingdoms
-window.addEventListener('resize', () => { const cx = cam.x + sw / cam.s / 2; const cy = cam.y + sh / cam.s / 2; resize(); cam.x = cx - sw / cam.s / 2; cam.y = cy - sh / cam.s / 2; clamp(); });
-
-// Mouse wheel, drag, pinch and double tap.
-view.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-// A double tap zooms in, but only a real tap: one finger, quick, hardly moved, and never the
-// fingers lifting at the end of a pinch.
-const ptrs = new Map(); let pinch = null; let lastTap = null; let gesturePinched = false;
-view.addEventListener('pointerdown', (e) => {
-  view.setPointerCapture(e.pointerId);
-  if (!ptrs.size) gesturePinched = false;
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; gesturePinched = true; lastTap = null; }
-});
-view.addEventListener('pointermove', (e) => {
-  const p = ptrs.get(e.pointerId); if (!p) return;
-  if (ptrs.size === 1 && !gesturePinched) { cam.x -= (e.clientX - p.x) / cam.s; cam.y -= (e.clientY - p.y) / cam.s; clamp(); }
-  p.x = e.clientX; p.y = e.clientY;
-  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch.d > 0) zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; }
-});
-const up = (e) => {
-  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
-  if (ptrs.size < 2) pinch = null;
-  if (e.type !== 'pointerup' || !p || gesturePinched || ptrs.size) return;
-  const t = performance.now();
-  const tap = t - p.t0 < 250 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10;
-  if (!tap) { lastTap = null; return; }
-  if (lastTap && t - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { zoomAt(2, e.clientX, e.clientY); lastTap = null; } else lastTap = { t, x: e.clientX, y: e.clientY };
-};
-view.addEventListener('pointerup', up);
-view.addEventListener('pointercancel', up);
-window.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.4, sw / 2, sh / 2); if (e.key === '-') zoomAt(1 / 1.4, sw / 2, sh / 2); if (e.key === '0') frame(0, 0, W, H); if (e.key === 'h') frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); });
-
 // ---------------- Seasons: painted once, then kept in the browser ----------------
 // A season takes a second or two to paint, so each one is painted once in the background and kept:
 // in memory for this visit (laptops keep every season ready to show; phones keep them compressed)
@@ -130,7 +99,7 @@ async function finished(name, canvas, res) {
   if (rec !== shown) { rec.ground = null; if (!KEEP) rec.bitmap = null; }
   nextJob();
 }
-function setButtons(name) { document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('on', b.dataset.s === name)); }
+function setButtons(name) { if (HOST) return; document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('on', b.dataset.s === name)); }
 async function choose(name) {
   want = name; setButtons(name);
   const rec = SEAS[name];
@@ -163,7 +132,6 @@ async function start() {
   for (const n of [...SEASON_NAMES.slice(SEASON_NAMES.indexOf(want) + 1), ...SEASON_NAMES]) if (!SEAS[n] && n !== want && !queue.includes(n)) queue.push(n);
   nextJob();
 }
-document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('click', () => choose(b.dataset.s)));
 
 // ---------------- Wind in the trees ----------------
 // Gusts roll across the map from the west. Inside a gust the trees run through their sway (the
@@ -337,8 +305,13 @@ let tick = 0; let lastTick = 0;
 function visible(x, y, m = 20) { return x > cam.x - m && y > cam.y - m && x < cam.x + sw / cam.s + m && y < cam.y + sh / cam.s + m; }
 function P(x, y, c, w = 1, h = 1) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 function draw(now) {
-  requestAnimationFrame(draw);
+  if (!view) return;
+  raf = requestAnimationFrame(draw);
   if (now - lastTick > 130) { tick++; lastTick = now; }
+  if (HOST) { // the host sets the camera; follow its canvas size too
+    if (view.clientWidth !== sw || view.clientHeight !== sh || Math.min(2, window.devicePixelRatio || 1) !== dpr) resize();
+    const v = HOST.view(); if (!v) return; cam.x = v.x; cam.y = v.y; cam.s = v.s;
+  }
   const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#0c1012'; g.fillRect(0, 0, view.width, view.height);
   if (!art) return;
@@ -352,6 +325,7 @@ function draw(now) {
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   if (live) livingLayer(g);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  if (HOST) return; // the game draws its own pieces and names
   if (showRegions) regionLayer(g, now); else { g.save(); armyLayer(g, now); g.restore(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   labels(g);
@@ -688,7 +662,43 @@ function regionNames(g) {
   }
 }
 // Hover a hub for its details.
-const tip = document.getElementById('rtip');
+let tip = null;
+// The standalone page: its own camera controls, season buttons and the Regions view.
+function pageControls() {
+window.addEventListener('resize', () => { const cx = cam.x + sw / cam.s / 2; const cy = cam.y + sh / cam.s / 2; resize(); cam.x = cx - sw / cam.s / 2; cam.y = cy - sh / cam.s / 2; clamp(); });
+
+// Mouse wheel, drag, pinch and double tap.
+view.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+// A double tap zooms in, but only a real tap: one finger, quick, hardly moved, and never the
+// fingers lifting at the end of a pinch.
+const ptrs = new Map(); let pinch = null; let lastTap = null; let gesturePinched = false;
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId);
+  if (!ptrs.size) gesturePinched = false;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; gesturePinched = true; lastTap = null; }
+});
+view.addEventListener('pointermove', (e) => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1 && !gesturePinched) { cam.x -= (e.clientX - p.x) / cam.s; cam.y -= (e.clientY - p.y) / cam.s; clamp(); }
+  p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch.d > 0) zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; }
+});
+const up = (e) => {
+  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (e.type !== 'pointerup' || !p || gesturePinched || ptrs.size) return;
+  const t = performance.now();
+  const tap = t - p.t0 < 250 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10;
+  if (!tap) { lastTap = null; return; }
+  if (lastTap && t - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { zoomAt(2, e.clientX, e.clientY); lastTap = null; } else lastTap = { t, x: e.clientX, y: e.clientY };
+};
+view.addEventListener('pointerup', up);
+view.addEventListener('pointercancel', up);
+window.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.4, sw / 2, sh / 2); if (e.key === '-') zoomAt(1 / 1.4, sw / 2, sh / 2); if (e.key === '0') frame(0, 0, W, H); if (e.key === 'h') frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); });
+
+  document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('click', () => choose(b.dataset.s)));
+tip = document.getElementById('rtip');
 view.addEventListener('pointermove', (e) => {
   if (!showRegions || e.pointerType === 'touch') { tip.hidden = true; return; }
   const ax = cam.x + e.clientX / cam.s; const ay = cam.y + e.clientY / cam.s;
@@ -722,6 +732,23 @@ window.addEventListener('keydown', (e) => { if (e.key === 'r' || e.key === 'R') 
 legend();
 
 // ---------------- Start ----------------
-document.fonts.load("16px 'Fell SC'").finally(start);
-requestAnimationFrame(draw);
-window.__world = { cam, frame, choose, get live() { return live; }, get seasons() { return Object.fromEntries(Object.entries(SEAS).map(([k, v]) => [k, { mem: !!v.bitmap, stored: !!v.artBlob }])); }, get job() { return job && job.name; }, get tiles() { return TILES.size; }, get gusts() { return gusts.length; }, regs: REGS };
+}
+
+/** Start the map. cfg: { canvas, status?, season?, view?: () => ({ x, y, s }) }. With view, the map is
+ *  hosted (the campaign game): the camera comes from view() each frame and only the scenery is drawn. */
+export function init(cfg) {
+  view = cfg.canvas; ctx = view.getContext('2d');
+  if (cfg.status) status = cfg.status;
+  if (cfg.season && SEASON_NAMES.includes(cfg.season)) { season = cfg.season; want = season; }
+  HOST = cfg.view ? cfg : null;
+  resize();
+  if (!HOST) { frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); pageControls(); } // fills the screen, mostly the Northern Kingdoms
+  document.fonts.load("16px 'Fell SC'").finally(start);
+  raf = requestAnimationFrame(draw);
+  window.__world = { cam, frame, choose, get live() { return live; }, get seasons() { return Object.fromEntries(Object.entries(SEAS).map(([k, v]) => [k, { mem: !!v.bitmap, stored: !!v.artBlob }])); }, get job() { return job && job.name; }, get tiles() { return TILES.size; }, get gusts() { return gusts.length; }, regs: REGS };
+}
+/** Change season (the art crossfades). Returns when the new season is on screen or being painted. */
+export const setSeason = (name) => choose(name);
+export const currentSeason = () => season;
+export function stop() { cancelAnimationFrame(raf); raf = 0; HOST = null; }
+export { REGS };

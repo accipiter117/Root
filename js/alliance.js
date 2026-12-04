@@ -1,5 +1,6 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { ALLIANCE, ADJ } from './data.js';
+import { THEME } from './theme.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
@@ -19,6 +20,13 @@ export async function setup(s) {
   p.al = { supporters: [], officers: 0 };
   for (let i = 0; i < 3; i++) { const c = drawTop(s); if (c) p.al.supporters.push(c); }
   log(s, 'The Woodland Alliance gather 3 supporters.');
+  // The campaign: the Scoia'tael choose Dol Blathanna or Brokilon and begin with one insurgency there.
+  const homes = s.opts && s.opts.ruleset === 'witcher' && THEME.start && THEME.start.scoiatael;
+  if (homes && homes.length) {
+    const cid = await ask(s, 'alliance', { type: 'allianceHome', text: 'Choose where the uprising begins (one insurgency token).', options: homes.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+    C(s, cid).tok.push({ t: 'symp', f: 'alliance' });
+    log(s, `The Woodland Alliance raise their first sympathy in ${cname(cid)}.`);
+  }
 }
 
 function payFrom(cards, suit, n) {

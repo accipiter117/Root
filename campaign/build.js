@@ -1,0 +1,93 @@
+// The campaign map: the 44 regions of the world map (world/regions.js) as the engine's settlements.
+// Each region's hub is a settlement; roads and sea lanes are its paths. Positions are the world
+// map's art pixels times 8 map units (the same art scale as the Northern Realms map), measured from
+// ORIGIN, so the board is the part of the Continent the regions cover and the rest is scenery.
+//
+// tools/campaign-map.mjs writes these tables to campaign/map-data.js, which theme.js copies into the
+// shared ones for a campaign. Built from the world map's own data, so it runs in Node too.
+
+import { isSea, regionAt, W as ART_W, H as ART_H } from '../world/paint.js';
+import { PLACES as WORLD_PLACES } from '../world/world-data.js';
+import { buildRegions } from '../world/regions.js';
+
+export const K = 8; // map units per art pixel
+export const ORIGIN = { x: 206, y: 71 }; // the board's top left on the world map, in art pixels
+export const CMAP_W = 9504; export const CMAP_H = 7128; // (1188 x 891 art pixels)
+// The scenery past the board's edges, in art pixels: the rest of the world map.
+export const CPAD = { l: ORIGIN.x, t: ORIGIN.y, r: ART_W - ORIGIN.x - CMAP_W / K, b: ART_H - ORIGIN.y - CMAP_H / K };
+export const toMap = (ax, ay) => [Math.round((ax - ORIGIN.x) * K), Math.round((ay - ORIGIN.y) * K)];
+
+export const REGS = buildRegions(WORLD_PLACES, isSea, regionAt);
+const SUIT = { city: 'mouse', town: 'fox', village: 'rabbit' };
+const byHub = Object.fromEntries(REGS.map((r) => [r.hub, r.i]));
+export const idOf = (hub) => byHub[hub];
+
+// Ruins: old battlefields, abandoned keeps and wild country, mostly in unclaimed regions. Each takes
+// a build space of its own (as on the Northern Realms map) and holds an item for the Witcher.
+export const RUINS = ['Daevon', 'Ban Ard', 'Ban Glean', 'Loc Muinne', 'Eysenlaan', 'Lyria', 'Rivia', 'Flotsam', 'Pontaria', "Crow's Perch", 'Thanedd', 'Aldersberg', 'Mayena', 'Nastrog'];
+
+export const CPLACES = REGS.map((r) => {
+  const [x, y] = toMap(r.x, r.y);
+  const ruins = RUINS.includes(r.hub) ? 1 : 0;
+  return { id: r.i, name: r.name, hub: r.hub, kingdom: r.kingdom, suit: SUIT[r.suit], x, y, slots: r.slots + ruins, ruins, coastal: r.coastal, kind: r.k,
+    spots: r.spots.map((p) => toMap(p.x, p.y)) };
+});
+
+// Paths: every road, then every sea lane (marked, so later rules can treat the sea differently).
+const seen = new Set();
+export const CPATHS = []; export const SEA_PATHS = [];
+for (const r of REGS) for (const [list, sea] of [[r.roads, false], [r.lanes, true]]) for (const o of list) {
+  const a = Math.min(r.i, o); const b = Math.max(r.i, o); const k = a + ',' + b;
+  if (seen.has(k)) continue; seen.add(k); CPATHS.push([a, b]); if (sea) SEA_PATHS.push([a, b]);
+}
+
+// Forests (the wilds between roads, where the Witcher rests): the faces of the road map, found by
+// walking round each face keeping to the next road clockwise. Only land roads count, and only small
+// faces on land are kept (the outside of the map and the open sea are not wilds).
+export const CFORESTS = (() => {
+  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]));
+  const nb = P.map((c) => land.filter((e) => e.includes(c.id)).map((e) => (e[0] === c.id ? e[1] : e[0]))
+    .sort((a, b) => Math.atan2(P[a].y - c.y, P[a].x - c.x) - Math.atan2(P[b].y - c.y, P[b].x - c.x)));
+  const used = new Set(); const faces = [];
+  for (const [a0, b0] of land.flatMap(([a, b]) => [[a, b], [b, a]])) {
+    if (used.has(a0 + '>' + b0)) continue;
+    const face = []; let a = a0; let b = b0; let n = 0;
+    while (!used.has(a + '>' + b) && n++ < 40) {
+      used.add(a + '>' + b); face.push(a);
+      const list = nb[b]; const i = list.indexOf(a);
+      const c = list[(i - 1 + list.length) % list.length]; // the next road turning right
+      a = b; b = c;
+    }
+    if (face.length >= 3 && face.length <= 7) faces.push(face);
+  }
+  const area = (f) => f.reduce((t, id, i) => { const p = P[id]; const q = P[f[(i + 1) % f.length]]; return t + (p.x * q.y - q.x * p.y); }, 0) / 2;
+  const out = [];
+  for (const f of faces) {
+    if (area(f) <= 0) continue; // the outer edge winds the other way
+    const cx = f.reduce((t, id) => t + P[id].x, 0) / f.length; const cy = f.reduce((t, id) => t + P[id].y, 0) / f.length;
+    if (isSea(cx / K + ORIGIN.x, cy / K + ORIGIN.y)) continue;
+    out.push({ id: out.length, x: Math.round(cx), y: Math.round(cy), clearings: [...new Set(f)] });
+  }
+  return out;
+})();
+// Each wild is named for the kingdom it lies in and a settlement on its edge no other wild uses.
+export const CFOREST_NAMES = (() => {
+  const taken = new Set();
+  return CFORESTS.map((f) => {
+    const by = f.clearings.map((c) => CPLACES[c].name).find((n) => !taken.has(n)) || CPLACES[f.clearings[0]].name; taken.add(by);
+    return `${regionAt(f.x / K + ORIGIN.x, f.y / K + ORIGIN.y) || 'Northern'} wilds by ${by}`;
+  });
+})();
+
+// Who holds what at the start (from world/regions.js). Factions not yet in the game leave their
+// regions empty for now.
+const OWNER = { marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', vagabond: 'witcher' };
+const own = (f) => OWNER[f] || f;
+export const START = {
+  palace: idOf('Vizima'),
+  garrison: (f) => Object.fromEntries(REGS.filter((r) => r.owner === own(f) && r.troops).map((r) => [r.i, r.troops])),
+  owned: (f) => REGS.filter((r) => r.owner === own(f)).map((r) => r.i),
+  roost: idOf('Tretogor'),
+  witcher: idOf('Kaer Morhen'),
+  scoiatael: REGS.filter((r) => r.start === 'scoiatael').map((r) => r.i), // Dol Blathanna or Brokilon
+};
