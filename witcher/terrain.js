@@ -81,7 +81,6 @@ function arc(cx, cy, r, a0, a1, seed) { // a channel hugging an island, with a l
 const CP = (i) => [CLEARINGS[i].x, CLEARINGS[i].y];
 const PATH_PIX = PATHS.map(([a, b], k) => trace(wander(CP(a), CP(b), 55, 100 + k)));
 
-const NOVI_OUTER = 150; // map units between Novigrad's inner and outer river arms
 // The Pontar as several channels: the main line, both sides of Oxenfurt, both sides of Novigrad.
 const CHANNELS = (() => {
   const mark = PONTAR.indexOf('OXENFURT');
@@ -96,21 +95,15 @@ const CHANNELS = (() => {
   out.push({ pts: wander([MAP_W + PADX * PX + 80, PONTAR_EAST], before[0], 90, 690, 30), r: 5 }); // from beyond the board's east edge
   // round Oxenfurt: a thin channel over the top, the wide main channel underneath (the border)
   let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2;
-  out.push({ pts: arc(ox.x, ox.y, RO * 0.9, aIn, a1, 11), r: 1.2 }); // Oxenfurt sits close under the north bank
+  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 1.5 });
   a1 = aOut; while (a1 < aIn) a1 += Math.PI * 2;
-  out.push({ pts: arc(ox.x, ox.y, RO * 1.08, aIn, a1, 12), r: 6 });
+  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 12), r: 5 });
   const mouth = after[after.length - 1];
   const aN = ang(nv, mouth);
   out.push({ pts: main([pt(ox, aOut, RO), ...after, pt(nv, aN, RN)], 720, 110), r: 5 });
   const toSea = (pts) => { const [x, y] = pts[pts.length - 1]; return pts.concat([[x - 160, y + 10], [x - 420, y + 30]]); };
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, -Math.PI, 13)), r: 4, delta: true }); // north of Novigrad to the sea
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, Math.PI, 14)), r: 4, delta: true }); // south of Novigrad to the sea
-  // Novigrad stands on three islands: the castle island in the middle and a crescent to the north and
-  // to the south, cut off from the banks by outer arms of the river (as on the world map)
-  const RN2 = RN + NOVI_OUTER;
-  out.push({ pts: [pt(nv, aN, RN), pt(nv, aN, RN2 + 10)], r: 3.5, delta: true });
-  out.push({ pts: toSea(arc(nv.x, nv.y, RN2, aN, -Math.PI * 0.97, 15)), r: 3, delta: true }); // the northern arm
-  out.push({ pts: toSea(arc(nv.x, nv.y, RN2, aN, Math.PI * 0.97, 16)), r: 3, delta: true }); // the southern arm
   return out.map((c) => ({ ...c, pix: trace(c.pts) }));
 })();
 function brush(ctx, pix, r, colour) { ctx.fillStyle = colour; for (const [x, y] of pix) disc(ctx, x, y, r); }
@@ -606,13 +599,11 @@ function settlement(ctx, g, rand) {
 function suburbs(ctx, g, rand) {
   const R = ISLANDS[g.id]; if (!R) return;
   const avoid = pathAngles(g.id);
-  const novi = g.place.name === 'Novigrad';
-  for (let k = 0; k < (novi ? 18 : 8); k++) {
+  for (let k = 0; k < 8; k++) {
     let a = -Math.PI / 2 + (rand() - 0.5) * 2.6;
-    if (k > (novi ? 8 : 5)) a = Math.PI / 2 + (rand() - 0.5) * (novi ? 2.6 : 1.6);
+    if (k > 5) a = Math.PI / 2 + (rand() - 0.5) * 1.6;
     if (avoid.some((v) => angGap(a, v) < 0.3)) continue;
-    // Novigrad: half on its north and south crescent islands, half on the banks beyond them
-    const r = novi ? (k % 2 ? R / PX + NOVI_OUTER / PX / 2 + rand() * 2 : (R + NOVI_OUTER) / PX + 8 + rand() * 6) : R / PX + 9 + rand() * 4;
+    const r = R / PX + 9 + rand() * 4;
     const cx = g.x + Math.cos(a) * r; const cy = g.y + Math.sin(a) * r;
     if (cx < 6 || wetLand(cx, cy) || wetLand(cx - 6, cy)) continue;
     const n = 2 + Math.floor(rand() * 3);
@@ -675,7 +666,7 @@ function treeSpots(rand) {
     if (keepClear(x, y + 2, 3 + rand() * 7) || wetLand(x, y) || wetLand(x, y - 4) || inMountains(x, y) || bogAt(x, y) > 0.05 + rand() * 0.12) continue;
     if (HILL_SPOTS.some(([hx, hy, r]) => Math.abs(x - hx) < r && y < hy + 3 && y > hy - r * 1.6)) continue;
     if (inBoard(Math.round(x), Math.round(y)) && lines[Math.round(y) * W + Math.round(x)]) continue;
-    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + (+id === 8 ? NOVI_OUTER / PX + 16 : 17))) continue; // room for the suburbs
+    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
     spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08]);
@@ -912,15 +903,17 @@ export function mountWitcherMap(canvas, season = 'summer') {
   };
   const r = rng(99);
   let flocks = Array.from({ length: cur.sea.birds }, () => makeFlock(r));
-  let tick = 0; let gust = null; let next = performance.now() + 1500; let swayTick = 0;
+  let tick = 0; const gusts = []; let next = performance.now() + 1500; let swayTick = 0;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const frame = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(cur.still, 0, 0);
-    if (gust && !fade) {
+    if (gusts.length && !fade) {
       swayTick++;
-      ctx.save(); ctx.beginPath(); ctx.ellipse((gust.x + PADX) * HI, (gust.y + PADY) * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[swayTick % 4], 0, 0, FW * HI, FH * HI); ctx.restore();
+      for (const gust of gusts) {
+        ctx.save(); ctx.beginPath(); ctx.ellipse((gust.x + PADX) * HI, (gust.y + PADY) * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[(swayTick + gust.ph) % 4], 0, 0, FW * HI, FH * HI); ctx.restore();
+      }
     }
     if (fade && prev) {
       const k = Math.min(1, (performance.now() - fade.t0) / fade.ms);
@@ -957,8 +950,14 @@ export function mountWitcherMap(canvas, season = 'summer') {
     if (document.hidden) return;
     const now = performance.now();
     tick++;
-    if (!gust && now > next) gust = { x: X0 - 60, y: Y0 + 40 + r() * (Y1 - Y0 - 80), r: 70 + r() * 60, speed: 9 + r() * 6 };
-    if (gust) { gust.x += gust.speed; if (gust.x - gust.r > X1) { gust = null; next = now + 1500 + r() * 3000; } }
+    // Up to two gusts at once, a new one every 1.5 to 3 seconds, each crossing in 6 to 8 seconds: a quick
+    // small puff or a slower, wider swell.
+    if (gusts.length < 2 && now > next) {
+      const big = r() < 0.4; const rad = big ? 60 + r() * 20 : 38 + r() * 18; const secs = big ? 7 + r() : 6 + r();
+      gusts.push({ x: X0 - rad, y: Y0 + 30 + r() * (Y1 - Y0 - 60), r: rad, speed: (X1 - X0 + rad * 2) / (secs * 1000 / 130), ph: Math.floor(r() * 4) });
+      next = now + 1500 + r() * 1500;
+    }
+    for (let i = gusts.length - 1; i >= 0; i--) { const gust = gusts[i]; gust.x += gust.speed; if (gust.x - gust.r > X1) gusts.splice(i, 1); }
     frame();
   }, 130);
   // A fade runs smoother than the 130 ms tick: step it every animation frame while it lasts.

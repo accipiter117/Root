@@ -169,7 +169,7 @@ document.querySelectorAll('#seasons button').forEach((b) => b.addEventListener('
 // Gusts roll across the map from the west. Inside a gust the trees run through their sway (the
 // pieces' own idle frames): each tile of the map under the gust is redrawn with its trees leaning,
 // made a moment before the gust arrives and kept for a while (TILES).
-const TILES = new Map(); const TILE_MAX = 220;
+const TILES = new Map(); const TILE_MAX = 420; // room for five gusts' tiles at once
 const gusts = []; let gustNext = 0; let swayTick = 0; let swayLast = 0; let windLast = 0; const windR = rng(4242);
 const TA = TILE / D; // a tile's size in art pixels
 function tileCanvas(t, pose, make) {
@@ -194,17 +194,20 @@ function wind(g, now) {
   if (!shown || !shown.ground || !shown.tiles) return;
   const on = cam.s * dpr >= 0.9; // further out a lean is under a screen pixel
   const vx0 = cam.x; const vw = sw / cam.s; const vy0 = cam.y; const vh = sh / cam.s;
-  if (on && gusts.length < 2 && now > gustNext) {
-    const r = 45 + windR() * 50;
-    gusts.push({ x: vx0 - r, y: vy0 + r * 0.4 + windR() * Math.max(1, vh - r * 0.8), r, v: 0.07 + windR() * 0.05 });
-    gustNext = now + 1200 + windR() * 2600;
+  // Up to five gusts at once, a new one every 1.5 to 3 seconds: a quick narrow puff, an ordinary gust,
+  // or a slow wide swell, so the wind never looks like one shape on a loop.
+  if (on && gusts.length < 5 && now > gustNext) {
+    const k = windR(); const r = k < 0.35 ? 45 + windR() * 15 : k < 0.75 ? 60 + windR() * 20 : 80 + windR() * 15;
+    const v = k < 0.35 ? 0.1 + windR() * 0.03 : k < 0.75 ? 0.08 + windR() * 0.03 : 0.06 + windR() * 0.02;
+    gusts.push({ x: vx0 - r, y: vy0 + r * 0.4 + windR() * Math.max(1, vh - r * 0.8), r, v });
+    gustNext = now + 1500 + windR() * 1500;
   }
   if (now - swayLast > 220) { swayTick++; swayLast = now; }
   const pose = SWAY_SEQ[swayTick % SWAY_SEQ.length];
   // make the tiles each gust will need over the next second and a half, a few at a time
   const t0 = performance.now();
   for (const gu of gusts) {
-    for (const t of tilesUnder(gu.x - gu.r, gu.y - gu.r * 0.7, gu.x + gu.r + gu.v * 1500, gu.y + gu.r * 0.7)) for (const p of [1, 2]) { if (performance.now() - t0 > 6) break; tileCanvas(t, p, true); }
+    for (const t of tilesUnder(gu.x - gu.r, gu.y - gu.r * 0.7, gu.x + gu.r + gu.v * 1500, gu.y + gu.r * 0.7)) for (const p of [1, 2]) { if (performance.now() - t0 > 8) break; tileCanvas(t, p, true); }
   }
   for (let i = gusts.length - 1; i >= 0; i--) {
     const gu = gusts[i]; gu.x += gu.v * dt;

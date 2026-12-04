@@ -3,7 +3,8 @@
 // with soldiers in its settlement at the start of that faction's turn, and anyone can fight it
 // for VP. State: s.monsters = { [cid]: { t, hp } }, at most one per settlement.
 // Options: opts.monsters (false turns them off), monsterChance (0.35 per fallen soldier),
-// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (5), monsterRare (0.2),
+// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (10 on the map), monsterPack (4 in one
+// settlement), monsterRare (0.2),
 // monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
 import { settleMonsterContract } from './deals.js';
@@ -11,11 +12,11 @@ import { ADJ } from './data.js';
 import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged } from './engine.js';
 
 export const MONSTERS = {
-  nekker: { name: 'Nekker', rare: false },
-  ghoul: { name: 'Ghoul', rare: false },
-  drowner: { name: 'Drowner', rare: false },
-  hag: { name: 'Water hag', rare: true },
-  fleder: { name: 'Fleder', rare: true },
+  nekker: { plural: 'Nekkers', name: 'Nekker', rare: false },
+  ghoul: { plural: 'Ghouls', name: 'Ghoul', rare: false },
+  drowner: { plural: 'Drowners', name: 'Drowner', rare: false },
+  hag: { plural: 'Water hags', name: 'Water hag', rare: true },
+  fleder: { plural: 'Fleders', name: 'Fleder', rare: true },
 };
 // Settlements on the Pontar or in the Velen bogs, where drowners and water hags turn up:
 // Crow's Perch, Daevon, Novigrad, Oxenfurt, La Valette.
@@ -41,21 +42,32 @@ export async function seasonRoundStart(s) {
 
 export const monstersOn = (s) => s.opts?.ruleset === 'witcher' && s.opts.monsters !== false;
 export const monsterAt = (s, cid) => (s.monsters && s.monsters[cid]) || null;
-export const monsterPower = (m) => (MONSTERS[m.t].rare ? 2 : 1);
-export const monsterVP = (m) => (MONSTERS[m.t].rare ? 2 : 1);
-export const monsterName = (m) => MONSTERS[m.t].name;
-export const monsterCount = (s) => Object.keys(s.monsters || {}).length;
+// A settlement holds a pack of one kind: m.n monsters (1 if unset), the front one with m.hp hits left.
+export const monsterN = (m) => m.n || 1;
+export const monsterHP = (m) => (MONSTERS[m.t].rare ? 2 : 1); // hits to kill one
+export const monsterPower = (m) => (MONSTERS[m.t].rare ? 2 : 1) * monsterN(m); // hits the whole pack deals
+export const monsterVP = (m) => (MONSTERS[m.t].rare ? 2 : 1); // per monster slain
+export const monsterName = (m) => (monsterN(m) > 1 ? `${monsterN(m)} ${MONSTERS[m.t].plural}` : MONSTERS[m.t].name);
+export const monsterCount = (s) => Object.values(s.monsters || {}).reduce((t, m) => t + monsterN(m), 0);
 // The Witcher knows how to fight them: every monster hit on him is one fewer.
 const shield = (f) => (f === 'vagabond' ? 1 : 0);
 
 function spawn(s, cid, why) {
-  if (!monstersOn(s) || monsterAt(s, cid)) return null;
-  if (monsterCount(s) >= (s.opts.monsterMax ?? 5)) return null;
+  if (!monstersOn(s)) return null;
+  if (monsterCount(s) >= (s.opts.monsterMax ?? 10)) return null;
+  const here = monsterAt(s, cid);
+  if (here) { // another joins the pack, up to monsterPack (4) in one settlement
+    if (monsterN(here) >= (s.opts.monsterPack ?? 4)) return null;
+    here.n = monsterN(here) + 1;
+    s.monsterSpawns = (s.monsterSpawns || 0) + 1;
+    log(s, `Another ${MONSTERS[here.t].name.toLowerCase()} joins the pack in ${cname(cid)}: ${monsterName(here).toLowerCase()} now.`);
+    return here;
+  }
   const water = WATER.has(cid);
   let t;
   if (rand(s) < (s.opts.monsterRare ?? 0.2)) t = water ? 'hag' : 'fleder';
   else t = water ? 'drowner' : why === 'battle' ? 'ghoul' : 'nekker';
-  const m = { t, hp: MONSTERS[t].rare ? 2 : 1 };
+  const m = { t, hp: MONSTERS[t].rare ? 2 : 1, n: 1 };
   (s.monsters ||= {})[cid] = m;
   s.monsterSpawns = (s.monsterSpawns || 0) + 1;
   log(s, why === 'battle' ? `Drawn by the dead, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : why === 'spread' ? `Drawn by the monster's kills, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : `A ${monsterName(m).toLowerCase()} crawls out of the ruins in ${cname(cid)}.`);
@@ -64,23 +76,23 @@ function spawn(s, cid, why) {
 
 /** After a battle between two armies: each fallen soldier may leave a monster behind. */
 export async function spawnFromBattle(s, cid, fallen) {
-  if (!monstersOn(s) || fallen <= 0 || monsterAt(s, cid)) return;
+  if (!monstersOn(s) || fallen <= 0) return;
   const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
   for (let i = 0; i < fallen; i++) {
     if (rand(s) < ch) { if (spawn(s, cid, 'battle')) await fx(s, { k: 'monster', cid }); return; }
   }
 }
 
-/** Soldiers killed by a monster may draw another (same chance as a battle death). Its own settlement
- *  already has one, so the newcomer settles in a neighbouring settlement that has none. */
+/** Soldiers killed by a monster may draw another (same chance as a battle death): it joins the pack
+ *  there, or, if that pack is full, settles in a neighbouring settlement. */
 async function spawnFromMonsterKills(s, cid, fallen) {
   if (!monstersOn(s) || fallen <= 0 || s.opts.monsterSpread === false) return;
   const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
   for (let i = 0; i < fallen; i++) {
     if (rand(s) >= ch) continue;
-    const free = ADJ[cid].filter((n) => !monsterAt(s, n));
-    if (!free.length) return;
-    const to = free[Math.floor(rand(s) * free.length)];
+    const m = monsterAt(s, cid);
+    let to = cid;
+    if (m && monsterN(m) >= (s.opts.monsterPack ?? 4)) { const free = ADJ[cid].filter((n) => !monsterAt(s, n)); if (!free.length) return; to = free[Math.floor(rand(s) * free.length)]; }
     if (spawn(s, to, 'spread')) { s.monsterSpreads = (s.monsterSpreads || 0) + 1; await fx(s, { k: 'monster', cid: to }); }
     return;
   }
@@ -93,7 +105,7 @@ export async function monstersRoundStart(s) {
   if (s.round < (s.opts.monsterFrom ?? 3)) return;
   const ch = Math.min(0.9, (s.opts.ruinSpawn ?? 0.2) * seasonK(s));
   for (const c of s.board) {
-    if (!c.b.some((b) => b && b.t === 'ruin') || monsterAt(s, c.id)) continue;
+    if (!c.b.some((b) => b && b.t === 'ruin')) continue;
     if (rand(s) < ch && spawn(s, c.id, 'ruin')) await fx(s, { k: 'monster', cid: c.id });
   }
 }
@@ -109,8 +121,8 @@ export async function monstersTurnStart(s, f) {
     if (f !== 'vagabond') n = Math.min(n, warriors(s, cid, f)); // monsters kill soldiers, not buildings
     if (f === 'vagabond') n = Math.min(n, undamaged(s).length);
     await fx(s, { k: 'monsterStrike', cid, f });
-    if (n <= 0) { log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} lunges at ${fname(f)}, who fend it off.`); continue; }
-    log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} attacks ${fname(f)}.`);
+    if (n <= 0) { log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} lunge${monsterN(m) > 1 ? '' : 's'} at ${fname(f)}, who fend ${monsterN(m) > 1 ? 'them' : 'it'} off.`); continue; }
+    log(s, `The ${monsterName(m).toLowerCase()} in ${cname(cid)} attack${monsterN(m) > 1 ? '' : 's'} ${fname(f)}.`);
     const before = f === 'vagabond' ? 0 : warriors(s, cid, f);
     await applyHits(s, f, cid, n, null);
     // Every soldier a monster kills costs its army 1 VP (test option monsterLoss: 0 to turn it off).
@@ -142,15 +154,17 @@ export async function fightMonster(s, att, cid) {
   if (att !== 'vagabond') mHits = Math.min(mHits, warriors(s, cid, att));
   await fx(s, { k: 'battle', cid, att, def: 'monster', mt: m.t, hi, lo, attHigh: true, aHits, dHits: mHits, aDie: hi, dDie: lo, aRolled: aHits, dRolled: mHits, aExtra: 0 });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aHits} hit${aHits === 1 ? '' : 's'}, the ${name} ${mHits}${blocked ? ' (the Witcher dodges one)' : ''}.`);
-  m.hp -= aHits;
-  if (m.hp <= 0) {
-    delete s.monsters[cid];
-    s.monsterKills = (s.monsterKills || 0) + 1;
-    log(s, `The ${name} in ${cname(cid)} is slain.`);
+  let left = aHits; let slain = 0;
+  while (left > 0 && monsterN(m) > 0) { const take = Math.min(left, m.hp); m.hp -= take; left -= take; if (m.hp <= 0) { slain++; m.n = monsterN(m) - 1; m.hp = monsterHP(m); } }
+  if (slain) {
+    s.monsterKills = (s.monsterKills || 0) + slain;
+    const gone = monsterN(m) <= 0;
+    if (gone) delete s.monsters[cid];
+    log(s, slain > 1 ? `${slain} ${MONSTERS[m.t].plural.toLowerCase()} in ${cname(cid)} are slain.` : `A ${MONSTERS[m.t].name.toLowerCase()} in ${cname(cid)} is slain.`);
     await fx(s, { k: 'monsterDie', cid, t: m.t });
-    addVP(s, att, monsterVP(m), 'monster slain');
+    addVP(s, att, monsterVP(m) * slain, 'monster slain');
     settleMonsterContract(s, cid, att);
-  } else if (aHits) log(s, `The ${name} is wounded.`);
+  } else if (aHits) log(s, `The ${name} ${monsterN(m) > 1 ? 'are' : 'is'} wounded.`);
   if (mHits > 0) { const before = att === 'vagabond' ? 0 : warriors(s, cid, att); await applyHits(s, att, cid, mHits, null); if (att !== 'vagabond') await spawnFromMonsterKills(s, cid, before - warriors(s, cid, att)); }
   await step(s);
 }

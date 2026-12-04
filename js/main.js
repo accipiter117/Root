@@ -17,7 +17,7 @@ import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme } from './audio.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
-import { monsterAt, monsterName, monsterPower, MONSTERS, seasonOf } from './monsters.js';
+import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -379,17 +379,23 @@ function squad(x, y, f, n, opts = {}) {
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${n}</text></g>`;
   return h;
 }
-// A monster standing in a settlement: feet at (x, y). Wounded ones show a red notch.
+// A monster pack standing in a settlement: the front one's feet at (x, y), the rest behind it to the
+// right. A wounded rare one shows red pips.
 function monsterFig(x, y, cid, m) {
   const D = monsterDims(m.t);
-  const fx0 = x - (D.ox + D.bodyW / 2) * D.px; const fy0 = y - (D.oy + D.bodyH) * D.px;
-  const o = (cid * 7) % IDLE_LEN;
   const k = 1.35; // a touch bigger than a soldier, so they read at a glance
-  let h = `<g class="mon" data-cid="${cid}"><g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">`;
-  h += `<image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/>`;
-  const max = monsterPower(m);
-  if (max > 1) for (let i = 0; i < max; i++) h += `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`;
-  return h + '</g></g>';
+  const n = Math.min(4, monsterN(m));
+  let h = `<g class="mon" data-cid="${cid}">`;
+  for (let i = n - 1; i >= 0; i--) { // back ones first, so the front one is drawn last
+    const xi = x + i * 120; const yi = y - i * 55;
+    const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
+    const o = (cid * 7 + i * 5) % IDLE_LEN;
+    h += `<g transform="translate(${xi},${yi}) scale(${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
+  }
+  const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
+  if (max > 1) h += `<g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
+  if (monsterN(m) > 1) h += `<g class="pc"><circle cx="${x - 120}" cy="${y - 260}" r="56" fill="#6b1014" stroke="#fff" stroke-width="10"/><text x="${x - 120}" y="${y - 258}" class="cnt" font-size="72">${monsterN(m)}</text></g>`;
+  return h + '</g>';
 }
 function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
@@ -993,7 +999,7 @@ function monsterPreview(att, cid) {
   const vp = MONSTERS[m.t].rare ? 2 : 1;
   return `<div class="bp" style="--fc:${MONSTER_C}"><div class="bp-h">vs the ${monsterName(m).toLowerCase()} in ${cname(cid)}</div>
     <div>You deal <b>~${ea.toFixed(1)}</b> · it deals <b>~${ed.toFixed(1)}</b> (up to ${Math.max(0, pw - dodge)})</div>
-    <div class="muted">${Math.round(kill * 100)}% chance to slay it for ${vp} VP · it has ${m.hp} hit${m.hp > 1 ? 's' : ''} left${dodge ? ' · the Witcher dodges one hit' : ''}</div></div>`;
+    <div class="muted">${Math.round(kill * 100)}% chance to slay ${monsterN(m) > 1 ? 'one' : 'it'} for ${vp} VP · ${monsterN(m) > 1 ? `${monsterN(m)} in the pack, the front one has` : 'it has'} ${m.hp} hit${m.hp > 1 ? 's' : ''} left${dodge ? ' · the Witcher dodges one hit' : ''}</div></div>`;
 }
 
 // ---- Hover a clearing for its details ----
@@ -1021,7 +1027,7 @@ function clearingTipSeen(cid) {
   if (Object.keys(tk).length) rows.push(`<div>Tokens: ${Object.entries(tk).map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ''}`).join(', ')}</div>`);
   if (S.ruinItems[cid]?.length) rows.push('<div class="muted">An item lies hidden in the ruin.</div>');
   const mon = monsterAt(S, cid);
-  if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: deals ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. Slay it for ${MONSTERS[mon.t].rare ? 2 : 1} VP${mon.hp < monsterPower(mon) ? ' (wounded)' : ''}.</div>`);
+  if (mon) rows.push(`<div style="color:#e07a6a"><b>${monsterName(mon)}</b>: ${monsterN(mon) > 1 ? 'deal' : 'deals'} ${monsterPower(mon)} hit${monsterPower(mon) > 1 ? 's' : ''} to each army here at the start of its turn. ${MONSTERS[mon.t].rare ? 2 : 1} VP for each one slain${mon.hp < monsterHP(mon) ? ' (the front one is wounded)' : ''}.</div>`);
   for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
@@ -1430,11 +1436,11 @@ async function battleFx(e, ms) {
 
 // A slain monster: hide the live figure, play the death over it, hold the corpse a moment, fade.
 async function monsterDeath(e) {
-  const live = document.querySelector(`#dyn g.mon[data-cid="${e.cid}"]`);
+  const live = document.querySelector(`#dyn g.mon[data-cid="${e.cid}"] g.mfront`) || document.querySelector(`#dyn g.mon[data-cid="${e.cid}"]`);
   const img = live && live.querySelector('image');
   if (!img) return;
   const at = ['x', 'y', 'width', 'height'].map((k) => img.getAttribute(k));
-  const tf = img.parentNode.getAttribute('transform') || ''; // the same enlargement as the live figure
+  const tf = img.parentNode.getAttribute('transform') || ''; // the same enlargement as the live figure (the front of a pack)
   live.style.display = 'none';
   play('shriek');
   const g = fxEl('');
