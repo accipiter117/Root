@@ -5,11 +5,12 @@ import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
   moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
   discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf, fx, ctl,
+  supplyOf,
 } from './engine.js';
 import { genericAnswer, bestBattle, bestMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
 
 const TYPES = ['sawmill', 'workshop', 'recruiter'];
-const supply = (s) => MARQUISE.warriors - countOnMap(s, 'marquise', 'warrior');
+const supply = (s) => supplyOf(s, 'marquise'); // stock less the map, officers and soldiers paid to the Guilds
 const woodSupply = (s) => MARQUISE.wood - countOnMap(s, 'marquise', 'wood');
 export const keepClearing = (s) => s.board.findIndex((c) => c.tok.some((t) => t.t === 'keep'));
 

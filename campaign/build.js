@@ -91,3 +91,41 @@ export const START = {
   witcher: idOf('Kaer Morhen'),
   scoiatael: REGS.filter((r) => r.start === 'scoiatael').map((r) => r.i), // Dol Blathanna or Brokilon
 };
+
+// River links (the Guilds' barges, and anyone buying Passage from them): two settlements are linked
+// when a river runs from one to the other without passing a third. Found by flooding along the
+// river's pixels from each settlement that stands by a river, stopping at the next ones reached.
+import { RIVER_PTS } from '../world/paint.js';
+export const RIVER_PATHS = (() => {
+  const key = (x, y) => (y << 11) | x; const wet = new Set();
+  for (const [x, y, w] of RIVER_PTS) if (w >= 1) { const r = Math.max(1, Math.round(w / 2)); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) wet.add(key(Math.round(x) + dx, Math.round(y) + dy)); }
+  const near = new Map(); // river cell -> settlement standing on it
+  const R0 = 20;
+  for (const r of REGS) {
+    let any = false;
+    for (let dy = -R0; dy <= R0; dy++) for (let dx = -R0; dx <= R0; dx++) { if (dx * dx + dy * dy > R0 * R0) continue; const k = key(Math.round(r.x) + dx, Math.round(r.y) + dy); if (wet.has(k)) { near.set(k, r.i); any = true; } }
+    void any;
+  }
+  const out = new Set();
+  for (const r of REGS) {
+    const start = [...near.entries()].filter(([, i]) => i === r.i).map(([k]) => k);
+    if (!start.length) continue;
+    const seen = new Set(start); let q = start; let d = 0;
+    while (q.length && d < 260) {
+      const nq = [];
+      for (const k of q) {
+        const x = k & 2047; const y = k >> 11;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const n = key(x + dx, y + dy); if (seen.has(n) || !wet.has(n)) continue; seen.add(n);
+          const o = near.get(n);
+          if (o !== undefined && o !== r.i) { out.add(Math.min(o, r.i) + ',' + Math.max(o, r.i)); continue; } // reached the next settlement: stop here
+          nq.push(n);
+        }
+      }
+      q = nq; d++;
+    }
+  }
+  // the Pontar's mouth (the river becomes sea there) and its middle reach, which the flood misses
+  for (const [a, b] of [['Novigrad', 'Temple Isle'], ['Novigrad', 'Oxenfurt'], ['Pontaria', 'Flotsam']]) { const x = idOf(a); const y = idOf(b); out.add(Math.min(x, y) + ',' + Math.max(x, y)); }
+  return [...out].map((k) => k.split(',').map(Number));
+})();

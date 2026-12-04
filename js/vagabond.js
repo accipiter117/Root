@@ -5,7 +5,7 @@ import { THEME } from './theme.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
-  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies,
+  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies, seaPath, seaCrossing,
 } from './engine.js';
 import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
 
@@ -204,6 +204,7 @@ export async function turn(s) {
           const k = await ask(s, 'vagabond', { type: 'allyMove', ally: g, from, to: a.to, text: `Bring allied ${fname(g)} warriors with you?`, options: opts });
           if (k) bring.push([g, k]);
         }
+        if (seaPath(from, a.to)) await seaCrossing(s, 'vagabond', from, a.to, 1);
         await moveTo(s, { k: 'c', id: a.to });
         for (const [g, k] of bring) { C(s, from).w[g] -= k; C(s, a.to).w[g] = (C(s, a.to).w[g] || 0) + k; log(s, `${k} allied ${fname(g)} warrior${k > 1 ? 's' : ''} march with the Vagabond.`); }
         break;

@@ -114,7 +114,34 @@ export const FACTIONS = {
   eyrie: { name: 'Eyrie Dynasties', short: 'Eyrie', color: '#3b6fc4', ink: '#fff' },
   alliance: { name: 'Woodland Alliance', short: 'Alliance', color: '#3fa34d', ink: '#fff' },
   vagabond: { name: 'Vagabond', short: 'Vagabond', color: '#7a7a7a', ink: '#fff' },
+  // The campaign's four new factions (Witcher only; named in theme.js).
+  guilds: { name: 'Riverfolk', short: 'Riverfolk', color: '#5a2d6e', ink: '#fff' },
+  church: { name: 'Lizard Cult', short: 'Cult', color: '#d2541c', ink: '#fff' },
+  mahakam: { name: 'Underground Duchy', short: 'Duchy', color: '#5d6670', ink: '#fff' },
+  skellige: { name: 'Lords of the Hundreds', short: 'Hundreds', color: '#2f5d86', ink: '#fff' },
 };
+
+// The campaign's new factions (docs/campaign.md). Stocks are sized for the 44-region map.
+// Novigrad Guilds (Riverfolk Company): sellswords, trading houses (4 of each type), coin.
+export const GUILDS = { warriors: 20, houses: 4, houseVP: [1, 2, 3, 4], houseCost: 2, dividendCap: 4, prices: { card: 2, passage: 1 } };
+// Church of the Eternal Fire (Lizard Cult): the Faithful, temples (5 of each type), witch hunters.
+export const CHURCH = { warriors: 30, temples: 5, conspiracy: 2, scoreCap: 5 };
+// Mahakam (Underground Duchy): the Deep Halls, 4 shafts, 4 forges (more soldiers) and 4 trading halls (more cards).
+export const MAHAKAM = { warriors: 25, shafts: 4, citadels: 4, markets: 4, citadelVP: [1, 2, 3, 4], marketVP: [1, 2, 2, 3], actions: 2,
+  elders: [
+    { k: 'foreman', name: 'Foreman', cost: 2, crown: 1, act: 'build', text: 'Build once more each Day.' },
+    { k: 'brewmaster', name: 'Brewmaster', cost: 2, crown: 1, act: 'draw', text: 'Draw a card each Day.' },
+    { k: 'ranger', name: 'Ranger', cost: 2, crown: 1, act: 'move', text: 'Move once more each Day.' },
+    { k: 'captain', name: 'Captain', cost: 3, crown: 2, act: 'battle', text: 'Battle once more each Day.' },
+    { k: 'smith', name: 'Smith', cost: 3, crown: 2, act: 'recruit', text: 'Recruit once more each Day.' },
+    { k: 'engineer', name: 'Engineer', cost: 3, crown: 2, act: 'dig', text: 'Sink a shaft each Day without a card.' },
+    { k: 'banker', name: 'Banker', cost: 4, crown: 3, act: 'bank', text: '1 VP for each trading hall at Dusk.' },
+    { k: 'envoy', name: 'Envoy', cost: 4, crown: 3, act: 'rise', text: 'Rise from the Deep Halls once more each Day.' },
+    { k: 'elder', name: 'The Elder', cost: 4, crown: 3, act: 'elder', text: '2 VP at Dusk.' },
+  ] };
+// Skellige (Lords of the Hundreds): clansmen, the Jarl, 8 longhalls, 6 raiding fires, 6 Raider tokens.
+export const SKELLIGE = { warriors: 25, longhalls: 8, fires: 6, raiders: 6, command: 2, tribute: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6],
+  moods: { berserker: 'Berserker: +1 hit when you attack.', feasting: 'Feasting: recruit one more at each longhall.', saga: 'Saga-proud: +1 VP for each enemy building you remove.', wanderlust: 'Wanderlust: one more clan action.' } };
 
 export const MARQUISE = {
   // Indexed by the number of that building already on the map.

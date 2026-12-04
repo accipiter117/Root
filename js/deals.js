@@ -16,8 +16,9 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy,
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw,
 } from './engine.js';
+import { THEME } from './theme.js';
 import { ADJ } from './data.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
 import { swornEnemies, swornAllies } from './relations.js';
@@ -36,6 +37,13 @@ export const bountiesAt = (s, cid) => (dealsOn(s) ? D(s).bounties.filter((b) => 
 export function dealsTurnStart(s, f) {
   if (!dealsOn(s)) return;
   const d = D(s);
+  // A Vivaldi loan falls due: three cards back to the Guilds, or 2 VP to them instead.
+  for (const l of (s.loans || []).filter((x) => x.f === f && s.round >= x.due)) {
+    const p = P(s, f); const g = P(s, 'guilds');
+    if (g && p.hand.length >= 3) { const back = p.hand.splice(0, 3); g.hand.push(...back); log(s, `${fname(f)} repay the Vivaldi loan with three cards.`); }
+    else if (g) { addVP(s, f, -2, 'lost: an unpaid loan'); addVP(s, 'guilds', 2, 'dividend on an unpaid loan'); }
+    s.loans.splice(s.loans.indexOf(l), 1);
+  }
   d.pacts = d.pacts.filter((p) => {
     if (p.by === f && p.made < s.turn) { log(s, `The pact between ${fname(p.a)} and ${fname(p.b)} ends.`); return false; }
     return true;
@@ -58,6 +66,15 @@ export function dealActions(s, f) {
   const v = P(s, 'vagabond');
   const done = (s.ts.deals ||= {});
   const vc = vbHere(s);
+  // The Guilds' services: a card from their open hand, Passage on the rivers this turn, or a Vivaldi
+  // loan, each once per Day, paid in soldiers from the buyer's supply (they sit with the Guilds).
+  const gu = P(s, 'guilds');
+  if (gu && gu.gu && f !== 'guilds' && f !== 'vagabond') {
+    const sup = supplyOf(s, f); const pr = gu.gu.prices;
+    if (!done.buyCard && sup >= pr.card) for (const c of gu.hand) acts.push({ type: 'guildBuy', card: c.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'gk' + c.id, label: `${cardLabel(c)} for ${pr.card} soldier${pr.card > 1 ? 's' : ''}` }] });
+    if (!done.passage && sup >= pr.passage && THEME.river && !(s.passage && s.passage[f] === s.turn)) acts.push({ type: 'guildPassage', path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'passage', label: `Passage on the rivers this turn (${pr.passage} soldier${pr.passage > 1 ? 's' : ''})` }] });
+    if (!done.loan && !(s.loans || []).some((l) => l.f === f)) acts.push({ type: 'guildLoan', path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'loan', label: 'A Vivaldi loan: two cards now, three back within two rounds' }] });
+  }
   if (f !== 'vagabond') {
     // Sell a crafted item to the Witcher.
     if (!s.opts.noSell && v && !done.sell && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') { // anywhere on the map: a rider carries it to him
@@ -142,6 +159,20 @@ export async function applyDeal(s, f, a) {
     log(s, `${fname(f)} post a contract on the ${m ? monsterName(m).toLowerCase() : 'monster'} in ${cname(a.cid)}.`);
     return true;
   }
+  if (a.type === 'guildBuy' || a.type === 'guildPassage') {
+    const g = P(s, 'guilds'); const price = a.type === 'guildBuy' ? g.gu.prices.card : g.gu.prices.passage;
+    g.gu.takings[f] = (g.gu.takings[f] || 0) + price; g.gu.sold = (g.gu.sold || 0) + 1;
+    if (a.type === 'guildBuy') {
+      done.buyCard = true; const i = g.hand.findIndex((c) => c.id === a.card); const c = g.hand.splice(i, 1)[0];
+      P(s, f).hand.push(c); log(s, `${fname(f)} buy ${cardLabel(c)} from the Guilds for ${price} soldier${price > 1 ? 's' : ''}.`);
+    } else { done.passage = true; (s.passage ||= {})[f] = s.turn; log(s, `${fname(f)} buy Passage on the rivers from the Guilds.`); }
+    return true;
+  }
+  if (a.type === 'guildLoan') {
+    done.loan = true; draw(s, f, 2); (s.loans ||= []).push({ f, due: s.round + 2 });
+    log(s, `${fname(f)} take a Vivaldi loan: two cards now, three to repay within two rounds.`);
+    return true;
+  }
   if (a.type === 'dealTruce' || a.type === 'dealSafe') {
     if (a.type === 'dealTruce') done.truce = true; else done.safe = true;
     const what = a.type === 'dealSafe' ? 'safe conduct' : 'a truce';
@@ -218,7 +249,7 @@ function cheapest(s, f, acts, cv) {
 
 /** A bot's choice of deal this Day, or null. cv is the card value function. */
 export function dealPick(s, f, actions, cv) {
-  const acts = actions.filter((a) => a.type && a.type.startsWith('deal'));
+  const acts = actions.filter((a) => a.type && (a.type.startsWith('deal') || a.type.startsWith('guild')));
   if (!acts.length) return null;
   const p = P(s, f); const v = P(s, 'vagabond');
   const top = Math.max(...s.players.map((o) => o.vp));
@@ -229,6 +260,16 @@ export function dealPick(s, f, actions, cv) {
     if (!cands.length) return null;
     const strongest = cands.sort((a, b) => warriors(s, vbHere(s), b.with) - warriors(s, vbHere(s), a.with))[0].with;
     return cheapest(s, f, cands.filter((a) => a.with === strongest), cv);
+  }
+  // Buy from the Guilds: a card when the hand is nearly empty and soldiers are to spare, or a loan
+  // when it's empty and the bot can pay it back (2 VP to the Guilds otherwise).
+  if (P(s, 'guilds') && f !== 'guilds') {
+    const buys = acts.filter((a) => a.type === 'guildBuy');
+    if (buys.length && p.hand.length <= 1 && supplyOf(s, f) >= P(s, 'guilds').gu.prices.card + 4) {
+      const g = P(s, 'guilds'); return buys.map((a) => [a, g.hand.find((c) => c.id === a.card)]).filter(([, c]) => c).sort((x, y) => cv(s, f, y[1]) - cv(s, f, x[1]))[0][0];
+    }
+    const loan = acts.find((a) => a.type === 'guildLoan');
+    if (loan && p.hand.length === 0 && s.round > 2) return loan;
   }
   // Hire the Witcher for a monster sitting on our soldiers that we'd rather not fight ourselves.
   const vcm = vbHere(s);

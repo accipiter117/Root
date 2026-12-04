@@ -4,10 +4,19 @@ import { monstersRoundStart, monstersTurnStart, seasonRoundStart } from './monst
 import * as eyrie from './eyrie.js';
 import * as alliance from './alliance.js';
 import * as vagabond from './vagabond.js';
-import { newState, ctl, draw, log, rint, GameOver, P, fname, fx } from './engine.js';
+import * as guilds from './guilds.js';
+import * as church from './church.js';
+import * as mahakam from './mahakam.js';
+import * as skellige from './skellige.js';
+import { newState, ctl, draw, log, rint, GameOver, P, fname, fx, HOOKS } from './engine.js';
 
-export const FAC = { marquise, eyrie, alliance, vagabond };
-export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+export const FAC = { marquise, eyrie, alliance, vagabond, guilds, church, mahakam, skellige };
+export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
+// The campaign's new factions only play on the Continent; the other maps keep the first four.
+export const BASE = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+export const CAMPAIGN = ORDER;
+HOOKS.removed.push(guilds.houseLost, mahakam.buildingLost, skellige.skelligeRemoved);
+HOOKS.battleExtra.push(skellige.skelligeExtra); HOOKS.afterBattle.push(skellige.skelligeAfter); HOOKS.discard.push(church.toAshes);
 
 for (const f of ORDER) ctl.ai[f] = FAC[f].ai;
 
@@ -24,7 +33,7 @@ export function createGame(opts) {
 
 export async function runSetup(s) {
   s.phase = 'setup';
-  for (const f of ['marquise', 'eyrie', 'vagabond', 'alliance']) {
+  for (const f of ['marquise', 'eyrie', 'vagabond', 'alliance', 'guilds', 'church', 'mahakam', 'skellige']) {
     if (!s.players.some((p) => p.f === f)) continue;
     s.ts = { f, phase: 'Setup' };
     await FAC[f].setup(s, s.opts);

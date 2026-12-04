@@ -2,10 +2,10 @@
 import { swornAllies } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
-  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES,
+  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE,
 } from './data.js';
 import { THEME } from './theme.js';
-import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty } from './deals.js';
+import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween } from './deals.js';
 import { cardValue } from './aiutil.js';
 
 export class GameOver extends Error { constructor(w) { super('game over'); this.winner = w; } }
@@ -214,6 +214,7 @@ export function drawTop(s) {
   return s.deck.pop();
 }
 export function discard(s, card) {
+  for (const h of HOOKS.discard) h(s, card); // the Church's ashes
   if (card.key === 'dominance') s.domAvail.push(card); else s.discard.push(card);
 }
 export function takeFromHand(s, f, cardId) {
@@ -234,6 +235,18 @@ export async function discardDown(s, f, limit = 5) {
   }
 }
 
+// ---------- Supply ----------
+// Soldiers a faction can still place: its stock, less those on the map, less any it has paid to the
+// Guilds that the Guilds still hold (payments return when the Guilds spend them), less officers and
+// soldiers waiting in Mahakam's Deep Halls.
+export const held = (s, f) => { const g = s.players.find((p) => p.f === 'guilds'); return (g && g.gu && g.gu.takings[f]) || 0; };
+export function supplyOf(s, f) {
+  const max = { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
+  if (max === undefined) return 0;
+  const p = P(s, f);
+  return max - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0);
+}
+
 // ---------- Board queries ----------
 export function buildingsOf(s, cid, f) { return C(s, cid).b.filter((b) => b && b.f === f); }
 export function openSlots(s, cid) { return C(s, cid).b.filter((b) => b === null).length; }
@@ -247,10 +260,11 @@ export function hasPieces(s, cid, f) {
 }
 export function ruler(s, cid) {
   const c = C(s, cid);
+  if (c.b.some((b) => b && b.f === 'church' && b.t === 'temple')) return 'church'; // Holy ground: a temple rules its region
   let best = 0; let tied = [];
   for (const p of s.players) {
     if (p.f === 'vagabond') continue;
-    const n = (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length;
+    const n = (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length + (p.f === 'skellige' && c.tok.some((t) => t.t === 'jarl') ? 2 : 0); // the Jarl counts as two
     if (n > best) { best = n; tied = [p.f]; } else if (n === best && n > 0) tied.push(p.f);
   }
   if (best === 0) return null;
@@ -286,6 +300,10 @@ export function vpSource(why = '') {
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath/.test(why)) return 'Oathbreaking';
+  if (/trading house|dividend/.test(why)) return 'Trade';
+  if (/temple|ritual|pyre/.test(why)) return 'Faith';
+  if (/forge|trading hall|crown|council|Banker|Elder/.test(why)) return 'Council and halls';
+  if (/tribute|plunder|saga/.test(why)) return 'Tribute and plunder';
   return 'Other';
 }
 export function addVP(s, f, n, why) {
@@ -311,13 +329,22 @@ export function canMoveWarriors(s, f, from, to) {
   if (warriors(s, from, f) <= 0) return false;
   return rules(s, from, f) || rules(s, to, f);
 }
+// Where a faction's soldiers can go from a region: the roads and sea lanes, plus the rivers for the
+// Guilds and anyone who bought Passage from them this turn; never into or out of a frozen region.
+export const passageFor = (s, f) => f === 'guilds' || (s.passage && s.passage[f] === s.turn);
+export function neighbours(s, f, cid) {
+  if (s.frozen && s.frozen.includes(cid)) return [];
+  let out = ADJ[cid];
+  if (THEME.river && passageFor(s, f)) out = [...new Set([...out, ...CLEARINGS.filter((c) => c.id !== cid && riverPath(cid, c.id)).map((c) => c.id)])];
+  return s.frozen ? out.filter((n) => !s.frozen.includes(n)) : out;
+}
 export function moveOptions(s, f, filterFrom) {
   const out = [];
   for (const c of s.board) {
     if (filterFrom && !filterFrom(c.id)) continue;
     const n = warriors(s, c.id, f);
     if (!n) continue;
-    for (const to of ADJ[c.id]) if (canMoveWarriors(s, f, c.id, to)) out.push({ from: c.id, to, max: n });
+    for (const to of neighbours(s, f, c.id)) if (canMoveWarriors(s, f, c.id, to)) out.push({ from: c.id, to, max: n });
   }
   return out;
 }
@@ -335,7 +362,39 @@ export function moveActions(s, f, group = 'Move', extra = {}, filterFrom) {
   }
   return acts;
 }
+// ---------- The sea (campaign) ----------
+// Sea lanes: Skellige (and anyone in a pact with Skellige) sail free. Anyone else pays a card of the
+// port they leave from or land at, or forces the crossing: two dice, and the low die is how many are
+// lost at sea. Setting sail from a Skellige Raider region, the card is Skellige's tax (it goes to
+// their hand) and forcing the crossing means fighting the Raiders. Matthew's rules, Dec 2026.
+export const seaPath = (a, b) => !!(THEME.sea && THEME.sea.has(Math.min(a, b) + ',' + Math.max(a, b)));
+export const riverPath = (a, b) => !!(THEME.river && THEME.river.has(Math.min(a, b) + ',' + Math.max(a, b)));
+export const sailsFree = (s, f) => f === 'skellige' || (has(s, 'skellige') && pactBetween(s, f, 'skellige'));
+export const raidersAt = (s, cid) => has(s, 'skellige') && C(s, cid).tok.some((t) => t.f === 'skellige' && t.t === 'raider');
+export function seaCards(s, f, from, to) { return P(s, f).hand.filter((c) => matches(c, suitOf(from)) || matches(c, suitOf(to))); }
+/** Returns how many of n come through the crossing (the Witcher's n is 1; he takes his losses on items). */
+export async function seaCrossing(s, f, from, to, n) {
+  if (!seaPath(from, to) || sailsFree(s, f)) return n;
+  const tax = raidersAt(s, from) && f !== 'skellige';
+  const cards = seaCards(s, f, from, to);
+  const options = [...cards.map((c) => ({ id: 'k' + c.id, label: `${tax ? 'Pay the Raiders' : 'Pay for passage with'} ${cardLabel(c)}`, card: c.id })), { id: 'run', label: tax ? 'Fight the Raiders' : 'Force the crossing (dice)', tone: 'end' }];
+  const pick = await ask(s, f, { type: 'seaCrossing', from, to, n, tax, text: `Crossing the sea from ${cname(from)} to ${cname(to)}: ${tax ? 'Skellige Raiders hold this port.' : 'pay for passage or force your way over.'}`, options, cid: from });
+  if (pick !== 'run') {
+    const c = takeFromHand(s, f, +String(pick).slice(1));
+    if (tax) { P(s, 'skellige').hand.push(c); log(s, `${fname(f)} pay the Skellige tax with ${cardLabel(c)}.`); }
+    else { discard(s, c); log(s, `${fname(f)} pay for passage with ${cardLabel(c)}.`); }
+    return n;
+  }
+  const d1 = rint(s, 4); const d2 = rint(s, 4); const lost = Math.min(n, Math.min(d1, d2));
+  log(s, `${fname(f)} ${tax ? 'fight the Raiders' : 'force the crossing'}: rolled ${d1} and ${d2}, ${lost} lost at sea.`);
+  await fx(s, { k: 'battle', att: f, def: tax ? 'skellige' : null, cid: from, rolls: [Math.max(d1, d2), Math.min(d1, d2)], sea: true });
+  if (f === 'vagabond') { if (lost) await damageItems(s, lost, from); return n; }
+  if (lost) { C(s, from).w[f] -= lost; fell(s, from, f, lost); log(s, `${fname(f)} lose ${lost} at sea.`); }
+  return n - lost;
+}
+
 export async function moveWarriors(s, f, from, to, n) {
+  if (seaPath(from, to)) { n = await seaCrossing(s, f, from, to, n); if (n <= 0) return; }
   const c = C(s, from);
   c.w[f] -= n;
   C(s, to).w[f] = (C(s, to).w[f] || 0) + n;
@@ -402,6 +461,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
       log(s, `The ${b.t} in ${cname(cid)} falls to ruin. Something may still lie in the rubble.`);
     }
     if (b.f === 'alliance' && b.t === 'base') await baseRemoved(s, b.suit);
+    for (const h of HOOKS.removed) await h(s, cid, b, by);
     return b;
   }
   const t = c.tok.splice(idx, 1)[0];
@@ -409,6 +469,8 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   if (t.f && by && by !== t.f && s.opts?.loseOnRemove && t.t !== 'wood') addVP(s, t.f, -s.opts.loseOnRemove, `lost ${t.t === 'symp' ? 'sympathy' : `a ${t.t}`}`);
   if (t.t === 'symp' && by && by !== 'alliance' && (s.opts?.sympLost ?? s.opts?.ruleset === 'witcher')) { const al = P(s, 'alliance').al; al.lost = (al.lost || 0) + 1; }
   if (t.t === 'symp' && by && by !== 'alliance' && !(s.opts && s.opts.noReprisalOnRemove)) await outrage(s, by, cid);
+  if (t.t === 'symp' && by === 'church') addVP(s, 'church', 1, 'pyres'); // Pyres: the Church burns insurgents
+  for (const h of HOOKS.removed) await h(s, cid, t, by);
   return t;
 }
 async function baseRemoved(s, suit) {
@@ -436,10 +498,11 @@ export function fell(s, cid, f, n, t) {
 // Apply n hits to faction f in clearing cid, dealt by `by` (may be null).
 export async function applyHits(s, f, cid, n, by, ctx = {}) {
   if (n <= 0) return { w: 0, other: 0 };
-  if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); return { w: 0, other: 0 }; }
+  if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); if (by === 'church' && n) addVP(s, 'church', Math.min(n, 2), 'pyres'); return { w: 0, other: 0 }; } // Pyres: the Church burns the Witcher's things
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
   c.w[f] = (c.w[f] || 0) - w; fell(s, cid, f, w);
+  if (f === 'church' && w && ctx.defending && P(s, 'church').ch) { P(s, 'church').ch.hunters += w; log(s, `${w} martyr${w > 1 ? 's' : ''} of the Fire: the Church gains witch hunters.`); } // Martyrs
   let left = n - w; let other = 0;
   if (w) log(s, `${fname(f)} lose ${w} warrior${w > 1 ? 's' : ''} in ${cname(cid)}.`);
   while (left > 0) {
@@ -556,11 +619,12 @@ export async function battle(s, att, def, cid) {
   let aRoll = hi; let dRoll = lo;
   if (def === 'alliance') { aRoll = lo; dRoll = hi; }
   // An Allied Vagabond counts allied warriors in the clearing as his own fighters.
-  const strength = (f) => (f === 'vagabond' ? undamaged(s, 'sword').length + vbAllies(s, cid, [att, def]).reduce((t, g) => t + warriors(s, cid, g), 0) : warriors(s, cid, f));
+  const strength = (f) => (f === 'skellige' && C(s, cid).tok.some((t) => t.t === 'jarl') ? warriors(s, cid, f) + 2 : f === 'vagabond' ? undamaged(s, 'sword').length + vbAllies(s, cid, [att, def]).reduce((t, g) => t + warriors(s, cid, g), 0) : warriors(s, cid, f));
   let aRolled = Math.min(aRoll, strength(att));
   let dRolled = Math.min(dRoll, strength(def));
   let aExtra = 0; let dExtra = 0;
   if (strength(def) === 0) aExtra++;
+  aExtra += battleExtra(s, att, cid);
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
   await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
@@ -581,11 +645,19 @@ export async function battle(s, att, def, cid) {
     const a = await ask(s, def, { type: 'armorers', incoming: aRolled, text: `Discard Armorers to ignore ${aRolled} rolled hit(s)?`, options: [{ id: 'yes', label: 'Use Armorers' }, { id: 'no', label: 'No' }] });
     if (a === 'yes') { dropCrafted(s, def, 'armorers'); aRolled = 0; log(s, `${fname(def)} use Armorers.`); }
   }
+  ctx.defending = true;
   fallen += (await applyHits(s, def, cid, aRolled + aExtra, att, ctx)).w;
   fallen += (await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef)).w;
+  await afterBattle(s, att, def, cid);
   await step(s);
   if (att !== 'vagabond' && def !== 'vagabond') await spawnFromBattle(s, cid, fallen);
 }
+
+// Faction hooks the new campaign factions fill in (skellige.js, mahakam.js, ...), kept here so the
+// engine needn't import them: extra attack hits, and what happens after a battle or a removal.
+export const HOOKS = { battleExtra: [], afterBattle: [], removed: [], discard: [] };
+function battleExtra(s, att, cid) { return HOOKS.battleExtra.reduce((t, h) => t + (h(s, att, cid) || 0), 0); }
+async function afterBattle(s, att, def, cid) { for (const h of HOOKS.afterBattle) await h(s, att, def, cid); }
 
 export function dropCrafted(s, f, key) {
   const p = P(s, f);
@@ -603,6 +675,8 @@ export function craftCapacity(s, f) {
     if (f === 'marquise') cap[suit] += c.b.filter((b) => b && b.f === f && b.t === 'workshop').length;
     if (f === 'eyrie') cap[suit] += c.b.filter((b) => b && b.f === f && b.t === 'roost').length;
     if (f === 'alliance') cap[suit] += c.tok.filter((t) => t.f === f && t.t === 'symp').length;
+    const piece = { guilds: 'trade', church: 'temple', mahakam: 'market', skellige: 'longhall' }[f];
+    if (piece) cap[suit] += c.b.filter((b) => b && b.f === f && b.t === piece).length;
   }
   if (f === 'vagabond') {
     const v = P(s, f);

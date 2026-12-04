@@ -9,6 +9,10 @@ import * as RED from '../witcher/sprites/redania.js';
 import * as SCO from '../witcher/sprites/scoiatael.js';
 import * as WIT from '../witcher/sprites/witchers.js';
 import * as MON from '../witcher/sprites/monsters.js';
+import * as GUI from '../witcher/sprites/guilds.js';
+import * as CHU from '../witcher/sprites/church.js';
+import * as MAH from '../witcher/sprites/mahakam.js';
+import * as SKE from '../witcher/sprites/skellige.js';
 import { THEME } from './theme.js';
 
 // Which soldier stands in each place of a squad (index into the army's list): all three in turn,
@@ -19,6 +23,11 @@ const ARMY = {
   eyrie: [RED, ['infantry', 'crossbowman', 'knight']],
   alliance: [SCO, ['swordfighter', 'archer', 'skirmisher']],
   vagabond: [WIT, ['veteran']],
+  guilds: [GUI, ['sellsword', 'marksman', 'halberdier']],
+  church: [CHU, ['zealot', 'knight', 'hunter']],
+  mahakam: [MAH, ['axeman', 'arbalest', 'sapper']],
+  skellige: [SKE, ['raider', 'shieldmaiden', 'berserker']],
+  jarl: [SKE, ['jarl-berserk']],
 };
 // The Witcher's figure matches the chosen witcher: Geralt the veteran, Ciri the young, Vesemir the elder.
 const WITCHER_FIG = { ranger: 'veteran', thief: 'young', tinker: 'elder' };

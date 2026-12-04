@@ -38,6 +38,16 @@ const S = {
   sword: `<path d="M16 1 L19 5 V20 H13 V5Z"/><rect x="8" y="20" width="16" height="3" rx="1.2"/><rect x="14.5" y="23" width="3" height="6" rx="1"/><circle cx="16" cy="30" r="1.8"/>`,
   tea: `<path d="M5 12 H23 V20 Q23 28 14 28 Q5 28 5 20Z"/><path d="M23 14 Q29 14 28 19 Q27 23 22.5 22" stroke="currentColor" stroke-width="2.4" fill="none"/><path d="M10 9 Q8 6 10 3 M15 9 Q13 6 15 3" stroke="currentColor" stroke-width="1.6" fill="none" opacity=".6"/>`,
   coin: `<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="8" fill="none" stroke="${INK}" stroke-width="1.4" opacity=".4"/><path d="M16 10 V22" stroke="${INK}" stroke-width="2" opacity=".45"/>`,
+  // The campaign's new pieces.
+  trade: `<path d="M5 14 L16 6 L27 14Z"/><rect x="7" y="14" width="18" height="12"/><rect x="13" y="18" width="6" height="8" fill="${INK}" opacity=".45"/><circle cx="24" cy="25" r="5"/><path d="M24 22 V28" stroke="${INK}" stroke-width="1.6" opacity=".5"/>`,
+  temple: `<path d="M8 28 H24 V24 H8Z"/><path d="M11 24 V15 H21 V24"/><path d="M16 3 Q22 8 20 12 Q18.5 14 16 14 Q13.5 14 12 12 Q10 8 16 3Z" fill="#f0902c"/><path d="M16 7 Q18.5 9.5 17.3 12 H14.7 Q13.5 9.5 16 7Z" fill="#ffd35a"/>`,
+  citadel: `<path d="M5 13 H22 Q27 13 27 17 H20 V20 H24 V24 H8 V20 H12 V17 H5Z"/><path d="M11 27 H21 V24 H11Z"/>`,
+  market: `<path d="M4 12 L16 5 L28 12Z"/><rect x="6" y="12" width="20" height="15"/><path d="M10 27 V18 H14 V27 M18 27 V18 H22 V27" fill="${INK}" opacity=".4"/>`,
+  longhall: `<path d="M3 17 L16 6 L29 17 L26 17 L26 27 H6 V17Z"/><path d="M3 17 L8 12 M29 17 L24 12" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="19" width="6" height="8" fill="${INK}" opacity=".45"/>`,
+  shaft: `<path d="M6 26 L22 10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M16 5 Q25 5 28 13 Q23 9 17 10Z"/><path d="M4 28 H28" stroke="currentColor" stroke-width="2"/>`,
+  fire: `<path d="M16 2 Q27 11 24 21 Q22 29 16 29 Q10 29 8 21 Q6 14 12 9 Q12 15 15 16 Q13 9 16 2Z" fill="#e8622a"/><path d="M16 13 Q21 18 19.5 23 Q18.5 26 16 26 Q13.5 26 12.5 23 Q12 19 16 13Z" fill="#ffd35a"/>`,
+  raider: `<path d="M3 20 H29 L25 27 H7Z"/><path d="M16 4 V20" stroke="currentColor" stroke-width="2"/><path d="M16 5 L26 12 L16 17Z"/><path d="M3 20 Q1 15 4 13 M29 20 Q31 15 28 13" stroke="currentColor" stroke-width="2" fill="none"/>`,
+  jarl: `<path d="M7 18 Q7 9 16 9 Q25 9 25 18 V22 H7Z"/><path d="M7 15 Q2 13 3 5 Q6 11 9 12Z M25 15 Q30 13 29 5 Q26 11 23 12Z"/><rect x="14" y="18" width="4" height="9"/>`,
   torch: `<path d="M13 14 H19 L17.5 30 H14.5Z"/><path d="M16 2 Q23 8 20 13 Q18 15 16 15 Q14 15 12 13 Q9 8 16 2Z" fill="#f0902c"/><path d="M16 7 Q19 10 17.5 13 H14.5 Q13 10 16 7Z" fill="#ffd35a"/>`,
 };
 

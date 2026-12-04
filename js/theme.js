@@ -6,7 +6,7 @@
 
 import { CLEARINGS, FORESTS, PATHS, ADJ, FACTIONS, CARD_INFO, EYRIE, VAGABOND, QUESTS, MARQUISE, ALLIANCE, RULES, setMapSize } from './data.js';
 import { PLACES, WPATHS, WFORESTS, SUIT_NAMES, FOREST_NAMES, PALACE, NILF_START, REDANIA_GARRISON } from '../witcher/map.js';
-import { CPLACES, CPATHS, CFORESTS, CFOREST_NAMES, CMAP_W, CMAP_H, CSTART, CWATER } from '../campaign/map-data.js';
+import { CPLACES, CPATHS, CFORESTS, CFOREST_NAMES, CMAP_W, CMAP_H, CSTART, CWATER, SEA_PATHS, RIVER_PATHS } from '../campaign/map-data.js';
 import { CARD_NAMES, CARD_TEXT, LEADERS, CHARACTERS, CONTRACTS, TERMS, KINDS, TITLE } from '../witcher/text.js';
 
 const ROOT_SUITS = { fox: 'Fox', rabbit: 'Rabbit', mouse: 'Mouse', bird: 'Bird' };
@@ -21,6 +21,10 @@ export const WITCHER_FACTIONS = {
   eyrie: { name: 'Redania', short: 'Redania', color: '#b3262c' },
   alliance: { name: "Scoia'tael", short: "Scoia'tael", color: '#4f7a2e' },
   vagabond: { name: 'The Witcher', short: 'Witcher', color: '#8a8f96' },
+  guilds: { name: 'Novigrad Guilds', short: 'Guilds', color: '#5a2d6e' },
+  church: { name: 'Church of the Eternal Fire', short: 'Church', color: '#c0471a' },
+  mahakam: { name: 'Mahakam', short: 'Mahakam', color: '#5d6670' },
+  skellige: { name: 'Skellige', short: 'Skellige', color: '#2f5d86' },
 };
 export const RULESETS = { root: 'Root', witcher: 'The Witcher', campaign: 'Campaign' };
 
@@ -39,7 +43,7 @@ const ORIG = {
 export function applyTheme(id = 'root', map = 'realms') {
   THEME.id = id === 'witcher' ? 'witcher' : 'root';
   THEME.map = THEME.id === 'witcher' ? (map === 'continent' ? 'continent' : 'realms') : 'root';
-  THEME.start = null;
+  THEME.start = null; THEME.sea = null; THEME.river = null;
   setMap(ORIG.clearings, ORIG.paths, ORIG.forests); setMapSize(5800, 4400);
   FOREST_NAMES.splice(0, FOREST_NAMES.length, ...REALMS_FORESTS);
   Object.assign(MARQUISE, clone(ORIG.marquise)); Object.assign(ALLIANCE, clone(ORIG.alliance)); Object.assign(RULES, clone(ORIG.rules));
@@ -86,6 +90,8 @@ function useContinent() {
   setMap(CPLACES.map(({ id, x, y, suit, slots, ruins }) => ({ id, x, y, suit, slots, ruins })), CPATHS, CFORESTS);
   setMapSize(CMAP_W, CMAP_H);
   FOREST_NAMES.splice(0, FOREST_NAMES.length, ...CFOREST_NAMES);
+  // Sea lanes cost a card or a fight to cross (engine.js seaCrossing); rivers are the Guilds' roads.
+  THEME.sea = new Set(SEA_PATHS.map(([a, b]) => a + ',' + b)); THEME.river = new Set(RIVER_PATHS.map(([a, b]) => a + ',' + b));
   // Nilfgaard: 12 of each building (half the map's build spaces between them, as in Root), 60 soldiers,
   // and five actions a turn: it runs two occupied kingdoms (Temeria and Aedirn) that lie apart.
   Object.assign(MARQUISE, { actions: 5, warriors: 60, wood: 20, max: 12, cost: [0, 1, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7], drawAt: [3, 6, 9],
@@ -103,7 +109,8 @@ function useContinent() {
   RULES.winVP = 100; RULES.domCount = 8;
   THEME.names = CPLACES.map((p) => p.name);
   const g = CSTART.garrison;
-  THEME.start = { palace: CSTART.palace, second: CPLACES.find((p) => p.hub === 'Vengerberg').id, garrison: { marquise: g.marquise, eyrie: Object.fromEntries(Object.entries(g.eyrie).filter(([c]) => +c !== CSTART.roost)) }, roost: CSTART.roost, roostN: (CSTART.garrison.eyrie[CSTART.roost] || 6), witcher: CSTART.witcher, scoiatael: CSTART.scoiatael, water: CWATER };
+  const home = (hub) => CPLACES.find((p) => p.hub === hub).id;
+  THEME.start = { hills: CSTART.hills, guildsHome: home('Novigrad'), churchHome: home('Temple Isle'), mahakamHome: home('Mount Carbon'), skelligeHome: home('Kaer Trolde'), palace: CSTART.palace, second: CPLACES.find((p) => p.hub === 'Vengerberg').id, garrison: { guilds: g.guilds, church: g.church, mahakam: g.mahakam, skellige: g.skellige, marquise: g.marquise, eyrie: Object.fromEntries(Object.entries(g.eyrie).filter(([c]) => +c !== CSTART.roost)) }, roost: CSTART.roost, roostN: (CSTART.garrison.eyrie[CSTART.roost] || 6), witcher: CSTART.witcher, scoiatael: CSTART.scoiatael, water: CWATER };
 }
 
 // Swap the map tables' contents in place, so every module that imported them sees the change.

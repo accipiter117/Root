@@ -1,6 +1,6 @@
-import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES } from './data.js';
+import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo } from './engine.js';
-import { createGame, runSetup, playLoop, snapshot, restore, ORDER } from './game.js';
+import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
@@ -586,7 +586,8 @@ function renderMapSeen() {
         if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
         return;
       }
-      const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : '#a8743f';
+      if (t === 'jarl' && hasSprite('jarl')) { h += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
+      const own = st.tok.find((k) => k.t === t); const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
       h += `<circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
@@ -688,6 +689,10 @@ function tileSub(p, me) {
   const bits = [`${p.hand.length} card${p.hand.length === 1 ? '' : 's'}`];
   if (p.f === 'eyrie' && p.ey && EYRIE.leaders[p.ey.leader]) bits.push(EYRIE.leaders[p.ey.leader].name);
   if (p.f === 'alliance' && p.al) bits.push(`${countOnMap(S, 'alliance', 'symp')} sympathy`);
+  if (p.f === 'guilds' && p.gu) bits.push(`${p.gu.coin} coin`);
+  if (p.f === 'church' && p.ch) bits.push(`${p.ch.hunters} hunters${p.ch.heresy ? `, ${p.ch.heresy} heresy` : ''}`);
+  if (p.f === 'mahakam' && p.ma) bits.push(`${p.ma.halls} below, ${p.ma.elders.length} elders`);
+  if (p.f === 'skellige' && p.sk) bits.push(p.sk.mood ? `${p.sk.mood}` : 'the Jarl');
   if (p.f === 'vagabond' && p.vb && me && relWord(p.vb.rel[me.f])) bits.push(`${relWord(p.vb.rel[me.f])} to you`);
   if (me && p.f !== 'vagabond' && me.f === 'vagabond' && me.vb && relWord(me.vb.rel[p.f])) bits.push(relWord(me.vb.rel[p.f]));
   const pact = ((S.deals && S.deals.pacts) || []).find((x) => x.a === p.f || x.b === p.f);
@@ -715,9 +720,13 @@ function drawCount(p) {
   if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return 1 + EYRIE.drawAt.filter((k) => r >= k).length; }
   if (p.f === 'alliance') return 1 + countOnMap(S, 'alliance', 'base');
   if (p.f === 'vagabond' && p.vb) return 1 + p.vb.items.filter((i) => i.t === 'coin' && !i.d).length;
+  if (p.f === 'guilds') return 1 + Math.floor(countOnMap(S, 'guilds', 'trade') / 3);
+  if (p.f === 'church') return 1 + Math.floor(countOnMap(S, 'church', 'temple') / 3);
+  if (p.f === 'mahakam') return 1 + countOnMap(S, 'mahakam', 'market') + (p.ma && p.ma.elders.includes('brewmaster') ? 1 : 0);
+  if (p.f === 'skellige') return 1 + Math.floor(countOnMap(S, 'skellige', 'longhall') / 3);
   return 1;
 }
-const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins' };
+const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins', guilds: 'trading houses', church: 'temples', mahakam: 'trading halls', skellige: 'longhalls' };
 // The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
 const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find(mine); return c && !mine(c) && S.phase === 'play' ? c.f : me ? me.f : null; };
 // The Decree (Edict) on the bar: one chip per column, the column's name then its cards in order.
@@ -829,6 +838,10 @@ const PHASE_HINT = {
   eyrie: ['Add one to {E} cards to the Decree ({B}).', 'Craft at roosts, then carry out the Decree left to right, or fall into turmoil.', 'Score your roosts, draw, discard down to 5.'],
   alliance: ['Revolt and spread sympathy using supporters.', 'Craft at sympathy, mobilize supporters, train officers.', 'One military operation per officer, then draw.'],
   vagabond: ['Refresh items and slip to a neighbouring clearing or forest.', 'Exhaust items to move, battle, explore, aid, quest and more.', 'Rest in a forest to repair everything, then draw.'],
+  guilds: ['Takings become coin; dividends if you own a trading house.', 'Craft, then spend coin: move (rivers too), battle, recruit by water, draw, or open a trading house.', 'Set your card price, draw, discard down to 5.'],
+  church: ['Name the Heresy, then run conspiracies in its regions with witch hunters.', 'Craft, then rituals: reveal cards to build temples or recruit, spend them to score or ordain hunters. Two pilgrimages.', 'Revealed cards come back; draw, discard down to 5.'],
+  mahakam: ['Dwarves muster in the Deep Halls.', 'Craft, two assembly actions (move, rise, battle, recruit, build, dig), then each elder\'s action.', 'Win over an elder, draw, discard down to 5.'],
+  skellige: ['Choose the clans\' mood, fires spread, recruit at longhalls.', 'Craft, clan actions (move, battle, longhall, recruit, fire, Raiders), then the Jarl\'s advance.', 'Tribute for regions you hold alone, draw, discard down to 5.'],
 };
 const PHASE_SHORT = { marquise: 'actions', eyrie: null, alliance: null, vagabond: null };
 function renderPhase() {
@@ -1292,9 +1305,30 @@ function piecesHTML(p) {
     h += `<div class="pc-row"><span>Items</span><span><b>${p.vb.items.length}</b> · ${ex} exhausted · ${dm} damaged</span></div>`;
     h += `<div class="pc-row"><span>Quests</span><span>${p.vb.done.length} done</span></div>`;
   }
-  h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${mine(p) ? '' : ' (hidden)'}</span></div>`;
+  if (p.f === 'guilds' && p.gu) {
+    for (const su of ['fox', 'rabbit', 'mouse']) { const n = S.board.reduce((t, c) => t + c.b.filter((b) => b && b.f === 'guilds' && b.t === 'trade' && b.suit === su).length, 0); h += row(`${BLDIC('trade')} Trading houses (${su})`, n, GUILDS.houses); }
+    h += sup('guilds', GUILDS.warriors);
+    h += `<div class="pc-row"><span>Treasury</span><span><b>${p.gu.coin}</b> coin · takings ${Object.entries(p.gu.takings).map(([f, n]) => `${FACTIONS[f].short} ${n}`).join(', ') || 'none'}</span></div>`;
+    h += `<div class="pc-row"><span>Prices</span><span>a card ${p.gu.prices.card}, Passage ${p.gu.prices.passage} (soldiers)</span></div>`;
+    h += `<div class="pc-row"><span>Open books</span><span>${p.hand.map((c) => escT(cardLabelUI(c))).join(', ') || 'empty'}</span></div>`;
+  }
+  if (p.f === 'church' && p.ch) {
+    h += row(`${BLDIC('temple')} Temples`, countOnMap(S, 'church', 'temple'), CHURCH.temples * 3) + sup('church', CHURCH.warriors);
+    h += `<div class="pc-row"><span>Witch hunters</span><span><b>${p.ch.hunters}</b> · Heresy: ${p.ch.heresy ? `${p.ch.great ? 'Great ' : ''}${p.ch.heresy}` : 'none yet'}</span></div>`;
+  }
+  if (p.f === 'mahakam' && p.ma) {
+    h += row(`${BLDIC('citadel')} Forges`, countOnMap(S, 'mahakam', 'citadel'), MAHAKAM.citadels) + row(`${BLDIC('market')} Trading halls`, countOnMap(S, 'mahakam', 'market'), MAHAKAM.markets) + row(`${BLDIC('shaft')} Shafts`, countOnMap(S, 'mahakam', 'shaft'), MAHAKAM.shafts) + sup('mahakam', MAHAKAM.warriors);
+    h += `<div class="pc-row"><span>Deep Halls</span><span><b>${p.ma.halls}</b> dwarves below</span></div>`;
+    h += `<div class="pc-row"><span>Council</span><span>${p.ma.elders.map((k) => MAHAKAM.elders.find((e) => e.k === k).name).join(', ') || 'no elders yet'}</span></div>`;
+  }
+  if (p.f === 'skellige' && p.sk) {
+    h += row(`${BLDIC('longhall')} Longhalls`, countOnMap(S, 'skellige', 'longhall'), SKELLIGE.longhalls) + row(`${BLDIC('fire')} Raiding fires`, countOnMap(S, 'skellige', 'fire'), SKELLIGE.fires) + row(`${BLDIC('raider')} Raiders`, countOnMap(S, 'skellige', 'raider'), SKELLIGE.raiders) + sup('skellige', SKELLIGE.warriors);
+    h += `<div class="pc-row"><span>Plunder</span><span>${p.sk.plunder.join(', ') || 'none yet'}${p.sk.mood ? ` · mood: ${p.sk.mood}` : ''}</span></div>`;
+  }
+  h += `<div class="pc-row"><span>Hand</span><span><b>${p.hand.length}</b> card${p.hand.length === 1 ? '' : 's'}${mine(p) || p.f === 'guilds' ? '' : ' (hidden)'}</span></div>`;
   return h;
 }
+const cardLabelUI = (c) => `${(CARD_INFO[c.key] && CARD_INFO[c.key].name) || c.key} (${c.suit})`;
 function popHTML(p) {
   const me = S.players.find(mine);
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
@@ -2074,6 +2108,8 @@ ctl.onStep = async (s) => {
 };
 
 // ---------------- Setup screen ----------------
+// The factions on offer: all eight in a campaign (every one always plays), the first four elsewhere.
+const ROSTER = () => (pick.rules === 'campaign' ? ORDER : BASE);
 let savedRules = 'root';
 try { const q = new URLSearchParams(location.search); savedRules = q.has('campaign') ? 'campaign' : q.has('witcher') ? 'witcher' : (localStorage.getItem('woodland-ruleset') || 'root'); } catch (_) { /* ignore */ }
 // The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
@@ -2092,10 +2128,12 @@ function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
   $('vbRow').querySelector('h3').textContent = pick.rules !== 'root' ? 'Which witcher' : 'Vagabond character';
   $('setupSub').textContent = pick.rules === 'campaign' ? "The whole Continent: 44 regions from Kovir to Cintra, played to 100 VP." : pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
-  $('pickFaction').innerHTML = ORDER.map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('')
+  if (pick.rules === 'campaign') { if (pick.me !== 'spectate' && !ORDER.includes(pick.me)) pick.me = 'marquise'; pick.opp = new Set(ORDER.filter((f) => f !== pick.me)); }
+  else { if (pick.me !== 'spectate' && !BASE.includes(pick.me)) pick.me = 'marquise'; for (const f of [...pick.opp]) if (!BASE.includes(f)) pick.opp.delete(f); if (!pick.opp.size) BASE.filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); }
+  $('pickFaction').innerHTML = ROSTER().map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('')
     + `<button data-f="spectate" class="spec ${pick.me === 'spectate' ? 'on' : ''}" title="Watch the bots play each other">Spectate</button>`;
   $('oppHead').textContent = pick.me === 'spectate' ? 'Factions (all AI)' : 'Opponents (AI)';
-  $('pickOpp').innerHTML = ORDER.filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('');
+  $('pickOpp').innerHTML = ROSTER().filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}" ${pick.rules === 'campaign' ? 'disabled title="Every faction plays in a campaign"' : ''}>${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
   $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher'); // the campaign is always 100 VP
@@ -2105,10 +2143,10 @@ function drawSetup() {
   $('btnStart').textContent = pick.me === 'spectate' ? 'Start watching' : 'Start game';
 }
 $('pickFaction').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const wasSpec = pick.me === 'spectate'; pick.me = b.dataset.f;
-  if (pick.me === 'spectate') { pick.opp = new Set(ORDER); drawSetup(); return; }
-  if (wasSpec) pick.opp = new Set(ORDER.filter((f) => f !== pick.me).slice(0, 3));
-  pick.opp.delete(pick.me); if (!pick.opp.size) ORDER.filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); drawSetup(); });
-$('pickOpp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f; if (pick.opp.has(f)) pick.opp.delete(f); else pick.opp.add(f); drawSetup(); });
+  if (pick.me === 'spectate') { pick.opp = new Set(ROSTER()); drawSetup(); return; }
+  if (wasSpec) pick.opp = new Set(ROSTER().filter((f) => f !== pick.me).slice(0, 3));
+  pick.opp.delete(pick.me); if (!pick.opp.size) ROSTER().filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); drawSetup(); });
+$('pickOpp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || pick.rules === 'campaign') return; const f = b.dataset.f; if (pick.opp.has(f)) pick.opp.delete(f); else pick.opp.add(f); drawSetup(); });
 $('pickRules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   pick.rules = b.dataset.r;
@@ -2180,7 +2218,7 @@ async function host(fresh) {
 
 $('btnStart').addEventListener('click', () => {
   // Spectate: every faction is a bot and you just watch.
-  const factions = pick.me === 'spectate' ? ORDER.filter((f) => pick.opp.has(f)).map((f) => ({ f, human: false })) : [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
+  const factions = pick.me === 'spectate' ? ROSTER().filter((f) => pick.opp.has(f)).map((f) => ({ f, human: false })) : [{ f: pick.me, human: true }, ...[...pick.opp].map((f) => ({ f, human: false }))];
   useTheme(...RULE(pick.rules));
   S = createGame({ factions, seed: (Math.random() * 2 ** 31) | 0, vbChar: pick.char, ...gameOpts(), fog: ((q) => (q === 'tight' ? 'tight' : q !== null))(new URLSearchParams(location.search).get('fog')) });
   $('setup').classList.add('hidden');

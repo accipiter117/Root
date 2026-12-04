@@ -6,12 +6,13 @@ import {
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
   spend, addSupporter, has, keepBlocks, fx, fell,
+  supplyOf,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
 const symp = (s, cid) => tokensOf(s, cid, 'alliance', 'symp').length > 0;
 const sympCount = (s) => countOnMap(s, 'alliance', 'symp');
-const supply = (s) => ALLIANCE.warriors - countOnMap(s, 'alliance', 'warrior') - P(s, 'alliance').al.officers;
+const supply = (s) => supplyOf(s, 'alliance'); // stock less the map, officers and soldiers paid to the Guilds
 const basePlaced = (s, suit) => s.board.some((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base' && b.suit === suit));
 const baseClearings = (s) => s.board.filter((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base')).map((c) => c.id);
 

@@ -5,11 +5,12 @@ import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx, note,
+  supplyOf,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
 const COLS = EYRIE.columns;
-const supply = (s) => EYRIE.warriors - countOnMap(s, 'eyrie', 'warrior');
+const supply = (s) => supplyOf(s, 'eyrie'); // stock less the map, officers and soldiers paid to the Guilds
 const roosts = (s) => countOnMap(s, 'eyrie', 'roost');
 // Where a Decree card lets you act, said plainly: "Recruit in a fox clearing", "Move from anywhere".
 export function decreeWhere(col, su) {

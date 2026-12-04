@@ -3,11 +3,14 @@
 //   node tools/campaign-map.mjs
 import { writeFileSync } from 'node:fs';
 import * as B from '../campaign/build.js';
+import { mtnDist } from '../world/paint.js';
 
 const START = {
   palace: B.START.palace, roost: B.START.roost, witcher: B.START.witcher, scoiatael: B.START.scoiatael,
   garrison: { marquise: B.START.garrison('marquise'), eyrie: B.START.garrison('eyrie'), guilds: B.START.garrison('guilds'), church: B.START.garrison('church'), mahakam: B.START.garrison('mahakam'), skellige: B.START.garrison('skellige') },
   build: Object.fromEntries(B.REGS.filter((r) => r.build).map((r) => [r.i, r.build])),
+  // Regions in or by the mountains and hills, where Mahakam may sink a shaft.
+  hills: B.REGS.filter((r) => mtnDist(r.x, r.y) < 45).map((r) => r.i),
   owner: Object.fromEntries(B.REGS.filter((r) => r.owner).map((r) => [r.i, r.owner])),
 };
 // Settlements on rivers or the coast, where drowners and water hags come from.
@@ -20,6 +23,7 @@ export const CPAD = ${JSON.stringify(B.CPAD)};
 export const CPLACES = ${JSON.stringify(B.CPLACES)};
 export const CPATHS = ${JSON.stringify(B.CPATHS)};
 export const SEA_PATHS = ${JSON.stringify(B.SEA_PATHS)};
+export const RIVER_PATHS = ${JSON.stringify(B.RIVER_PATHS)};
 export const CFORESTS = ${JSON.stringify(B.CFORESTS)};
 export const CFOREST_NAMES = ${JSON.stringify(B.CFOREST_NAMES)};
 export const CSTART = ${JSON.stringify(START)};

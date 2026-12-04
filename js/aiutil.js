@@ -2,7 +2,7 @@
 import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
 import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS } from './data.js';
 import { pactBetween } from './deals.js';
-import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap } from './engine.js';
+import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards } from './engine.js';
 
 export function cardValue(s, f, c) {
   const info = CARD_INFO[c.key];
@@ -197,11 +197,13 @@ export function scoreMove(s, f, m) {
     if (remain === 0) v -= 2;
   }
   if (remain === 0 && !ownB) v -= 0.2;
+  // Crossing the sea costs a card or soldiers, unless you're Skellige or in a pact with them.
+  if (seaPath(from, to) && !sailsFree(s, f)) v -= seaCards(s, f, from, to).length ? 0.5 : 0.4 + n * 0.25;
   // On the big campaign map, empty land is everywhere: don't trade rule of one region for another
   // (bots walked one soldier back and forth), and builders look for room to build.
   if (s.opts && s.opts.map === 'continent') {
     if (remain === 0 && ruler(s, from) === f) v -= 1.0;
-    if ((f === 'marquise' || f === 'eyrie') && ruler(s, to) !== f && after > enemyMax) v += openSlotsAt(s, to) * 0.25;
+    if (['marquise', 'eyrie', 'church', 'guilds', 'mahakam', 'skellige'].includes(f) && ruler(s, to) !== f && after > enemyMax) v += openSlotsAt(s, to) * (f === 'church' ? 0.6 : 0.25);
   }
   if (n === 1 && after <= enemyMax) v -= 0.5;
   // Prefer moving surplus, not everything.
@@ -229,6 +231,12 @@ export function genericAnswer(s, f, prompt) {
       const cards = o.filter((x) => x.id !== 'no').map((x) => P(s, f).hand.find((c) => c.id === x.id));
       const low = lowestCard(s, f, cards);
       return cardValue(s, f, low) <= 1.6 || prompt.n >= 3 ? low.id : 'no';
+    }
+    case 'seaCrossing': { // pay with the card worth least, if it's worth less than the soldiers at risk
+      const cs = o.filter((x) => x.card !== undefined).map((x) => [x, P(s, f).hand.find((c) => c.id === x.card)]).filter(([, c]) => c);
+      cs.sort((a, b) => cardValue(s, f, a[1]) - cardValue(s, f, b[1]));
+      if (cs.length && (prompt.n >= 2 || f === 'vagabond' || cardValue(s, f, cs[0][1]) < 1.5)) return cs[0][0].id;
+      return 'run';
     }
     case 'outrage': case 'discard': {
       const cards = o.map((x) => P(s, f).hand.find((c) => c.id === x.id)).filter(Boolean);
