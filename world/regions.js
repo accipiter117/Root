@@ -83,10 +83,12 @@ export const REGIONS = [
 
 // Roads the automatic layout misses (across river mouths and bays, or through the Kovir hills).
 // Roads the layout makes that we don't want: capital straight to capital across the middle of the map,
-// and Carreras into Mahakam (the mountains are entered from Maribor, Eysenlaan and Rivia; without it
-// the map can be split into villages, towns and cities with no two neighbours alike).
-export const ROADS_CUT = [['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon']];
-export const ROADS_EXTRA = [['Novigrad', 'Oxenfurt'], ['Lan Exeter', 'Pont Vanis'], ['Pont Vanis', 'Baldhorn'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
+// Carreras into Mahakam (the mountains are entered from Maribor, Eysenlaan and Rivia), Oxenfurt to
+// Novigrad and Temple Isle (Matthew's call: they needn't touch) and Eysenlaan to Ellander over the
+// Mahakam range. Without the last two cuts the map can't be split into villages, towns and cities
+// with no two neighbours alike while Oxenfurt, Vengerberg, Brokilon and Dol Blathanna are cities.
+export const ROADS_CUT = [['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Pont Vanis'], ['Pont Vanis', 'Baldhorn'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.
@@ -139,47 +141,48 @@ export function buildRegions(places, isSea, kingdomAt) {
 // The type of each region (the card suit it counts as). No two regions joined by a road or a sea lane
 // share a type, as on Root's boards; within that, big places lean to City and small ones to Village,
 // with about a third of the map each (15 villages, 15 towns, 14 cities). Worked out by an exhaustive
-// search that keeps Novigrad, Vizima and Tretogor as cities; edit freely, then check with suitClashes().
+// search with Novigrad, Vizima, Tretogor, Oxenfurt, Vengerberg, Brokilon and Dol Blathanna fixed as
+// cities (Matthew's picks); edit freely, then check with suitClashes().
 export const SUITS = {
   'Lan Exeter': 'city',
-  'Pont Vanis': 'village',
-  'Hengfors': 'village',
+  'Pont Vanis': 'town',
+  'Hengfors': 'town',
   'Tretogor': 'city',
-  'Oxenfurt': 'town',
-  'Rinde': 'village',
-  'Baldhorn': 'town',
-  'Drakenborg': 'town',
+  'Oxenfurt': 'city',
+  'Rinde': 'town',
+  'Baldhorn': 'village',
+  'Drakenborg': 'village',
   'Novigrad': 'city',
   'Temple Isle': 'village',
-  'Ard Carraigh': 'city',
-  'Daevon': 'town',
-  'Ban Ard': 'town',
-  'Ban Glean': 'village',
+  'Ard Carraigh': 'town',
+  'Daevon': 'village',
+  'Ban Ard': 'city',
+  'Ban Glean': 'town',
   'Kaer Morhen': 'village',
-  'Loc Muinne': 'city',
-  'Vergen': 'town',
-  'Vengerberg': 'town',
+  'Loc Muinne': 'village',
+  'Vergen': 'city',
+  'Vengerberg': 'city',
   'Aldersberg': 'village',
-  'Gulet': 'city',
-  'Eysenlaan': 'city',
-  'Lower Posada': 'town',
-  'Lyria': 'city',
-  'Rivia': 'town',
+  'Gulet': 'village',
+  'Eysenlaan': 'village',
+  'Lower Posada': 'city',
+  'Lyria': 'town',
+  'Rivia': 'city',
   'Vizima': 'city',
-  'Maribor': 'town',
-  'Ellander': 'town',
+  'Maribor': 'village',
+  'Ellander': 'village',
   'Gors Velen': 'town',
-  'Carreras': 'village',
+  'Carreras': 'town',
   'Mayena': 'city',
-  'Brugge': 'village',
-  'Flotsam': 'village',
-  'Pontaria': 'village',
-  "Crow's Perch": 'city',
-  'Mount Carbon': 'village',
+  'Brugge': 'town',
+  'Flotsam': 'town',
+  'Pontaria': 'town',
+  "Crow's Perch": 'village',
+  'Mount Carbon': 'town',
   'Thanedd': 'village',
   'Cidaris': 'town',
   'Kerack': 'village',
-  'Du\u00e9n Canell': 'city',
+  'Duén Canell': 'city',
   'Nastrog': 'town',
   'Cintra': 'city',
   'Kaer Trolde': 'city',

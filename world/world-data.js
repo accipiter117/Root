@@ -20,9 +20,9 @@ export const PLACES = [
   {"n": "Barefield", "x": 931, "y": 139, "k": "village", "r": "hengfors"},
   {"n": "Harbinger's Fang", "x": 925, "y": 121, "k": "tower", "r": "hengfors"},
   {"n": "Tretogor", "x": 749, "y": 405, "k": "capital", "r": "redania"},
-  {"n": "Novigrad", "x": 580, "y": 507, "k": "capital", "r": "novigrad"},
-  {"n": "Temple Isle", "x": 600, "y": 488, "k": "temple", "r": "novigrad"},
-  {"n": "Oxenfurt", "x": 630, "y": 517, "k": "city", "r": "redania"},
+  {"n": "Novigrad", "x": 574, "y": 530, "k": "capital", "r": "novigrad"},
+  {"n": "Temple Isle", "x": 617, "y": 540, "k": "temple", "r": "novigrad"},
+  {"n": "Oxenfurt", "x": 651, "y": 528, "k": "city", "r": "redania"},
   {"n": "Blaviken", "x": 651, "y": 252, "k": "village", "r": "redania"},
   {"n": "Drakenborg", "x": 861, "y": 346, "k": "prison", "r": "redania"},
   {"n": "Rinde", "x": 847, "y": 430, "k": "town", "r": "redania"},
@@ -297,3 +297,22 @@ export const LANDUSE = [
 export const WHIRLPOOL = [494, 978];
 // Where the camera starts: the Northern Kingdoms, from the Braa to the Yaruga.
 export const HOME = { x0: 520, y0: 150, x1: 1440, y1: 880 };
+
+// The Pontar's mouth, reshaped by hand: Novigrad stands on three islands where the river meets the
+// sea, with Temple Isle beside them, and spills onto both banks; Oxenfurt is an island in the river
+// just off its north bank. Applied in order to the sea mask (add water, then cut islands), plus extra
+// river channels and bridges.
+export const WATER_EDITS = [
+  { sea: true, e: [586, 534, 44, 20] }, // the widened mouth
+  { sea: false, e: [574, 529, 13, 7] }, // Novigrad: the castle island
+  { sea: false, e: [600, 524, 9, 6] }, // Novigrad: the eastern island
+  { sea: false, e: [588, 546, 16, 5] }, // Novigrad: the southern island
+  { sea: false, e: [617, 539, 6, 4.5] }, // Temple Isle
+];
+export const RIVER_EXTRA = [
+  { w: 3.4, pts: [[640, 539], [638, 527], [645, 518], [657, 517], [664, 522], [668, 527]] }, // Oxenfurt's northern arm
+];
+export const BRIDGES_EXTRA = [
+  [574, 521, 574, 512], [600, 517, 600, 512], [588, 527, 591, 526], [580, 537, 580, 542], [588, 552, 588, 557], [607, 530, 612, 536], [623, 539, 631, 539],
+  [651, 520, 651, 513], [641, 524, 635, 524], [656, 533, 659, 539],
+];

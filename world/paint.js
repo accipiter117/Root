@@ -3,7 +3,7 @@
 // own random streams, so the same season always paints the same picture.
 import { W, H, SEA_RLE, LAKE_RLE, RIVERS } from './geo-data.js';
 import { REGION_NAMES, REGION_RLE } from './regions-data.js';
-import { PLACES, RANGES, HILLS, FORESTS, MARSHES, DESERT, LANDUSE, WHIRLPOOL } from './world-data.js';
+import { PLACES, RANGES, HILLS, FORESTS, MARSHES, DESERT, LANDUSE, WHIRLPOOL, WATER_EDITS, RIVER_EXTRA, BRIDGES_EXTRA } from './world-data.js';
 import * as SB from './sprites/buildings.js';
 import * as SM from './sprites/mountains.js';
 import * as ST from './sprites/trees.js';
@@ -49,6 +49,9 @@ function decodeRLE(str, w, h) {
 export const SEA = decodeRLE(SEA_RLE, W, H);
 for (let y = 806; y < 824; y++) for (let x = 236; x < 282; x++) SEA[y * W + x] = 1; // stray letters of a sea label on the reference
 export const LAKE = decodeRLE(LAKE_RLE, W, H);
+for (const { sea, e: [cx, cy, rx, ry] } of WATER_EDITS) { // the hand-made Pontar mouth (world-data.js)
+  for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) { SEA[y * W + x] = sea ? 1 : 0; LAKE[y * W + x] = 0; }
+}
 const RW = W >> 1; const RH = H >> 1;
 export const REGION = (() => {
   const m = new Uint8Array(RW * RH).fill(255); const rows = REGION_RLE.split(';');
@@ -56,7 +59,11 @@ export const REGION = (() => {
   return m;
 })();
 export const regionAt = (x, y) => { const i = (Math.min(RH - 1, y >> 1)) * RW + Math.min(RW - 1, x >> 1); return REGION_NAMES[REGION[i]] || ''; };
-export const RIVER_PTS = (() => { const a = RIVERS.split(',').map(Number); const out = []; for (let i = 0; i < a.length; i += 3) out.push([a[i], a[i + 1], a[i + 2] / 10]); return out; })();
+export const RIVER_PTS = (() => {
+  const a = RIVERS.split(',').map(Number); const out = []; for (let i = 0; i < a.length; i += 3) out.push([a[i], a[i + 1], a[i + 2] / 10]);
+  for (const { w, pts } of RIVER_EXTRA) for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1]; const [x1, y1] = pts[k]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let t = 0; t < n; t++) out.push([Math.round(x0 + ((x1 - x0) * t) / n), Math.round(y0 + ((y1 - y0) * t) / n), w]); }
+  return out;
+})();
 const idx = (x, y) => y * W + x;
 const inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 export const isSea = (x, y) => { x |= 0; y |= 0; return !inMap(x, y) || SEA[idx(x, y)] === 1; };
@@ -280,6 +287,10 @@ function roads() {
     const onWater = RIVER_PTS.length && nearRiverCentre(x, y);
     if (onWater) { rect(x, y, 1, 1, '#6a4a2a'); px(x, y - 1, '#3a2a1a'); }
   }
+  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA) { // Novigrad's and Oxenfurt's bridges
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2; const vert = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+    for (let t = 0; t <= n; t++) { const x = x0 + ((x1 - x0) * t) / n; const y = y0 + ((y1 - y0) * t) / n; if (vert) { rect(x - 1, y, 3, 1, '#7a5a36'); px(x - 1, y, '#4a3420'); px(x + 1, y, '#4a3420'); } else { rect(x, y - 1, 1, 2, '#7a5a36'); px(x, y + 1, '#4a3420'); } }
+  }
 }
 const RIVER_CENTRE = new Uint8Array(W * H); for (const [x, y, w] of RIVER_PTS) { const r = Math.ceil(riverR(w)); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (inMap(x + dx, y + dy)) RIVER_CENTRE[idx(x + dx, y + dy)] = 1; }
 const nearRiverCentre = (x, y) => RIVER_CENTRE[idx(x, y)] === 1;
@@ -334,16 +345,48 @@ function drawPeak(x, y, hh, look, snowy, rand) {
 function drawHill(x, y, rand) { const s = spriteOf(SM, `hill-${Math.floor(rand() * 3)}-${SEAS.id}`); if (s) blit(s, x, y); }
 
 // ---------------- Trees ----------------
-function drawTree(x, y, kind, snow) {
-  const h = hash(x, y, 51); const sn = SEAS.id;
-  let id;
-  if (kind === 'conifer') id = `pine-${h < 0.5 ? 0 : 1}-${snow ? 'snow' : 'green'}`;
-  else if (kind === 'dead') id = `dead-${snow ? 'snow' : 'green'}`;
-  else if (kind === 'old') id = `old-${sn}`;
-  else if (kind === 'birch') id = `birch-${sn}`;
-  else if (kind === 'willow') id = `willow-${sn}`;
-  else { const v = h < 0.6 ? 0 : 1; id = `broad-${v}-${sn}`; if (sn === 'autumn') { const k = hash(x, y, 52); if (k < 0.3) id += '-rust'; else if (k < 0.5) id += '-late'; } }
-  const s = spriteOf(ST, id); if (s) blit(s, x, y);
+// The game map's own hand-made pixel trees (witcher/terrain.js tree()), which Matthew prefers: a
+// small conifer or a round broadleaf crown, leaning a pixel when the wind takes it. Winter's bare
+// broadleaf trees and every dead tree are Sprite Forge pieces. A pixel tree is recorded as one op
+// (kind 2) so a tile can be redrawn with it leaning.
+const TREE_KINDS = ['conifer', 'broad', 'old', 'birch', 'willow'];
+// Paint one pixel tree into a buffer of device pixels (buf, bw x bh, whose top left is device pixel ox, oy).
+function pixelTree(buf, bw, bh, ox, oy, x, y, conifer, tint, lean, snow) {
+  const put = (ax, ay, w, h, hex, a = 1) => {
+    const v = C(hex); const X0 = Math.round(ax) * D - ox; const Y0 = Math.round(ay) * D - oy;
+    for (let j = Math.max(0, Y0); j < Math.min(bh, Y0 + h * D); j++) for (let i = Math.max(0, X0); i < Math.min(bw, X0 + w * D); i++) {
+      const k = j * bw + i;
+      if (a >= 1) buf[k] = v; else { const d = buf[k]; const r = (d & 255) * (1 - a) + (v & 255) * a; const g = ((d >> 8) & 255) * (1 - a) + ((v >> 8) & 255) * a; const b = ((d >> 16) & 255) * (1 - a) + ((v >> 16) & 255) * a; buf[k] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0; }
+    }
+  };
+  if (conifer) {
+    const col = shade('#22402a', tint); const rows = [1, 3, 3, 5, 5, 7, 7];
+    put(x + 1, y + 1, 4, 1, '#0e0a06', 0.35); put(x, y, 1, 1, '#3a2a1a');
+    rows.forEach((w, k) => { const r = y - rows.length + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const h = Math.ceil(w / 2); put(x0, r, h, 1, snow && k % 2 === 1 ? '#dfe4e8' : shade(col, 0.08)); put(x0 + h, r, w - h, 1, shade(col, -0.1)); });
+    return;
+  }
+  put(x + 1, y + 1, 4, 1, '#0e0a06', 0.35);
+  const hh0 = hash(x, y, 32); const kind = hash(x, y, 35);
+  let col = SEAS.id === 'summer' ? (kind > 0.93 ? '#7d5a2a' : kind > 0.86 ? '#857636' : SEAS.leaves[Math.floor(hh0 * SEAS.leaves.length)]) : SEAS.leaves[Math.floor(hh0 * SEAS.leaves.length)];
+  col = shade(col, tint);
+  const bloom = SEAS.blossom && hash(x, y, 33) < SEAS.blossom ? (hash(x, y, 34) < 0.5 ? '#cfa9b6' : '#d9d2b8') : null;
+  const rows = [3, 5, 5, 5, 3];
+  put(x, y - 1, 1, 2, '#3a2a1a');
+  rows.forEach((w, k) => {
+    const r = y - rows.length - 1 + k; const x0 = x - Math.floor(w / 2) + (k < rows.length / 2 ? lean : 0); const hh = Math.ceil(w / 2);
+    const top = snow && k === 0 ? '#dfe4e8' : bloom && k < 2 ? bloom : shade(col, 0.08);
+    put(x0, r, hh, 1, top); put(x0 + hh, r, w - hh, 1, bloom && k === 0 ? shade(bloom, -0.1) : shade(col, -0.1));
+  });
+}
+function drawTree(x, y, kind, snow, tint = 0) {
+  const sn = SEAS.id;
+  if (kind === 'dead' || (sn === 'winter' && kind !== 'conifer')) { // Forge pieces: dead trees, and bare winter trees
+    const id = kind === 'dead' ? `dead-${snow ? 'snow' : 'green'}` : kind === 'old' ? 'old-winter' : kind === 'birch' ? 'birch-winter' : kind === 'willow' ? 'willow-winter' : `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}-winter`;
+    const s = spriteOf(ST, id); if (s) blit(s, x, y); return;
+  }
+  const con = kind === 'conifer';
+  if (REC) REC.push({ t: [x, y, con ? 1 : 0, Math.round(tint * 1000), snow ? 1 : 0] });
+  const rec = REC; REC = null; pixelTree(BUF, FW, FH, 0, 0, x, y, con, tint, 0, snow); REC = rec;
 }
 
 const WOODINESS = { Kaedwen: 0.34, Temeria: 0.22, Redania: 0.12, Kovir: 0.14, Hengfors: 0.3, Aedirn: 0.24, Lyria: 0.16, 'Dol Blathanna': 0.12, South: 0.12, Cidaris: 0.16, Kerack: 0.22, Verden: 0.26, Brokilon: 0.6, Skellige: 0.4 };
@@ -374,6 +417,7 @@ function* treeSpots(rand) {
 
 // ---------------- Buildings ----------------
 export const SMOKE = []; export const BANNERS = []; export const MILLS = []; export const FORGES = []; export const SHIPS_AT = [];
+const WATER_CITY = new Set(['Novigrad', 'Oxenfurt']); // their walls are the river
 function wallRing(x, y, r, col = '#6c665c') { for (let a = 0; a < Math.PI * 2; a += 0.05) { const xx = x + Math.cos(a) * r; const yy = y + Math.sin(a) * r * 0.75 + 2; rect(xx, yy - 1, 1, 2, col); px(xx, yy - 2, '#8a847a'); } }
 function boat(x, y, sail) { rect(x - 3, y, 7, 1, '#4a3220'); rect(x - 2, y + 1, 5, 1, '#3a2818'); rect(x, y - 5, 1, 5, '#3a2a1a'); rect(x - 2, y - 4, 2, 3, sail || '#d8d0bc'); }
 function docks(p, rand) { // a jetty or two and a boat, on the side facing the water
@@ -428,9 +472,11 @@ function buildingSprites(rand) {
         const big = p.k !== 'city';
         const id = p.k === 'palace' ? 'palace' : big ? (NORTH_STONE.has(p.r) ? 'capital-north' : p.r === 'temeria' || p.r === 'novigrad' || p.r === 'cintra' ? 'capital-red' : 'capital') : (hash(p.x, p.y, 3) < 0.5 ? 'city' : 'city-red');
         const set = p.k === 'palace' ? ['townhouse-blue', 'villa'] : NORTH_STONE.has(p.r) ? ['house-slate', 'townhouse', 'house-slate'] : ['house', 'townhouse', 'townhouse-blue', 'house'];
-        const R = big ? 17 : 13;
-        out.push(...clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag));
-        out.push({ x: p.x, by: p.y + 2.5, draw: () => wallRing(p.x, p.y, R + 2) });
+        const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
+        out.push(...clusterSpots(p, rand, [...houses((big ? 14 : 9) + (p.n === 'Novigrad' ? 6 : 0), set), 'temple'], R, [footOf(id, 2)], snow, flag));
+        // the wall goes round in short pieces, each drawn at its own depth, so the castle and houses
+        // stand in front of the far side and behind the near side
+        if (!WATER_CITY.has(p.n)) for (let a = 0; a < Math.PI * 2; a += 0.05) { const xx = p.x + Math.cos(a) * (R + 2); const yy = p.y + Math.sin(a) * (R + 2) * 0.75 + 2; out.push({ x: xx, by: yy, draw: () => { rect(xx, yy - 1, 1, 2, '#6c665c'); px(xx, yy - 2, '#8a847a'); } }); }
         one(id, 0, 2);
         if (coastal || p.n === 'Oxenfurt') out.push({ x: p.x, by: p.y + 30, draw: () => docks(p, rand) });
         if (p.n === 'Lan Exeter') out.push({ x: p.x, by: p.y + 3, draw: () => { for (let k = -12; k <= 12; k += 6) rect(p.x + k, p.y - 9, 1, 20, '#2f6676'); } });
@@ -518,7 +564,7 @@ export function* paintSteps(seasonName, canvas) {
   });
   yield 'woods';
   const trees = yield* treeSpots(step(9));
-  for (const [x, y, k] of trees) { const sn = snowAt(x, y) > 0.35; sprites.push({ x, by: y, draw: () => drawTree(x, y, k, sn) }); }
+  for (const [x, y, k, t] of trees) { const sn = snowAt(x, y) > 0.35; sprites.push({ x, by: y, draw: () => drawTree(x, y, k, sn, t) }); }
   sprites.push(...buildingSprites(step(7)));
   yield 'building';
   sprites.sort((a, b) => a.by - b.by || a.x - b.x);
@@ -548,6 +594,7 @@ function packOps(ops) {
   const n = new Int32Array(ops.length * 7);
   ops.forEach((o, i) => {
     const k = i * 7;
+    if (o.t) { n[k] = 2; n.set(o.t, k + 1); return; }
     if (o.s) { const key = `${o.s.m}:${o.s.id}`; let r = refIdx.get(key); if (r === undefined) { r = refs.length; refs.push(key); refIdx.set(key, r); } n[k] = 0; n[k + 1] = r; n[k + 2] = o.X; n[k + 3] = o.Y; }
     else { n[k] = 1; n.set([o.r[0], o.r[1], o.r[2], o.r[3], o.r[4] | 0, Math.round(o.r[5] * 1000)], k + 1); }
   });
@@ -560,13 +607,17 @@ export function indexTiles(season) {
   const n = season.ops; const sp = season.refs.map((k) => spriteOf(MODS[k[0]], k.slice(2)));
   for (let i = 0; i < n.length; i += 7) {
     let x0; let y0; let x1; let y1; let tree = false;
-    if (n[i] === 0) { const s = sp[n[i + 1]]; if (!s) continue; x0 = n[i + 2]; y0 = n[i + 3]; x1 = x0 + s.w; y1 = y0 + s.h; tree = s.tree; } else { x0 = n[i + 1]; y0 = n[i + 2]; x1 = x0 + n[i + 3]; y1 = y0 + n[i + 4]; }
+    if (n[i] === 2) { x0 = (n[i + 1] - 5) * D; y0 = (n[i + 2] - 9) * D; x1 = (n[i + 1] + 6) * D; y1 = (n[i + 2] + 3) * D; tree = true; } else if (n[i] === 0) { const s = sp[n[i + 1]]; if (!s) continue; x0 = n[i + 2]; y0 = n[i + 3]; x1 = x0 + s.w; y1 = y0 + s.h; tree = s.tree; } else { x0 = n[i + 1]; y0 = n[i + 2]; x1 = x0 + n[i + 3]; y1 = y0 + n[i + 4]; }
     for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty <= Math.min(TROWS - 1, Math.floor((y1 - 1) / TILE)); ty++) for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx <= Math.min(TCOLS - 1, Math.floor((x1 - 1) / TILE)); tx++) { tiles[ty * TCOLS + tx].push(i); if (tree) trees.add(ty * TCOLS + tx); }
   }
   season.tiles = tiles; season.treeTiles = trees; season.sp = sp;
 }
 // One tile with every tree in pose 1 or 2, as pixels ready for a canvas.
 export function tilePixels(season, t, pose) {
+  const keep = SEAS; SEAS = SEASONS[season.name] || keep; // pixel trees take their colours from the season
+  try { return tileInner(season, t, pose); } finally { SEAS = keep; }
+}
+function tileInner(season, t, pose) {
   const tx = t % TCOLS; const ty = (t / TCOLS) | 0; const X0 = tx * TILE; const Y0 = ty * TILE;
   const tw = Math.min(TILE, FW - X0); const th = Math.min(TILE, FH - Y0);
   const out = new Uint32Array(tw * th); const g = season.ground;
@@ -574,6 +625,7 @@ export function tilePixels(season, t, pose) {
   const mix = (i, c, a) => { const d = out[i]; const r = (d & 255) * (1 - a) + (c & 255) * a; const gg = ((d >> 8) & 255) * (1 - a) + ((c >> 8) & 255) * a; const b = ((d >> 16) & 255) * (1 - a) + ((c >> 16) & 255) * a; out[i] = ((255 << 24) | (b << 16) | (gg << 8) | r) >>> 0; };
   const n = season.ops; const frame = POSE_FRAMES[pose - 1];
   for (const i of season.tiles[t]) {
+    if (n[i] === 2) { pixelTree(out, tw, th, X0, Y0, n[i + 1], n[i + 2], n[i + 3] === 1, n[i + 4] / 1000, pose === 1 ? 1 : -1, n[i + 5] === 1); continue; }
     if (n[i] === 0) {
       let s = season.sp[n[i + 1]]; if (s.tree) s = spriteOf(ST, s.id, frame) || s;
       const sx = n[i + 2] - X0; const sy = n[i + 3] - Y0;

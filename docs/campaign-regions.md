@@ -11,8 +11,10 @@ The data lives in `world/regions.js`; this page explains the choices.
   nearest hub of its own kingdom, by land. A region with no smaller places nearby builds at the hub itself.
 - **Roads** join neighbouring hubs (worked out from the map, with a few added by hand across river
   mouths and bays). **Sea lanes** run between ports and out to the Isles.
-- Roads cut by hand: Tretogor to Vizima (no capital-to-capital strike across the middle of the map) and
-  Carreras to Mount Carbon (Mahakam is entered from Maribor, Eysenlaan and Rivia).
+- Roads cut by hand: Tretogor to Vizima (no capital-to-capital strike across the middle of the map),
+  Carreras to Mount Carbon (Mahakam is entered from Maribor, Eysenlaan and Rivia), Oxenfurt to Novigrad
+  and to Temple Isle, and Eysenlaan to Ellander over the Mahakam range. Added: Novigrad to Temple Isle
+  and to Velen (Crow's Perch, its Temerian bank), and Temple Isle to Pontaria.
 - 44 regions, 70 build spots. Kovir, Hengfors, Lyria, Rivia and the far south stay unclaimed at the start.
 
 ## Who holds what, and why
@@ -51,14 +53,15 @@ The data lives in `world/regions.js`; this page explains the choices.
 ## Villages, towns and cities
 
 Every region has a type (the card suit it counts as), and no two regions joined by a road or a sea lane
-share a type, as on Root's boards. The road map allowed this once Carreras to Mount Carbon was cut (with
-it, four Temerian regions all touched each other and three types couldn't go round).
+share a type, as on Root's boards. Matthew fixed seven as cities: Novigrad, Vizima, Tretogor, Oxenfurt,
+Vengerberg, Brokilon and Dol Blathanna (the last two as the largest non-human peoples left). With those
+fixed, the rule only works once Oxenfurt is cut off from Novigrad and Temple Isle and Eysenlaan from
+Ellander.
 
-The split is 15 villages, 15 towns and 14 cities, found by an exhaustive search that keeps big places as
-cities where it can (Novigrad, Vizima, Tretogor, Ard Carraigh, Lyria, Cintra) and small ones as villages.
-The no-neighbours rule forces some odd ones: Oxenfurt is a town because it borders Novigrad, and Velen and
-Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can be edited by hand;
-`suitClashes()` reports any pair of neighbours that end up alike.
+The split is 15 villages, 15 towns and 14 cities, found by an exhaustive search that keeps other big
+places as cities where it can. The rule still forces a few: Ard Carraigh (Kaedwen's capital) is a town,
+and Maribor and Ellander are villages because they border Vizima. The list is `SUITS` in
+`world/regions.js` and can be edited by hand; `suitClashes()` reports any neighbours that end up alike.
 
 ## Who has no starting territory
 
@@ -73,16 +76,16 @@ Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can b
 
 | Region | Hub | Type | Soldiers | Build spots | Starts with |
 | --- | --- | --- | --- | --- | --- |
-| Vengerberg | Vengerberg | Town | 2 | the hub |  |
+| Vengerberg | Vengerberg | City | 2 | the hub |  |
 | Aldersberg | Aldersberg | Village | 1 | the hub |  |
-| Gulet | Gulet | City | 1 | the hub |  |
+| Gulet | Gulet | Village | 1 | the hub |  |
 | Vizima | Vizima | City | 4 | White Orchard, Murky Waters | Imperial Palace |
-| Maribor | Maribor | Town | 1 | Cleves, Old Bottoms, Zavada |  |
-| Ellander | Ellander | Town | 1 | Houtborg, Temple of Melitele, White Bridge |  |
+| Maribor | Maribor | Village | 1 | Cleves, Old Bottoms, Zavada |  |
+| Ellander | Ellander | Village | 1 | Houtborg, Temple of Melitele, White Bridge |  |
 | Gors Velen | Gors Velen | Town | 1 | Hirundum, Anchor, Oreton |  |
-| Carreras | Carreras | Village | 1 | Burdorff |  |
+| Carreras | Carreras | Town | 1 | Burdorff |  |
 | Mayena | Mayena | City | 1 | Armeria, Brenna, Razwan |  |
-| Brugge | Brugge | Village | 1 | Vidort |  |
+| Brugge | Brugge | Town | 1 | Vidort |  |
 | Verden | Nastrog | Town | 1 | Rozrog, Bodrog, Hamm |  |
 | Cintra | Cintra | City | 2 | the hub |  |
 
@@ -91,11 +94,11 @@ Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can b
 | Region | Hub | Type | Soldiers | Build spots | Starts with |
 | --- | --- | --- | --- | --- | --- |
 | Tretogor | Tretogor | City | 4 | Coppertown, Tridam, Knotgrass Meadow | outpost |
-| Oxenfurt | Oxenfurt | Town | 1 | Foam, Zgraggen |  |
-| Rinde | Rinde | Village | 1 | Murivel |  |
-| Baldhorn | Baldhorn | Town | 1 | the hub |  |
-| Drakenborg | Drakenborg | Town | 1 | Gelibol |  |
-| Ard Carraigh | Ard Carraigh | City | 2 | Vattweir |  |
+| Oxenfurt | Oxenfurt | City | 1 | Foam, Findetann |  |
+| Rinde | Rinde | Town | 1 | Murivel |  |
+| Baldhorn | Baldhorn | Village | 1 | the hub |  |
+| Drakenborg | Drakenborg | Village | 1 | Gelibol |  |
+| Ard Carraigh | Ard Carraigh | Town | 2 | Vattweir |  |
 
 ### Novigrad Guilds (1 regions)
 
@@ -113,8 +116,8 @@ Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can b
 
 | Region | Hub | Type | Soldiers | Build spots | Starts with |
 | --- | --- | --- | --- | --- | --- |
-| Vergen | Vergen | Town | 2 | the hub |  |
-| Mahakam | Mount Carbon | Village | 3 | the hub | forge |
+| Vergen | Vergen | City | 2 | the hub |  |
+| Mahakam | Mount Carbon | Town | 3 | the hub | forge |
 
 ### Skellige (3 regions)
 
@@ -129,20 +132,20 @@ Brokilon come out as cities. The list is `SUITS` in `world/regions.js` and can b
 | Region | Hub | Type | Soldiers | Build spots | Starts with |
 | --- | --- | --- | --- | --- | --- |
 | Lan Exeter | Lan Exeter | City |  | the hub |  |
-| Pont Vanis | Pont Vanis | Village |  | the hub |  |
-| Hengfors | Hengfors | Village |  | Crinfrid, Creyden |  |
-| Daevon | Daevon | Town |  | Leyda |  |
-| Ban Ard | Ban Ard | Town |  | the hub |  |
-| Ban Glean | Ban Glean | Village |  | Tiel |  |
+| Pont Vanis | Pont Vanis | Town |  | the hub |  |
+| Hengfors | Hengfors | Town |  | Crinfrid, Creyden |  |
+| Daevon | Daevon | Village |  | Leyda |  |
+| Ban Ard | Ban Ard | City |  | the hub |  |
+| Ban Glean | Ban Glean | Town |  | Tiel |  |
 | Kaer Morhen | Kaer Morhen | Village |  Witcher | the hub |  |
-| Loc Muinne | Loc Muinne | City |  | Est Haemlet, Kalkar |  |
-| Eysenlaan | Eysenlaan | City |  | the hub |  |
-| Dol Blathanna | Lower Posada | Town |  | Ban Blathanna, Upper Posada | Scoia'tael start option |
-| Lyria | Lyria | City |  | Spalla |  |
-| Rivia | Rivia | Town |  | Dillmoor, Ratsburg |  |
-| Flotsam | Flotsam | Village |  | the hub |  |
-| Pontaria | Pontaria | Village |  | Chippira, Windley, Findetann |  |
-| Velen | Crow's Perch | City |  | Lindenvale, Acorn Bay, Midcopse |  |
+| Loc Muinne | Loc Muinne | Village |  | Est Haemlet, Kalkar |  |
+| Eysenlaan | Eysenlaan | Village |  | the hub |  |
+| Dol Blathanna | Lower Posada | City |  | Ban Blathanna, Upper Posada | Scoia'tael start option |
+| Lyria | Lyria | Town |  | Spalla |  |
+| Rivia | Rivia | City |  | Dillmoor, Ratsburg |  |
+| Flotsam | Flotsam | Town |  | the hub |  |
+| Pontaria | Pontaria | Town |  | Chippira, Windley, Dorian |  |
+| Velen | Crow's Perch | Village |  | Lindenvale, Acorn Bay |  |
 | Thanedd | Thanedd | Village |  | the hub |  |
 | Cidaris | Cidaris | Town |  | Vole |  |
 | Kerack | Kerack | Village |  | Vartburg, Ravelin, Little Marsh |  |
