@@ -11,6 +11,8 @@ const SOUNDS = {
   ambush: { tones: [{ type: 'sawtooth', freq: 300, to: 900, at: 0, dur: 0.12, gain: 0.15 }, { type: 'sawtooth', freq: 120, to: 60, at: 0.12, dur: 0.25, gain: 0.2 }], noise: { at: 0.1, dur: 0.15, gain: 0.3, filter: 1500 } },
   build: { tones: [{ type: 'square', freq: 523, at: 0, dur: 0.07, gain: 0.08 }, { type: 'square', freq: 659, at: 0.08, dur: 0.07, gain: 0.08 }, { type: 'square', freq: 784, at: 0.16, dur: 0.14, gain: 0.08 }] },
   place: { tones: [{ type: 'triangle', freq: 440, to: 520, at: 0, dur: 0.1, gain: 0.12 }] },
+  // Points scored: a bright little run of coins.
+  vp: { tones: [{ type: 'triangle', freq: 1318, at: 0, dur: 0.12, gain: 0.13 }, { type: 'triangle', freq: 1568, at: 0.07, dur: 0.12, gain: 0.13 }, { type: 'triangle', freq: 2093, at: 0.14, dur: 0.3, gain: 0.14 }, { type: 'sine', freq: 2637, at: 0.18, dur: 0.35, gain: 0.06 }], noise: { at: 0.14, dur: 0.12, gain: 0.05, filter: 7000 } },
   score: { tones: [{ type: 'sine', freq: 1046, at: 0, dur: 0.35, gain: 0.14 }, { type: 'sine', freq: 1568, at: 0.05, dur: 0.35, gain: 0.08 }] },
   card: { noise: { at: 0, dur: 0.09, gain: 0.18, filter: 4200 } },
   craft: { tones: [{ type: 'triangle', freq: 660, at: 0, dur: 0.08, gain: 0.12 }, { type: 'triangle', freq: 990, at: 0.09, dur: 0.18, gain: 0.12 }], noise: { at: 0, dur: 0.05, gain: 0.15, filter: 3000 } },
