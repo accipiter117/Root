@@ -14,9 +14,10 @@ import { C, P, log, supplyOf, draw } from './engine.js';
 export const SCENARIOS = {
   // The default: the regions' own start plus the reinforcements the bigger map asked for (docs/balance.md).
   standard: {
-    // Nilfgaard: a wood at each lumber camp, so the Empire can build on its first turn (tested in
-    // docs/balance.md: more soldiers everywhere tipped it from 11% to 35% of bot games; this to 18%).
-    marquise: { wood: true },
+    // Nilfgaard: a wood at the Imperial Palace, so the Empire can build on its first turn (tested in
+    // docs/balance.md: one more soldier everywhere tipped it from 11% to 35% of bot games; a wood at
+    // every lumber camp to 18%; this one wood to about 15%).
+    marquise: { tokens: [['Vizima', 'wood']] },
     // Redania: the Crown already has an outpost in Ard Carraigh, Kaedwen's conquered capital, and every
     // garrison is one stronger (two outposts and more soldiers won 20%; this 13%).
     eyrie: { each: 1, build: [['Ard Carraigh', 'roost']] },

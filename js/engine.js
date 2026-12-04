@@ -1,4 +1,5 @@
 // Core rules engine shared by all factions.
+import { proposed, fortAt } from './proposals.js';
 import { swornAllies } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
@@ -640,6 +641,8 @@ export async function battle(s, att, def, cid) {
   if (strength(def) === 0) aExtra++;
   aExtra += battleExtra(s, att, cid);
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
+  // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
+  if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
   await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
   // Optional cards

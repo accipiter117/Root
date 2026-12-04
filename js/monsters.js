@@ -7,6 +7,7 @@
 // settlement), monsterRare (0.2),
 // monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
+import { proposed } from './proposals.js';
 import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
@@ -138,7 +139,7 @@ export async function monstersTurnStart(s, f) {
     const per = s.opts?.monsterLoss ?? 1;
     if (lost > 0 && per) addVP(s, f, -lost * per, `lost ${lost} soldier${lost > 1 ? 's' : ''} to a monster`);
     // The Witcher answers (test option witcherLoss: 0 to turn it off) for every soldier the realm loses to monsters.
-    const wl = s.opts?.witcherLoss ?? (s.opts?.map === 'continent' ? 0.5 : 1); // monsters only exist in the Witcher ruleset; the campaign's many armies halve it
+    const wl = s.opts?.witcherLoss ?? (s.opts?.map === 'continent' ? (proposed(s, 'witcherNoLoss') ? 0 : 0.5) : 1); // monsters only exist in the Witcher ruleset; the campaign's many armies halve it
     if (lost > 0 && wl && !MONSTERS[m.t].hunt && s.players.some((x) => x.f === 'vagabond' && !x.coalition)) { s.wlCarry = (s.wlCarry || 0) + lost * wl; const k = Math.floor(s.wlCarry); s.wlCarry -= k; if (k) addVP(s, 'vagabond', -k, `lost ${k} VP: the realm suffers monsters`); }
     await spawnFromMonsterKills(s, cid, lost);
     await step(s);

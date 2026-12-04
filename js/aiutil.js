@@ -1,4 +1,5 @@
 // Shared heuristics for the bots.
+import { proposed, fortAt } from './proposals.js';
 import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
 import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS } from './data.js';
 import { pactBetween } from './deals.js';
@@ -46,6 +47,7 @@ function battleValueRaw(s, att, def, cid) {
   if (d === 0) aHits += 1;
   if (att === 'eyrie' && P(s, 'eyrie').ey.leader === 'commander') aHits += 1;
   if (P(s, def).hand.length >= 3 && def !== 'vagabond') dHits += 0.4; // ambush risk
+  if (def === 'marquise' && d > 0 && fortAt(s, cid) && proposed(s, 'nilForts')) dHits += 1; // a fort's crossbowmen
   const c = C(s, cid);
   const blds = c.b.filter((b) => b && b.f === def).length + c.tok.filter((t) => t.f === def).length;
   let gain = 0;
