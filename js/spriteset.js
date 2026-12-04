@@ -61,5 +61,9 @@ export const { IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS } = ROOT
 export const MONSTER_DEATH_MS = MON.DEATH_MS; export const MONSTER_DEATH_LEN = MON.DEATH_LEN;
 // The Wild Hunt rides as monsters: its Red Riders and Eredin come from the hunt pack.
 const HUNT_IDS = { rider: 'rider', eredin: 'king' };
-export function monsterHref(t, anim, i) { return HUNT_IDS[t] ? HUNT.animHref(HUNT_IDS[t], anim, i) : MON.animHref(t, anim, i); }
-export function monsterDims(t) { return HUNT_IDS[t] ? HUNT.dims(HUNT_IDS[t]) : MON.dims(t); }
+// Lair monsters with no sprite of their own yet borrow one (new sea and flying monsters are on the way):
+// once a sprite with the kind's own id exists in the monster set, it is used instead.
+const STAND_IN = { griffin: 'fleder', wyvern: 'fleder', siren: 'hag', serpent: 'drowner' };
+const monId = (t) => (MON.hasSprite(t) ? t : STAND_IN[t] || t);
+export function monsterHref(t, anim, i) { return HUNT_IDS[t] ? HUNT.animHref(HUNT_IDS[t], anim, i) : MON.animHref(monId(t), anim, i); }
+export function monsterDims(t) { return HUNT_IDS[t] ? HUNT.dims(HUNT_IDS[t]) : MON.dims(monId(t)); }

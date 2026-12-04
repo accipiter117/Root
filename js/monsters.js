@@ -20,6 +20,11 @@ export const MONSTERS = {
   drowner: { plural: 'Drowners', name: 'Drowner', rare: false },
   hag: { plural: 'Water hags', name: 'Water hag', rare: true },
   fleder: { plural: 'Fleders', name: 'Fleder', rare: true },
+  // Lair monsters (lairs.js): they live in the wilds and at sea and only the Witcher hunts them.
+  griffin: { plural: 'Griffins', name: 'Griffin', rare: true, lair: true, hp: 3, power: 2, vp: 3 },
+  wyvern: { plural: 'Wyverns', name: 'Wyvern', rare: true, lair: true, hp: 2, power: 2, vp: 2 },
+  siren: { plural: 'Sirens', name: 'Siren', rare: false, lair: true, hp: 2, power: 1, vp: 2 },
+  serpent: { plural: 'Sea serpents', name: 'Sea serpent', rare: true, lair: true, hp: 3, power: 3, vp: 4 },
   // The Wild Hunt (campaign winters, hunt.js): its Red Riders, and Eredin himself.
   rider: { plural: 'Red Riders', name: 'Red Rider', rare: false, hunt: true, vp: 1 },
   eredin: { plural: 'Eredins', name: 'Eredin', rare: true, hunt: true, hp: 3, power: 3, vp: 4 },

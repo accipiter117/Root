@@ -3,6 +3,7 @@ import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
 import { hasUp } from './treasury.js';
+import { lairsOn, lairsIn, seaLairsAt, lairName, fightLair, lairValue } from './lairs.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
@@ -98,6 +99,11 @@ function daylightActions(s) {
     // Battle
     if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });
     const mt = monsterTarget(s, cid); if (mt && ready(s, 'sword').length) acts.push({ type: 'battle', cid, def: 'monster', path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: 'monster', label: mt.label }] });
+    // Lairs (lairs.js): into a wild next door to hunt (a boot and a sword), or a sea beast off this port (a sword).
+    if (lairsOn(s) && ready(s, 'sword').length) {
+      if (ready(s, 'boot').length) for (const f of FORESTS) if (f.clearings.includes(cid)) for (const L of lairsIn(s, f.id)) acts.push({ type: 'lair', id: L.id, fid: f.id, path: [{ v: 'Hunt', label: 'Hunt a lair' }, { v: 'L' + L.id, label: `${lairName(L)} in ${forestName(f.id)} (boot, sword)`, forest: f.id }] });
+      for (const L of seaLairsAt(s, cid)) acts.push({ type: 'lair', id: L.id, path: [{ v: 'Hunt', label: 'Hunt a lair' }, { v: 'L' + L.id, label: `${lairName(L)} at sea (sword)` }] });
+    }
     // Strike
     if (ready(s, 'crossbow').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'strike', cid, def: d, path: [{ v: 'Strike', label: 'Strike (crossbow)' }, { v: d, label: `Strike ${fname(d)}` }] });
     // Explore
@@ -120,6 +126,12 @@ function daylightActions(s) {
       if (v.char === 'tinker') for (const c of s.discard.filter((k) => matches(k, suit) && k.key !== 'dominance')) acts.push({ type: 'labor', card: c.id, path: [{ v: 'Special', label: 'Day Labor (torch)' }, { v: 'k' + c.id, label: cardLabel(c) }] });
     }
     acts.push(...craftActions(s, 'vagabond', 'Craft (hammer)'));
+  }
+  // In the wilds: hunt the lair here again (a sword), or walk out to one of its settlements (a boot).
+  if (cid === null && lairsOn(s) && loc(s).k === 'f') {
+    const fid = loc(s).id;
+    if (ready(s, 'sword').length) for (const L of lairsIn(s, fid)) acts.push({ type: 'lair', id: L.id, path: [{ v: 'Hunt', label: 'Hunt a lair' }, { v: 'L' + L.id, label: `${lairName(L)} (sword)` }] });
+    if (ready(s, 'boot').length) for (const c of FORESTS[fid].clearings) acts.push({ type: 'leave', to: c, path: [{ v: 'Leave', label: 'Leave the wilds (boot)' }, { v: 't' + c, label: cname(c), clearing: c }] });
   }
   if (v.char === 'ranger' && ready(s, 'torch').length && vbItems(s).some((i) => i.d)) acts.push({ type: 'hideout', path: [{ v: 'Special', label: 'Hideout: repair 3, end Daylight (torch)' }] });
   if (ready(s, 'hammer').length) {
@@ -211,6 +223,12 @@ export async function turn(s) {
         break;
       }
       case 'battle': exhaust(s, 'sword'); await battle(s, 'vagabond', a.def, a.cid); break;
+      case 'lair':
+        exhaust(s, 'sword');
+        if (a.fid !== undefined && loc(s).k === 'c') { exhaust(s, 'boot'); await moveTo(s, { k: 'f', id: a.fid }); }
+        await fightLair(s, a.id);
+        break;
+      case 'leave': exhaust(s, 'boot'); await moveTo(s, { k: 'c', id: a.to }); break;
       case 'strike': {
         exhaust(s, 'crossbow');
         log(s, `The Vagabond strikes at the ${fname(a.def)}.`);
@@ -301,6 +319,11 @@ function goalScore(s, cid) {
     // Campaign: a monster sitting on soldiers costs the Witcher points every turn it feeds (witcherLoss), so go for those first (test option oldWitcherBot).
     if (s.opts && s.opts.map === 'continent' && !s.opts.oldWitcherBot && s.players.some((o) => o.f !== 'vagabond' && warriors(s, cid, o.f) > 0)) g += 1 + monsterPower(mon) * 0.5;
   }
+  // Lairs in the wilds next door, or at sea off this port: worth a detour when nothing better is near.
+  if (lairsOn(s) && undamaged(s, 'sword').length) {
+    for (const f of FORESTS) if (f.clearings.includes(cid)) for (const L of lairsIn(s, f.id)) g = Math.max(g, lairValue(s, L) * 0.7);
+    for (const L of seaLairsAt(s, cid)) g = Math.max(g, lairValue(s, L) * 0.8);
+  }
   if (hostileWarriorsAt(s, cid)) g -= 1.5;
   return g;
 }
@@ -371,6 +394,8 @@ export const ai = {
         }
         case 'steal': val = P(s, a.def).hand.length >= 2 ? 1.6 : 0.5; break;
         case 'labor': { const c = s.discard.find((k) => k.id === a.card); val = cardValue(s, 'vagabond', c) - 0.2; break; }
+        case 'lair': { const L = (s.lairs || []).find((x) => x.id === a.id); val = L ? lairValue(s, L) - (a.fid !== undefined ? 0.4 : 0) : -1; break; }
+        case 'leave': val = distGoal(s, a.to) * 0.9 - 0.1; break;
         case 'hideout': val = vbItems(s).filter((i) => i.d).length >= 2 ? 2.5 : 0.1; break;
         case 'move': val = (distGoal(s, a.to) - (cid !== null ? goalScore(s, cid) : 0)) * 0.9 - 0.2 * a.cost; break;
         case 'coalition': { const lead = Math.max(...s.players.filter((o) => o.f !== 'vagabond').map((o) => o.vp)); val = p.vp < lead - 8 ? 3 : -1; break; }

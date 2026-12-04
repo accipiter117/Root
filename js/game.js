@@ -1,4 +1,5 @@
 import { applyScenario } from './scenario.js';
+import { placeLairs, lairsSeasonTurn } from './lairs.js';
 import * as marquise from './marquise.js';
 import { dealsTurnStart } from './deals.js';
 import { treasuryTurnStart } from './treasury.js';
@@ -42,6 +43,7 @@ export async function runSetup(s) {
     await FAC[f].setup(s, s.opts);
   }
   applyScenario(s); // the campaign's start scenario (js/scenario.js)
+  placeLairs(s); // monsters in the wilds and at sea (js/lairs.js)
   for (const p of s.players) draw(s, p.f, 3);
   s.phase = 'play';
   log(s, `${fname(s.players[s.first].f)} take the first turn.`);
@@ -58,7 +60,7 @@ export async function playLoop(s, hooks = {}) {
       treasuryTurnStart(s, p.f);
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
       await fx(s, { k: 'turn', f: p.f });
-      if (s.cur === s.first) await seasonRoundStart(s);
+      if (s.cur === s.first) { const was = s.season; await seasonRoundStart(s); if (s.season !== was && was) await lairsSeasonTurn(s); }
       await huntRoundStart(s);
       await monstersRoundStart(s);
       await monstersTurnStart(s, p.f);
