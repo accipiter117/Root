@@ -225,6 +225,7 @@ function camApply(glideMs) {
   if (sc > 0 && z > 1) { cam.cx = (vl + vw / 2 - tx) / (z * sc) - ox / sc; cam.cy = (ch / 2 - ty) / (z * sc) - oy / sc; }
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
+  el.style.setProperty('--bz', (1 / Math.pow(z, 0.85)).toFixed(3)); // suit badges stay about the same size on screen
 }
 // Frame a set of map points (clearings, forests) with room around them.
 async function camTo(pts, glide) {
@@ -443,10 +444,11 @@ function renderMapSeen() {
     h += `<circle class="hit" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${hitR - 20}"/><circle class="fring" cx="${c.x}" cy="${c.y}" r="${hitR - 50}"/>`;
     if (W2) {
-      // the suit badge sits at the same spot on every clearing (building spaces keep clear of it)
-      const off = ISLANDS[c.id] ? core - 170 : core + 60;
-      const bx = c.x + Math.cos(BADGE_ANGLE) * off; const by = c.y + Math.sin(BADGE_ANGLE) * off * 0.9;
-      h += `<g class="sign"><circle cx="${bx}" cy="${by}" r="92" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="16"/>${useIcon(c.suit, bx, by, 116, '#efe4c6')}</g>`;
+      // The suit badge sits due west on the settlement's outer ring (building spaces keep clear of it),
+      // and shrinks as you zoom in (--bz, set with the camera) so it never grows over the settlement.
+      const off = ISLANDS[c.id] ? core + 70 : hitR - 20; // island cities: just off the island, on the water ring
+      const bx = c.x + Math.cos(BADGE_ANGLE) * off; const by = c.y + Math.sin(BADGE_ANGLE) * off;
+      h += `<g class="sign" transform="translate(${bx},${by})"><g class="bsc"><circle cx="0" cy="0" r="66" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="12"/>${useIcon(c.suit, 0, 0, 84, '#efe4c6')}</g></g>`;
     } else h += `<g class="sign"><rect x="${c.x - R - 10}" y="${c.y - R - 40}" width="140" height="140" rx="22" fill="#fffaf0" stroke="${SUITC[c.suit]}" stroke-width="12"/>${useIcon(c.suit, c.x - R + 60, c.y - R + 30, 110, SUITC[c.suit])}</g>`;
     const n = st.b.length; const sw = 170; const x0 = c.x - (n * sw + (n - 1) * 24) / 2;
     const spots = W2 ? slotSpots(c.id) : [];

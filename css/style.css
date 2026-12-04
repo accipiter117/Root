@@ -47,6 +47,8 @@ button:disabled { opacity: .45; cursor: default; }
 .clr.hot:hover .ring { stroke: #ffe680; stroke-width: 26; stroke-dasharray: 60 40; filter: drop-shadow(0 0 30px #4fd19a); animation: march 1.2s linear infinite; }
 @keyframes march { to { stroke-dashoffset: -100; } }
 .clr .sign { filter: drop-shadow(0 6px 6px rgba(30,20,5,.3)); }
+.clr .sign .bsc { transform: scale(var(--bz, 1)); }
+#cam.glide .clr .sign .bsc { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 .forest.hot circle { fill: rgba(255,250,240,.35); stroke: #1f8f5f; stroke-width: 40; cursor: pointer; filter: drop-shadow(0 0 30px #4fd19a); }
 .path-edge { stroke: #6f5a35; stroke-width: 120; stroke-linecap: round; opacity: .55; }
 .path { stroke: #d8c08c; stroke-width: 88; stroke-linecap: round; }
