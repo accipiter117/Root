@@ -26,6 +26,7 @@ import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbien
 import { say, selectVoice, voiceVolume, setVoiceVolume } from './voices.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
+import { lairName, lairWhere } from './lairs.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -96,7 +97,7 @@ function animateFigures(now) {
   idleTick = Math.floor(now / IDLE_MS);
   if (!document.hidden) {
     for (const im of document.querySelectorAll('#dyn image.spr')) {
-      const href = frameFor(im.dataset.f, +im.dataset.c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0));
+      const c = im.dataset.c; const href = frameFor(im.dataset.f, c[0] === 'L' ? c : +c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0)); // lairs are keyed L<id>
       if (im.getAttribute('href') !== href) im.setAttribute('href', href);
     }
   }
@@ -201,6 +202,12 @@ const PIECE_HELP = {
 };
 function pieceTip(spec, cid) {
   const [k, t, f] = spec.split(':'); const W2 = THEME.id === 'witcher';
+  if (k === 'lair') {
+    const L = S && (S.lairs || []).find((x) => x.id === +t); if (!L) return '';
+    const per = MONSTERS[L.t].vp ?? (MONSTERS[L.t].rare ? 2 : 1);
+    const how = L.at.k === 'f' ? 'The Witcher can go into the wilds after them (a boot and a sword from a settlement next door).' : `The Witcher can hunt it from ${esc(cname(L.at.a))} or ${esc(cname(L.at.b))} (a sword).`;
+    return `<div class="tip-h">${esc(lairName(L))} · ${esc(lairWhere(L))}</div><div>A lair: they never leave it or attack anyone. ${how} ${per} VP for each one slain${L.hp < monsterHP(L) ? ' (the front one is wounded)' : ''}.</div>`;
+  }
   if (k === 'space') return `<div class="tip-h">Open building space</div><div>A building can go here.</div>`;
   if (t === 'ruin') return txH(`<div class="tip-h">Ruin</div><div>${W2 ? 'The Witcher can search it for an item. From round 3, monsters may crawl out of ruins nobody has searched.' : 'An item lies hidden in it for the Vagabond to find.'}</div>`);
   if (t === 'fort') return `<div class="tip-h">${esc(FORT[f] || 'Fort')}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>Bought from the treasury: its defenders deal one hit more. It falls like any token once they are gone.</div>`;
@@ -577,7 +584,7 @@ function monsterFig(x, y, cid, m, face = 1) {
   for (let i = n - 1; i >= 0; i--) { // back ones first, so the front one is drawn last
     const xi = x + i * 120; const yi = y - i * 55;
     const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
-    const o = (cid * 7 + i * 5) % IDLE_LEN;
+    const o = ((typeof cid === 'number' ? cid : 3 * (parseInt(String(cid).slice(1), 10) || 0)) * 7 + i * 5) % IDLE_LEN; // lairs are keyed L<id>
     h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
   }
   const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
@@ -650,6 +657,22 @@ function fallenHTML(c, core) {
     }
   }
   return h + '</g>';
+}
+// Lairs (js/lairs.js): monsters in the wilds stand a little east of the wild's middle (the Witcher stands
+// in the middle when he goes in); sea beasts lie off their lane, out on the water.
+function lairXY(L) {
+  if (L.at.k === 'f') { const f = FORESTS[L.at.id]; return [f.x + 230, f.y + 60]; }
+  const a = CLEARINGS[L.at.a]; const b = CLEARINGS[L.at.b]; const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1;
+  return [(a.x + b.x) / 2 - (dy / d) * 420, (a.y + b.y) / 2 + (dx / d) * 420];
+}
+function lairsHTML() {
+  if (!S.lairs || !S.lairs.length || THEME.id !== 'witcher') return '';
+  const vl = vbLoc();
+  return S.lairs.map((L) => {
+    const [x, y] = lairXY(L);
+    const near = vl && vl.k === 'f' && L.at.k === 'f' && vl.id === L.at.id; // the Witcher is in there with them: they turn on him
+    return `<g class="lair" data-pc="lair:${L.id}" data-lair="${L.id}">${monsterFig(x, y, 'L' + L.id, L, near ? -1 : 1)}</g>`;
+  }).join('');
 }
 function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1, { scale: figK() }); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
@@ -777,6 +800,7 @@ function renderMapSeen() {
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += '</g>';
   }
+  h += lairsHTML();
   if (vl && vl.k === 'f' && !(hold && hold.vb)) { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
   $('dyn').innerHTML = h;
   syncRoads();
@@ -1368,7 +1392,7 @@ $('map').addEventListener('mousemove', (e) => {
   if (cid !== roadHover) { roadHover = cid; syncRoads(); }
   // A building or token under the pointer gets its own tooltip: what it is and what it does (even with a ring out).
   const pc = e.target.closest && e.target.closest('[data-pc]');
-  if (pc && cid !== null) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
+  if (pc && (cid !== null || pc.dataset.pc.startsWith('lair:'))) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
   if (ringAt !== null) { hideTip(); return; } // the ring of choices is out: no settlement tooltip over it
   if (cid === null) { hideTip(); return; }
   if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
@@ -1813,6 +1837,28 @@ async function dieFx(e) {
   await sleep(350);
   ims.forEach((im, k) => { if (im.isConnected && filt[k]) im.setAttribute('filter', filt[k]); });
 }
+// The Witcher hunting a lair: a growl, the clash, the hits as words over the beasts, and a death where one falls.
+async function lairFightFx(e, sc) {
+  const g = document.querySelector(`#dyn g.lair[data-lair="${e.id}"]`); const L = (S.lairs || []).find((x) => x.id === e.id);
+  const at = L ? lairXY(L) : null;
+  if (!at && !g) return;
+  const [x, y] = at || [0, 0];
+  if (at && !mine(S.players[S.cur])) await camTo([[x, y]], Math.max(260, 520 * sc));
+  play('growl'); await sleep(350 * Math.max(0.4, sc));
+  play('clash'); act('L' + e.id, 'monster', 'attack', 200);
+  floatWord(x, y - 250, `${e.hi} and ${e.lo}: ${e.aHits} hit${e.aHits === 1 ? '' : 's'}`, '#f3ead7');
+  await sleep(700 * Math.max(0.4, sc));
+  if (e.mHits) floatWord(x - 300, y - 150, `-${e.mHits} item${e.mHits > 1 ? 's' : ''}`, FLOAT_C.hit);
+  if (e.slain) {
+    play('shriek'); floatWord(x, y - 120, e.gone ? 'Cleared!' : 'Slain', '#f3ead7');
+    const front = g && (g.querySelector('g.mfront') || g); const img = front && front.querySelector('image');
+    if (img && L) {
+      for (let i = 0; i < MONSTER_DEATH_LEN; i++) { img.setAttribute('href', monsterHref(L.t, 'death', i)); img.classList.remove('spr'); await sleep(MONSTER_DEATH_MS); }
+      await sleep(300);
+    }
+  }
+  await sleep(300 * Math.max(0.4, sc));
+}
 async function monsterDeath(e) {
   const live = document.querySelector(`#dyn g.mon[data-cid="${e.cid}"] g.mfront`) || document.querySelector(`#dyn g.mon[data-cid="${e.cid}"]`);
   const img = live && live.querySelector('image');
@@ -1975,6 +2021,8 @@ async function fxBody(s, e, sc) {
     case 'monster': play('growl'); render(); await ring(e.cid, MONSTER_C, ms(600), 90); break;
     case 'monsterStrike': play('growl'); act(e.cid, 'monster', 'attack'); await ring(e.cid, MONSTER_C, ms(350)); await sleep(ATTACK_MS * 6); break;
     case 'monsterDie': await monsterDeath(e); break;
+    case 'lair': { const L = (S.lairs || []).find((x) => x.id === e.id); if (L) { const [x, y] = lairXY(L); play('growl'); floatWord(x, y - 260, `${MONSTERS[L.t].name}!`, FLOAT_C.monster); await sleep(ms(700)); } break; }
+    case 'lairFight': await lairFightFx(e, sc); break;
     case 'ambush': play('ambush'); act(e.cid, e.f, 'attack'); await ring(e.cid, '#e0482f', ms(450), 70); await sleep(ATTACK_MS * 5); break;
     case 'hit': play('hit'); act(e.cid, e.f, 'hurt'); await Promise.all([ring(e.cid, '#c0392b', ms(350)), dieFx(e)]); await sleep(HURT_MS * 3); break;
     case 'build': play('build'); await ring(e.cid, FACTIONS[e.f].color, ms(450), 60); break;
@@ -2456,7 +2504,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 // The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
