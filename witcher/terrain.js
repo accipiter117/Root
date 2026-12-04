@@ -9,6 +9,9 @@
 // Cosmetic only: it has its own random stream and never touches the game state.
 
 import { MAP_W, MAP_H } from '../js/data.js';
+import * as SB from '../world/sprites/buildings.js';
+import * as SM from '../world/sprites/mountains.js';
+import * as ST from '../world/sprites/trees.js';
 import { WCLEARINGS as CLEARINGS, WPATHS as PATHS, WFORESTS as FORESTS, PONTAR_EAST, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
@@ -317,51 +320,59 @@ function bogs(ctx, rand0) {
   for (const b of BOGS) for (let k = 0; k < Math.round(b.r / 140); k++) BOG_MIST.push({ x: b.x / PX + ((rand() - 0.5) * b.r) / PX, y: b.y / PX + ((rand() - 0.5) * b.r) / PX * 0.8, r: 6 + rand() * 8, ph: rand() * 6 });
 }
 
+
+// ---------------- Sprite Forge pieces (world/sprites/, made in accipiter117/Atlas) ----------------
+// Buildings, mountains and trees are drawn at the canvas's double detail (HI): one sprite pixel is
+// half an art pixel. Each piece stands on its foot, the middle of its lowest solid row.
+const SPRC = new Map();
+function spr(mod, id, frame = null) {
+  const key = `${id}|${frame}`; let s = SPRC.get(key); if (s) return s;
+  if (!mod.hasSprite(id)) return null;
+  const rows = frame === null ? mod.framePixels(id, 'walk', 0) : mod.framePixels(id, 'idle', frame);
+  const h = rows.length; const w = rows[0].length;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); const img = g.createImageData(w, h);
+  let foot = 0; let minX = w; let maxX = 0;
+  rows.forEach((r, y) => r.forEach((col, x) => {
+    if (!col) return; let rr; let gg; let bb; let a = 255;
+    if (col[0] === '#') { const n = parseInt(col.slice(1), 16); rr = n >> 16; gg = (n >> 8) & 255; bb = n & 255; } else { const v = col.slice(col.indexOf('(') + 1, -1).split(',').map(Number); [rr, gg, bb] = v; a = Math.round((v[3] ?? 1) * 255); }
+    const i = (y * w + x) * 4; img.data[i] = rr; img.data[i + 1] = gg; img.data[i + 2] = bb; img.data[i + 3] = a;
+    if (a === 255) { foot = Math.max(foot, y); minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+  }));
+  g.putImageData(img, 0, 0);
+  const d = mod.dims(id);
+  s = { c, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {} };
+  SPRC.set(key, s); return s;
+}
+// Draw a piece with its foot at art pixel (x, y) on a double-detail canvas; returns its top left.
+function stamp(ctx, s, x, y) { const X0 = Math.round(x * HI) - s.fx; const Y0 = Math.round(y * HI) - s.fy; ctx.drawImage(s.c, X0, Y0); return [X0, Y0]; }
+// The piece's banner, smoke and mill sails, back in art pixels for the moving layer.
+function liveBits(s, X0, Y0, flag) {
+  const at = ([mx, my]) => [(X0 + s.ox + mx) / HI, (Y0 + s.oy + my) / HI];
+  if (s.map.flag && flag) { const [fx, fy] = at(s.map.flag); BANNERS.push([fx, fy, flag]); }
+  for (const sp of s.map.smoke || []) SMOKE.push(at(sp));
+  if (s.map.mill) MILLS.push(at(s.map.mill));
+}
+// Buildings are collected while the settlements are laid out, then drawn back to front.
+const BLD = [];
+const pieceId = (id, snow) => (snow && SB.hasSprite(`${id}-snow`) ? `${id}-snow` : id);
+function drawBuildings(ctx) {
+  BLD.sort((a, b) => a.y - b.y || a.x - b.x).forEach((b) => { const s = spr(SB, pieceId(b.id, b.snow)); if (!s) return; const [X0, Y0] = stamp(ctx, s, b.x, b.y); liveBits(s, X0, Y0, b.flag); });
+}
+
 // ---------------- Mountains (double detail) ----------------
 // Drawn on a canvas at twice the resolution, so a mountain is the same size on the map
 // but has finer rock, ridges and snow. Coordinates here are in half-pixels.
 const ROCK = [['#9b9384', '#7e776b', '#5d574e'], ['#8f7f69', '#736451', '#544939'], ['#878d95', '#6b7179', '#4d525a'], ['#a09a8c', '#827c70', '#615c53']];
+const PEAK_H = [22, 28, 34, 42]; // the pack's four sizes, in double-detail pixels
 function mountain(ctx, x, y, h, rand, hill) {
-  const w = Math.round(h * (hill ? 2.3 : 1.15 + rand() * 0.7));
-  const twin = !hill && rand() < 0.4;
-  const s1 = w * (0.3 + rand() * 0.4); const s2 = twin ? (s1 < w / 2 ? s1 + w * 0.32 : s1 - w * 0.32) : -999;
-  const pw = hill ? 0.55 : 0.85 + rand() * 0.6; const h2 = h * (0.55 + rand() * 0.3);
-  const cols = []; let walk = 0;
-  for (let i = 0; i < w; i++) {
-    const f1 = Math.max(0, 1 - Math.abs(i - s1) / Math.max(s1, w - s1)) ** pw * h;
-    const f2 = twin ? Math.max(0, 1 - Math.abs(i - s2) / (w * 0.4)) ** pw * h2 : 0;
-    walk = Math.max(-3, Math.min(3, walk + (rand() - 0.5) * (hill ? 0.8 : 1.8)));
-    cols.push(Math.max(1, Math.round(Math.max(f1, f2) + (hill ? walk * 0.3 : walk))));
-  }
-  const [lit, mid, dark] = hill ? SEA.hill : ROCK[Math.floor(rand() * ROCK.length)];
-  const peakH = Math.max(...cols);
-  const north = y / HI < SNOWLINE / PX + 30;
-  const extra = { spring: 0.12, summer: 0, autumn: 0.06, winter: 0.32 }[SEA.id];
-  const snow = !hill ? Math.min(peakH, Math.round(peakH * ((north ? 0.4 : 0.22) + extra + rand() * 0.15))) : 0;
-  const x0 = Math.round(x - w / 2);
-  rect(ctx, x0 + 2, y + 1, w, 2, 'rgba(20,16,10,.3)');
-  for (let i = 0; i < w; i++) {
-    const top = cols[i];
-    const slope = (cols[Math.min(w - 1, i + 1)] - cols[Math.max(0, i - 1)]) / 2; // rising to the right faces the light
-    const face = slope > 0.4 ? lit : slope < -0.4 ? dark : mid;
-    const snowEdge = snow - 1 + Math.round(Math.sin(i * 1.3) * 2);
-    for (let k = 0; k < top; k++) {
-      const fromTop = top - 1 - k;
-      let c = face;
-      if (snow && k > peakH - snowEdge && fromTop < snowEdge + 2) c = face === dark ? '#b9c1ca' : face === mid ? '#d7dde2' : '#f3f5f7';
-      else if (!hill) {
-        if ((k * 5 + i * 3) % 11 === 0) c = shade(c, -0.06); // strata
-        if (hash(x0 + i, y - k, 3) < 0.05) c = shade(c, 0.06); // grit
-        if (Math.abs(i - s1) < 1 && k > top * 0.4 && face !== dark) c = shade(c, -0.08); // a gully under the summit
-      }
-      px(ctx, x0 + i, y - k, c);
-    }
-    px(ctx, x0 + i, y - top, shade(face, -0.28)); // ridge line
-  }
-  if (!hill) for (let k = 0; k < Math.round(w / 4); k++) { // pines on the lower slopes
-    const i = Math.floor(rand() * w); const yy = y - Math.floor(rand() * Math.min(cols[i], h * 0.3));
-    rect(ctx, x0 + i, yy - 4, 1, 5, '#203d28'); rect(ctx, x0 + i - 1, yy - 2, 3, 2, '#264a30'); px(ctx, x0 + i - 1, yy, '#1b3322');
-  }
+  const ax = x / HI; const ay = y / HI;
+  if (hill) { const sp = spr(SM, `hill-${Math.floor(rand() * 3)}-${SEA.id}`); if (sp) stamp(ctx, sp, ax, ay); return; }
+  const look = ax > W - 40 && ay < 175 ? 'blue' : ay < 40 ? 'blue' : ax > 440 && ax < 510 && ay > 280 ? 'mahakam' : ax > 400 && ax < 480 && ay < 150 ? 'kestrel' : ax > W ? (ay > 360 ? 'mahakam' : 'blue') : 'amell';
+  let k = 0; for (let i = 1; i < PEAK_H.length; i++) if (Math.abs(PEAK_H[i] - h) < Math.abs(PEAK_H[k] - h)) k = i;
+  const north = ay < SNOWLINE / PX + 30;
+  const f = (north ? 0.4 : 0.22) + { spring: 0.12, summer: 0, autumn: 0.06, winter: 0.32 }[SEA.id] + rand() * 0.15;
+  const sp = spr(SM, `${look}-${k}-${f < 0.26 ? 'bare' : f < 0.5 ? 'cap' : 'snow'}`); if (sp) stamp(ctx, sp, ax, ay);
 }
 function mountains(ctx, rand) {
   const peaks = [];
@@ -460,81 +471,29 @@ function roofRows(ctx, x, y, w, rows, roof, snowy) {
 }
 // Each building has a footprint (w, h) so clusters can pack them; draw(ctx, x, y) puts its base at y.
 const B = {
-  hut: { w: 9, h: 9, draw(ctx, x, y, o) {
-    rect(ctx, x - 4, y - 4, 9, 5, INK); rect(ctx, x - 3, y - 3, 7, 3, '#b8a27a'); rect(ctx, x + 1, y - 3, 3, 3, '#9d885f'); rect(ctx, x - 1, y - 2, 2, 2, '#4a3220');
-    roofRows(ctx, x, y - 5, 11, 5, ROOFS.thatch, o.snow); if (o.smoke) { rect(ctx, x + 2, y - 10, 1, 2, '#5a544c'); SMOKE.push([x + 2, y - 11]); } } },
-  cottage: { w: 9, h: 10, draw(ctx, x, y, o) {
-    rect(ctx, x - 4, y - 5, 9, 6, INK); rect(ctx, x - 3, y - 4, 7, 4, '#8f8a80'); rect(ctx, x + 1, y - 4, 3, 4, '#77726a'); px(ctx, x - 2, y - 3, '#d9b860'); rect(ctx, x, y - 2, 1, 2, '#3a2a1a');
-    roofRows(ctx, x, y - 6, 11, 4, o.roof, o.snow); if (o.smoke) { rect(ctx, x - 3, y - 11, 2, 2, '#5a544c'); SMOKE.push([x - 3, y - 12]); } } },
-  house: { w: 9, h: 14, draw(ctx, x, y, o) {
-    rect(ctx, x - 4, y - 9, 9, 10, INK); rect(ctx, x - 3, y - 8, 7, 8, '#cdbf9f'); rect(ctx, x - 3, y - 5, 7, 1, '#4a3220'); rect(ctx, x, y - 8, 1, 8, '#4a3220');
-    px(ctx, x - 2, y - 7, '#d9b860'); px(ctx, x + 2, y - 7, '#33495e'); rect(ctx, x + 1, y - 3, 2, 3, '#3a2a1a');
-    roofRows(ctx, x, y - 10, 11, 4, o.roof, o.snow); if (o.smoke) { rect(ctx, x - 3, y - 15, 2, 3, '#5a544c'); SMOKE.push([x - 3, y - 16]); } } },
-  tall: { w: 7, h: 16, draw(ctx, x, y, o) {
-    rect(ctx, x - 3, y - 11, 7, 12, INK); rect(ctx, x - 2, y - 10, 5, 10, '#bdb099'); rect(ctx, x + 1, y - 10, 2, 10, '#a69a84');
-    px(ctx, x - 1, y - 9, '#33495e'); px(ctx, x - 1, y - 6, '#d9b860'); px(ctx, x + 1, y - 6, '#33495e'); rect(ctx, x - 1, y - 2, 2, 2, '#3a2a1a');
-    roofRows(ctx, x, y - 12, 9, 5, o.roof, o.snow); } },
-  long: { w: 15, h: 9, draw(ctx, x, y, o) {
-    rect(ctx, x - 7, y - 4, 15, 5, INK); rect(ctx, x - 6, y - 3, 13, 3, '#a89474'); for (let i = -5; i <= 5; i += 3) rect(ctx, x + i, y - 3, 1, 3, '#5a3e26');
-    rect(ctx, x - 8, y - 5, 17, 1, o.roof[1]); rect(ctx, x - 7, y - 6, 15, 1, o.roof[0]); rect(ctx, x - 6, y - 7, 13, 1, o.snow ? '#e6eaee' : o.roof[1]); } },
-  temple: { w: 11, h: 22, draw(ctx, x, y, o) {
-    rect(ctx, x - 5, y - 7, 11, 8, INK); rect(ctx, x - 4, y - 6, 9, 6, '#a7a093'); rect(ctx, x + 1, y - 6, 4, 6, '#8c857a'); rect(ctx, x - 1, y - 3, 2, 3, '#3a2a1a');
-    roofRows(ctx, x, y - 8, 13, 4, ROOFS.lead, o.snow);
-    rect(ctx, x - 2, y - 17, 4, 7, INK); rect(ctx, x - 1, y - 16, 2, 6, '#a7a093'); px(ctx, x - 1, y - 14, '#2b2520');
-    for (let k = 0; k < 4; k++) rect(ctx, x - 1 + Math.floor(k / 2), y - 18 - k, Math.max(1, 3 - k), 1, '#4b4f55'); px(ctx, x, y - 22, '#d9b860'); } },
-  windmill: { w: 7, h: 14, draw(ctx, x, y) {
-    rect(ctx, x - 3, y - 8, 7, 9, INK); rect(ctx, x - 2, y - 7, 5, 7, '#b8a27a'); rect(ctx, x + 1, y - 7, 2, 7, '#9d885f');
-    roofRows(ctx, x, y - 9, 7, 3, ROOFS.shingle, false); MILLS.push([x, y - 9]); } },
-  well: { w: 4, h: 5, draw(ctx, x, y) { rect(ctx, x - 2, y - 2, 4, 3, '#6e675d'); rect(ctx, x - 1, y - 1, 2, 1, '#26392f'); rect(ctx, x - 2, y - 5, 1, 3, '#4a3220'); rect(ctx, x + 1, y - 5, 1, 3, '#4a3220'); rect(ctx, x - 2, y - 5, 4, 1, '#5a3e26'); } },
-  hay: { w: 4, h: 3, draw(ctx, x, y) { rect(ctx, x - 2, y - 1, 4, 2, '#a88f42'); rect(ctx, x - 1, y - 2, 2, 1, '#c2a650'); } },
+  // Footprints in art pixels (for packing a settlement); each draws as a Sprite Forge piece.
+  hut: { w: 9, h: 9, draw(ctx, x, y, o) { BLD.push({ id: 'hut', x, y, snow: o.snow }); } },
+  cottage: { w: 9, h: 10, draw(ctx, x, y, o) { BLD.push({ id: 'cottage', x, y, snow: o.snow }); } },
+  house: { w: 9, h: 14, draw(ctx, x, y, o) { BLD.push({ id: o.roof === ROOFS.slate || o.roof === ROOFS.lead ? 'house-slate' : 'house', x, y, snow: o.snow }); } },
+  tall: { w: 7, h: 16, draw(ctx, x, y, o) { BLD.push({ id: o.roof === ROOFS.slate || o.roof === ROOFS.lead ? 'townhouse-blue' : 'townhouse', x, y, snow: o.snow }); } },
+  long: { w: 15, h: 9, draw(ctx, x, y, o) { BLD.push({ id: 'cottage', x, y, snow: o.snow }); } },
+  temple: { w: 11, h: 22, draw(ctx, x, y, o) { BLD.push({ id: 'temple', x, y, snow: o.snow }); } },
+  windmill: { w: 7, h: 14, draw(ctx, x, y) { BLD.push({ id: 'windmill', x, y }); } },
+  well: { w: 4, h: 5, draw(ctx, x, y) { BLD.push({ id: 'well', x, y }); } },
+  hay: { w: 4, h: 3, draw(ctx, x, y) { BLD.push({ id: 'hay', x, y }); } },
   cart: { w: 5, h: 3, draw(ctx, x, y) { rect(ctx, x - 2, y - 2, 5, 2, '#5a3e26'); px(ctx, x - 2, y, '#2a2018'); px(ctx, x + 2, y, '#2a2018'); } },
 };
 // A castle at the heart of a city: a curtain wall with corner towers, a gatehouse and a tall keep.
 function castle(ctx, x, y, o) {
-  const st = ['#9a948a', '#7c766c', INK];
-  rect(ctx, x - 12, y + 1, 25, 2, 'rgba(14,10,6,.35)');
-  rect(ctx, x - 11, y - 8, 23, 9, st[2]); rect(ctx, x - 10, y - 7, 21, 8, st[0]); rect(ctx, x + 2, y - 7, 9, 8, st[1]);
-  for (let i = -10; i <= 10; i += 2) rect(ctx, x + i, y - 9, 1, 1, st[0]);
-  rect(ctx, x - 2, y - 4, 5, 5, st[2]); rect(ctx, x - 1, y - 3, 3, 4, '#3a2a1a');
-  const tw = (tx, h) => { rect(ctx, tx - 2, y - h, 5, h + 1, st[2]); rect(ctx, tx - 1, y - h + 1, 3, h, st[0]); px(ctx, tx + 1, y - h + 1, st[1]); for (let k = 0; k < 4; k++) rect(ctx, tx - 2 + k, y - h - k - 1, Math.max(1, 5 - 2 * k), 1, o.snow && k > 1 ? '#e6eaee' : k % 2 ? '#3e4a5a' : '#333d4b'); };
-  tw(x - 11, 12); tw(x + 11, 12);
-  rect(ctx, x - 5, y - 20, 11, 14, st[2]); rect(ctx, x - 4, y - 19, 9, 13, st[0]); rect(ctx, x + 1, y - 19, 4, 13, st[1]);
-  for (let i = -4; i <= 4; i += 2) rect(ctx, x + i, y - 21, 1, 1, st[0]);
-  if (o.snow) rect(ctx, x - 5, y - 20, 11, 1, '#e6eaee');
-  px(ctx, x - 2, y - 16, '#d9b860'); px(ctx, x + 2, y - 16, '#2b2520'); px(ctx, x - 2, y - 12, '#2b2520'); px(ctx, x + 2, y - 12, '#d9b860');
-  rect(ctx, x, y - 27, 1, 6, '#3a2a1a'); // flagpole; the flag flaps in the overlay
-  BANNERS.push([x + 1, y - 27, o.flag || ['#7a3226', '#d9b860']]);
-  SMOKE.push([x - 3, y - 21]);
+  BLD.push({ id: o.flag === FLAGS.nilfgaard ? 'city' : 'city-red', x, y, snow: o.snow, flag: o.flag || ['#7a3226', '#d9b860'] });
 }
 // A baron's castle: a smaller walled keep with two round towers.
 function manor(ctx, x, y, o) {
-  const st = ['#9a948a', '#7c766c', INK];
-  rect(ctx, x - 9, y + 1, 19, 2, 'rgba(14,10,6,.35)');
-  rect(ctx, x - 8, y - 6, 17, 7, st[2]); rect(ctx, x - 7, y - 5, 15, 6, st[0]); rect(ctx, x + 2, y - 5, 6, 6, st[1]);
-  for (let i = -7; i <= 7; i += 2) rect(ctx, x + i, y - 7, 1, 1, st[0]);
-  rect(ctx, x - 1, y - 3, 3, 4, '#3a2a1a');
-  const tw = (tx) => { rect(ctx, tx - 2, y - 10, 5, 11, st[2]); rect(ctx, tx - 1, y - 9, 3, 10, st[0]); px(ctx, tx + 1, y - 9, st[1]); for (let k = 0; k < 3; k++) rect(ctx, tx - 1 + k, y - 11 - k, Math.max(1, 3 - 2 * k), 1, k % 2 ? '#7a3226' : '#66291f'); };
-  tw(x - 8); tw(x + 8);
-  rect(ctx, x - 4, y - 16, 9, 11, st[2]); rect(ctx, x - 3, y - 15, 7, 10, st[0]); rect(ctx, x + 1, y - 15, 3, 10, st[1]);
-  for (let i = -3; i <= 3; i += 2) rect(ctx, x + i, y - 17, 1, 1, st[0]);
-  px(ctx, x - 1, y - 12, '#d9b860'); px(ctx, x + 2, y - 12, '#2b2520');
-  rect(ctx, x, y - 22, 1, 6, '#3a2a1a');
-  BANNERS.push([x + 1, y - 22, o.flag]);
-  SMOKE.push([x - 2, y - 17]);
+  BLD.push({ id: 'manor', x, y, snow: o.snow, flag: o.flag });
 }
 // The old witcher keep: a breached wall and a tall, battered tower.
 function witcherKeep(ctx, x, y, o) {
-  const st = ['#8f897f', '#6f6a62', INK];
-  rect(ctx, x - 13, y + 1, 27, 2, 'rgba(14,10,6,.35)');
-  rect(ctx, x - 12, y - 6, 25, 7, st[2]); rect(ctx, x - 11, y - 5, 23, 6, st[0]); rect(ctx, x + 3, y - 5, 9, 6, st[1]);
-  for (let i = -11; i <= 11; i += 2) if (i < -2 || i > 3) rect(ctx, x + i, y - 7, 1, 1, st[0]);
-  rect(ctx, x - 2, y - 6, 5, 3, '#4a4038');
-  rect(ctx, x - 6, y - 24, 9, 19, st[2]); rect(ctx, x - 5, y - 23, 7, 18, st[0]); rect(ctx, x, y - 23, 2, 18, st[1]);
-  for (let i = -5; i <= 1; i += 2) rect(ctx, x + i, y - 25, 1, 1, st[0]);
-  px(ctx, x - 3, y - 19, '#2b2520'); px(ctx, x - 3, y - 13, '#d9b860'); px(ctx, x, y - 16, '#2b2520');
-  rect(ctx, x + 6, y - 14, 5, 9, st[2]); rect(ctx, x + 7, y - 13, 3, 8, st[1]);
-  if (o.snow) { rect(ctx, x - 6, y - 25, 9, 1, '#e6eaee'); rect(ctx, x - 12, y - 7, 6, 1, '#e6eaee'); }
-  SMOKE.push([x - 3, y - 26]);
+  BLD.push({ id: 'witcher-keep', x, y, snow: o.snow });
 }
 
 // ---------------- Settlements ----------------
@@ -715,12 +674,17 @@ function treeSpots(rand) {
   return spots.sort((a, b) => a[1] - b[1]);
 }
 const LEAN = [0, 1, 0, -1];
+const TREE_FRAMES = [0, 2, 4, 6]; // the four gust frames are steps of the pieces' own sway
 function drawTrees(ctx, spots, f) {
-  for (const [x, y, k, t] of spots) {
-    const con = isConifer(x, y, k);
-    tree(ctx, x, y, k, t, f === null ? 0 : LEAN[(f + Math.floor(x / 5) + (con ? 1 : 0)) % 4], snowCover(x, y) > 0.35, con);
+  for (const [x, y, k] of spots) {
+    const con = isConifer(x, y, k); const snow = snowCover(x, y) > 0.35; const h = hash(x, y, 51);
+    let id;
+    if (con) id = `pine-${h < 0.5 ? 0 : 1}-${snow ? 'snow' : 'green'}`;
+    else { id = `broad-${h < 0.6 ? 0 : 1}-${SEA.id}`; if (SEA.id === 'autumn') { const v = hash(x, y, 52); if (v < 0.3) id += '-rust'; else if (v < 0.5) id += '-late'; } }
+    const sp = spr(ST, id, f === null ? null : TREE_FRAMES[f % 4]); if (sp) stamp(ctx, sp, x, y);
   }
 }
+
 
 // ---------------- Moving things ----------------
 const CENTRES = CHANNELS.map((c) => c.pix.filter((_, i) => i % 2 === 0).map(([x, y]) => [Math.round(x), Math.round(y)]).filter(([x, y]) => !inSea(x, y)));
@@ -854,7 +818,7 @@ function* seasonSteps(name) {
   geo(); snowGrid(); yield;
   const base = document.createElement('canvas'); base.width = FW; base.height = FH;
   const b = base.getContext('2d'); b.translate(PADX, PADY);
-  SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0;
+  SMOKE.length = 0; MILLS.length = 0; BANNERS.length = 0; BOG_MIST.length = 0; BLD.length = 0;
   FARMS.length = 0; HILL_SPOTS.length = 0;
   let rand = step(1);
   G.forEach((g) => { if (!ISLANDS[g.id] && g.place.name !== 'Kaer Morhen') planFarms(g, rand, g.place.suit === 'rabbit' ? 5 : g.place.suit === 'fox' ? 3 : 1); });
@@ -869,11 +833,12 @@ function* seasonSteps(name) {
   rand = step(7); G.forEach((g) => settlement(b, g, rand)); yield;
   const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
   const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
+  drawBuildings(hctx);
   mountains(hctx, step(8)); yield;
   const spots = treeSpots(step(9));
   const treeLayer = (f) => {
-    const tc = document.createElement('canvas'); tc.width = FW; tc.height = FH;
-    const g = tc.getContext('2d'); g.translate(PADX, PADY); drawTrees(g, spots, f);
+    const tc = document.createElement('canvas'); tc.width = FW * HI; tc.height = FH * HI;
+    const g = tc.getContext('2d'); g.translate(PADX * HI, PADY * HI); drawTrees(g, spots, f);
     return tc;
   };
   const still = document.createElement('canvas'); still.width = FW * HI; still.height = FH * HI;

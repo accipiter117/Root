@@ -17,6 +17,8 @@ const PROJECT = /* FORGE-PROJECT-START */{
     "U": "#d3dae0",
     "T": "#4a3624",
     "t": "#6a4c32",
+    "u": "#7d6c5a",
+    "v": "#9c8c78",
     "b": "#e6e2d6",
     "c": "#2a2620",
     "D": "#3e342c",
@@ -95,13 +97,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
   "units": {
     "broad-0-spring": {
       "name": "Broadleaf (spring)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 8,
+          "y": 10,
           "rows": [
             "......KK......",
             ".....KtTK.....",
@@ -115,7 +117,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             ".......K.K....",
             "...KKKKAKAKK..",
@@ -139,13 +141,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-spring": {
       "name": "Round broadleaf (spring)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 7,
+          "y": 9,
           "rows": [
             ".....KK.....",
             "....KtTK....",
@@ -159,8 +161,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            "....KKK.....",
             "...KAAAKK...",
             "..KKAAAAaKK.",
             ".KAAAAAaaaaK",
@@ -182,13 +185,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "old-spring": {
       "name": "Ancient tree (spring)",
-      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":22,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 14,
+          "y": 16,
           "rows": [
             "..........KKK.........",
             ".........KtTTK........",
@@ -205,7 +208,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 2,
+          "y": 4,
           "rows": [
             "...........K..........",
             ".......KKKKAKKKK......",
@@ -233,18 +236,16 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "birch-spring": {
       "name": "Birch (spring)",
-      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":10,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 4,
+          "y": 6,
           "rows": [
             ".....K....",
             "....KbK...",
-            "....KcK...",
-            "....KbK...",
             "....KbK...",
             "....KcK...",
             "....KbK...",
@@ -253,12 +254,15 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "....KbK...",
             "....KbK...",
             "....KcK...",
+            "....KbK...",
+            "....KbK...",
             ".....K...."
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            ".....K....",
             "....KAK...",
             "...KAAaK..",
             "..KAAaaaK.",
@@ -278,13 +282,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "willow-spring": {
       "name": "Swamp willow (spring)",
-      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":15,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 6,
+          "y": 8,
           "rows": [
             ".......KK......",
             "......KTTK.....",
@@ -299,7 +303,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             "....KKKKKKK....",
             "...KRRRRRrrK...",
@@ -323,13 +327,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-0-summer": {
       "name": "Broadleaf (summer)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 8,
+          "y": 10,
           "rows": [
             "......KK......",
             ".....KtTK.....",
@@ -343,7 +347,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             ".......K.K....",
             "...KKKKCKCKK..",
@@ -367,13 +371,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-summer": {
       "name": "Round broadleaf (summer)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 7,
+          "y": 9,
           "rows": [
             ".....KK.....",
             "....KtTK....",
@@ -387,8 +391,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            "....KKK.....",
             "...KCCCKK...",
             "..KKCCCCeKK.",
             ".KCCCCCeeeeK",
@@ -410,13 +415,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "old-summer": {
       "name": "Ancient tree (summer)",
-      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":22,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 14,
+          "y": 16,
           "rows": [
             "..........KKK.........",
             ".........KtTTK........",
@@ -433,7 +438,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 2,
+          "y": 4,
           "rows": [
             "...........K..........",
             ".......KKKKCKKKK......",
@@ -461,18 +466,16 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "birch-summer": {
       "name": "Birch (summer)",
-      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":10,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 4,
+          "y": 6,
           "rows": [
             ".....K....",
             "....KbK...",
-            "....KcK...",
-            "....KbK...",
             "....KbK...",
             "....KcK...",
             "....KbK...",
@@ -481,12 +484,15 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "....KbK...",
             "....KbK...",
             "....KcK...",
+            "....KbK...",
+            "....KbK...",
             ".....K...."
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            ".....K....",
             "....KCK...",
             "...KCCeK..",
             "..KCCeeeK.",
@@ -506,13 +512,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "willow-summer": {
       "name": "Swamp willow (summer)",
-      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":15,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 6,
+          "y": 8,
           "rows": [
             ".......KK......",
             "......KTTK.....",
@@ -527,7 +533,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             "....KKKKKKK....",
             "...KRRRRRrrK...",
@@ -551,13 +557,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-0-autumn": {
       "name": "Broadleaf (autumn)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 8,
+          "y": 10,
           "rows": [
             "......KK......",
             ".....KtTK.....",
@@ -571,7 +577,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             ".......K.K....",
             "...KKKKFKFKK..",
@@ -595,13 +601,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-autumn": {
       "name": "Round broadleaf (autumn)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 7,
+          "y": 9,
           "rows": [
             ".....KK.....",
             "....KtTK....",
@@ -615,8 +621,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            "....KKK.....",
             "...KFFFKK...",
             "..KKFFFFfKK.",
             ".KFFFFFffffK",
@@ -638,13 +645,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "old-autumn": {
       "name": "Ancient tree (autumn)",
-      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":22,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 14,
+          "y": 16,
           "rows": [
             "..........KKK.........",
             ".........KtTTK........",
@@ -661,7 +668,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 2,
+          "y": 4,
           "rows": [
             "...........K..........",
             ".......KKKKFKKKK......",
@@ -689,18 +696,16 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "birch-autumn": {
       "name": "Birch (autumn)",
-      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":10,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 4,
+          "y": 6,
           "rows": [
             ".....K....",
             "....KbK...",
-            "....KcK...",
-            "....KbK...",
             "....KbK...",
             "....KcK...",
             "....KbK...",
@@ -709,12 +714,15 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "....KbK...",
             "....KbK...",
             "....KcK...",
+            "....KbK...",
+            "....KbK...",
             ".....K...."
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            ".....K....",
             "....KQK...",
             "...KQQqK..",
             "..KQQqqqK.",
@@ -734,13 +742,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "willow-autumn": {
       "name": "Swamp willow (autumn)",
-      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":15,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 6,
+          "y": 8,
           "rows": [
             ".......KK......",
             "......KTTK.....",
@@ -755,7 +763,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             "....KKKKKKK....",
             "...KLLLLLllK...",
@@ -779,23 +787,19 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-0-winter": {
       "name": "Broadleaf (winter)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 0,
+          "y": 6,
           "rows": [
-            "......K..K....",
-            "....KKtKKWK...",
-            "...KtKtKKtWK..",
-            "...KtKtKKttK..",
-            "....KttKttK...",
-            ".....KtKtK....",
-            "......KtK.....",
+            ".......K......",
             "......KTK.....",
-            "......KTK.....",
+            ".....KTTTK....",
+            "....KTTTTTK...",
+            ".....KTTTK....",
             ".....KtTK.....",
             ".....KtTK.....",
             ".....KtTK.....",
@@ -806,6 +810,21 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "......KK......"
           ]
         },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "........W.....",
+            ".....uW.u.....",
+            "...W.Wuu......",
+            "..uuuuuvvuu.u.",
+            "..WvuW.t.uvuu.",
+            "WWuu.t.t.Wuvu.",
+            "uuuvtt.t.tWuvu",
+            ".Wuttt.t.tt.uv",
+            ".uv.t....t..v.",
+            "..........tt.."
+          ]
+        },
         "legs": {}
       },
       "lid": "K",
@@ -813,22 +832,20 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-winter": {
       "name": "Round broadleaf (winter)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 0,
+          "y": 4,
           "rows": [
-            "...KKWKtKK..",
-            "..KWKtKtKtK.",
-            "..KtKtKtttK.",
-            "...KttKtKK..",
-            "....KtKtK...",
-            ".....KtK....",
-            ".....KTK....",
-            ".....KTK....",
+            ".....KK.....",
+            "....KWWK....",
+            "....KTTWK...",
+            "...KWTTTK...",
+            "...KTTTTK...",
+            "....KTTTK...",
             "....KtTK....",
             "....KtTK....",
             "....KtTK....",
@@ -839,6 +856,19 @@ const PROJECT = /* FORGE-PROJECT-START */{
             ".....KK....."
           ]
         },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "....W.W.....",
+            "...Wu.uW.W..",
+            "..uuuuvuvuu.",
+            "uW.vu.uuuW..",
+            ".uuut.ttWvuW",
+            ".uvtWtttttuu",
+            "..utttttttu.",
+            ".vv.t...t.u."
+          ]
+        },
         "legs": {}
       },
       "lid": "K",
@@ -846,27 +876,22 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "old-winter": {
       "name": "Ancient tree (winter)",
-      "grid": {"w":22,"h":26,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":22,"h":28,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 2,
+          "y": 9,
           "rows": [
-            "........K.K..KK.......",
-            ".......KWKtKKWWK......",
-            "......KKtKtKKttK.K....",
-            ".....KWKttK.KttKKtK...",
-            "....KWtKKtK.KtK.KtK...",
-            "....KtttKtK.KtKKttK...",
-            ".....KKtttK.KtttttK...",
-            ".......KKKTKKTKKKK....",
-            ".........KTKTK........",
-            "..........KTTK........",
-            "..........KTK.........",
-            "..........KTK.........",
-            "..........KTK.........",
+            "...........K..........",
+            ".........KKWKK........",
+            "........KTKTKWK.......",
+            ".......KKTWTKTKK......",
+            "......KTKKTTKTKTK.....",
+            ".......KTKTTTKTK......",
+            "........KTTTTTK.......",
+            ".........KTTTK........",
             ".........KtTTK........",
             ".........KtTTK........",
             ".........KtTTK........",
@@ -875,9 +900,25 @@ const PROJECT = /* FORGE-PROJECT-START */{
             ".........KtTTK........",
             ".........KtTTK........",
             ".........KtTTK........",
-            ".........KtTTK........",
-            "........KttTTTK.......",
-            ".........KKKKK........"
+            ".........KtTTWK.......",
+            ".........KtTTTK.......",
+            "..........KKKK........"
+          ]
+        },
+        "tail": {
+          "y": 3,
+          "rows": [
+            ".......W...W..........",
+            ".......u..WuW..u......",
+            "......uu.uuuu..u.u....",
+            "....u..vvvu...uuvu....",
+            "...WuvvtW.t....u.u....",
+            "..uvu...tWt...t...uuuW",
+            "..uu....ttt.t.t....vuu",
+            "..uut...tttW.tt...t...",
+            "..u..ttW.t.t.t..tt..uv",
+            "......tt........t.....",
+            ".......t.......t......"
           ]
         },
         "legs": {}
@@ -887,20 +928,18 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "birch-winter": {
       "name": "Birch (winter)",
-      "grid": {"w":10,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":10,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 2,
+          "y": 4,
           "rows": [
-            ".....K.K..",
-            "...KKWKbK.",
-            "..KbKKbK..",
-            "...KbbKbK.",
-            "..KbKcbK..",
-            "...KbbK...",
+            "....WW....",
+            "....ccc...",
+            "....ccc...",
+            "....KcK...",
             "....KbK...",
             "....KcK...",
             "....KbK...",
@@ -909,7 +948,21 @@ const PROJECT = /* FORGE-PROJECT-START */{
             "....KbK...",
             "....KbK...",
             "....KcK...",
+            "....KbK...",
+            "....KbK...",
             ".....K...."
+          ]
+        },
+        "tail": {
+          "y": 0,
+          "rows": [
+            "......u...",
+            ".W.uuu..u.",
+            ".uWvvuvu..",
+            ".uuvucuvv.",
+            "..uucccvvu",
+            ".uucccccuu",
+            "..uc...cu."
           ]
         },
         "legs": {}
@@ -919,27 +972,39 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "willow-winter": {
       "name": "Swamp willow (winter)",
-      "grid": {"w":15,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":15,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 3,
+          "y": 8,
           "rows": [
-            ".......W.......",
-            "..d.d.d.d.d.d..",
-            "..d.d.d.d.d.d..",
-            "..d.d.dKd.d.d..",
-            "..d.d.dTdKd.d..",
-            "..d.d.KTdKd....",
-            "..d...KTdK.....",
+            ".......KK......",
+            "......KTTK.....",
+            "......KTTK.....",
+            "......KTTK.....",
             "......KTTK.....",
             "......KTTK.....",
             "......KTTK.....",
             "......KTTK.....",
             "......KTTK.....",
             ".......KK......"
+          ]
+        },
+        "tail": {
+          "y": 4,
+          "rows": [
+            "......W........",
+            "...W..TTTW.....",
+            "...TTTu.uTTT...",
+            "..T.u.v.v.u.T..",
+            "..u.v.u.u.v.u..",
+            "..v.u.v.v.u.v..",
+            "..u.v...u.v.u..",
+            "..v.u...v.u.v..",
+            "..u............",
+            "..v............"
           ]
         },
         "legs": {}
@@ -949,13 +1014,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-0-autumn-rust": {
       "name": "Broadleaf (autumn, rust)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 8,
+          "y": 10,
           "rows": [
             "......KK......",
             ".....KtTK.....",
@@ -969,7 +1034,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             ".......K......",
             "....KKKHKKKK..",
@@ -993,13 +1058,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-autumn-rust": {
       "name": "Round broadleaf (autumn, rust)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 7,
+          "y": 9,
           "rows": [
             ".....KK.....",
             "....KtTK....",
@@ -1013,8 +1078,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            "......K.....",
             "...KKKHKKK..",
             "..KHHHHHhhK.",
             ".KHHHHHhhhhK",
@@ -1036,13 +1102,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-0-autumn-late": {
       "name": "Broadleaf (autumn, late)",
-      "grid": {"w":14,"h":17,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":14,"h":19,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 8,
+          "y": 10,
           "rows": [
             "......KK......",
             ".....KtTK.....",
@@ -1056,7 +1122,7 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 2,
           "rows": [
             ".......K......",
             "....KKKLKKKK..",
@@ -1080,13 +1146,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "broad-1-autumn-late": {
       "name": "Round broadleaf (autumn, late)",
-      "grid": {"w":12,"h":16,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":12,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 7,
+          "y": 9,
           "rows": [
             ".....KK.....",
             "....KtTK....",
@@ -1100,8 +1166,9 @@ const PROJECT = /* FORGE-PROJECT-START */{
           ]
         },
         "tail": {
-          "y": 0,
+          "y": 1,
           "rows": [
+            "......K.....",
             "...KKKLKKK..",
             "..KLLLLLllK.",
             ".KLLLLLllllK",
@@ -1211,13 +1278,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "dead-green": {
       "name": "Dead tree (green)",
-      "grid": {"w":16,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":16,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 3,
+          "y": 5,
           "rows": [
             ".....KK.KK......",
             "....KdDKDDK.....",
@@ -1331,13 +1398,13 @@ const PROJECT = /* FORGE-PROJECT-START */{
     },
     "dead-snow": {
       "name": "Dead tree (snow)",
-      "grid": {"w":16,"h":18,"ox":2,"oy":10,"right":2,"bottom":0},
+      "grid": {"w":16,"h":20,"ox":2,"oy":10,"right":2,"bottom":0},
       "ear": {"maxRow":-1,"minX":99},
       "anims": {"idle":"still","walk":"hold","attack":"nudge","hurt":"knock"},
       "map": {},
       "layers": {
         "back": {
-          "y": 2,
+          "y": 4,
           "rows": [
             ".....K..KK......",
             "....KWKKWWK.....",
