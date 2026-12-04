@@ -48,7 +48,7 @@ likes to work, where everything lives, what was done most recently, and what is 
 - **Live:** https://accipiter117.github.io/Root/ (GitHub Pages from `main`). `?witcher` opens the Northern Realms game, `?campaign` the campaign, `/world/` the world map on its own.
 - **Branches:**
   - `main` is live, and Matthew is happy for work to go straight to it.
-  - `voxel-sprites` holds the 3D sprites under review. Merge `main` into it after every change (done up to commit d18cf5e).
+  - `voxel-sprites` held the 3D sprites and is now merged into main (4 Dec 2026); no need to keep it in step.
   - `world-map-standalone` and `hud-wip` are older side branches.
 - **Commits:** long messages that explain what changed and why, ending with the attribution lines in the system prompt.
 - **Tech:** vanilla JS ES modules, no build step, no npm dependencies. All game state is one JSON-serialisable object with a seeded RNG, so games replay exactly (Undo, Replay and online play all depend on that).
@@ -131,7 +131,7 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 - **3D sprites from the Sprite Forge:** two zips (armies, then monsters, Hunt and boats) are integrated on `voxel-sprites`, loaded on demand. `?oldsprites` keeps the 2D set.
 
 ## Outstanding (waiting on Matthew)
-1. **Approve the 3D sprites** before `voxel-sprites` merges into main. Previews are in `images/3d-sprites/`. Until then main uses stand-ins for the griffin, harpy, siren and serpent (`STAND_IN` in spriteset.js).
+1. Done 4 Dec 2026: the 3D sprites are live on main (merged from `voxel-sprites`). `?oldsprites` keeps the 2D set.
 2. **Monster rebalance notes:** he asked for the list above so he could adjust it row by row.
 3. **Should fleders be loners**, like hags and griffins? Asked, no answer yet.
 4. **The Witcher against a sea serpent:** he deals one hit more (so 2 hits instead of 3). This was my reading of "3 hits from regular units (not Witcher)", so confirm it with him.
