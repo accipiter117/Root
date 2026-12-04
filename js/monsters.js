@@ -20,7 +20,7 @@ export const MONSTERS = {
   ghoul: { plural: 'Ghouls', name: 'Ghoul', rare: false },
   drowner: { plural: 'Drowners', name: 'Drowner', rare: false },
   hag: { plural: 'Water hags', name: 'Water hag', rare: true, solitary: true },
-  fleder: { plural: 'Fleders', name: 'Fleder', rare: true },
+  fleder: { plural: 'Fleders', name: 'Fleder', rare: true, solitary: true },
   // Lair monsters (lairs.js): they live in the wilds and at sea and only the Witcher hunts them.
   griffin: { plural: 'Griffins', name: 'Griffin', rare: true, lair: true, solitary: true, hp: 3, power: 2, vp: 3 },
   harpy: { plural: 'Harpies', name: 'Harpy', rare: false, lair: true, hp: 1, power: 1, vp: 1 },
@@ -76,7 +76,7 @@ function spawn(s, cid, why) {
   if (monsterCount(s) >= (s.opts.monsterMax ?? 10)) return null;
   const here = monsterAt(s, cid);
   if (here && MONSTERS[here.t].hunt) return null; // the Hunt's riders keep their own company
-  if (here && newBeasts(s) && MONSTERS[here.t].solitary) { // a hag, griffin or serpent never shares: it grows fiercer instead
+  if (here && newBeasts(s) && MONSTERS[here.t].solitary) { // a hag, fleder, griffin or serpent never shares: it grows fiercer instead
     if ((here.fury || 0) >= 2) return null;
     here.fury = (here.fury || 0) + 1;
     s.monsterSpawns = (s.monsterSpawns || 0) + 1;

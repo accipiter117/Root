@@ -1,0 +1,59 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>3D sprites against the old 2D set</title>
+<style>
+  @font-face { font-family: 'Fell SC'; src: url('../fonts/IMFellEnglishSC-Regular.ttf'); }
+  body { background: #2b2a22; color: #efe6cf; font: 14px Georgia, serif; margin: 16px; }
+  h1 { font-family: 'Fell SC', Georgia, serif; font-weight: normal; font-size: 26px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 14px; color: #c9bd9c; }
+  .army { background: #3a3a2c; border: 2px solid #5b5440; border-radius: 8px; padding: 8px 10px; margin: 0 0 12px; }
+  .army h2 { font-family: 'Fell SC', Georgia, serif; font-weight: normal; font-size: 20px; margin: 0 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .unit { background: #4c6a34; border-radius: 6px; padding: 4px 6px 2px; text-align: center; }
+  .pair { display: flex; gap: 4px; align-items: flex-end; height: 112px; }
+  .pair div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 112px; }
+  .pair img { image-rendering: pixelated; height: 90px; }
+  .tag { font-size: 10px; color: #dfe9c8; }
+  .name { font-size: 12px; margin-top: 2px; }
+</style></head>
+<body>
+<h1>Old 2D sprites (left) against the 3D Sprite Forge set (right)</h1>
+<p class="sub">Each pair shows the same unit standing at rest and mid attack, drawn at the same height.</p>
+<div id="out"></div>
+<script type="module">
+const ARMIES = [
+  ['Nilfgaard', 'nilfgaard', 'nilfgaard'], ['Redania', 'redania', 'redania'], ["Scoia'tael", 'scoiatael', 'scoiatael'],
+  ['The Witchers', 'witchers', 'witchers'], ['Novigrad Guilds', 'guilds', 'guilds'], ['Church of the Eternal Fire', 'church', 'church'],
+  ['Mahakam', 'mahakam', 'mahakam'], ['Skellige', 'skellige', 'skellige'], ['The Wild Hunt', 'hunt', 'hunt'],
+];
+const out = document.getElementById('out');
+for (const [title, oldM, newM] of ARMIES) {
+  const O = await import(`../witcher/sprites/${oldM}.js`); const N = await import(`../witcher/sprites/voxel-${newM}.js`);
+  await N.ready;
+  const ids = N.unitIds();
+  let h = `<div class="army"><h2>${title}</h2><div class="row">`;
+  for (const id of ids) {
+    const old = O.hasSprite && O.hasSprite(id);
+    const midO = old ? Math.floor((O.animLen(id, 'attack') || 1) / 2) : 0; const midN = Math.floor((N.animLen(id, 'attack') || 1) / 2);
+    const name = (N.unitInfo(id).name || id);
+    h += `<div class="unit"><div class="pair">`;
+    h += old ? `<div><img src="${O.idleHref(id, 0)}"><span class="tag">2D</span></div><div><img src="${O.attackHref(id, midO)}"><span class="tag">2D attack</span></div>` : `<div><span class="tag">no 2D sprite</span></div>`;
+    h += `<div><img src="${N.idleHref(id, 0)}"><span class="tag">3D</span></div><div><img src="${N.attackHref(id, midN) || N.idleHref(id, 0)}"><span class="tag">3D attack</span></div>`;
+    h += `</div><div class="name">${name}</div></div>`;
+  }
+  out.insertAdjacentHTML('beforeend', h + '</div></div>');
+}
+// Trim every frame to the figure itself, so both sets stand at the same height whatever their margins.
+async function trim(img) {
+  if (!img.complete) await img.decode().catch(() => {});
+  const w = img.naturalWidth; const hh = img.naturalHeight; if (!w) return;
+  const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, hh).data; let x0 = w; let y0 = hh; let x1 = -1; let y1 = -1;
+  for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return;
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  img.src = o.toDataURL();
+}
+await Promise.all([...document.querySelectorAll('.pair img')].map(trim));
+document.body.dataset.done = '1';
+</script>
+</body></html>

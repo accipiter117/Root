@@ -688,13 +688,14 @@ const MODS = { B: SB, M: SM, T: ST };
 // Which ops touch which tile, and which tiles hold trees at all (only those ever sway).
 export function indexTiles(season) {
   const tiles = Array.from({ length: TCOLS * TROWS }, () => []); const trees = new Set();
+  const boxes = Array.from({ length: TCOLS * TROWS }, () => []); // each tile's trees as boxes, for swaying one tree at a time
   const n = season.ops; const sp = season.refs.map((k) => spriteOf(MODS[k[0]], k.slice(2)));
   for (let i = 0; i < n.length; i += 7) {
     let x0; let y0; let x1; let y1; let tree = false;
     if (n[i] === 2) { x0 = (n[i + 1] - 5) * D; y0 = (n[i + 2] - 9) * D; x1 = (n[i + 1] + 6) * D; y1 = (n[i + 2] + 3) * D; tree = true; } else if (n[i] === 0) { const s = sp[n[i + 1]]; if (!s) continue; x0 = n[i + 2]; y0 = n[i + 3]; x1 = x0 + s.w; y1 = y0 + s.h; tree = s.tree; } else { x0 = n[i + 1]; y0 = n[i + 2]; x1 = x0 + n[i + 3]; y1 = y0 + n[i + 4]; }
-    for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty <= Math.min(TROWS - 1, Math.floor((y1 - 1) / TILE)); ty++) for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx <= Math.min(TCOLS - 1, Math.floor((x1 - 1) / TILE)); tx++) { tiles[ty * TCOLS + tx].push(i); if (tree) trees.add(ty * TCOLS + tx); }
+    for (let ty = Math.max(0, Math.floor(y0 / TILE)); ty <= Math.min(TROWS - 1, Math.floor((y1 - 1) / TILE)); ty++) for (let tx = Math.max(0, Math.floor(x0 / TILE)); tx <= Math.min(TCOLS - 1, Math.floor((x1 - 1) / TILE)); tx++) { tiles[ty * TCOLS + tx].push(i); if (tree) { trees.add(ty * TCOLS + tx); boxes[ty * TCOLS + tx].push(x0 - D, y0, x1 + D, y1); } }
   }
-  season.tiles = tiles; season.treeTiles = trees; season.sp = sp;
+  season.tiles = tiles; season.treeTiles = trees; season.sp = sp; season.treeBoxes = boxes.map((a) => Int32Array.from(a));
 }
 // One tile with every tree in pose 1 or 2, as pixels ready for a canvas.
 export function tilePixels(season, t, pose) {

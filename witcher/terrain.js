@@ -763,11 +763,24 @@ function makeClouds(season) {
     out.push({ ...cloudSprite(300 + i, !!wet), x: X0 + r() * (X1 - X0), y: Y0 + 10 + r() * (Y1 - Y0 - 80), v: (wet ? 0.12 : 0.18) + r() * 0.14, wet, seed: i * 31 });
   }
   for (let i = 0; i < 3; i++) out.push({ ...cloudSprite(400 + i, true), x: X0 + ((i + r() * 0.5) / 3) * (X1 - X0), y: NORTH_Y[0] + r() * (NORTH_Y[1] - NORTH_Y[0]), v: 0.08 + r() * 0.08, wet: 'snow', band: NORTH_Y, seed: 200 + i * 17 });
+  if (season.id === 'winter') { // snow clouds hang about the mountains, wandering to and fro over the peaks
+    const q = rng(913);
+    (MTN_ALL ||= MOUNTAINS.concat(PAD_MOUNTAINS)).forEach((m, k) => {
+      const bx0 = Math.max(X0, m.x1 / PX); const bx1 = Math.min(X1, m.x2 / PX); const by0 = Math.max(Y0, m.y1 / PX); const by1 = Math.min(Y1, m.y2 / PX);
+      if (bx1 - bx0 < 20 || by1 - by0 < 20) return;
+      const n = Math.max(1, Math.min(5, Math.round(((bx1 - bx0) * (by1 - by0)) / 9000)));
+      for (let i = 0; i < n; i++) {
+        const sp = cloudSprite(500 + k * 10 + i, true);
+        const x = bx0 + q() * (bx1 - bx0) - sp.w / 2; const y = Math.max(Y0, by0 + q() * (by1 - by0) - sp.h - 6);
+        out.push({ ...sp, x, y, v: 0, wet: 'snow', seed: 300 + k * 13 + i * 7, peaks: true, home: { x, y, ax: 16 + q() * 24, ay: 3 + q() * 5, ph: q() * 6.28, sp: 0.0016 + q() * 0.0016 } });
+      }
+    });
+  }
   return out;
 }
 // Rain and snow fall from a wet cloud to the ground just beneath it.
 function precip(ctx, cl, tick) {
-  const n = cl.wet === 'rain' ? 46 : 62; const fall = cl.wet === 'rain' ? 34 : 44; // heavy rain, thick snow
+  const n = cl.wet === 'rain' ? 46 : cl.peaks ? 84 : 62; const fall = cl.wet === 'rain' ? 34 : cl.peaks ? 64 : 44; // heavy rain, thick snow (deeper over the peaks)
   for (let i = 0; i < n; i++) {
     const dx = 6 + ((i * 37 + cl.seed) % Math.max(1, cl.w - 12));
     const ph = (i * 13 + cl.seed * 7) % fall;
@@ -778,18 +791,20 @@ function precip(ctx, cl, tick) {
       ctx.fillStyle = `rgba(170,190,205,${(0.6 * fade).toFixed(2)})`;
       ctx.fillRect(Math.round(x - d * 0.25), Math.round(y), 1, 2);
     } else {
-      ctx.fillStyle = `rgba(244,247,250,${(0.9 * Math.min(1, fade * 1.6)).toFixed(2)})`;
-      ctx.fillRect(Math.round(x + Math.sin(tick / 6 + i) * 1.6), Math.round(y), 1, 1);
+      const a = Math.min(1, fade * 1.6); const fx = Math.round(x + Math.sin(tick / 6 + i) * 1.6); const fy = Math.round(y);
+      if (cl.peaks) { ctx.fillStyle = `rgba(70,80,96,${(0.55 * a).toFixed(2)})`; ctx.fillRect(fx + 1, fy + 1, 1, 1); } // a shadow, so the flakes show against snow
+      ctx.fillStyle = `rgba(244,247,250,${(0.9 * a).toFixed(2)})`; ctx.fillRect(fx, fy, 1, 1);
     }
   }
 }
 function drawClouds(ctx, clouds, tick) {
   for (const cl of clouds) {
-    cl.x += cl.v;
-    if (cl.x > X1 + 10) { cl.x = X0 - cl.w - 10; cl.y = cl.band ? cl.band[0] + Math.random() * (cl.band[1] - cl.band[0]) : Y0 + 10 + Math.random() * (Y1 - Y0 - 80); }
+    if (cl.home) { const h = cl.home; cl.x = h.x + Math.sin(tick * h.sp * 6 + h.ph) * h.ax; cl.y = h.y + Math.sin(tick * h.sp * 4.3 + h.ph * 1.7) * h.ay; }
+    else cl.x += cl.v;
+    if (!cl.home && cl.x > X1 + 10) { cl.x = X0 - cl.w - 10; cl.y = cl.band ? cl.band[0] + Math.random() * (cl.band[1] - cl.band[0]) : Y0 + 10 + Math.random() * (Y1 - Y0 - 80); }
     if (cl.wet) precip(ctx, cl, tick);
     ctx.globalAlpha = 0.2; ctx.drawImage(cl.s, Math.round(cl.x + 22), Math.round(cl.y + 46));
-    ctx.globalAlpha = cl.wet ? 0.66 : 0.58; ctx.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
+    ctx.globalAlpha = cl.peaks ? 0.38 : cl.wet ? 0.66 : 0.58; ctx.drawImage(cl.c, Math.round(cl.x), Math.round(cl.y));
     ctx.globalAlpha = 1;
   }
 }
@@ -850,7 +865,7 @@ function* seasonSteps(name) {
   sg.drawImage(base, 0, 0, FW * HI, FH * HI); sg.drawImage(hills, 0, 0); sg.drawImage(treeLayer(null), 0, 0, FW * HI, FH * HI); yield;
   const sway = [];
   for (let f = 0; f < 4; f++) { sway.push(treeLayer(f)); if (f % 2) yield; }
-  return { name, sea: SEA, still, base, hills, sway, clouds: makeClouds(SEA), mills: MILLS.slice(), smoke: SMOKE.slice(), banners: BANNERS.slice(), mistSpots: BOG_MIST.slice() };
+  return { name, sea: SEA, still, base, hills, sway, spots, clouds: makeClouds(SEA), mills: MILLS.slice(), smoke: SMOKE.slice(), banners: BANNERS.slice(), mistSpots: BOG_MIST.slice() };
 }
 // Seasons being painted (at most one at a time, in the background) and ones that are ready.
 const JOBS = {};
@@ -879,6 +894,29 @@ export function setWitcherSeason(name, ms = 0) {
   return CTRL.change(name, ms);
 }
 
+// ---------------- Wind in the trees ----------------
+// Every tree sways gently on its own (rest, lean, rest, lean the other way) at its own pace, and the wind
+// blows over that: a soft field of gusts drifting across the map, its direction and strength wandering
+// over the minutes. Where it blows hard the trees bend downwind together; each tree gives way at its
+// own point, so a gust has a ragged edge and never a shape.
+function windState(sec) {
+  const ang = 0.35 * Math.sin(sec / 47) + 0.25 * Math.sin(sec / 19 + 1.3) + (Math.sin(sec / 131) > 0.55 ? Math.PI : 0);
+  const speed = 5 + 4 * (0.5 + 0.5 * Math.sin(sec / 23 + 0.7)); // art pixels a second
+  const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2);
+  return { ang, speed, gust };
+}
+const IDLE_STEP = [0, 0, 1, 0, 0, 3]; // a tree's own sway, as LEAN steps: rest, lean, rest, lean the other way
+function treeStep(x, y, tick, ws, off) {
+  const h = hash(x, y, 71);
+  const gx = x - off[0]; const gy = y - off[1];
+  const f = 0.65 * vnoise(gx / 45, gy / 30, 5) + 0.35 * vnoise(gx / 15, gy / 11, 9);
+  const strong = f * (0.6 + ws.gust * 0.7) - (0.42 + h * 0.3);
+  const down = Math.cos(ws.ang) >= 0 ? 1 : 3;
+  if (strong > 0) return (tick + ((h * 7) | 0)) % (strong > 0.12 ? 5 : 3) === 0 ? 0 : down;
+  const slow = 2 + ((h * 3) | 0);
+  return IDLE_STEP[(Math.floor(tick / slow) + ((h * 37) | 0)) % IDLE_STEP.length];
+}
+
 /** Draw the Witcher map into a canvas covering the whole map, and keep it moving. */
 export function mountWitcherMap(canvas, season = 'summer') {
   const FW = X1 - X0; const FH = Y1 - Y0; // the whole drawn area, in art pixels
@@ -903,16 +941,31 @@ export function mountWitcherMap(canvas, season = 'summer') {
   };
   const r = rng(99);
   let flocks = Array.from({ length: cur.sea.birds }, () => makeFlock(r));
-  let tick = 0; const gusts = []; let next = performance.now() + 1500; let swayTick = 0;
+  let tick = 0; let swayTick = 0; let swayFor = -1; let swaySet = null; let paths = [null, null, null, null];
+  let windClock = 0; const windOff = [0, 0];
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const frame = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(cur.still, 0, 0);
-    if (gusts.length && !fade) {
-      swayTick++;
-      for (const gust of gusts) {
-        ctx.save(); ctx.beginPath(); ctx.ellipse((gust.x + PADX) * HI, (gust.y + PADY) * HI, gust.r * HI, gust.r * 0.7 * HI, 0, 0, Math.PI * 2); ctx.clip();
-        ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[(swayTick + gust.ph) % 4], 0, 0, FW * HI, FH * HI); ctx.restore();
+    if (!fade && cur.spots) {
+      // Each leaning tree is cut out of the sway layer that has it in the pose it wants now
+      // (layer f draws a tree at step (f + its offset) % 4, see drawTrees).
+      if (swayFor !== swayTick || swaySet !== cur) {
+        swayFor = swayTick; swaySet = cur;
+        const ws = windState(windClock); paths = [null, null, null, null]; const any = [0, 0, 0, 0];
+        const owns = (cur.owns ||= Int8Array.from(cur.spots, ([x, y, k]) => (Math.floor(x / 5) + (isConifer(x, y, k) ? 1 : 0)) % 4));
+        for (let i = 0; i < cur.spots.length; i++) {
+          const [x, y] = cur.spots[i];
+          const want = treeStep(x, y, swayTick, ws, windOff); if (!want) continue;
+          const own = owns[i];
+          const f = (((want - own) % 4) + 4) % 4;
+          (paths[f] ||= new Path2D()).rect((x - 7 + PADX) * HI, (y - 15 + PADY) * HI, 15 * HI, 18 * HI); any[f]++;
+        }
+      }
+      for (let f = 0; f < 4; f++) {
+        if (!paths[f]) continue;
+        ctx.save(); ctx.clip(paths[f]);
+        ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[f], 0, 0, FW * HI, FH * HI); ctx.restore();
       }
     }
     if (fade && prev) {
@@ -950,14 +1003,11 @@ export function mountWitcherMap(canvas, season = 'summer') {
     if (document.hidden) return;
     const now = performance.now();
     tick++;
-    // Up to two gusts at once, a new one every 1.5 to 3 seconds, each crossing in 6 to 8 seconds: a quick
-    // small puff or a slower, wider swell.
-    if (gusts.length < 2 && now > next) {
-      const big = r() < 0.4; const rad = big ? 60 + r() * 20 : 38 + r() * 18; const secs = big ? 7 + r() : 6 + r();
-      gusts.push({ x: X0 - rad, y: Y0 + 30 + r() * (Y1 - Y0 - 60), r: rad, speed: (X1 - X0 + rad * 2) / (secs * 1000 / 130), ph: Math.floor(r() * 4) });
-      next = now + 1500 + r() * 1500;
-    }
-    for (let i = gusts.length - 1; i >= 0; i--) { const gust = gusts[i]; gust.x += gust.speed; if (gust.x - gust.r > X1) gusts.splice(i, 1); }
+    // the wind moves on every tick; the trees take a new pose every other tick (about four times a second)
+    windClock += 0.13; const ws = windState(windClock);
+    windOff[0] += Math.cos(ws.ang) * ws.speed * 0.13; windOff[1] += Math.sin(ws.ang) * ws.speed * 0.6 * 0.13;
+    if (tick % 2 === 0) swayTick++;
+    void now;
     frame();
   }, 130);
   // A fade runs smoother than the 130 ms tick: step it every animation frame while it lasts.
