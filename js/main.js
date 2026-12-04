@@ -7,6 +7,7 @@ import { shipSprite, mirror } from '../world/ship.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
+import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
 import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
 import { coreOf as wCoreOf, slotSpots as wSlotSpots, ISLANDS as W_ISLANDS, nameRadius as wNameRadius, BADGE_ANGLE } from '../witcher/map.js';
@@ -861,7 +862,7 @@ function renderOpps() {
   const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -926,7 +927,7 @@ function renderMe() {
   if (p.f === 'vagabond' && p.vb) bits.push(p.vb.items.map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
   if (ours) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
   const who = ours ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
-  let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${ic('meeple', '#fff', 24)}</button>
+  let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${sigil(p.f, FACTIONS[p.f].color, 34, THEME.id === 'witcher')}</button>
     <div class="mtxt"><div class="mname"><span class="fell">${esc(who)}</span>${vpHTML(p)}<small>${ours ? `/ ${(S.opts && S.opts.winVP) || RULES.winVP} VP` : 'VP'}</small></div>
     <div class="mstat">${bits.join(' · ')}</div>${p.f === 'eyrie' && p.ey ? decreeMini(p) : ''}</div>`;
   $('me').innerHTML = txH(h);
@@ -1315,7 +1316,7 @@ function placeTip(x, y, anchor) {
     L = Math.min(window.innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2));
     if (anchor.closest('#bbar') || anchor.closest('#hudTL')) { L = Math.min(window.innerWidth - w - 8, $('bbar').getBoundingClientRect().right + 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
     else if (anchor.closest('#menuPop')) { L = $('menuPop').getBoundingClientRect().right + 10; T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top - 4)); }
-    else if (anchor.closest('#rbar')) { L = Math.max(8, r.left - w - 10); T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
+    else if (anchor.closest('#rbar')) { L = Math.max(8, $('rbar').getBoundingClientRect().left - w - 10); /* beside the column, clear of a tile sliding out */ T = Math.min(window.innerHeight - h - 8, Math.max(8, r.top)); }
     else T = r.top - h - 10 > 8 ? r.top - h - 10 : Math.min(window.innerHeight - h - 8, r.bottom + 10);
   } else {
     L = Math.min(window.innerWidth - w - 10, x + 16); T = Math.min(window.innerHeight - h - 10, y + 16);
