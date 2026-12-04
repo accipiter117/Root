@@ -35,16 +35,31 @@ window.addEventListener('resize', () => { const cx = cam.x + sw / cam.s / 2; con
 
 // Mouse wheel, drag, pinch and double tap.
 view.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
-const ptrs = new Map(); let pinch = null; let lastTap = 0;
-view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; } });
+// A double tap zooms in, but only a real tap: one finger, quick, hardly moved, and never the
+// fingers lifting at the end of a pinch.
+const ptrs = new Map(); let pinch = null; let lastTap = null; let gesturePinched = false;
+view.addEventListener('pointerdown', (e) => {
+  view.setPointerCapture(e.pointerId);
+  if (!ptrs.size) gesturePinched = false;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; gesturePinched = true; lastTap = null; }
+});
 view.addEventListener('pointermove', (e) => {
   const p = ptrs.get(e.pointerId); if (!p) return;
-  if (ptrs.size === 1) { cam.x -= (e.clientX - p.x) / cam.s; cam.y -= (e.clientY - p.y) / cam.s; clamp(); }
+  if (ptrs.size === 1 && !gesturePinched) { cam.x -= (e.clientX - p.x) / cam.s; cam.y -= (e.clientY - p.y) / cam.s; clamp(); }
   p.x = e.clientX; p.y = e.clientY;
-  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; }
+  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch.d > 0) zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; }
 });
-const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
-view.addEventListener('pointerup', (e) => { up(e); const t = performance.now(); if (t - lastTap < 300) zoomAt(2, e.clientX, e.clientY); lastTap = t; });
+const up = (e) => {
+  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (e.type !== 'pointerup' || !p || gesturePinched || ptrs.size) return;
+  const t = performance.now();
+  const tap = t - p.t0 < 250 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10;
+  if (!tap) { lastTap = null; return; }
+  if (lastTap && t - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { zoomAt(2, e.clientX, e.clientY); lastTap = null; } else lastTap = { t, x: e.clientX, y: e.clientY };
+};
+view.addEventListener('pointerup', up);
 view.addEventListener('pointercancel', up);
 window.addEventListener('keydown', (e) => { if (e.key === '+' || e.key === '=') zoomAt(1.4, sw / 2, sh / 2); if (e.key === '-') zoomAt(1 / 1.4, sw / 2, sh / 2); if (e.key === '0') frame(0, 0, W, H); if (e.key === 'h') frame(HOME.x0, HOME.y0, HOME.x1, HOME.y1, true); });
 
