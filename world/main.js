@@ -256,10 +256,80 @@ function seaDistApprox(x, y) { for (let r = 2; r < 40; r += 4) for (let a = 0; a
 const DRAGONS = [{ cx: 560, cy: 30, r: 46, ph: 0, sp: 0.004 }, { cx: 1150, cy: 34, r: 60, ph: 2, sp: -0.0035 }];
 // Ships ply between the ports.
 const LANES = [
-  [[526, 530], [470, 600], [330, 760]], [[526, 530], [520, 470], [430, 330], [420, 262]], [[396, 160], [380, 210], [420, 258]],
+  [[526, 530], [470, 600], [330, 760]], [[526, 530], [520, 470], [430, 330], [409, 262]], [[396, 160], [380, 210], [408, 256]],
   [[330, 820], [470, 860], [610, 905]], [[560, 690], [480, 760], [600, 880]], [[505, 610], [470, 560], [528, 522]], [[620, 1000], [560, 1100], [600, 1300]],
 ];
-const ships = LANES.map((l, i) => ({ lane: l, t: (i * 0.37) % 1, v: 0.00012 + (i % 3) * 0.00004, dir: 1, sail: ['#d8d0bc', '#a3262b', '#2f4f6a', '#d8d0bc', '#1b1b1d', '#6a3a7a', '#d8d0bc'][i] }));
+// Each lane has its own kind of ship: a cog, a two-masted carrack or a Skellige longship.
+const SHIP_KIND = ['cog', 'carrack', 'longship', 'cog', 'carrack', 'cog', 'longship'];
+const SAILS = ['#d8d0bc', '#a3262b', '#2f4f6a', '#d8d0bc', '#1b1b1d', '#6a3a7a', '#d8d0bc'];
+const ships = LANES.map((l, i) => ({ lane: l, t: (i * 0.37) % 1, v: 0.00012 + (i % 3) * 0.00004, dir: 1, kind: SHIP_KIND[i], sail: SAILS[i], spr: null }));
+
+// Ship sprites, drawn once in code at half an art pixel (the map's own detail), lit from the top left.
+// Four frames each: facing right or left, pennant up or down.
+function shade(hex, k) { const n = parseInt(hex.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
+function shipSprite(kind, sail, flagUp) {
+  const Wd = 36; const Ht = 30; const c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const g = c.getContext('2d');
+  const px = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const line = (x0, y0, x1, y1, col) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) px(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), col); };
+  const wood = { lit: '#a07448', mid: '#7a5230', dark: '#56361c', deep: '#3a2412', seam: '#2c1a0c' };
+  const long = kind === 'longship';
+  // hull rows from the deck down: [left, right] at each row, bow to the right
+  const deck = 22;
+  const rows = long ? [[4, 31], [5, 30], [6, 29], [8, 27], [11, 24]] : [[5, 31], [6, 30], [7, 29], [8, 28], [10, 26], [13, 23]];
+  rows.forEach(([a, b], r) => {
+    const y = deck + r;
+    for (let x = a; x <= b; x++) {
+      let col = r === 0 ? wood.lit : r < 2 ? wood.mid : r < 4 ? wood.dark : wood.deep;
+      if (r === 2 && !long) col = wood.seam; // a plank seam
+      if (x === a) col = shade(col.startsWith('#') ? col : '#56361c', -0.25); // the stern's shadowed end
+      px(x, y, col);
+    }
+  });
+  px(rows[0][0], deck, wood.lit, rows[0][1] - rows[0][0] + 1); // the gunwale catches the light
+  if (long) {
+    // curled prows at both ends, a dragon head forward, and a row of painted shields
+    line(31, deck, 34, deck - 4, wood.mid); px(34, deck - 5, wood.mid, 1, 1); px(33, deck - 6, wood.mid, 2, 1); px(34, deck - 6, '#c8a040');
+    line(4, deck, 2, deck - 4, wood.mid); px(2, deck - 5, wood.mid); px(3, deck - 6, wood.mid);
+    for (let x = 7, i = 0; x < 29; x += 3, i++) { const sc = ['#a3262b', '#d8d0bc', '#2f4f6a', '#c8a040'][i % 4]; px(x, deck - 1, sc, 2, 2); px(x, deck - 1, shade(sc, 0.3)); px(x + 1, deck, '#3a2412'); }
+    for (let x = 9; x < 27; x += 4) line(x, deck + 2, x - 2, deck + 6, '#5a4030'); // oars
+  } else {
+    // a raised stern castle with a lit rail and a window, a small forecastle, and a bowsprit
+    px(4, deck - 5, wood.mid, 7, 5); px(4, deck - 6, wood.lit, 7, 1); px(4, deck - 5, wood.lit, 1, 5); px(6, deck - 3, '#2a1a0e', 2, 2); px(6, deck - 3, '#c89040');
+    px(26, deck - 3, wood.mid, 5, 3); px(26, deck - 4, wood.lit, 5, 1);
+    line(31, deck - 1, 35, deck - 4, wood.dark);
+    for (let x = 12; x < 25; x += 4) px(x, deck + 1, '#2a1a0e'); // rivets along the strake
+  }
+  // masts, yards and sails
+  const masts = kind === 'carrack' ? [{ x: 20, top: 2, h: 12, w: 11 }, { x: 11, top: 7, h: 8, w: 7 }] : long ? [{ x: 18, top: 4, h: 12, w: 14 }] : [{ x: 18, top: 2, h: 13, w: 12 }];
+  for (const m of masts) { const x0 = m.x - Math.floor(m.w / 2); line(m.x, m.top, x0 + m.w + 3, deck - 2, 'rgba(30,20,10,.55)'); line(m.x, m.top, x0 - 3, deck - 2, 'rgba(30,20,10,.55)'); } // stays, behind the sails
+  for (const m of masts) {
+    line(m.x, m.top, m.x, deck - 1, '#3a2616'); px(m.x - 1, m.top + 2, '#5a3a20', 1, deck - m.top - 3); // the mast, lit on its left
+    const y0 = m.top + 2; const x0 = m.x - Math.floor(m.w / 2); const x1 = x0 + m.w;
+    line(x0 - 1, y0, x1, y0, '#4a3020'); // the yard
+    for (let y = y0 + 1; y <= y0 + m.h; y++) {
+      const f = (y - y0) / m.h; const bulge = Math.round(Math.sin(f * Math.PI) * 2); // the sail fills with wind
+      const a = x0 + (y === y0 + m.h ? 1 : 0); const b = x1 + bulge - (y === y0 + m.h ? 1 : 0);
+      for (let x = a; x <= b; x++) {
+        const u = (x - a) / Math.max(1, b - a);
+        let col = shade(sail, u < 0.25 ? 0.22 : u > 0.75 ? -0.28 : 0);
+        if (long && Math.floor((x - a) / 3) % 2) col = shade('#a3262b', u > 0.75 ? -0.28 : u < 0.25 ? 0.15 : 0); // Skellige stripes
+        if (!long && sail === '#d8d0bc' && Math.abs(y - (y0 + m.h / 2)) < 1) col = shade('#a3262b', u > 0.75 ? -0.25 : 0); // a red band on plain canvas
+        px(x, y, col);
+      }
+      if (y === y0 + m.h) px(a, y, shade(sail, -0.4), b - a + 1); // the foot of the sail in shadow
+    }
+  }
+  // the pennant at the top of the main mast, flicking between two shapes
+  const mm = masts[0]; const fc = long ? '#c8a040' : '#a3262b';
+  if (flagUp) { px(mm.x + 1, mm.top, fc, 4, 1); px(mm.x + 1, mm.top + 1, shade(fc, -0.3), 2, 1); }
+  else { px(mm.x + 1, mm.top + 1, fc, 2, 1); px(mm.x + 3, mm.top, fc, 2, 1); px(mm.x + 1, mm.top + 2, shade(fc, -0.3)); }
+  return c;
+}
+function mirror(c) { const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return m; }
+function shipFrames(s) {
+  if (!s.spr) { const a = shipSprite(s.kind, s.sail, true); const b = shipSprite(s.kind, s.sail, false); s.spr = { r: [a, b], l: [mirror(a), mirror(b)] }; }
+  return s.spr;
+}
 function laneAt(l, t) { const n = l.length - 1; const f = Math.max(0, Math.min(0.9999, t)) * n; const k = Math.floor(f); const u = f - k; return [l[k][0] + (l[k + 1][0] - l[k][0]) * u, l[k][1] + (l[k + 1][1] - l[k][1]) * u, Math.sign(l[k + 1][0] - l[k][0]) || 1]; }
 
 // ---------------- Drawing ----------------
@@ -356,11 +426,21 @@ function shipsDraw(g) {
   for (const s of ships) {
     s.t += s.v * s.dir; if (s.t > 1 || s.t < 0) { s.dir *= -1; s.t = Math.max(0, Math.min(1, s.t)); }
     const [x, y, d] = laneAt(s.lane, s.t); const facing = d * s.dir;
-    if (!visible(x, y)) continue;
-    const bob = Math.round(Math.sin(tick / 4 + s.t * 50) * 0.5);
-    P(x - 4, y + 1 + bob, '#4a3220', 9, 1); P(x - 3, y + 2 + bob, '#3a2818', 7, 1); P(x, y - 6 + bob, '#3a2a1a', 1, 7);
-    P(facing > 0 ? x - 3 : x + 1, y - 5 + bob, s.sail, 3, 4); P(facing > 0 ? x + 1 : x - 2, y - 4 + bob, s.sail, 2, 3);
-    P(x - 6 * facing, y + 2, 'rgba(230,240,240,.45)', 2, 1);
+    if (!visible(x, y, 20)) continue;
+    const bob = Math.sin(tick / 4 + s.t * 50) * 0.5;
+    const fr = shipFrames(s)[facing > 0 ? 'r' : 'l'][Math.floor(tick / 3 + s.t * 40) % 2];
+    // the sprite is at half an art pixel: 36 x 30 halves, standing with its waterline on (x, y)
+    const bx = Math.round(x * 2) / 2 - 9; const by = Math.round((y + bob) * 2) / 2 - 12.5;
+    g.fillStyle = 'rgba(10,25,35,.28)'; g.fillRect(bx + 2.5, y + 0.5, 13, 1); // its shadow on the water
+    g.drawImage(fr, bx, by, 18, 15);
+    // a bow wave and a wake that trails and breaks up behind
+    const bow = facing > 0 ? bx + 17 : bx; const stern = facing > 0 ? bx + 2 : bx + 16;
+    g.fillStyle = 'rgba(235,242,242,.7)'; g.fillRect(bow - 0.5, y - 0.5 + bob, 1, 0.5); g.fillRect(bow + (facing > 0 ? 0.5 : -1), y + bob, 1, 0.5);
+    for (let k = 0; k < 5; k++) {
+      const wx = stern - facing * (k * 1.5 + 1); const sp = (k * 0.5 + ((tick + k * 3) % 6) * 0.08);
+      g.fillStyle = `rgba(230,240,240,${(0.55 - k * 0.1).toFixed(2)})`;
+      g.fillRect(wx, y + 0.5 - sp, 1, 0.5); g.fillRect(wx, y + 1 + sp, 1, 0.5);
+    }
   }
 }
 function birds(g) {
