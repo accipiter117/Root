@@ -456,14 +456,26 @@ const FALL_FILTERS = '<defs><filter id="fGrey" color-interpolation-filters="sRGB
   + '<filter id="fWhite" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".25 .35 .1 0 .5  .25 .35 .1 0 .48  .22 .32 .1 0 .42  0 0 0 1 0"/></filter></defs>';
 { const m = $('map'); if (m && !m.querySelector('#fGrey')) m.insertAdjacentHTML('afterbegin', FALL_FILTERS); }
 const hashF = (a, b) => { let h = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-const SPLASH = ['#6e0b10', '#8d1016', '#a8161c', '#c42024'];
-function splash(x, y, seed, px, spread) {
-  // A pool of square drops on the ground: thick in the middle, thinning out, a few flung further.
+// Sanguine red, darker where it pools, a few wet highlights.
+const SPLASH = ['#5c0508', '#730a0e', '#8a0f14', '#a3161c', '#b81e25'];
+function splash(x, y, seed, px, spread, n = 60, flat = 0.55) {
+  // A pool of small square drops: thick in the middle, thinning out, a few flung further.
   let h = '';
-  for (let i = 0; i < 26; i++) {
-    const a = hashF(seed, i) * Math.PI * 2; const r = Math.pow(hashF(seed, i + 40), 1.6) * spread * (i > 20 ? 1.7 : 1);
-    const sz = px * (i < 6 ? 2 : 1);
-    h += `<rect x="${Math.round(x + Math.cos(a) * r * 1.5)}" y="${Math.round(y + Math.sin(a) * r * 0.6)}" width="${sz}" height="${sz}" fill="${SPLASH[Math.floor(hashF(seed, i + 90) * 4)]}"/>`;
+  for (let i = 0; i < n; i++) {
+    const a = hashF(seed, i) * Math.PI * 2; const r = Math.pow(hashF(seed, i + 400), 1.4) * spread * (i % 9 === 0 ? 1.8 : 1);
+    const sz = px * (i < n / 6 ? 2 : 1);
+    const col = SPLASH[Math.min(4, Math.floor(hashF(seed, i + 900) * (r < spread * 0.4 ? 3 : 5)))];
+    h += `<rect x="${Math.round(x + Math.cos(a) * r * 1.5)}" y="${Math.round(y + Math.sin(a) * r * flat)}" width="${sz}" height="${sz}" fill="${col}"/>`;
+  }
+  return h;
+}
+// Spatter over a fallen figure: drops across a box (w x h) centred on (x, y).
+function spatter(x, y, w, hgt, seed, px, n) {
+  let h = '';
+  for (let i = 0; i < n; i++) {
+    const dx = (hashF(seed, i + 2000) - 0.5) * w; const dy = (hashF(seed, i + 2600) - 0.5) * hgt;
+    const sz = px * (hashF(seed, i + 3100) < 0.25 ? 2 : 1);
+    h += `<rect x="${Math.round(x + dx)}" y="${Math.round(y + dy)}" width="${sz}" height="${sz}" fill="${SPLASH[Math.floor(hashF(seed, i + 3500) * 5)]}"/>`;
   }
   return h;
 }
@@ -478,18 +490,21 @@ function fallenHTML(c, core) {
       // scattered round the settlement's edge (mostly the near side, where the fighting stands), clear of its middle
       const a = -0.25 + (((j * 0.618034 + hashF(seed, 1) * 0.2) % 1) * (Math.PI + 0.5)); const rad = core * (0.75 + hashF(seed, 2) * 0.45); // the sides and the near (south) side, never over the town
       const x = Math.round(c.x + Math.cos(a) * rad * 1.15); const y = Math.round(c.y + core * 0.25 + Math.sin(a) * rad * 0.6);
-      const px = Math.round(8 * K);
-      h += splash(x, y, seed, px, 150 * K);
-      if (rec.f === 'monster') {
+      const px = Math.max(3, Math.round(5 * K)); // small drops, a sprite pixel or less
+      const mon = rec.f === 'monster'; const big = mon ? 1.6 : 1;
+      h += splash(x, y, seed, px, 170 * K * big, mon ? 110 : 70); // the pool on the ground, under the body
+      if (mon) {
         const D = monsterDims(rec.t); const kk = 1.35 * K;
         h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', MONSTER_DEATH_LEN - 1)}" width="${D.w}" height="${D.h}"/></g>`;
+        h += spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, px, 55); // over the carcass
       } else if (hasSprite(rec.f)) {
         const D = dims(rec.f); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
         // the standing figure, laid on its side about its feet
         h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
+        // spatter over the body: it lies from (x, y) out to one side, a body's height long
+        const len = (D.BODY_H - 20) * K; const thick = D.BODY_W * K * 0.55;
+        h += spatter(x + (side * len) / 2, y, len * 0.95, thick, seed, px, 55);
       }
-      // a few splashes on the body itself
-      for (let i = 0; i < 5; i++) h += `<rect x="${Math.round(x + (hashF(seed, 60 + i) - 0.5) * 120 * K)}" y="${Math.round(y - 30 * K + (hashF(seed, 70 + i) - 0.5) * 40 * K)}" width="${px}" height="${px}" fill="${SPLASH[1 + (i % 3)]}"/>`;
     }
   }
   return h + '</g>';
