@@ -236,7 +236,7 @@ function cloudSprite(seed, dark) {
 }
 function makeClouds() {
   const S = seasonOf(season); const r = rng(77 + SEASON_NAMES.indexOf(season) * 13);
-  const n = { spring: 34, summer: 22, autumn: 38, winter: 30 }[season]; const wet = { spring: 0.35, summer: 0.08, autumn: 0.45, winter: 0.6 }[season];
+  const n = { spring: 51, summer: 22, autumn: 57, winter: 30 }[season]; const wet = { spring: 0.7, summer: 0.08, autumn: 0.8, winter: 0.6 }[season];
   clouds = [];
   for (let i = 0; i < n; i++) { const w2 = r() < wet ? (season === 'winter' ? 'snow' : 'rain') : null; clouds.push({ ...cloudSprite(300 + i, !!w2), x: r() * W, y: r() * (H - 60), v: 0.06 + r() * 0.08, wet: w2, seed: i * 31 }); }
   for (let i = 0; i < 6; i++) clouds.push({ ...cloudSprite(400 + i, true), x: r() * W, y: r() * 80, v: 0.04 + r() * 0.05, wet: 'snow', band: [0, 90], seed: 200 + i * 17 });
@@ -394,7 +394,7 @@ function cloudsDraw(g) {
   }
 }
 function precip(g, cl) {
-  const n = cl.wet === 'rain' ? 24 : 26; const fall = cl.wet === 'rain' ? 30 : 38;
+  const n = cl.wet === 'rain' ? 44 : 56; const fall = cl.wet === 'rain' ? 30 : 38; // heavy rain, thick snow
   for (let i = 0; i < n; i++) {
     const dx = 6 + ((i * 37 + cl.seed) % Math.max(1, cl.w - 12)); const ph = (i * 13 + cl.seed * 7) % fall;
     const d = cl.wet === 'rain' ? (tick * 3.2 + ph) % fall : (tick * 0.8 + ph) % fall; const fade = 1 - d / fall;

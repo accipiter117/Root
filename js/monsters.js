@@ -3,9 +3,11 @@
 // with soldiers in its settlement at the start of that faction's turn, and anyone can fight it
 // for VP. State: s.monsters = { [cid]: { t, hp } }, at most one per settlement.
 // Options: opts.monsters (false turns them off), monsterChance (0.35 per fallen soldier),
-// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (5), monsterRare (0.2).
+// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (5), monsterRare (0.2),
+// monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
 import { settleMonsterContract } from './deals.js';
+import { ADJ } from './data.js';
 import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged } from './engine.js';
 
 export const MONSTERS = {
@@ -56,7 +58,7 @@ function spawn(s, cid, why) {
   const m = { t, hp: MONSTERS[t].rare ? 2 : 1 };
   (s.monsters ||= {})[cid] = m;
   s.monsterSpawns = (s.monsterSpawns || 0) + 1;
-  log(s, why === 'battle' ? `Drawn by the dead, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : `A ${monsterName(m).toLowerCase()} crawls out of the ruins in ${cname(cid)}.`);
+  log(s, why === 'battle' ? `Drawn by the dead, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : why === 'spread' ? `Drawn by the monster's kills, a ${monsterName(m).toLowerCase()} comes to ${cname(cid)}.` : `A ${monsterName(m).toLowerCase()} crawls out of the ruins in ${cname(cid)}.`);
   return m;
 }
 
@@ -66,6 +68,21 @@ export async function spawnFromBattle(s, cid, fallen) {
   const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
   for (let i = 0; i < fallen; i++) {
     if (rand(s) < ch) { if (spawn(s, cid, 'battle')) await fx(s, { k: 'monster', cid }); return; }
+  }
+}
+
+/** Soldiers killed by a monster may draw another (same chance as a battle death). Its own settlement
+ *  already has one, so the newcomer settles in a neighbouring settlement that has none. */
+async function spawnFromMonsterKills(s, cid, fallen) {
+  if (!monstersOn(s) || fallen <= 0 || s.opts.monsterSpread === false) return;
+  const ch = Math.min(0.9, (s.opts.monsterChance ?? 0.35) * seasonK(s));
+  for (let i = 0; i < fallen; i++) {
+    if (rand(s) >= ch) continue;
+    const free = ADJ[cid].filter((n) => !monsterAt(s, n));
+    if (!free.length) return;
+    const to = free[Math.floor(rand(s) * free.length)];
+    if (spawn(s, to, 'spread')) { s.monsterSpreads = (s.monsterSpreads || 0) + 1; await fx(s, { k: 'monster', cid: to }); }
+    return;
   }
 }
 
@@ -103,6 +120,7 @@ export async function monstersTurnStart(s, f) {
     // The Witcher answers (test option witcherLoss: 0 to turn it off) for every soldier the realm loses to monsters.
     const wl = s.opts?.witcherLoss ?? 1; // monsters only exist in the Witcher ruleset
     if (lost > 0 && wl && s.players.some((x) => x.f === 'vagabond' && !x.coalition)) addVP(s, 'vagabond', -lost * wl, `lost ${lost * wl} VP: the realm suffers monsters`);
+    await spawnFromMonsterKills(s, cid, lost);
     await step(s);
   }
 }
@@ -133,7 +151,7 @@ export async function fightMonster(s, att, cid) {
     addVP(s, att, monsterVP(m), 'monster slain');
     settleMonsterContract(s, cid, att);
   } else if (aHits) log(s, `The ${name} is wounded.`);
-  if (mHits > 0) await applyHits(s, att, cid, mHits, null);
+  if (mHits > 0) { const before = att === 'vagabond' ? 0 : warriors(s, cid, att); await applyHits(s, att, cid, mHits, null); if (att !== 'vagabond') await spawnFromMonsterKills(s, cid, before - warriors(s, cid, att)); }
   await step(s);
 }
 

@@ -81,6 +81,7 @@ function arc(cx, cy, r, a0, a1, seed) { // a channel hugging an island, with a l
 const CP = (i) => [CLEARINGS[i].x, CLEARINGS[i].y];
 const PATH_PIX = PATHS.map(([a, b], k) => trace(wander(CP(a), CP(b), 55, 100 + k)));
 
+const NOVI_OUTER = 150; // map units between Novigrad's inner and outer river arms
 // The Pontar as several channels: the main line, both sides of Oxenfurt, both sides of Novigrad.
 const CHANNELS = (() => {
   const mark = PONTAR.indexOf('OXENFURT');
@@ -95,15 +96,21 @@ const CHANNELS = (() => {
   out.push({ pts: wander([MAP_W + PADX * PX + 80, PONTAR_EAST], before[0], 90, 690, 30), r: 5 }); // from beyond the board's east edge
   // round Oxenfurt: a thin channel over the top, the wide main channel underneath (the border)
   let a1 = aOut; while (a1 > aIn) a1 -= Math.PI * 2;
-  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 11), r: 1.5 });
+  out.push({ pts: arc(ox.x, ox.y, RO * 0.9, aIn, a1, 11), r: 1.2 }); // Oxenfurt sits close under the north bank
   a1 = aOut; while (a1 < aIn) a1 += Math.PI * 2;
-  out.push({ pts: arc(ox.x, ox.y, RO, aIn, a1, 12), r: 5 });
+  out.push({ pts: arc(ox.x, ox.y, RO * 1.08, aIn, a1, 12), r: 6 });
   const mouth = after[after.length - 1];
   const aN = ang(nv, mouth);
   out.push({ pts: main([pt(ox, aOut, RO), ...after, pt(nv, aN, RN)], 720, 110), r: 5 });
   const toSea = (pts) => { const [x, y] = pts[pts.length - 1]; return pts.concat([[x - 160, y + 10], [x - 420, y + 30]]); };
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, -Math.PI, 13)), r: 4, delta: true }); // north of Novigrad to the sea
   out.push({ pts: toSea(arc(nv.x, nv.y, RN, aN, Math.PI, 14)), r: 4, delta: true }); // south of Novigrad to the sea
+  // Novigrad stands on three islands: the castle island in the middle and a crescent to the north and
+  // to the south, cut off from the banks by outer arms of the river (as on the world map)
+  const RN2 = RN + NOVI_OUTER;
+  out.push({ pts: [pt(nv, aN, RN), pt(nv, aN, RN2 + 10)], r: 3.5, delta: true });
+  out.push({ pts: toSea(arc(nv.x, nv.y, RN2, aN, -Math.PI * 0.97, 15)), r: 3, delta: true }); // the northern arm
+  out.push({ pts: toSea(arc(nv.x, nv.y, RN2, aN, Math.PI * 0.97, 16)), r: 3, delta: true }); // the southern arm
   return out.map((c) => ({ ...c, pix: trace(c.pts) }));
 })();
 function brush(ctx, pix, r, colour) { ctx.fillStyle = colour; for (const [x, y] of pix) disc(ctx, x, y, r); }
@@ -156,7 +163,7 @@ const SEASONS = {
   spring: { id: 'spring', grass: ['#58693e', '#506238', '#5f7243', '#485a35'], fleck: ['#677d45', '#4a5f37'], flowers: 0.006,
     leaves: ['#466c31', '#4f7535', '#41652d', '#547a39'], blossom: 0.035, fields: [['#6f8540', '#5e7236'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']],
     hill: ['#62744a', '#556740', '#455535'], reeds: ['#6f7a3e', '#62703a'], earth: ['#6f6243', '#7a6c4a'],
-    clouds: 10, wet: 0.35, birds: 3, mist: 0.07 },
+    clouds: 15, wet: 0.7, birds: 3, mist: 0.07 },
   summer: { id: 'summer', grass: ['#5b6941', '#53613b', '#626f46', '#4d5a37'], fleck: ['#66734a', '#48553a'], flowers: 0,
     leaves: ['#3a5a32', '#3a5a32', '#3a5a32', '#355330'], autumnal: 0.14, fields: [['#8a7a3c', '#6e6230'], ['#5d6a38', '#4c582e'], ['#6b5a3a', '#57482e']],
     hill: ['#5f6b44', '#525d3b', '#434d31'], reeds: ['#7b7a3e', '#6a6a36'], earth: ['#6f6243', '#7a6c4a'],
@@ -164,7 +171,7 @@ const SEASONS = {
   autumn: { id: 'autumn', grass: ['#646440', '#5a5a39', '#6c6b45', '#525233'], fleck: ['#7a6a3c', '#55502f'], flowers: 0,
     leaves: ['#b5822a', '#a0521f', '#8a2e1c', '#6e4a24', '#c79a2e', '#93611f'], fields: [['#9a8448', '#7e6c3a'], ['#6b5a3a', '#57482e'], ['#6b5a3a', '#57482e']],
     hill: ['#77703f', '#665f37', '#544e2e'], reeds: ['#8a6f3e', '#76603a'], earth: ['#665a3e', '#716345'],
-    clouds: 11, wet: 0.45, birds: 2, mist: 0.11 },
+    clouds: 17, wet: 0.8, birds: 2, mist: 0.11 },
   winter: { id: 'winter', grass: ['#5c6052', '#53574a', '#63675a', '#4b4f43'], fleck: ['#6b6e60', '#45493e'], flowers: 0,
     leaves: null, fields: [['#6a6052', '#5a5246'], ['#6a6052', '#5a5246'], ['#6a6052', '#5a5246']],
     hill: ['#e2e7eb', '#cfd6dc', '#b4bdc4'], reeds: ['#8a7a58', '#76694c'], earth: ['#6a6150', '#756b58'],
@@ -599,11 +606,13 @@ function settlement(ctx, g, rand) {
 function suburbs(ctx, g, rand) {
   const R = ISLANDS[g.id]; if (!R) return;
   const avoid = pathAngles(g.id);
-  for (let k = 0; k < 8; k++) {
+  const novi = g.place.name === 'Novigrad';
+  for (let k = 0; k < (novi ? 18 : 8); k++) {
     let a = -Math.PI / 2 + (rand() - 0.5) * 2.6;
-    if (k > 5) a = Math.PI / 2 + (rand() - 0.5) * 1.6;
+    if (k > (novi ? 8 : 5)) a = Math.PI / 2 + (rand() - 0.5) * (novi ? 2.6 : 1.6);
     if (avoid.some((v) => angGap(a, v) < 0.3)) continue;
-    const r = R / PX + 9 + rand() * 4;
+    // Novigrad: half on its north and south crescent islands, half on the banks beyond them
+    const r = novi ? (k % 2 ? R / PX + NOVI_OUTER / PX / 2 + rand() * 2 : (R + NOVI_OUTER) / PX + 8 + rand() * 6) : R / PX + 9 + rand() * 4;
     const cx = g.x + Math.cos(a) * r; const cy = g.y + Math.sin(a) * r;
     if (cx < 6 || wetLand(cx, cy) || wetLand(cx - 6, cy)) continue;
     const n = 2 + Math.floor(rand() * 3);
@@ -666,7 +675,7 @@ function treeSpots(rand) {
     if (keepClear(x, y + 2, 3 + rand() * 7) || wetLand(x, y) || wetLand(x, y - 4) || inMountains(x, y) || bogAt(x, y) > 0.05 + rand() * 0.12) continue;
     if (HILL_SPOTS.some(([hx, hy, r]) => Math.abs(x - hx) < r && y < hy + 3 && y > hy - r * 1.6)) continue;
     if (inBoard(Math.round(x), Math.round(y)) && lines[Math.round(y) * W + Math.round(x)]) continue;
-    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
+    if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + (+id === 8 ? NOVI_OUTER / PX + 16 : 17))) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
     spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08]);
@@ -767,7 +776,7 @@ function makeClouds(season) {
 }
 // Rain and snow fall from a wet cloud to the ground just beneath it.
 function precip(ctx, cl, tick) {
-  const n = cl.wet === 'rain' ? 26 : 30; const fall = cl.wet === 'rain' ? 34 : 44;
+  const n = cl.wet === 'rain' ? 46 : 62; const fall = cl.wet === 'rain' ? 34 : 44; // heavy rain, thick snow
   for (let i = 0; i < n; i++) {
     const dx = 6 + ((i * 37 + cl.seed) % Math.max(1, cl.w - 12));
     const ph = (i * 13 + cl.seed * 7) % fall;
