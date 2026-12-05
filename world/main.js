@@ -177,7 +177,15 @@ function windState(sec) {
   const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2); // blustery spells and calm ones
   return { ang, speed, gust };
 }
-const IDLE = [0, 0, 1, 0, 0, 2]; // a tree's own sway: rest, lean, rest, lean the other way
+// At rest most trees stand still: in each little cluster of the wood one tree in about eight sways for
+// a few seconds, then another in that cluster takes over (each cluster switching at its own time).
+const IDLE = [0, 1, 0, 2]; // the active tree's sway: rest, lean, rest, lean the other way
+function idleLean(ax, ay, h, tick, hf, steps = IDLE) {
+  const cx = (ax / 12) | 0; const cy = (ay / 10) | 0;
+  const ph = (hf(cx, cy, 77) * 16) | 0; const win = Math.floor((tick + ph) / 16); // about four seconds a turn
+  if (((h * 8) | 0) !== ((hf(cx, cy, 300 + win) * 8) | 0)) return 0;
+  return steps[(Math.floor((tick + ph) / 2)) % steps.length];
+}
 function treePose(x, y, ws) {
   const ax = (x / D) | 0; const ay = (y / D) | 0; const h = hash(ax, ay, 71);
   // the gust field: two layers of soft noise drifting downwind, broken up so no blob has a clean edge
@@ -186,8 +194,7 @@ function treePose(x, y, ws) {
   const strong = f * (0.6 + ws.gust * 0.7) - (0.42 + h * 0.3); // each tree gives way at its own point
   const down = Math.cos(ws.ang) >= 0 ? 1 : 2;
   if (strong > 0) return (swayTick + ((h * 7) | 0)) % (strong > 0.12 ? 5 : 3) === 0 ? 0 : down; // bent over, now and then springing back
-  const slow = 2 + ((h * 3) | 0); // some trees sway quicker than others
-  return IDLE[(Math.floor(swayTick / slow) + ((h * 37) | 0)) % IDLE.length];
+  return idleLean(ax, ay, h, swayTick, hash);
 }
 function wind(g, now) {
   const dt = Math.min(100, now - (windLast || now)); windLast = now;

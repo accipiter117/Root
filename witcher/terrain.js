@@ -669,7 +669,9 @@ function treeSpots(rand) {
     if (Object.entries(ISLANDS).some(([id, R]) => Math.hypot(x - G[id].x, y - G[id].y) < R / PX + 17)) continue; // room for the suburbs
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
-    spots.push([Math.round(x), Math.round(y), rand(), (rand() - 0.5) * 0.08]);
+    const kr = rand(); const kt = (rand() - 0.5) * 0.08;
+    if (hash(Math.round(x), Math.round(y), 61) < 0.25) continue; // the pack trees are a little bigger: thin the woods by a quarter
+    spots.push([Math.round(x), Math.round(y), kr, kt]);
   }
   return spots.sort((a, b) => a[1] - b[1]);
 }
@@ -678,13 +680,22 @@ const LEAN = [0, 1, 0, -1];
 // its neighbours (LEAN). In winter the leafless broadleaf trees are Sprite Forge pieces (bare limbs
 // with snow), drawn at double detail and swaying the same way through the piece's own lean frames.
 const BARE_LEAN = [null, 1, null, 3]; // still, lean one way, still, lean the other: the pieces' idle frames
+// Which pack tree stands at a spot: pines (two shapes) by the mountains and in the north, broadleaf (two
+// shapes) elsewhere, in the season's look; autumn spread over three shades, and in summer the odd tree
+// already turning gold. The same choice as the world map's treeId() in world/paint.js.
+function treeId(x, y, con, snow, sn) {
+  if (con) return `pine-${hash(x, y, 52) < 0.5 ? 0 : 1}-${snow ? 'snow' : 'green'}`;
+  let s = sn;
+  if (sn === 'autumn') { const h = hash(x, y, 53); s = h < 0.4 ? 'autumn' : h < 0.7 ? 'autumn-rust' : 'autumn-late'; }
+  else if (sn === 'summer' && hash(x, y, 35) > 0.94) s = 'autumn';
+  return `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}-${s}`;
+}
 function drawTrees(ctx, spots, f) {
   for (const [x, y, k, t] of spots) {
     const con = isConifer(x, y, k); const step = f === null ? 0 : (f + Math.floor(x / 5) + (con ? 1 : 0)) % 4;
-    if (SEA.id === 'winter' && !con) {
-      const id = `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}-winter`;
-      const sp = spr(ST, id, BARE_LEAN[step]); if (sp) { stamp(ctx, sp, x, y); continue; }
-    }
+    // Every tree is a Sprite Forge 3D piece (Dec 2026), chosen as on the world map (treeId), leaning
+    // through the piece's own idle frames; the hand-made tree only if the pack lacks one.
+    { const sp = spr(ST, treeId(x, y, con, snowCover(x, y) > 0.35, SEA.id), BARE_LEAN[step]); if (sp) { stamp(ctx, sp, x, y); continue; } }
     ctx.save(); ctx.scale(HI, HI); tree(ctx, x, y, k, t, LEAN[step], snowCover(x, y) > 0.35, con); ctx.restore();
   }
 }
@@ -905,7 +916,7 @@ function windState(sec) {
   const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2);
   return { ang, speed, gust };
 }
-const IDLE_STEP = [0, 0, 1, 0, 0, 3]; // a tree's own sway, as LEAN steps: rest, lean, rest, lean the other way
+const IDLE_STEP = [0, 1, 0, 3]; // the active tree's sway, as LEAN steps: rest, lean, rest, lean the other way
 function treeStep(x, y, tick, ws, off) {
   const h = hash(x, y, 71);
   const gx = x - off[0]; const gy = y - off[1];
@@ -913,8 +924,11 @@ function treeStep(x, y, tick, ws, off) {
   const strong = f * (0.6 + ws.gust * 0.7) - (0.42 + h * 0.3);
   const down = Math.cos(ws.ang) >= 0 ? 1 : 3;
   if (strong > 0) return (tick + ((h * 7) | 0)) % (strong > 0.12 ? 5 : 3) === 0 ? 0 : down;
-  const slow = 2 + ((h * 3) | 0);
-  return IDLE_STEP[(Math.floor(tick / slow) + ((h * 37) | 0)) % IDLE_STEP.length];
+  // at rest: in each little cluster one tree in about eight sways for a few seconds, then another takes over
+  const cx = (x / 12) | 0; const cy = (y / 10) | 0;
+  const ph = (hash(cx, cy, 77) * 16) | 0; const win = Math.floor((tick + ph) / 16);
+  if (((h * 8) | 0) !== ((hash(cx, cy, 300 + win) * 8) | 0)) return 0;
+  return IDLE_STEP[(Math.floor((tick + ph) / 2)) % IDLE_STEP.length];
 }
 
 /** Draw the Witcher map into a canvas covering the whole map, and keep it moving. */

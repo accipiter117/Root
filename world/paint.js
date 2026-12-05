@@ -378,12 +378,23 @@ function pixelTree(buf, bw, bh, ox, oy, x, y, conifer, tint, lean, snow) {
     put(x0, r, hh, 1, top); put(x0 + hh, r, w - hh, 1, bloom && k === 0 ? shade(bloom, -0.1) : shade(col, -0.1));
   });
 }
-function drawTree(x, y, kind, snow, tint = 0) {
-  const sn = SEAS.id;
-  if (kind === 'dead' || (sn === 'winter' && kind !== 'conifer')) { // Forge pieces: dead trees, and bare winter trees
-    const id = kind === 'dead' ? `dead-${snow ? 'snow' : 'green'}` : kind === 'old' ? 'old-winter' : kind === 'birch' ? 'birch-winter' : kind === 'willow' ? 'willow-winter' : `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}-winter`;
-    const s = spriteOf(ST, id); if (s) blit(s, x, y); return;
+// Every tree is a Sprite Forge 3D piece (Dec 2026; the hand-made pixel trees are kept in pixelTree() for the
+// wind tiles of old saves only). The id follows the kind, the season and a hash of the spot: two broadleaf
+// shapes, autumn spread over three shades, and in summer an odd tree already turning gold.
+export function treeId(x, y, kind, snow, sn) {
+  if (kind === 'dead') return `dead-${snow ? 'snow' : 'green'}`;
+  if (kind === 'conifer') return `pine-${hash(x, y, 52) < 0.5 ? 0 : 1}-${snow ? 'snow' : 'green'}`;
+  const base = kind === 'old' ? 'old' : kind === 'birch' ? 'birch' : kind === 'willow' ? 'willow' : `broad-${hash(x, y, 51) < 0.6 ? 0 : 1}`;
+  let s = sn;
+  if (base.startsWith('broad')) {
+    if (sn === 'autumn') { const h = hash(x, y, 53); s = h < 0.4 ? 'autumn' : h < 0.7 ? 'autumn-rust' : 'autumn-late'; }
+    else if (sn === 'summer' && hash(x, y, 35) > 0.94) s = 'autumn'; // the odd early-turning tree
   }
+  return `${base}-${s}`;
+}
+function drawTree(x, y, kind, snow, tint = 0) {
+  const s = spriteOf(ST, treeId(x, y, kind, snow, SEAS.id)); if (s) { blit(s, x, y); return; }
+  // (only if the pack is missing a tree: the old hand-made one)
   const con = kind === 'conifer';
   if (REC) REC.push({ t: [x, y, con ? 1 : 0, Math.round(tint * 1000), snow ? 1 : 0] });
   const rec = REC; REC = null; pixelTree(BUF, FW, FH, 0, 0, x, y, con, tint, 0, snow); REC = rec;
