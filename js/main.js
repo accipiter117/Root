@@ -4,6 +4,7 @@ import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, L
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
+import { loadPieces, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
@@ -104,6 +105,10 @@ function frameFor(f, cid, o, now, u = 0) {
 function animateFigures(now) {
   idleTick = Math.floor(now / IDLE_MS);
   if (!document.hidden) {
+    for (const im of document.querySelectorAll('#dyn image.pc3')) { // campaign 3D pieces and their flags
+      const ms = +(im.dataset.ms || 150); const len = +im.dataset.len || 1; const i = (Math.floor(now / ms) + +im.dataset.o) % len;
+      if (+im.dataset.f3 !== i) { im.dataset.f3 = i; im.setAttribute('href', pieceFrame(im.dataset.pid, 'idle', i)); }
+    }
     for (const im of document.querySelectorAll('#dyn image.spr')) {
       const c = im.dataset.c; const href = frameFor(im.dataset.f, c[0] === 'L' ? c : +c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0)); // lairs are keyed L<id>
       if (im.getAttribute('href') !== href) im.setAttribute('href', href);
@@ -423,6 +428,7 @@ function camApply(glideMs) {
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
   el.style.setProperty('--bz', (1 / Math.pow(z, 0.75)).toFixed(3)); // suit badges stay about the same size on screen
+  el.style.setProperty('--fz', Math.min(2.6, Math.max(1, 2.6 / z)).toFixed(3)); // campaign flags grow as you zoom out, so who owns what still reads
   el.classList.toggle('far', CONT() && z < 1.6); // the campaign's names only show once you zoom in (too small to read further out)
 }
 // Frame a set of map points (clearings, forests) with room around them.
@@ -785,6 +791,55 @@ const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FO
 const pieceStyle = 'icons';
 const pixelPieces = pieceStyle !== 'icons';
 
+// ---- Campaign 3D pieces (js/pieces3d.js): loaded with the armies, used once ready ----
+const P3 = () => THEME.map === 'continent' && piecesReady();
+const windLeft3 = () => !!(WORLD && WORLD.windBlowsLeft && WORLD.windBlowsLeft());
+// Building and destroying: compare what's drawn with last time. A new piece plays the build effect at
+// its foot (the piece shows from the effect's reveal frame); a piece that's gone plays the destroy
+// effect and leaves its rubble, which stays until the season turns. Not on load, resume, Undo or
+// replays catching up, nor when the bots play on Instant.
+let PREV3 = null; let prevGame3 = null; const RUBBLE = []; let rubbleSeason = null; const BUILDING3 = {};
+function rubbleHTML() {
+  if (rubbleSeason !== S.season) { RUBBLE.length = 0; rubbleSeason = S.season; }
+  return RUBBLE.map((r) => { const id = seasonal(r.id, S.season === 'winter'); return effectSVG(id, 'destroy', pieceLen(id, 'destroy') - 1, r.x, r.y); }).join('');
+}
+function diffPieces(now) {
+  const game = S.seed + ':' + (S.opts && S.opts.map);
+  const quiet = !PREV3 || prevGame3 !== game || replaying || !animScale() || (S.opts && S.opts.fog);
+  if (!quiet) {
+    for (const [key, p] of Object.entries(now)) {
+      const was = PREV3[key];
+      if (was && was.id.replace(/-snow$/, '') === p.id.replace(/-snow$/, '') && (was.n || 1) >= (p.n || 1)) continue;
+      if (/^ruin-/.test(p.id)) continue; // a ruin is what's left of a building: the destroy effect already covers it
+      playPieceFx('build', p);
+      BUILDING3[key] = performance.now();
+    }
+    for (const [key, p] of Object.entries(PREV3)) {
+      if (now[key] && now[key].id.replace(/-snow$/, '') === p.id.replace(/-snow$/, '')) continue;
+      playPieceFx('destroy', p);
+      for (let i = RUBBLE.length - 1; i >= 0; i--) if (Math.hypot(RUBBLE[i].x - p.x, RUBBLE[i].y - p.y) < 60) RUBBLE.splice(i, 1);
+      RUBBLE.push({ id: `fx-destroy-${fxSize(p.id)}`, x: p.x, y: p.y });
+    }
+  }
+  PREV3 = now; prevGame3 = game;
+  hideBuilding();
+}
+// Keep a newly built piece hidden until the scaffolding starts to fall (map.reveal, frame 7).
+function hideBuilding() {
+  for (const g of document.querySelectorAll('#dyn [data-bk]')) {
+    const t0 = BUILDING3[g.dataset.bk]; if (!t0) continue;
+    const show = performance.now() - t0 > 7 * 120 * (animScale() || 1);
+    g.style.opacity = show ? '' : '0'; if (show) delete BUILDING3[g.dataset.bk];
+  }
+}
+async function playPieceFx(kind, p) {
+  const id = seasonal(`fx-${kind}-${fxSize(p.id)}`, S.season === 'winter'); const len = pieceLen(id, kind); if (!len) return;
+  const g = fxEl(''); const ms = 120 * (animScale() || 1);
+  await tween(len * ms, (t) => { const i = Math.min(len - 1, Math.floor(t * len)); g.innerHTML = effectSVG(id, kind, i, p.x, p.y); hideBuilding(); });
+  g.remove(); hideBuilding();
+  if (kind === 'destroy') render(); // the rubble now lies there
+}
+
 // Fog of war (?fog): draw the board as your faction sees it, and shade what's out of sight.
 function fogMe() { if (!S || !S.opts || !S.opts.fog) return null; const me = S.players.find(mine); return me ? me.f : null; }
 function withFog(fn) {
@@ -806,6 +861,8 @@ function renderMapSeen() {
   const focus = (pending && pending.prompt.focus) || [];
   let h = '';
   const figs = []; // every settlement's soldiers and monsters, drawn after all the ground so no building hides them
+  const seen3 = {}; // campaign 3D pieces drawn this time, for the build and destroy effects (diffPieces)
+  if (P3()) h += rubbleHTML();
   const vl = vbLoc();
   // forests are only interactive for the Vagabond
   for (const f of FORESTS) {
@@ -836,6 +893,15 @@ function renderMapSeen() {
       if (W2 && pixelPieces) { const t = b ? b.t : 'slot'; const href = pieceHref(t, b && b.suit, pieceStyle); const k = 1.4; if (href) { h += `<image class="px" href="${href}" x="${x + sw / 2 - (sw * k) / 2}" y="${y + sw / 2 - (sw * k) / 2 - 18}" width="${sw * k}" height="${sw * k}"/>`; return; } }
       // Witcher: an open building space is a faint patch of ground with a small hammer over it.
       // Witcher: an open building space is only a hammer in your colour, shown once you pick the region.
+      // Campaign: the Sprite Forge 3D pieces, standing on the plot's front edge, flag flying (js/pieces3d.js).
+      if (b && P3()) {
+        const id = seasonal(pieceFor(b, c.id, i), S.season === 'winter');
+        if (id) {
+          const fx3 = spots[i].x; const fy3 = spots[i].y + sw / 2 + 10; const key = `${c.id}:b${i}`; seen3[key] = { id, x: fx3, y: fy3 };
+          h += `<g data-pc="${b.t === 'ruin' ? 'b:ruin' : `b:${b.t}:${b.f}`}" data-bk="${key}">${pieceSVG(id, fx3, fy3, { f: b.t === 'ruin' ? null : b.f, mirror: hashF(c.id, i + 70) < 0.5, windLeft: windLeft3(), o: (c.id * 3 + i) % 8 })}</g>`;
+          return;
+        }
+      }
       if (!b) h += W2 ? `<g class="bspot" data-pc="space"><g transform="rotate(-35 ${x + sw / 2} ${y + sw / 2})">${useIcon('hammer', x + sw / 2, y + sw / 2, 96, myColour())}</g></g>` : `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="10" fill="rgba(120,85,45,.28)" stroke="#5a3e22" stroke-width="10" stroke-dasharray="24 16"/>`;
       else if (b.t === 'ruin' && W2) h += `<g data-pc="b:ruin"><rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#ebe3cf" stroke="#5a1a16" stroke-width="8"/>${useIcon('bird', x + sw / 2, y + sw / 2, 118, MONSTER_C)}</g>`; // a bone-white ruin with the Monster claw
       else if (b.t === 'ruin') h += `<rect x="${x}" y="${y}" width="${sw}" height="${sw}" rx="26" fill="#a39d90" stroke="#5c564a" stroke-width="8"/>${useIcon('ruin', x + sw / 2, y + sw / 2, 120, '#4a453c')}`;
@@ -894,20 +960,34 @@ function renderMapSeen() {
         return;
       }
       if (t === 'jarl' && hasSprite('jarl')) { fh += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
+      const own0 = st.tok.find((q) => q.t === t);
+      const tid = P3() && seasonal(pieceFor(own0, c.id, i), S.season === 'winter');
+      if (tid && pieceFor(own0, c.id, i)) { // campaign: the 3D token (raiders out on the water off a port)
+        let [tx3, ty3] = [x, y + 70];
+        if (isWaterPiece(tid)) { const lane = SEA_PATHS.find(([a, b2]) => a === c.id || b2 === c.id); if (lane) [tx3, ty3] = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]); }
+        if (t === 'keep') [tx3, ty3] = [c.x, c.y + core * 0.35]; // the Imperial Palace stands in the heart of Vizima
+        const key = `${c.id}:t${t}`; seen3[key] = { id: tid, x: tx3, y: ty3, n: k };
+        h += `<g data-pc="t:${t}:${own0 && own0.f ? own0.f : ''}" data-bk="${key}">${pieceSVG(tid, tx3, ty3, { f: own0 && own0.f, mirror: t !== 'keep' && hashF(c.id, i + 90) < 0.5, windLeft: windLeft3(), o: (c.id * 5 + i) % 8, k: t === 'keep' ? 1.1 : 1 })}</g>`;
+        if (k > 1) h += `<circle cx="${tx3 + 90}" cy="${ty3 - 150}" r="48" fill="#2e2618"/><text x="${tx3 + 90}" y="${ty3 - 148}" class="cnt" font-size="70">${k}</text>`;
+        return;
+      }
       const own = st.tok.find((k) => k.t === t); const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
       h += `<g data-pc="t:${t}:${own && own.f ? own.f : ''}"><circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}</g>`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
     // The Wild Hunt: a rift (face down: you see where, not what) and the White Frost.
-    if (S.hunt && S.hunt.rifts && S.hunt.rifts.some((r) => r.cid === c.id)) { const rx = W2 ? c.x - core * 0.6 : c.x; const ry = W2 ? c.y - core * 0.7 : c.y - R; h += `<g class="rift"><circle cx="${rx}" cy="${ry}" r="86" fill="#14202e" stroke="#9fd8ff" stroke-width="12" opacity=".92"/><circle cx="${rx}" cy="${ry}" r="54" fill="none" stroke="#5aa8e0" stroke-width="8" stroke-dasharray="30 18"/>${useIcon('question', rx, ry, 90, '#d8f0ff')}</g>`; }
+    if (P3() && S.hunt && S.hunt.rifts && S.hunt.rifts.some((r) => r.cid === c.id)) h += `<g class="rift">${pieceSVG('rift', c.x - core * 0.6, c.y - core * 0.7 + 120, { o: c.id % 8 })}</g>`;
+    else if (S.hunt && S.hunt.rifts && S.hunt.rifts.some((r) => r.cid === c.id)) { const rx = W2 ? c.x - core * 0.6 : c.x; const ry = W2 ? c.y - core * 0.7 : c.y - R; h += `<g class="rift"><circle cx="${rx}" cy="${ry}" r="86" fill="#14202e" stroke="#9fd8ff" stroke-width="12" opacity=".92"/><circle cx="${rx}" cy="${ry}" r="54" fill="none" stroke="#5aa8e0" stroke-width="8" stroke-dasharray="30 18"/>${useIcon('question', rx, ry, 90, '#d8f0ff')}</g>`; }
+    if (P3() && S.frozen && S.frozen.includes(c.id)) h += pieceSVG('frost', c.x + core * 0.5, c.y - core * 0.6 + 100, { o: c.id % 8 });
     if (S.frozen && S.frozen.includes(c.id)) h += `<circle class="frost" cx="${c.x}" cy="${c.y}" r="${hitR - 30}" fill="rgba(200,232,255,.28)" stroke="#e8f6ff" stroke-width="14" stroke-dasharray="40 26"/>`;
     // A bounty: a wanted notice in the faction's colour, with the cards on offer.
     const bnt = bountiesAt(S, c.id);
     if (bnt.length) {
       const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
-      h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
+      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke="#fff" stroke-width="8"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
+      else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
@@ -919,6 +999,7 @@ function renderMapSeen() {
   h += lairsHTML();
   if (vl && vl.k === 'f' && !(hold && hold.vb)) { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
   $('dyn').innerHTML = h;
+  if (P3()) diffPieces(seen3);
   syncRoads();
 }
 
@@ -1817,6 +1898,7 @@ function ensureArmies() {
   const fs = ['monsters', ...S.players.map((p) => p.f)]; if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
   const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
+  if (THEME.map === 'continent') loadPieces().then((ok) => { if (ok && S) render(); });
 }
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }

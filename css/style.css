@@ -56,6 +56,8 @@ body.cont .wname { font-size: 62px; stroke-width: 9px; letter-spacing: 3px; }
 #ground .rd.on, #cam.far #ground .rd.on { opacity: 1; }
 #signs { pointer-events: none; }
 #signs .bsc { transform: scale(var(--bz, 1)); }
+#dyn .fz { transform: scale(var(--fz, 1)); }
+#cam.glide #dyn .fz { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 #cam.glide #signs .bsc { transition: transform var(--camt, 600ms) cubic-bezier(.45,.05,.3,1); }
 .clr .hit { fill: transparent; }
 .clr .ring { fill: none; stroke: none; }

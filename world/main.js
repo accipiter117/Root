@@ -755,3 +755,4 @@ export const currentSeason = () => season;
 export function stop() { cancelAnimationFrame(raf); raf = 0; HOST = null; }
 export { REGS };
 export { isSea }; // for the game: where open water is (art pixels)
+export const windBlowsLeft = () => Math.cos(windState(windClock).ang) < 0; // for the game's flags
