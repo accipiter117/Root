@@ -978,10 +978,29 @@ export function mountWitcherMap(canvas, season = 'summer') {
   let tick = 0; let swayTick = 0; let swayFor = -1; let swaySet = null; let paths = [null, null, null, null];
   let windClock = 0; const windOff = [0, 0];
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The still picture plus the leaning trees is composed once per pose update (about four times a second)
+  // into one canvas, so each frame is a single draw instead of several clipped full-map draws.
+  const comp = document.createElement('canvas'); const cctx = comp.getContext('2d'); let compFor = -1; let compSet = null;
   const frame = () => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(cur.still, 0, 0);
     if (!fade && cur.spots) {
+      if (compFor !== swayTick || compSet !== cur) {
+        compFor = swayTick; compSet = cur;
+        if (comp.width !== cur.still.width || comp.height !== cur.still.height) { comp.width = cur.still.width; comp.height = cur.still.height; }
+        if (!cur.bh) { // the ground and hills without trees, for cutting leaning trees out of
+          const c = document.createElement('canvas'); c.width = cur.still.width; c.height = cur.still.height;
+          const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(cur.base, 0, 0, FW * HI, FH * HI); g.drawImage(cur.hills, 0, 0); cur.bh = c;
+        }
+        frameLean(cctx);
+      }
+      ctx.drawImage(comp, 0, 0);
+    } else ctx.drawImage(cur.still, 0, 0);
+    finishFrame();
+  };
+  const frameLean = (ctx) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(cur.still, 0, 0);
+    {
       // Each leaning tree is cut out of the sway layer that has it in the pose it wants now
       // (layer f draws a tree at step (f + its offset) % 4, see drawTrees).
       if (swayFor !== swayTick || swaySet !== cur) {
@@ -999,9 +1018,11 @@ export function mountWitcherMap(canvas, season = 'summer') {
       for (let f = 0; f < 4; f++) {
         if (!paths[f]) continue;
         ctx.save(); ctx.clip(paths[f]);
-        ctx.drawImage(cur.base, 0, 0, FW * HI, FH * HI); ctx.drawImage(cur.hills, 0, 0); ctx.drawImage(cur.sway[f], 0, 0, FW * HI, FH * HI); ctx.restore();
+        ctx.drawImage(cur.bh, 0, 0); ctx.drawImage(cur.sway[f], 0, 0, FW * HI, FH * HI); ctx.restore();
       }
     }
+  };
+  const finishFrame = () => {
     if (fade && prev) {
       const k = Math.min(1, (performance.now() - fade.t0) / fade.ms);
       ctx.globalAlpha = 1 - k; ctx.drawImage(prev.still, 0, 0); ctx.globalAlpha = 1;

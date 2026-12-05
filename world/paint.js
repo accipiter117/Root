@@ -157,7 +157,7 @@ function* ground() {
   const snowC = [C('#e4e9ec'), C('#d4dbe0'), C('#c6ced4')];
   const marsh = [C('#4a5434'), C('#434d30'), C('#55593a')];
   const lakeC = [C('#2c6273'), C('#2a5d6e')]; const iceC = [C('#c9dbe3'), C('#b8ccd6'), C('#dbe7ec')];
-  for (let y = 0; y < H; y++) { if (y % 40 === 39) yield 'ground'; for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (y % 8 === 7) yield 'ground'; /* small slices: painting runs alongside the game */ for (let x = 0; x < W; x++) {
     const i = idx(x, y); let c;
     const h = hash(x, y, 7);
     if (SEA[i]) {
@@ -442,7 +442,7 @@ function drawTree(x, y, kind, snow, tint = 0) {
 const WOODINESS = { Kaedwen: 0.34, Temeria: 0.22, Redania: 0.12, Kovir: 0.14, Hengfors: 0.3, Aedirn: 0.24, Lyria: 0.16, 'Dol Blathanna': 0.12, South: 0.12, Cidaris: 0.16, Kerack: 0.22, Verden: 0.26, Brokilon: 0.6, Skellige: 0.4 };
 function* treeSpots(rand) {
   const out = []; let row = 0;
-  for (let gy = 4; gy < H; gy += 3.4) { if (++row % 40 === 0) yield 'woods'; for (let gx = 2; gx < W; gx += 3.8) {
+  for (let gy = 4; gy < H; gy += 3.4) { if (++row % 16 === 0) yield 'woods'; for (let gx = 2; gx < W; gx += 3.8) {
     const x = Math.round(gx + (rand() - 0.5) * 3); const y = Math.round(gy + (rand() - 0.5) * 2.4);
     if (!inMap(x, y) || !inMap(x, y - 6)) continue;
     const i = idx(x, y);
@@ -711,14 +711,15 @@ export function* paintSteps(seasonName, canvas) {
   if (!ROADS_READY) { planRoads(); ROADS_READY = true; }
   yield 'ground';
   yield* ground(); yield 'fields';
-  landUse(step(2)); borders(); rivers(); roads();
+  landUse(step(2)); yield 'fields'; borders(); yield 'fields'; rivers(); yield 'fields'; roads();
   const bare = BUF.slice(); yield 'woods';
   const sprites = [];
   // mountains and hills
-  RANGES.forEach((r, k) => {
-    const rand = rng(500 + k * 31); const h = r.h;
+  for (let k = 0; k < RANGES.length; k++) {
+    if (k) yield 'woods';
+    const r = RANGES[k]; const rand = rng(500 + k * 31); const h = r.h;
     let x0 = W; let y0 = H; let x1 = 0; let y1 = 0; for (const [x, y] of r.pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    if (r.look === 'gorgon') { const cx = (x0 + x1) / 2; const sn = { spring: 0.3, summer: 0.2, autumn: 0.3, winter: 0.6 }[SEAS.id]; sprites.push({ x: cx, by: y1, draw: () => drawPeak(cx, y1, h, 'gorgon', sn, rand) }); return; }
+    if (r.look === 'gorgon') { const cx = (x0 + x1) / 2; const sn = { spring: 0.3, summer: 0.2, autumn: 0.3, winter: 0.6 }[SEAS.id]; sprites.push({ x: cx, by: y1, draw: () => drawPeak(cx, y1, h, 'gorgon', sn, rand) }); continue; }
     const sx = h * 1.25; const sy = h * 0.62;
     for (let y = y0; y <= y1 + 2; y += sy) for (let x = x0 - sx; x <= x1 + sx; x += sx) {
       const jx = x + (rand() - 0.5) * sx * 0.9; const jy = y + (rand() - 0.5) * sy * 0.8;
@@ -733,7 +734,7 @@ export function* paintSteps(seasonName, canvas) {
       const rr = rng(Math.floor(rand() * 1e9));
       sprites.push({ x: ix, by: iy, draw: () => drawPeak(ix, iy, hh, r.look, sn, rr) });
     }
-  });
+  }
   HILLS.forEach(([cx, cy, rx, ry], k) => {
     const rand = rng(900 + k);
     const n = Math.max(2, Math.round((rx * ry) / 40));
@@ -742,12 +743,13 @@ export function* paintSteps(seasonName, canvas) {
   yield 'woods';
   const trees = yield* treeSpots(step(9));
   for (const [x, y, k, t] of trees) { const sn = snowAt(x, y) > 0.35; sprites.push({ x, by: y, draw: () => drawTree(x, y, k, sn, t) }); }
-  sprites.push(...buildingSprites(step(7)));
+  yield 'woods';
+  sprites.push(...buildingSprites(step(7))); yield 'building';
   sprites.push(...propSprites(step(11)));
   yield 'building';
   sprites.sort((a, b) => a.by - b.by || a.x - b.x);
   const ops = []; REC = ops;
-  try { for (let i = 0; i < sprites.length; i++) { sprites[i].draw({}); if (i % 20000 === 19999) yield 'building'; } } finally { REC = null; }
+  try { for (let i = 0; i < sprites.length; i++) { sprites[i].draw({}); if (i % 1500 === 1499) yield 'building'; } } finally { REC = null; }
   yield 'finishing';
   const ctx = canvas.getContext('2d');
   canvas.width = FW; canvas.height = FH;

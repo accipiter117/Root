@@ -88,7 +88,8 @@ function pump(me) {
   if (job !== me) return;
   const t0 = performance.now(); let r;
   do { r = me.gen.next(); } while (!r.done && performance.now() - t0 < (me.fg ? 30 : 8));
-  if (!r.done) { setTimeout(() => pump(me), me.fg ? 0 : 12); return; }
+  // the season on screen is painted flat out; the others only in the browser's idle moments, so play stays smooth
+  if (!r.done) { if (me.fg || typeof requestIdleCallback !== 'function') setTimeout(() => pump(me), me.fg ? 0 : 12); else requestIdleCallback(() => pump(me), { timeout: 2000 }); return; }
   job = null; finished(me.name, me.canvas, r.value);
 }
 function nextJob() { if (job) return; let n; while ((n = queue.shift())) if (!SEAS[n]) { startJob(n, false); return; } }
@@ -119,6 +120,7 @@ function swapArt(rec) {
   const old = shown;
   prevArt = art; fadeT0 = performance.now();
   art = rec.bitmap; shown = rec; season = rec.name; live = rec.live; status.hidden = true;
+  if (HOST && HOST.onReady) { const f = HOST.onReady; HOST.onReady = null; f(); } // the game hides its board until the map is there
   if (old && old !== rec) { old.ground = null; if (!KEEP) old.bitmap = null; }
   TILES.clear(); gusts.length = 0;
   if (!rec.tiles) indexTiles(rec);
@@ -213,6 +215,7 @@ function wind(g, now) {
   for (const t of tiles) for (const p of [1, 2]) { if (performance.now() - t0 > 8) break; tileCanvas(t, p, true); }
   // work out every tree's pose a few times a second, as two clip paths per tile
   if (now - swayLast > 230 || swaySeason !== shown) {
+    if (swaySeason !== shown) { for (const v of swayOver.values()) OVER_POOL.push(v); swayOver.clear(); }
     swayTick++; swayLast = now; swaySeason = shown; swayPaths = new Map();
     for (const t of tiles) {
       const b = shown.treeBoxes[t]; if (!b || !b.length) continue;
@@ -224,14 +227,31 @@ function wind(g, now) {
       swayPaths.set(t, [n1 ? p1 : null, n2 ? p2 : null]);
     }
   }
+  // The leaning trees of each tile are cut out once per pose update into one overlay (clipping is slow),
+  // and the overlay is all that's drawn each frame. A tile whose leaning pictures weren't made yet is
+  // composed again once they are.
   for (const t of tiles) {
     const ps = swayPaths.get(t); if (!ps) continue;
-    for (const pose of [1, 2]) {
-      const path = ps[pose - 1]; if (!path) continue;
-      const c = tileCanvas(t, pose, false); if (!c) continue;
-      g.save(); g.beginPath(); g.rect(c.tx, c.ty, c.width, c.height); g.clip(); g.clip(path); g.drawImage(c, c.tx, c.ty); g.restore();
-    }
+    let o = swayOver.get(t);
+    if (!o || o.stamp !== swayTick || o.missing) o = composeOver(t, ps, o);
+    if (o && o.any) g.drawImage(o, o.tx, o.ty);
   }
+}
+const swayOver = new Map(); const OVER_POOL = [];
+function composeOver(t, ps, o) {
+  const cs = [1, 2].map((p) => (ps[p - 1] ? tileCanvas(t, p, false) : null));
+  const ref = cs[0] || cs[1] || tileCanvas(t, 1, false) || tileCanvas(t, 2, false);
+  if (!ref) { if (o) { o.any = false; o.missing = true; } return o; }
+  if (!o) { o = OVER_POOL.pop() || document.createElement('canvas'); swayOver.set(t, o); if (swayOver.size > 48) { const [k, v] = swayOver.entries().next().value; swayOver.delete(k); OVER_POOL.push(v); } }
+  if (o.width !== ref.width || o.height !== ref.height) { o.width = ref.width; o.height = ref.height; }
+  o.tx = ref.tx; o.ty = ref.ty; o.stamp = swayTick; o.missing = false; o.any = false;
+  const x = o.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height);
+  for (const pose of [1, 2]) {
+    const path = ps[pose - 1]; if (!path) continue;
+    const c = cs[pose - 1]; if (!c) { o.missing = true; continue; }
+    x.save(); x.setTransform(1, 0, 0, 1, -o.tx, -o.ty); x.clip(path); x.drawImage(c, c.tx, c.ty); x.restore(); o.any = true;
+  }
+  return o;
 }
 
 // ---------------- The living layer ----------------

@@ -297,8 +297,13 @@ function worldView() {
 }
 function mountContinent() {
   let alive = true;
-  import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring' }); });
-  return () => { alive = false; if (WORLD) WORLD.stop(); WORLD = null; };
+  // Until the first season is painted (about 2 s on a first visit, half a second from the cache) the board
+  // would float over black as bare roads and badges, so it waits under a "Drawing the Continent" slip.
+  document.body.classList.add('mapwait');
+  const ready = () => document.body.classList.remove('mapwait');
+  import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring', onReady: ready }); }).catch(ready);
+  setTimeout(ready, 15000); // never leave the board hidden for good
+  return () => { alive = false; ready(); if (WORLD) WORLD.stop(); WORLD = null; };
 }
 const setSeasonArt = (name, ms) => (CONT() ? (WORLD ? WORLD.setSeason(name) : Promise.resolve()) : setWitcherSeason(name, ms));
 const seasonArt = () => (CONT() ? (WORLD ? WORLD.currentSeason() : null) : getWitcherSeason());
@@ -653,37 +658,56 @@ const FALL_FILTERS = '<defs><filter id="fGrey" color-interpolation-filters="sRGB
 const hashF = (a, b) => { let h = (Math.imul(a + 1, 374761393) + Math.imul(b + 7, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // Sanguine red, darker where it pools, a few wet highlights.
 const SPLASH = ['#5c0508', '#730a0e', '#8a0f14', '#a8161d', '#c4222a'];
+// Blood is drawn as one small pixel image per splash, not hundreds of SVG rects (those slowed every
+// redraw of the map once a season's battles had piled up). Cached, since the same splash is drawn on
+// every render until the season turns.
+const RECT_IMG = new Map();
+function rectsImg(list, key) {
+  if (!list.length) return '';
+  let img = RECT_IMG.get(key);
+  if (!img) {
+    let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity; let u = Infinity;
+    for (const [x, y, w, h] of list) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); u = Math.min(u, w, h); }
+    u = Math.max(1, u / 2); // a canvas pixel is half the smallest drop
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((x1 - x0) / u)); cv.height = Math.max(1, Math.ceil((y1 - y0) / u));
+    const g = cv.getContext('2d');
+    for (const [x, y, w, h, col] of list) { g.fillStyle = col; g.fillRect(Math.round((x - x0) / u), Math.round((y - y0) / u), Math.max(1, Math.round(w / u)), Math.max(1, Math.round(h / u))); }
+    img = `<image class="px" href="${cv.toDataURL()}" x="${x0}" y="${y0}" width="${cv.width * u}" height="${cv.height * u}"/>`;
+    RECT_IMG.set(key, img); if (RECT_IMG.size > 600) RECT_IMG.delete(RECT_IMG.keys().next().value);
+  }
+  return img;
+}
 function splash(x, y, seed, px, spread, n = 60, flat = 0.55) {
   // A pool of small square drops: thick in the middle, thinning out, a few flung further.
-  let h = '';
+  const h = [];
   for (let i = 0; i < n; i++) {
     const a = hashF(seed, i) * Math.PI * 2; const r = Math.pow(hashF(seed, i + 400), 1.4) * spread * (i % 9 === 0 ? 1.8 : 1);
     const sz = px * (i < n / 6 ? 2 : 1);
     const col = SPLASH[Math.min(4, Math.floor(hashF(seed, i + 900) * (r < spread * 0.4 ? 3 : 5)))];
-    h += `<rect x="${Math.round(x + Math.cos(a) * r * 1.5)}" y="${Math.round(y + Math.sin(a) * r * flat)}" width="${sz}" height="${sz}" fill="${col}"/>`;
+    h.push([Math.round(x + Math.cos(a) * r * 1.5), Math.round(y + Math.sin(a) * r * flat), sz, sz, col]);
   }
   return h;
 }
 // The wet heart of a splash: a ragged pixel blob (one rect per row run, so it stays light on the page).
 function pool(x, y, rx, ry, px, seed) {
-  let h = ''; const rows = Math.ceil(ry / px);
+  const h = []; const rows = Math.ceil(ry / px);
   for (let j = -rows; j <= rows; j++) {
     const yy = j * px; const t = 1 - (yy / ry) ** 2; if (t <= 0) continue;
     const wob = 0.72 + 0.28 * hashF(seed, j + 5000); // a ragged edge, different on every row
     const half = Math.round((rx * Math.sqrt(t) * wob) / px) * px; if (half < px) continue;
     const off = Math.round(((hashF(seed, j + 5600) - 0.5) * rx * 0.18) / px) * px;
     const col = Math.abs(j) < rows * 0.45 && hashF(seed, j + 6200) < 0.7 ? '#5c0508' : '#730a0e';
-    h += `<rect x="${Math.round(x + off - half)}" y="${Math.round(y + yy)}" width="${half * 2}" height="${px}" fill="${col}"/>`;
+    h.push([Math.round(x + off - half), Math.round(y + yy), half * 2, px, col]);
   }
   return h;
 }
 // Spatter over a fallen figure: drops across a box (w x h) centred on (x, y).
 function spatter(x, y, w, hgt, seed, px, n) {
-  let h = '';
+  const h = [];
   for (let i = 0; i < n; i++) {
     const dx = (hashF(seed, i + 2000) - 0.5) * w; const dy = (hashF(seed, i + 2600) - 0.5) * hgt;
     const sz = px * (hashF(seed, i + 3100) < 0.25 ? 2 : 1);
-    h += `<rect x="${Math.round(x + dx)}" y="${Math.round(y + dy)}" width="${sz}" height="${sz}" fill="${SPLASH[Math.floor(hashF(seed, i + 3500) * 5)]}"/>`;
+    h.push([Math.round(x + dx), Math.round(y + dy), sz, sz, SPLASH[Math.floor(hashF(seed, i + 3500) * 5)]]);
   }
   return h;
 }
@@ -701,12 +725,11 @@ function fallenHTML(c, core) {
       const px = Math.max(4, Math.round(7 * K)); // drops about a sprite pixel and a half
       const mon = rec.f === 'monster'; const big = mon ? 1.6 : 1;
       // a dark wet pool, then drops thinning out round it and a few flung well clear: big enough to read at full view
-      ground += pool(x, y, 150 * K * big, 62 * K * big, px, seed); // all the blood goes under all the bodies
-      ground += splash(x, y, seed, px, 340 * K * big, mon ? 190 : 130);
+      ground += rectsImg([...pool(x, y, 150 * K * big, 62 * K * big, px, seed), ...splash(x, y, seed, px, 340 * K * big, mon ? 190 : 130)], `g${seed}|${x}|${y}|${mon}|${K}`); // all the blood goes under all the bodies
       if (mon) {
         const D = monsterDims(rec.t); const kk = 1.35 * K;
         h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', 99)}" width="${D.w}" height="${D.h}"/></g>`;
-        h += spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, Math.max(3, Math.round(5 * K)), 55); // over the carcass
+        h += rectsImg(spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, Math.max(3, Math.round(5 * K)), 55), `m${seed}|${x}|${y}|${rec.t}|${K}`); // over the carcass
       } else if (hasSprite(rec.f)) {
         const D = dims(rec.f, j); const side = hashF(seed, 4) < 0.5 ? 1 : -1;
         const corpse = deathHref(rec.f, 99, j);
@@ -716,7 +739,7 @@ function fallenHTML(c, core) {
         else h += `<g transform="translate(${x},${y}) scale(${K * side},${K}) rotate(${84 + hashF(seed, 5) * 12})"><image class="px" filter="url(#${filt})" href="${idleHref(rec.f, 0, j)}" x="${-D.BODY_W / 2 - D.OX * D.PX}" y="${-D.BODY_H + 20 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"/></g>`;
         // spatter over the body: it lies from (x, y) out to one side, a body's height long
         const len = (D.BODY_H - 20) * K; const thick = D.BODY_W * K * 0.55;
-        h += spatter(x + (side * len) / 2, y, len * 0.95, thick, seed, Math.max(3, Math.round(5 * K)), 55);
+        h += rectsImg(spatter(x + (side * len) / 2, y, len * 0.95, thick, seed, Math.max(3, Math.round(5 * K)), 55), `s${seed}|${x}|${y}|${rec.f}|${j}|${K}`);
       }
     }
   }
@@ -1943,7 +1966,9 @@ function ensureArmies() {
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
   loadPieces().then((ok) => { if (ok && S) render(); }); // the 3D buildings, tokens and flags (both Witcher maps)
 }
+let RENDERS = 0; // counted for tests (window.__woodland.renders)
 function render() {
+  RENDERS++;
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
   ensureArmies();
@@ -3192,7 +3217,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); } };
+window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {

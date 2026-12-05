@@ -485,21 +485,23 @@ export function mountTrees(canvas) {
   // that holds it in the wanted pose (frame f draws a tree at LEAN step (f + its offset) % 4).
   const own = sp.map((t) => (Math.floor(t.x / 5) + (t.kind > 0.5 ? 1 : 0)) % 4);
   let tick = 0; let swayTick = 0; let clock = 0; const off = [0, 0]; let paths = null;
+  const comp = document.createElement('canvas'); comp.width = still.width; comp.height = still.height; const cc = comp.getContext('2d'); let composed = false;
   const timer = setInterval(() => {
     if (document.hidden) return;
     tick++; clock += 0.13;
     const ws = windState(clock);
     off[0] += Math.cos(ws.ang) * ws.speed * 0.13; off[1] += Math.sin(ws.ang) * ws.speed * 0.6 * 0.13;
     if (tick % 2 === 0 || !paths) {
-      swayTick++; paths = [null, null, null, null];
+      swayTick++; paths = [null, null, null, null]; composed = false;
       for (let i = 0; i < sp.length; i++) {
         const t = sp[i]; const want = treeStep(t.x, t.y, swayTick, ws, off); if (!want) continue;
         const f = (((want - own[i]) % 4) + 4) % 4;
         (paths[f] ||= new Path2D()).rect(t.x - 6, t.y - 13, 14, 16);
       }
     }
-    ctx.drawImage(still, 0, 0);
-    for (let f = 0; f < 4; f++) { if (!paths[f]) continue; ctx.save(); ctx.clip(paths[f]); ctx.drawImage(sway[f], 0, 0); ctx.restore(); }
+    // still picture plus leaning trees, composed once per pose update and drawn as one image each tick
+    if (!composed) { composed = true; cc.drawImage(still, 0, 0); for (let f = 0; f < 4; f++) { if (!paths[f]) continue; cc.save(); cc.clip(paths[f]); cc.drawImage(sway[f], 0, 0); cc.restore(); } }
+    ctx.drawImage(comp, 0, 0);
     overlay(tick, rand);
   }, 130);
   return () => clearInterval(timer);

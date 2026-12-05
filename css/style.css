@@ -1104,3 +1104,8 @@ body.m .turn-banner .tb-n { font-size: 16px; }
 #reportPanel .rp-l { padding: 1px 0; }
 #reportPanel .muted { color: #8a7d62; }
 body.m #reportPanel { inset: 2vh 2vw; font-size: 12px; } body.m #reportPanel .rp-f { width: 100%; }
+/* While the campaign's world map paints, the board waits hidden (main.js mountContinent) */
+#mapWait { display: none; }
+body.mapwait #cam, body.mapwait #ring, body.mapwait #floats { visibility: hidden; }
+body.mapwait #mapWait { display: block; position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); z-index: 4; padding: 8px 18px; background: rgba(20, 18, 14, 0.82); color: #e9dcc0; border: 1px solid #6b5a3a; border-radius: 6px; font: 15px 'Fell SC', 'IM Fell English', serif; letter-spacing: 0.04em; animation: mapwait 1.6s ease-in-out infinite alternate; }
+@keyframes mapwait { from { opacity: 0.55; } to { opacity: 1; } }
