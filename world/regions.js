@@ -88,7 +88,10 @@ export const REGIONS = [
 // Mahakam range. Without the last two cuts the map can't be split into villages, towns and cities
 // with no two neighbours alike while Oxenfurt, Vengerberg, Brokilon and Dol Blathanna are cities.
 export const ROADS_CUT = [['Lan Exeter', 'Pont Vanis'], ['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
-export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
+// Roads that bend round something on the way (art pixels, in order from the first hub to the second).
+// Hengfors to Daevon runs north round the mountains through the green pass by the white tower.
+export const ROAD_VIA = { 'Hengfors|Daevon': [[833, 121], [924, 115], [973, 136], [1012, 183], [1071, 201]] };
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon']];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.

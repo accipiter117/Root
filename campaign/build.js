@@ -8,7 +8,7 @@
 
 import { isSea, regionAt, W as ART_W, H as ART_H } from '../world/paint.js';
 import { PLACES as WORLD_PLACES } from '../world/world-data.js';
-import { buildRegions } from '../world/regions.js';
+import { buildRegions, ROAD_VIA } from '../world/regions.js';
 
 export const K = 8; // map units per art pixel
 export const ORIGIN = { x: 206, y: 71 }; // the board's top left on the world map, in art pixels
@@ -44,8 +44,18 @@ for (const r of REGS) for (const [list, sea] of [[r.roads, false], [r.lanes, tru
 // Forests (the wilds between roads, where the Witcher rests): the faces of the road map, found by
 // walking round each face keeping to the next road clockwise. Only land roads count, and only small
 // faces on land are kept (the outside of the map and the open sea are not wilds).
+// Roads that bend round mountains: their bend points in map units, keyed 'a-b' (lower id first,
+// points running from a to b). They are left out of the wilds below, so the wilds stay as they were.
+export const CROAD_VIA = (() => {
+  const out = {};
+  for (const [k, pts] of Object.entries(ROAD_VIA)) {
+    const [ha, hb] = k.split('|'); const a = idOf(ha); const b = idOf(hb); if (a === undefined || b === undefined) continue;
+    const m = pts.map(([x, y]) => toMap(x, y)); out[Math.min(a, b) + '-' + Math.max(a, b)] = a < b ? m : m.reverse();
+  }
+  return out;
+})();
 export const CFORESTS = (() => {
-  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]));
+  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]) && !CROAD_VIA[e[0] + '-' + e[1]]);
   const nb = P.map((c) => land.filter((e) => e.includes(c.id)).map((e) => (e[0] === c.id ? e[1] : e[0]))
     .sort((a, b) => Math.atan2(P[a].y - c.y, P[a].x - c.x) - Math.atan2(P[b].y - c.y, P[b].x - c.x)));
   const used = new Set(); const faces = [];

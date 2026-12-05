@@ -13,7 +13,7 @@ import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
 import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
 import { coreOf as wCoreOf, slotSpots as wSlotSpots, ISLANDS as W_ISLANDS, nameRadius as wNameRadius, BADGE_ANGLE } from '../witcher/map.js';
-import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS } from '../campaign/map-data.js';
+import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS, CROAD_VIA } from '../campaign/map-data.js';
 import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
@@ -164,7 +164,26 @@ function drawGround() {
 // A road that winds a little between two settlements: it leaves each from its edge and bends gently
 // either side of the straight line (a smooth wave, the same every time for the same pair). Sea lanes
 // bow in one gentle arc.
+// A smooth curve through a list of points (Catmull-Rom as cubic Beziers).
+function smoothD(pts) {
+  let d = `M${pts[0][0].toFixed(0)} ${pts[0][1].toFixed(0)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]; const q1 = pts[i]; const q2 = pts[i + 1]; const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    d += ` C${(q1[0] + (q2[0] - p0[0]) / 6).toFixed(0)} ${(q1[1] + (q2[1] - p0[1]) / 6).toFixed(0)} ${(q2[0] - (p3[0] - q1[0]) / 6).toFixed(0)} ${(q2[1] - (p3[1] - q1[1]) / 6).toFixed(0)} ${q2[0].toFixed(0)} ${q2[1].toFixed(0)}`;
+  }
+  return d;
+}
+// A road that bends round mountains (campaign/map-data.js CROAD_VIA): out of each settlement's edge
+// towards the nearest bend, then through the bends.
+function viaD(a, b) {
+  const lo = Math.min(a, b); const hi = Math.max(a, b); const via = CROAD_VIA && CROAD_VIA[lo + '-' + hi];
+  if (!via) return null;
+  const mid = lo === a ? via : [...via].reverse();
+  const edge = (id, [px, py]) => { const C = CLEARINGS[id]; const dx = px - C.x; const dy = py - C.y; const l = Math.hypot(dx, dy) || 1; const e = Math.min(l * 0.3, coreOf(id) * 8 * 0.7); return [C.x + dx / l * e, C.y + dy / l * e]; };
+  return smoothD([edge(a, mid[0]), ...mid, edge(b, mid[mid.length - 1])]);
+}
 function roadD(a, b, sea) {
+  if (!sea && CONT()) { const v = viaD(a, b); if (v) return v; }
   const A = CLEARINGS[a]; const B = CLEARINGS[b];
   const dx = B.x - A.x; const dy = B.y - A.y; const len = Math.hypot(dx, dy) || 1; const ux = dx / len; const uy = dy / len;
   const ea = Math.min(len * 0.3, coreOf(a) * 8 * 0.7); const eb = Math.min(len * 0.3, coreOf(b) * 8 * 0.7);

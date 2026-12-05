@@ -28,6 +28,7 @@ export const CFORESTS = ${JSON.stringify(B.CFORESTS)};
 export const CFOREST_NAMES = ${JSON.stringify(B.CFOREST_NAMES)};
 export const CSTART = ${JSON.stringify(START)};
 export const CWATER = ${JSON.stringify(WATER)};
+export const CROAD_VIA = ${JSON.stringify(B.CROAD_VIA)};
 `;
 writeFileSync(new URL('../campaign/map-data.js', import.meta.url), out);
 console.log('campaign/map-data.js:', B.CPLACES.length, 'settlements,', B.CPATHS.length, 'paths,', B.CFORESTS.length, 'wilds,', WATER.length, 'by water');
