@@ -294,7 +294,7 @@ function roads() {
     if (br) blit(br, m[0], m[1] + (br.id.includes('-v') ? 2 : 1)); else for (let q = k; q <= e; q++) { rect(pix[q][0], pix[q][1], 1, 1, '#6a4a2a'); px(pix[q][0], pix[q][1] - 1, '#3a2a1a'); }
     k = e;
   }
-  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA) { // Novigrad's and Oxenfurt's bridges: stone spans laid end to end
+  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA.filter((b) => !(SMALL_KEEPS && b[0] === 556 && b[1] === 517))) { // (the small-castle preview drops the span to the islet the big keep used to hide) // Novigrad's and Oxenfurt's bridges: stone spans laid end to end
     const vert = Math.abs(y1 - y0) > Math.abs(x1 - x0); const sb = XP(SW, vert ? 'bridge-stone-v' : 'bridge-stone-h', snowAt(x0, y0) > 0.35);
     if (sb) { const L = Math.hypot(x1 - x0, y1 - y0); const step = vert ? 6 : 14; const n2 = Math.max(1, Math.round(L / step)); for (let t = 0; t < n2; t++) { const f = (t + 0.5) / n2; blit(sb, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + (vert ? 3 : 1)); } continue; }
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2;
@@ -321,7 +321,9 @@ function parseCol(c) {
 function spriteOf(mod, id, pose = null) {
   const key = `${id}|${pose}`; let s = SPRITES.get(key); if (s) return s;
   if (id.endsWith('@h')) { const b = spriteOf(mod, id.slice(0, -2), pose); if (!b) return null; s = halve(b, id); SPRITES.set(key, s); return s; }
+  const full = id.endsWith('@full'); if (full) id = id.slice(0, -5);
   if (!mod.hasSprite(id)) return null;
+  if (!full && keepK(id) < 1 && pose === null) { const b = spriteOf(mod, id + '@full', pose); if (!b) return null; s = scaled(b, keepK(id), id); SPRITES.set(key, s); return s; }
   const rows = pose === null ? mod.framePixels(id, 'walk', 0) : mod.framePixels(id, 'idle', pose); const h = rows.length; const w = rows[0].length;
   const col = new Uint32Array(w * h); const alpha = new Float32Array(w * h);
   let foot = 0; let minX = w; let maxX = 0;
@@ -329,6 +331,19 @@ function spriteOf(mod, id, pose = null) {
   const d = mod.dims ? mod.dims(id) : { ox: 2, oy: 10 };
   s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D, id, tree: mod === ST, m: MOD_KEY.get(mod) || 'T' };
   SPRITES.set(key, s); return s;
+}
+// Preview (Dec 2026, ?smallkeeps): castles and palaces drawn smaller, with more houses packed round
+// and in front of them, so a capital reads as a castle in a city rather than one huge castle.
+export const SMALL_KEEPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('smallkeeps');
+const KEEP_K = { capital: 0.7, 'capital-red': 0.7, 'capital-north': 0.7, palace: 0.72, city: 0.8, 'city-red': 0.8, 'sk-castle': 0.8, manor: 0.85, prison: 0.8, 'novigrad-keep': 0.62, 'novigrad-cathedral': 0.8, 'novigrad-harbour': 0.85 };
+const keepK = (id) => (SMALL_KEEPS ? KEEP_K[id.replace(/-snow$/, '')] || 1 : 1);
+// Any piece at scale k (nearest pixel), its live spots moved with it.
+function scaled(b, k, id) {
+  const w = Math.max(1, Math.round(b.w * k)); const h = Math.max(1, Math.round(b.h * k)); const col = new Uint32Array(w * h); const alpha = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = Math.min(b.w - 1, Math.floor((i + 0.5) / k)); const y = Math.min(b.h - 1, Math.floor((j + 0.5) / k)); const q = y * b.w + x; col[j * w + i] = b.col[q]; alpha[j * w + i] = b.alpha[q]; }
+  const sp = (p) => (p ? [p[0] * k, p[1] * k] : p); const m = b.map || {};
+  const map = { ...m, flag: sp(m.flag), mill: sp(m.mill), forge: sp(m.forge), glow: sp(m.glow), smoke: (m.smoke || []).map(sp) };
+  return { ...b, w, h, col, alpha, fx: Math.round(b.fx * k), fy: Math.round(b.fy * k), ox: b.ox * k, oy: b.oy * k, map, aw: b.aw * k, ah: b.ah * k, id };
 }
 // A piece at half size (id ending '@h'): small river bridges and jetties, which would dwarf the water.
 function halve(b, id) {
@@ -487,7 +502,7 @@ function clusterSpots(p, rand, list, radius, reserved, snow, flag, notIsles = fa
       if (!inMap(x, y) || SEA[idx(x, y)] || LAKE[idx(x, y)] || RIVER_CENTRE[idx(x, y)]) continue;
       if (notIsles && NOVI.some(({ e }) => inIsle(e, x, y, -2))) continue;
       if (!free(x, y, w)) continue;
-      placed.push({ x, by: y, w }); out.push({ x, by: y, draw: () => { const [X0, Y0] = blit(s, x, y); liveBits(s, X0, Y0, flag); } });
+      placed.push({ x, by: y, w }); out.push({ x, by: y, w, draw: () => { const [X0, Y0] = blit(s, x, y); liveBits(s, X0, Y0, flag); } });
       break;
     }
   }
@@ -511,7 +526,9 @@ function buildingSprites(rand) {
         const set = p.k === 'palace' ? ['townhouse-blue', 'villa'] : NORTH_STONE.has(p.r) ? ['house-slate', 'townhouse', 'house-slate'] : ['house', 'townhouse', 'townhouse-blue', 'house'];
         const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
         if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 580, y: 573 }, rand, houses(8, set), 16, [], snow, flag, true)); break; }
-        out.push(...clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag));
+        const first = clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag); out.push(...first);
+        // the small-castle preview packs low houses in round the smaller keep, from its own random numbers so nothing else on the map moves
+        if (SMALL_KEEPS) { const lr = rng(p.x * 977 + p.y * 131); const low = NORTH_STONE.has(p.r) ? ['house-slate', 'cottage', 'house-slate'] : ['house', 'cottage', 'house', 'house-slate']; const l = []; for (let i = 0; i < (big ? 16 : 9); i++) l.push(low[Math.floor(lr() * low.length)]); out.push(...clusterSpots(p, lr, l, R, [footOf(id, 2), ...first], snow, flag)); }
         // the wall goes round in short pieces, each drawn at its own depth, so the castle and houses
         // stand in front of the far side and behind the near side
         if (!WATER_CITY.has(p.n)) for (let a = 0; a < Math.PI * 2; a += 0.05) { const xx = p.x + Math.cos(a) * (R + 2); const yy = p.y + Math.sin(a) * (R + 2) * 0.75 + 2; out.push({ x: xx, by: yy, draw: () => { rect(xx, yy - 1, 1, 2, '#6c665c'); px(xx, yy - 2, '#8a847a'); } }); }
@@ -593,7 +610,7 @@ function novigrad(rand) {
   for (const { e, city } of NOVI) {
     const [cx, cy, rx, ry] = e;
     // the landmark's ground, kept clear of houses (art pixels: centre x, base y, half width, depth)
-    const keep = city === 'castle' ? [cx + 2, cy + 4, 22, 8] : city === 'cathedral' ? [cx + 2, cy + 3, 11, 6] : [cx + 9, cy + 2, 13, 4];
+    const keep = city === 'castle' ? (SMALL_KEEPS ? [cx + 2, cy + 4, 11, 4] : [cx + 2, cy + 4, 22, 8]) : city === 'cathedral' ? (SMALL_KEEPS ? [cx + 2, cy + 3, 8, 4] : [cx + 2, cy + 3, 11, 6]) : [cx + 9, cy + 2, 13, 4];
     const draw = () => {
       for (let a = 0; a < Math.PI * 2; a += 0.012) { // quay walls all round the shore
         const X = (cx + Math.cos(a) * (rx - 0.7)) * D; const Y = (cy + Math.sin(a) * (ry - 0.7)) * D;

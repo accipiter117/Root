@@ -3,7 +3,7 @@
 import { shade, shipSprite, mirror } from './ship.js';
 import * as SW from './sprites/water.js';
 import * as SV from './sprites/living.js';
-import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
+import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize, SMALL_KEEPS } from './paint.js';
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME, RANGES } from './world-data.js';
 import { buildRegions, FACTION_STYLE } from './regions.js';
 import { regionAt } from './paint.js';
@@ -63,7 +63,7 @@ async function sourceVersion() {
   for (const f of files) {
     try { const t = await (await fetch(new URL(f, import.meta.url))).text(); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } } catch { return ''; }
   }
-  return 'v' + (h >>> 0).toString(36);
+  return 'v' + (h >>> 0).toString(36) + (SMALL_KEEPS ? 'k' : ''); // the small-castle preview keeps its own copy
 }
 let dbp = null;
 function db() {
