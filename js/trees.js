@@ -451,6 +451,7 @@ function windState(sec) {
   const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2); // blustery spells and calm ones
   return { ang, speed, gust };
 }
+const IDLE_N = 24; // at rest, one tree in this many sways (Matthew, Dec 2026: was 8)
 const IDLE_STEP = [0, 1, 0, 3]; // the active tree's sway, as LEAN steps
 function treeStep(x, y, tick, ws, off) {
   const h = wh(x, y, 71);
@@ -459,10 +460,10 @@ function treeStep(x, y, tick, ws, off) {
   const strong = f * (0.6 + ws.gust * 0.7) - (0.42 + h * 0.3); // each tree gives way at its own point
   const down = Math.cos(ws.ang) >= 0 ? 1 : 3;
   if (strong > 0) return (tick + ((h * 7) | 0)) % (strong > 0.12 ? 5 : 3) === 0 ? 0 : down;
-  // at rest: in each little cluster one tree in about eight sways for a few seconds, then another takes over
+  // at rest: in each little cluster one tree in about twenty-four sways for a few seconds, then another takes over
   const cx = (x / 12) | 0; const cy = (y / 10) | 0;
   const ph = (wh(cx, cy, 77) * 16) | 0; const win = Math.floor((tick + ph) / 16);
-  if (((h * 8) | 0) !== ((wh(cx, cy, 300 + win) * 8) | 0)) return 0;
+  if (((h * IDLE_N) | 0) !== ((wh(cx, cy, 300 + win) * IDLE_N) | 0)) return 0;
   return IDLE_STEP[(Math.floor((tick + ph) / 2)) % IDLE_STEP.length];
 }
 

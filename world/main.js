@@ -177,13 +177,14 @@ function windState(sec) {
   const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2); // blustery spells and calm ones
   return { ang, speed, gust };
 }
-// At rest most trees stand still: in each little cluster of the wood one tree in about eight sways for
+// At rest most trees stand still: in each little cluster of the wood one tree in about twenty-four sways for
 // a few seconds, then another in that cluster takes over (each cluster switching at its own time).
+const IDLE_N = 24; // at rest, one tree in this many sways (Matthew, Dec 2026: was 8)
 const IDLE = [0, 1, 0, 2]; // the active tree's sway: rest, lean, rest, lean the other way
 function idleLean(ax, ay, h, tick, hf, steps = IDLE) {
   const cx = (ax / 12) | 0; const cy = (ay / 10) | 0;
   const ph = (hf(cx, cy, 77) * 16) | 0; const win = Math.floor((tick + ph) / 16); // about four seconds a turn
-  if (((h * 8) | 0) !== ((hf(cx, cy, 300 + win) * 8) | 0)) return 0;
+  if (((h * IDLE_N) | 0) !== ((hf(cx, cy, 300 + win) * IDLE_N) | 0)) return 0;
   return steps[(Math.floor((tick + ph) / 2)) % steps.length];
 }
 function treePose(x, y, ws) {
