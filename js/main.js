@@ -1,6 +1,7 @@
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
-import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, T as TREAS } from './treasury.js';
+import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
+const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
 import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
@@ -298,6 +299,10 @@ function guideHTML(f) {
   h += `<h4>How you score</h4>${li((cg && cg.score) || g.score)}<h4>Special rules</h4>${rules(CONT() ? g.rules.filter(([n]) => n !== 'Short wars') : g.rules)}`;
   h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
   if (cg && cg.turn) h += `<h4>In the campaign</h4>${li(cg.turn)}`;
+  // The campaign's three approved rules also hold on the Northern Realms map (new games from Dec 2026).
+  const rr = !CONT() && THEME.id === 'witcher' && (S && S.opts && S.phase !== 'setup' ? !!S.opts.realmsRules : true);
+  const RRULES = { marquise: 'Imperial forts: your soldiers defending a settlement with barracks or the Imperial Palace deal one hit more.', eyrie: 'A Political Coup costs you at most 3 VP.' };
+  if (rr && RRULES[f]) h += `<h4>Also on this map</h4>${li([RRULES[f]])}`;
   if (g.unrest) h += `<h4>${THEME.id === 'witcher' ? 'Political Coup' : 'Unrest'}</h4><p class="gd-rule">${esc(g.unrest)}</p>`;
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
@@ -305,19 +310,19 @@ function guideHTML(f) {
   // In the campaign the Witcher doesn't answer for others' losses to monsters (js/proposals.js, witcherNoLoss).
   h += `<h4>Monsters</h4>${rules(CONT() ? MONSTER_GUIDE.map(([n, t]) => [n, t.replace(/ But the realm holds him to account:[^.]*\./, '')]) : MONSTER_GUIDE)}`;
   if (CONT()) h += `<h4>The Wild Hunt (campaign winters)</h4>${rules(HUNT_GUIDE)}`;
-  if (CONT()) h += treasuryGuide(f);
+  if (CONT() || (S && treasuryOn(S))) h += treasuryGuide(f);
   return h;
 }
 // The treasury section of a campaign guide: the faction's coin, what it buys, and its three upgrades.
 function treasuryGuide(f) {
   const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
   const cw = COIN[f]; const W = f === 'vagabond';
-  const rows = [['Income', W ? `${TREAS.witcher} ${cw} every Dawn.` : `${TREAS.income} ${cw} every Dawn, plus 1 for every two regions you rule (up to ${TREAS.regionCap} more).${f === 'guilds' ? ' Your crowns are your trading coin, so spending them lowers your dividends.' : ` You can hold up to ${TREAS.cap}.`}`],
-    W ? ['Blacksmith', `${TREAS.reinforce} ${cw}: repair and refresh two items.`] : [LEVY[f], `${TREAS.reinforce} ${cw}: ${TREAS.reinforceN} soldiers from your supply in a region you rule, or where you have a building or fort.`]];
-  if (!W) rows.push([`${FORT[f]} (a fort)`, `${TREAS.fort} ${cw}: a fort token in a region you rule, up to ${TREAS.forts} on the map. Your soldiers defending there deal one hit more. It falls like any token once its defenders are gone.`]);
-  rows.push(['Upgrades', `${TREAS.ups.join(', then ')} ${cw}, each bought once, one a turn:`]);
+  const rows = [['Income', W ? `${treasT().witcher} ${cw} every Dawn.` : `${treasT().income} ${cw} every Dawn, plus 1 for every two ${CONT() ? 'regions' : 'settlements'} you rule (up to ${treasT().regionCap} more).${f === 'guilds' ? ' Your crowns are your trading coin, so spending them lowers your dividends.' : ` You can hold up to ${treasT().cap}.`}`],
+    W ? ['Blacksmith', `${treasT().reinforce} ${cw}: repair and refresh two items.`] : [LEVY[f], `${treasT().reinforce} ${cw}: ${treasT().reinforceN} soldiers from your supply in a region you rule, or where you have a building or fort.`]];
+  if (!W) rows.push([`${FORT[f]} (a fort)`, `${treasT().fort} ${cw}: a fort token in a region you rule, up to ${treasT().forts} on the map. Your soldiers defending there deal one hit more. It falls like any token once its defenders are gone.`]);
+  rows.push(['Upgrades', `${treasT().ups.join(', then ')} ${cw}, each bought once, one a turn:`]);
   for (const [, name, , text] of UPGRADES[f] || []) rows.push([name, text]);
-  return `<h4>Treasury (${cw}; campaign)</h4><p class="gd-rule">Each kind of purchase once a Day, under Treasury in your actions.</p>${rules(rows)}`;
+  return `<h4>Treasury (${cw})</h4><p class="gd-rule">Each kind of purchase once a Day, under Treasury in your actions.</p>${rules(rows)}`;
 }
 function openGuide(f) {
   if (!GUIDES[f]) f = 'marquise';
@@ -428,7 +433,7 @@ function camApply(glideMs) {
   $('camReset').classList.toggle('hidden', z <= 1.01);
   el.style.transform = z === 1 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 ? '' : `translate(${tx}px,${ty}px) scale(${z})`;
   el.style.setProperty('--bz', (1 / Math.pow(z, 0.75)).toFixed(3)); // suit badges stay about the same size on screen
-  el.style.setProperty('--fz', Math.min(2.6, Math.max(1, 2.6 / z)).toFixed(3)); // campaign flags grow as you zoom out, so who owns what still reads
+  { const fk = CONT() ? 2.6 : 1.3; el.style.setProperty('--fz', Math.min(fk, Math.max(1, fk / z)).toFixed(3)); } // campaign flags grow as you zoom out, so who owns what still reads
   el.classList.toggle('far', CONT() && z < 1.6); // the campaign's names only show once you zoom in (too small to read further out)
 }
 // Frame a set of map points (clearings, forests) with room around them.
@@ -795,7 +800,7 @@ const pieceStyle = 'icons';
 const pixelPieces = pieceStyle !== 'icons';
 
 // ---- Campaign 3D pieces (js/pieces3d.js): loaded with the armies, used once ready ----
-const P3 = () => THEME.map === 'continent' && piecesReady();
+const P3 = () => THEME.id === 'witcher' && piecesReady(); // both Witcher maps
 const windLeft3 = () => !!(WORLD && WORLD.windBlowsLeft && WORLD.windBlowsLeft());
 // Building and destroying: compare what's drawn with last time. A new piece plays the build effect at
 // its foot (the piece shows from the effect's reveal frame); a piece that's gone plays the destroy
@@ -1790,8 +1795,8 @@ function piecesHTML(p) {
 }
 // The campaign's treasury in the faction screen: coin, income, forts and upgrades.
 function treasuryHTML(p) {
-  const owned = (p.tr && p.tr.ups) || []; const next = TREAS.ups[owned.length];
-  let h = `<div class="pc-row"><span>Treasury</span><span><b>${coinWord(p.f, coins(S, p.f))}</b> · ${incomeOf(S, p.f)} a Dawn${p.f === 'vagabond' ? '' : ` · ${fortsOf(S, p.f)} of ${TREAS.forts} ${FORT[p.f]}s`}</span></div>`;
+  const owned = (p.tr && p.tr.ups) || []; const next = treasT().ups[owned.length];
+  let h = `<div class="pc-row"><span>Treasury</span><span><b>${coinWord(p.f, coins(S, p.f))}</b> · ${incomeOf(S, p.f)} a Dawn${p.f === 'vagabond' ? '' : ` · ${fortsOf(S, p.f)} of ${treasT().forts} ${FORT[p.f]}s`}</span></div>`;
   for (const [k, name, , text] of UPGRADES[p.f] || []) h += `<div class="pc-row"><span>${owned.includes(k) ? '✓ ' : ''}${esc(name)}</span><span class="${owned.includes(k) ? '' : 'muted'}">${esc(text)}${owned.includes(k) ? '' : next !== undefined ? ` (${next} ${COIN[p.f]})` : ''}</span></div>`;
   return h;
 }
@@ -1916,7 +1921,7 @@ function ensureArmies() {
   const fs = ['monsters', ...S.players.map((p) => p.f)]; if (fs.includes('skellige')) fs.push('jarl'); if (THEME.map === 'continent') fs.push('hunt');
   const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
-  if (THEME.map === 'continent') loadPieces().then((ok) => { if (ok && S) render(); });
+  loadPieces().then((ok) => { if (ok && S) render(); }); // the 3D buildings, tokens and flags (both Witcher maps)
 }
 function render() {
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
@@ -2856,7 +2861,8 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 // The setup's "Game" choice: Root, the Witcher on the Northern Realms map, or the Witcher campaign on the Continent.
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+// New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.

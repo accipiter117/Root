@@ -5,9 +5,11 @@
 //   coupCap        A Political Coup costs Redania at most 3 VP.
 //   nilForts       Imperial forts: Nilfgaard soldiers defending a region with a barracks or the Imperial Palace deal one hit more.
 export const PROPOSALS = ['witcherNoLoss', 'coupCap', 'nilForts'];
-/** Is campaign rule `k` on in this game? Campaign only. */
+/** Is rule `k` on in this game? Every campaign, and Northern Realms games started from Dec 2026
+ * (opts.realmsRules, set for new games so older saves and replays play as before). */
 export function proposed(s, k) {
-  const o = s && s.opts; if (!o || o.map !== 'continent') return false;
+  const o = s && s.opts; if (!o) return false;
+  if (o.map !== 'continent') return o.ruleset === 'witcher' && !!o.realmsRules && (o[k] ?? true);
   return o[k] ?? (o.proposals !== false);
 }
 /** A Nilfgaard fort: a region with a barracks or the Imperial Palace (the Keep). */

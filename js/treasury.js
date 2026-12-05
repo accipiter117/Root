@@ -12,8 +12,14 @@
 import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP } from './engine.js';
 import { THEME } from './theme.js';
 
-export const treasuryOn = (s) => !!(s.opts && s.opts.map === 'continent' && s.opts.treasury !== false);
-export const T = { income: 2, perRegion: 0.5, regionCap: 3, witcher: 3, cap: 15, reinforce: 3, reinforceN: 2, fort: 5, forts: 3, ups: [6, 9, 12] };
+// On in every campaign, and in Northern Realms games started from Dec 2026 (opts.treasury: true, set for
+// new games so older saves play as before), with smaller numbers to suit the 20-settlement map.
+export const treasuryOn = (s) => !!(s.opts && (s.opts.map === 'continent' ? s.opts.treasury !== false : s.opts.ruleset === 'witcher' && s.opts.treasury === true));
+export const T_CAMPAIGN = { income: 2, perRegion: 0.5, regionCap: 3, witcher: 3, cap: 15, reinforce: 3, reinforceN: 2, fort: 5, forts: 3, ups: [6, 9, 12] };
+export const T_REALMS = { income: 1, perRegion: 0.5, regionCap: 2, witcher: 2, cap: 10, reinforce: 3, reinforceN: 2, fort: 4, forts: 2, ups: [5, 8, 11] };
+/** The treasury's numbers for this game's map (or, with no game, for a map name). */
+export const TT = (s) => ((s && s.opts ? s.opts.map : s) === 'continent' ? T_CAMPAIGN : T_REALMS);
+export const T = T_CAMPAIGN; // (kept for old imports)
 
 // Coin by faction, from the Witcher's world: Nilfgaard's florens, Redania's and Novigrad's crowns,
 // Aedirnian marks for the Scoia'tael of Dol Blathanna, Temerian orens for the Witcher in Velen, the
@@ -55,15 +61,15 @@ export const fortAtFor = (s, cid, f) => C(s, cid).tok.some((k) => k.t === 'fort'
 const rules = (s, cid, f) => ruler(s, cid) === f;
 const regionsRuled = (s, f) => s.board.filter((c) => rules(s, c.id, f)).length;
 export function incomeOf(s, f) {
-  if (f === 'vagabond') return T.witcher + (hasUp(s, f, 'inc2') ? 2 : 0);
-  return T.income + Math.min(T.regionCap, Math.floor(regionsRuled(s, f) * T.perRegion)) + (hasUp(s, f, 'inc2') ? 2 : 0);
+  if (f === 'vagabond') return TT(s).witcher + (hasUp(s, f, 'inc2') ? 2 : 0);
+  return TT(s).income + Math.min(TT(s).regionCap, Math.floor(regionsRuled(s, f) * TT(s).perRegion)) + (hasUp(s, f, 'inc2') ? 2 : 0);
 }
 
 /** Dawn: income, and the extra card of a draw1 upgrade. */
 export function treasuryTurnStart(s, f) {
   if (!treasuryOn(s) || !P(s, f)) return;
   const n = incomeOf(s, f); const have = coins(s, f);
-  setCoins(s, f, f === 'guilds' ? have + n : Math.min(T.cap, have + n));
+  setCoins(s, f, f === 'guilds' ? have + n : Math.min(TT(s).cap, have + n));
   if (hasUp(s, f, 'draw1')) draw(s, f, 1);
   // Upgrades that pay points at Dawn.
   if (hasUp(s, f, 'campVP')) { const n = s.board.reduce((t, c) => t + c.b.filter((b) => b && b.f === f && b.t === 'base').length, 0); if (n) addVP(s, f, n, "Francesca's gold"); }
@@ -94,15 +100,15 @@ export function treasuryActions(s, f) {
   const p = P(s, f); if (!p) return [];
   const have = coins(s, f); const done = (s.ts.tr ||= {}); const acts = []; const cw = COIN[f];
   // Upgrades, one a turn.
-  const owned = TR(s, f).ups; const cost = T.ups[owned.length];
+  const owned = TR(s, f).ups; const cost = TT(s).ups[owned.length];
   if (!done.up && cost !== undefined && have >= cost) for (const [k, name, , text] of UPGRADES[f] || []) if (!owned.includes(k)) acts.push({ type: 'trUp', up: k, cost, path: [root(f), { v: 'up', label: 'Buy an upgrade' }, { v: k, label: `${name} (${cost} ${cw}): ${text}` }] });
   if (f === 'vagabond') {
     const worn = p.vb.items.filter((i) => i.d || i.x).length;
-    if (!done.re && have >= T.reinforce && worn) acts.push({ type: 'trRepair', cost: T.reinforce, path: [root(f), { v: 'repair', label: `Blacksmith: repair and refresh two items (${T.reinforce} ${cw})` }] });
+    if (!done.re && have >= TT(s).reinforce && worn) acts.push({ type: 'trRepair', cost: TT(s).reinforce, path: [root(f), { v: 'repair', label: `Blacksmith: repair and refresh two items (${TT(s).reinforce} ${cw})` }] });
     return acts;
   }
-  if (!done.re && have >= T.reinforce && supplyOf(s, f) > 0) for (const c of s.board) if (canBase(s, f, c.id)) acts.push({ type: 'trReinforce', cid: c.id, cost: T.reinforce, path: [root(f), { v: 're', label: `${LEVY[f]}: ${T.reinforceN} soldiers (${T.reinforce} ${cw})` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
-  if (!done.fort && have >= T.fort && fortsOf(s, f) < T.forts) for (const c of s.board) if (rules(s, c.id, f) && !fortAtFor(s, c.id, f)) acts.push({ type: 'trFort', cid: c.id, cost: T.fort, path: [root(f), { v: 'fort', label: `Build a ${FORT[f]} (${T.fort} ${cw})` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+  if (!done.re && have >= TT(s).reinforce && supplyOf(s, f) > 0) for (const c of s.board) if (canBase(s, f, c.id)) acts.push({ type: 'trReinforce', cid: c.id, cost: TT(s).reinforce, path: [root(f), { v: 're', label: `${LEVY[f]}: ${TT(s).reinforceN} soldiers (${TT(s).reinforce} ${cw})` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+  if (!done.fort && have >= TT(s).fort && fortsOf(s, f) < TT(s).forts) for (const c of s.board) if (rules(s, c.id, f) && !fortAtFor(s, c.id, f)) acts.push({ type: 'trFort', cid: c.id, cost: TT(s).fort, path: [root(f), { v: 'fort', label: `Build a ${FORT[f]} (${TT(s).fort} ${cw})` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
   return acts;
 }
 
@@ -116,7 +122,7 @@ export async function applyTreasury(s, f, a) {
     log(s, `${fname(f)} pay for ${u[1]} (${a.cost} ${COIN[f]}).`);
     if (u[2] === 'levy') { TR(s, f).levy += 10; const k = THEME.start && THEME.start.palace !== undefined ? THEME.start.palace : null; const at = k !== null && hasPieces(s, k, f) ? k : s.board.find((c) => c.b.some((b) => b && b.f === f))?.id; if (at !== undefined) { const n = Math.min(3, supplyOf(s, f)); C(s, at).w[f] = (C(s, at).w[f] || 0) + n; log(s, `${n} conscripts march into ${cname(at)}.`); } }
   } else if (a.type === 'trReinforce') {
-    done.re = true; const n = Math.min(T.reinforceN, supplyOf(s, f)); C(s, a.cid).w[f] = (C(s, a.cid).w[f] || 0) + n;
+    done.re = true; const n = Math.min(TT(s).reinforceN, supplyOf(s, f)); C(s, a.cid).w[f] = (C(s, a.cid).w[f] || 0) + n;
     log(s, `${fname(f)} pay ${a.cost} ${COIN[f]}: ${n} soldiers join them in ${cname(a.cid)}.`);
   } else if (a.type === 'trFort') {
     done.fort = true; C(s, a.cid).tok.push({ t: 'fort', f });
@@ -136,7 +142,7 @@ export function treasuryPick(s, f, actions, threatNear) {
   const acts = actions.filter((a) => a.type && ['trUp', 'trReinforce', 'trFort', 'trRepair'].includes(a.type));
   if (!acts.length) return null;
   // The Guilds' coin also pays their dividends, so they only spend what's above 10 (5 VP a Dawn).
-  const have = coins(s, f) - (f === 'guilds' ? 10 : 0); const owned = TR(s, f).ups; const next = T.ups[owned.length];
+  const have = coins(s, f) - (f === 'guilds' ? 10 : 0); const owned = TR(s, f).ups; const next = TT(s).ups[owned.length];
   if (have < 0 || (f === 'guilds' && acts.every((a) => a.cost > have))) return null;
   const up = acts.filter((a) => a.type === 'trUp');
   if (up.length && up[0].cost <= have) { const order = (UPGRADES[f] || []).map((u) => u[0]); return up.sort((x, y) => order.indexOf(x.up) - order.indexOf(y.up))[0]; }
@@ -146,9 +152,9 @@ export function treasuryPick(s, f, actions, threatNear) {
   const re = acts.filter((a) => a.type === 'trReinforce' && bld(a.cid) > 0).sort((x, y) => danger(y.cid) * (1 + bld(y.cid)) - danger(x.cid) * (1 + bld(x.cid)));
   if (re.length && danger(re[0].cid) >= 2 && warriors(s, re[0].cid, f) <= 1) return re[0];
   const fo = acts.filter((a) => a.type === 'trFort' && bld(a.cid) > 0).sort((x, y) => bld(y.cid) * 2 + threatNear(s, y.cid, f) - bld(x.cid) * 2 - threatNear(s, x.cid, f));
-  if (fo.length && spare >= T.fort && threatNear(s, fo[0].cid, f) >= 2) return fo[0];
-  if (re.length && spare >= T.reinforce && danger(re[0].cid) > 0) return re[0];
+  if (fo.length && spare >= TT(s).fort && threatNear(s, fo[0].cid, f) >= 2) return fo[0];
+  if (re.length && spare >= TT(s).reinforce && danger(re[0].cid) > 0) return re[0];
   const rp = acts.find((a) => a.type === 'trRepair');
-  if (rp && (spare >= T.reinforce || P(s, f).vb.items.filter((i) => i.d).length >= 2)) return rp;
+  if (rp && (spare >= TT(s).reinforce || P(s, f).vb.items.filter((i) => i.d).length >= 2)) return rp;
   return null;
 }

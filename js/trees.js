@@ -2,7 +2,7 @@
 // live (cottages, burrows and mushroom houses with smoking chimneys, water mills
 // with turning wheels where the river runs through), winding dirt paths, a
 // meandering river with flowing water and drifting glints (as on Atlas),
-// bridges, and trees that sway when a gust passes through.
+// bridges, and trees that sway on their own and bend in a drifting wind.
 // The tree shapes, lighting and sway are ported from Atlas
 // (src/render/art/terrainProps.js), so the two games share a look.
 // Cosmetic only: it has its own random stream and never touches the game state.
@@ -437,6 +437,32 @@ function drawMills(ctx, tick) {
 }
 
 /** Mount the woodland into a canvas covering the whole map. */
+// ---------------- Wind in the trees ----------------
+function wh(ix, iy, s) { let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function wnoise(x, y, s) {
+  const ix = Math.floor(x); const iy = Math.floor(y); const fx = x - ix; const fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx); const v = fy * fy * (3 - 2 * fy);
+  const a = wh(ix, iy, s); const b = wh(ix + 1, iy, s); const c = wh(ix, iy + 1, s); const d = wh(ix + 1, iy + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function windState(sec) {
+  const ang = 0.35 * Math.sin(sec / 47) + 0.25 * Math.sin(sec / 19 + 1.3) + (Math.sin(sec / 131) > 0.55 ? Math.PI : 0); // mostly from the west, now and then turning round
+  const speed = 5 + 4 * (0.5 + 0.5 * Math.sin(sec / 23 + 0.7)); // art pixels a second
+  const gust = 0.45 + 0.35 * Math.sin(sec / 31) + 0.2 * Math.sin(sec / 11 + 2); // blustery spells and calm ones
+  return { ang, speed, gust };
+}
+const IDLE_STEP = [0, 0, 1, 0, 0, 3]; // a tree's own sway, as LEAN steps
+function treeStep(x, y, tick, ws, off) {
+  const h = wh(x, y, 71);
+  const gx = x - off[0]; const gy = y - off[1];
+  const f = 0.65 * wnoise(gx / 45, gy / 30, 5) + 0.35 * wnoise(gx / 15, gy / 11, 9);
+  const strong = f * (0.6 + ws.gust * 0.7) - (0.42 + h * 0.3); // each tree gives way at its own point
+  const down = Math.cos(ws.ang) >= 0 ? 1 : 3;
+  if (strong > 0) return (tick + ((h * 7) | 0)) % (strong > 0.12 ? 5 : 3) === 0 ? 0 : down;
+  const slow = 2 + ((h * 3) | 0);
+  return IDLE_STEP[(Math.floor(tick / slow) + ((h * 37) | 0)) % IDLE_STEP.length];
+}
+
 export function mountTrees(canvas) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -448,22 +474,28 @@ export function mountTrees(canvas) {
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) { overlay(0, rng(1)); return; }
   const rand = rng(7);
-  let gust = null; let next = performance.now() + 1500; let tick = 0; let swayTick = 0;
+  // Every tree sways on its own (rest, lean, rest, lean the other way) at its own pace, and the wind blows
+  // over that: a soft field of gusts drifting across the wood, its direction and strength wandering
+  // over the minutes. Where it blows hard the trees bend downwind together, each giving way at its own
+  // point, so a gust has a ragged edge and never a shape. Each leaning tree is cut out of the sway frame
+  // that holds it in the wanted pose (frame f draws a tree at LEAN step (f + its offset) % 4).
+  const own = sp.map((t) => (Math.floor(t.x / 5) + (t.kind > 0.5 ? 1 : 0)) % 4);
+  let tick = 0; let swayTick = 0; let clock = 0; const off = [0, 0]; let paths = null;
   const timer = setInterval(() => {
     if (document.hidden) return;
-    const now = performance.now();
-    tick++;
-    if (!gust && now > next) gust = { x: -60, y: 40 + rand() * (H - 80), r: 70 + rand() * 60, speed: 9 + rand() * 6 };
-    ctx.drawImage(still, 0, 0);
-    if (gust) {
-      swayTick++;
-      ctx.save();
-      ctx.beginPath(); ctx.ellipse(gust.x, gust.y, gust.r, gust.r * 0.7, 0, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(sway[swayTick % 4], 0, 0);
-      ctx.restore();
-      gust.x += gust.speed;
-      if (gust.x - gust.r > W) { gust = null; next = now + 1800 + rand() * 3500; }
+    tick++; clock += 0.13;
+    const ws = windState(clock);
+    off[0] += Math.cos(ws.ang) * ws.speed * 0.13; off[1] += Math.sin(ws.ang) * ws.speed * 0.6 * 0.13;
+    if (tick % 2 === 0 || !paths) {
+      swayTick++; paths = [null, null, null, null];
+      for (let i = 0; i < sp.length; i++) {
+        const t = sp[i]; const want = treeStep(t.x, t.y, swayTick, ws, off); if (!want) continue;
+        const f = (((want - own[i]) % 4) + 4) % 4;
+        (paths[f] ||= new Path2D()).rect(t.x - 6, t.y - 13, 14, 16);
+      }
     }
+    ctx.drawImage(still, 0, 0);
+    for (let f = 0; f < 4; f++) { if (!paths[f]) continue; ctx.save(); ctx.clip(paths[f]); ctx.drawImage(sway[f], 0, 0); ctx.restore(); }
     overlay(tick, rand);
   }, 130);
   return () => clearInterval(timer);
