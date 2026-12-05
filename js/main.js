@@ -473,6 +473,9 @@ async function humanCam(prompt) {
   }
   const pts = promptPoints(prompt);
   if (pts.length && camOn && !quiet()) { await camTo(pts, 450); return; }
+  // Picking a card from your hand (a battle card, an ambush, a cost) is part of what's happening where the
+  // camera already is: keep the view, so the action carries on there afterwards.
+  if (prompt && !isTop(prompt) && prompt.options.some((o) => o.card !== undefined && o.card !== null)) return;
   if (camAuto) await camHome();
 }
 async function camHome(glide = 500) {
@@ -1602,6 +1605,15 @@ function worldPlaceAt(e) {
   return best;
 }
 const placeTipHTML = (p) => `<div class="tip-h">${esc(p.n)}</div><div>${KIND_WORD[p.k] || 'Place'}${p.r ? ` in ${esc(p.r.replace(/(^|[ -])([a-z])/g, (_, a, b) => a + b.toUpperCase()))}` : ''}</div>`;
+const TIP_ZOOM = 1.5; // below this zoom the map only gives settlement tooltips
+const HUB_R = 140; // map units round a settlement's centre that always answer with its tooltip
+function hubUnder(e) {
+  const svg = $('map'); if (!svg.getScreenCTM) return null;
+  const m = svg.getScreenCTM(); if (!m) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  for (const c of CLEARINGS) if (Math.hypot(c.x - pt.x, c.y - pt.y) < HUB_R) return c.id;
+  return null;
+}
 function clearingUnder(e) {
   const g = e.target.closest && e.target.closest('[data-clearing]');
   if (g) return +g.dataset.clearing;
@@ -1617,6 +1629,12 @@ $('map').addEventListener('mousemove', (e) => {
   if (matchMedia('(hover: none)').matches) { hideTip(); return; } // a touch screen: press and hold instead
   const cid = clearingUnder(e);
   if (cid !== roadHover) { roadHover = cid; syncRoads(); }
+  const settleTip = (c) => { if (tipKey !== 'c' + c) { tipKey = 'c' + c; showTip(clearingTip(c), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); };
+  // Zoomed out, the map is too busy to aim at pieces: only the settlement tooltip shows.
+  if (cam.z < TIP_ZOOM) { if (cid === null) hideTip(); else settleTip(cid); return; }
+  // Zoomed in, the pointer near a settlement's centre always shows the settlement, even with the ring of choices out.
+  const hub = hubUnder(e);
+  if (hub !== null) { settleTip(hub); return; }
   // A building or token under the pointer gets its own tooltip: what it is and what it does (even with a ring out).
   const pc = e.target.closest && e.target.closest('[data-pc]');
   if (pc && (cid !== null || pc.dataset.pc.startsWith('lair:'))) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
@@ -1627,7 +1645,7 @@ $('map').addEventListener('mousemove', (e) => {
     if (pl) { const k = 'w' + pl.n; if (tipKey !== k) { tipKey = k; showTip(placeTipHTML(pl), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; }
   }
   if (cid === null) { hideTip(); return; }
-  if (tipKey !== 'c' + cid) { tipKey = 'c' + cid; showTip(clearingTip(cid), e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY);
+  settleTip(cid);
 });
 $('map').addEventListener('mouseleave', () => { hideTip(); if (roadHover !== null) { roadHover = null; syncRoads(); } });
 
