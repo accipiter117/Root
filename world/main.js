@@ -63,7 +63,7 @@ async function sourceVersion() {
   for (const f of files) {
     try { const t = await (await fetch(new URL(f, import.meta.url))).text(); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } } catch { return ''; }
   }
-  return 'v' + (h >>> 0).toString(36) + (SMALL_KEEPS ? 'k' : ''); // the small-castle preview keeps its own copy
+  return 'v' + (h >>> 0).toString(36) + (SMALL_KEEPS ? '' : 'b'); // the old big-castle look (?bigkeeps) keeps its own copy
 }
 let dbp = null;
 function db() {

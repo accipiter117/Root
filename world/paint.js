@@ -294,7 +294,7 @@ function roads() {
     if (br) blit(br, m[0], m[1] + (br.id.includes('-v') ? 2 : 1)); else for (let q = k; q <= e; q++) { rect(pix[q][0], pix[q][1], 1, 1, '#6a4a2a'); px(pix[q][0], pix[q][1] - 1, '#3a2a1a'); }
     k = e;
   }
-  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA.filter((b) => !(SMALL_KEEPS && b[0] === 556 && b[1] === 517))) { // (the small-castle preview drops the span to the islet the big keep used to hide) // Novigrad's and Oxenfurt's bridges: stone spans laid end to end
+  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA.filter((b) => !(SMALL_KEEPS && b[0] === 556 && b[1] === 517))) { // (with the smaller castles, the span to the islet the big keep used to hide is left out) // Novigrad's and Oxenfurt's bridges: stone spans laid end to end
     const vert = Math.abs(y1 - y0) > Math.abs(x1 - x0); const sb = XP(SW, vert ? 'bridge-stone-v' : 'bridge-stone-h', snowAt(x0, y0) > 0.35);
     if (sb) { const L = Math.hypot(x1 - x0, y1 - y0); const step = vert ? 6 : 14; const n2 = Math.max(1, Math.round(L / step)); for (let t = 0; t < n2; t++) { const f = (t + 0.5) / n2; blit(sb, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + (vert ? 3 : 1)); } continue; }
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2;
@@ -332,9 +332,10 @@ function spriteOf(mod, id, pose = null) {
   s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D, id, tree: mod === ST, m: MOD_KEY.get(mod) || 'T' };
   SPRITES.set(key, s); return s;
 }
-// Preview (Dec 2026, ?smallkeeps): castles and palaces drawn smaller, with more houses packed round
-// and in front of them, so a capital reads as a castle in a city rather than one huge castle.
-export const SMALL_KEEPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('smallkeeps');
+// Smaller castles (Dec 2026, adopted by Matthew): castles and palaces drawn smaller, with more houses packed
+// round and in front of them, so a capital reads as a castle in a city rather than one huge castle.
+// ?bigkeeps shows the old look.
+export const SMALL_KEEPS = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('bigkeeps'));
 const KEEP_K = { capital: 0.7, 'capital-red': 0.7, 'capital-north': 0.7, palace: 0.72, city: 0.8, 'city-red': 0.8, 'sk-castle': 0.8, manor: 0.85, prison: 0.8, 'novigrad-keep': 0.62, 'novigrad-cathedral': 0.8, 'novigrad-harbour': 0.85 };
 const keepK = (id) => (SMALL_KEEPS ? KEEP_K[id.replace(/-snow$/, '')] || 1 : 1);
 // Any piece at scale k (nearest pixel), its live spots moved with it.
@@ -527,7 +528,7 @@ function buildingSprites(rand) {
         const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
         if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 580, y: 573 }, rand, houses(8, set), 16, [], snow, flag, true)); break; }
         const first = clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag); out.push(...first);
-        // the small-castle preview packs low houses in round the smaller keep, from its own random numbers so nothing else on the map moves
+        // low houses packed in round the smaller keep, from its own random numbers so nothing else on the map moves
         if (SMALL_KEEPS) { const lr = rng(p.x * 977 + p.y * 131); const low = NORTH_STONE.has(p.r) ? ['house-slate', 'cottage', 'house-slate'] : ['house', 'cottage', 'house', 'house-slate']; const l = []; for (let i = 0; i < (big ? 16 : 9); i++) l.push(low[Math.floor(lr() * low.length)]); out.push(...clusterSpots(p, lr, l, R, [footOf(id, 2), ...first], snow, flag)); }
         // the wall goes round in short pieces, each drawn at its own depth, so the castle and houses
         // stand in front of the far side and behind the near side
