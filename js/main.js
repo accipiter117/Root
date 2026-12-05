@@ -2012,7 +2012,8 @@ async function sailSquad(f, n, pts, ms) {
   const total = cum[cum.length - 1] || 1;
   const at = (d) => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const u = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u, pts[i][0] - pts[i - 1][0]]; };
   const g = fxEl(''); const px = 8 * figK() * 1.5; const w = 36 * px; const h = 30 * px; let left = pts[pts.length - 1][0] < pts[0][0];
-  await tween(ms * 1.3, (t, now) => {
+  // Ships take 1.3 times a march's time; on Watch they sail 15% faster than that (Matthew, Dec 2026).
+  await tween(ms * 1.3 / (animScale() >= 1.5 ? 1.15 : 1), (t, now) => {
     const [x, y, dx] = at(t * total); if (Math.abs(dx) > 4) left = dx < 0;
     const bob = Math.sin(now / 220) * px * 0.6; const up = Math.floor(now / 300) % 2 === 0;
     // The Guilds' barge and Skellige's longship are 3D pieces (once loaded); everyone else sails a drawn ship.

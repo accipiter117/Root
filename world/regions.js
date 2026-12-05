@@ -87,8 +87,8 @@ export const REGIONS = [
 // Novigrad and Temple Isle (Matthew's call: they needn't touch) and Eysenlaan to Ellander over the
 // Mahakam range. Without the last two cuts the map can't be split into villages, towns and cities
 // with no two neighbours alike while Oxenfurt, Vengerberg, Brokilon and Dol Blathanna are cities.
-export const ROADS_CUT = [['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
-export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Pont Vanis'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
+export const ROADS_CUT = [['Lan Exeter', 'Pont Vanis'], ['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge']];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.
