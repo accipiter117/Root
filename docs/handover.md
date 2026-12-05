@@ -109,6 +109,12 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 `opts.lairs` set, so older saves behave as before.
 
 ## Recent work (5 Dec 2026, newest first)
+- **Campaign additions (5 Dec, live):**
+  - setup choice of where the Scoia'tael rise (Dol Blathanna, Brokilon or Random)
+  - new roads: Tretogor to Oxenfurt and Vizima to Brugge on the campaign; Tretogor to Oxenfurt and Vizima to White Orchard on the Northern Realms
+  - Mahakam's Great Gate at the Mahakam Mountains (can't be destroyed, no points)
+  - bot aims per faction (`js/goals.js`)
+  - alliances: a card each, never fight, march through each other's lands, shared win within 10 VP, -3 VP to break (campaign only)
 - **Smoother play and a clean campaign load:** the campaign board waits under a "Drawing the Continent" slip until the world map is painted; the world map paints its other seasons in small slices in idle moments; swaying trees are composed once per pose update on all three maps; blood splashes are one cached image each instead of hundreds of SVG rects.
 - **Smaller castles** on the world map and in the campaign, with more low houses round them (`?bigkeeps` shows the old look).
 - **Lean Mahakam scoring:** only forges and trading halls (2, 4, 5, 6 and 3, 4, 5, 6) and council crowns (doubled) score; the Banker pays gold, the Elder gives an extra action, Deep Veins musters dwarves. New campaigns only.
@@ -138,23 +144,16 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 - **Look of the HUD and figures:** faction sigils on tucked faction tiles; figures sharing a settlement face each other.
 - **3D sprites from the Sprite Forge:** two zips (armies, then monsters, Hunt and boats) are integrated on `voxel-sprites`, loaded on demand. `?oldsprites` keeps the 2D set.
 
-- **Campaign additions (5 Dec, live):**
-  - setup choice of where the Scoia'tael rise (Dol Blathanna, Brokilon or Random)
-  - new roads: Tretogor to Oxenfurt and Vizima to Brugge on the campaign; Tretogor to Oxenfurt and Vizima to White Orchard on the Northern Realms
-  - Mahakam's Great Gate at the Mahakam Mountains (can't be destroyed, no points)
-  - bot aims per faction (`js/goals.js`)
-  - alliances: a card each, never fight, march through each other's lands, shared win within 10 VP, -3 VP to break (campaign only)
-
 ## Outstanding (waiting on Matthew)
-0. **Alliances on the Northern Realms:** off for now. In 4-faction bot games the Scoia'tael allied with Nilfgaard and stopped revolting (Nilfgaard 44%, Scoia'tael 11%). Options: keep them campaign only, or bar the Scoia'tael bot from allying there.
-0. **Campaign balance after the aims:** Redania about 23%, the Church about 5%, Skellige about 6%. Vizima to Gors Velen was tried and dropped (Nilfgaard's bot fell to 5%).
-1. **Northern Realms Witcher penalty:** halve the 1 VP per soldier lost to monsters (`witcherLoss: 0.5`, about 23% wins) or keep it (removing it fully gave 35%).
-2. **Northern Realms treasury:** now a setup option (Treasury Off/On, off by default). Untested balance on that map: earlier bot games with it on gave the Scoia'tael about 49%, so watch for that.
-3. **Rethink exposing rifts:** Matthew will come back to it. About 3 of the 5 rifts each winter never open. Options worth offering: scouting a rift instead of guessing blind, only the Witcher reading them, unopened rifts carrying over or growing stronger.
-4. **Smaller castles follow-ups:** low houses inside the walls and a smaller Imperial Palace piece are done; crisp Sprite Forge castles at the new size are still to come.
-5. **Mahakam:** watch the Match report for a Mahakam that climbs by rebuilding halls; scoring each track place once is the fix if so.
-6. **Voice recordings:** he'll record or source them later; `docs/voices.md` holds the script and file names.
-7. Settled: monster table is fine as is, fleders are loners, the Witcher deals one hit more to sea serpents.
+1. **Alliances on the Northern Realms:** off for now. In 4-faction bot games the Scoia'tael allied with Nilfgaard and stopped revolting (Nilfgaard 44%, Scoia'tael 11%). Options: keep them campaign only, or bar the Scoia'tael bot from allying there.
+2. **Campaign balance after the aims:** Redania about 23%, the Church about 5%, Skellige about 6%. Vizima to Gors Velen was tried and dropped (Nilfgaard's bot fell to 5%).
+3. **Northern Realms Witcher penalty:** halve the 1 VP per soldier lost to monsters (`witcherLoss: 0.5`, about 23% wins) or keep it (removing it fully gave 35%).
+4. **Northern Realms treasury:** now a setup option (Treasury Off/On, off by default). Untested balance on that map: earlier bot games with it on gave the Scoia'tael about 49%, so watch for that.
+5. **Rethink exposing rifts:** Matthew will come back to it. About 3 of the 5 rifts each winter never open. Options worth offering: scouting a rift instead of guessing blind, only the Witcher reading them, unopened rifts carrying over or growing stronger.
+6. **Smaller castles follow-ups:** low houses inside the walls and a smaller Imperial Palace piece are done; crisp Sprite Forge castles at the new size are still to come.
+7. **Mahakam:** watch the Match report for a Mahakam that climbs by rebuilding halls; scoring each track place once is the fix if so.
+8. **Voice recordings:** he'll record or source them later; `docs/voices.md` holds the script and file names.
+9. Settled: monster table is fine as is, fleders are loners, the Witcher deals one hit more to sea serpents.
 
 ## Ideas and improvements on the list
 - Buying items from the Witcher, as a new deal.
