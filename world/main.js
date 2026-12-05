@@ -1,6 +1,8 @@
 // The world map viewer: pan and zoom over the painted Continent, with the living layer
 // (water, smoke, banners, ships, clouds, birds and dragons) and the names on top.
 import { shade, shipSprite, mirror } from './ship.js';
+import * as SW from './sprites/water.js';
+import * as SV from './sprites/living.js';
 import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSteps, SEASON_NAMES, SEA, LAKE, RIVER_PTS, isSea, hash, rng, WHIRL, MARSH_LIST, seasonOf, placeSize } from './paint.js';
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME, RANGES } from './world-data.js';
 import { buildRegions, FACTION_STYLE } from './regions.js';
@@ -56,7 +58,7 @@ let shown = null; // the season record on screen
 let want = season; // the season asked for
 let VER = '';
 async function sourceVersion() {
-  const files = ['paint.js', 'world-data.js', 'geo-data.js', 'regions-data.js', 'sprites/buildings.js', 'sprites/mountains.js', 'sprites/trees.js'];
+  const files = ['paint.js', 'world-data.js', 'geo-data.js', 'regions-data.js', 'sprites/buildings.js', 'sprites/mountains.js', 'sprites/trees.js', 'sprites/water.js', 'sprites/novigrad.js', 'sprites/landmarks.js'];
   let h = 2166136261;
   for (const f of files) {
     try { const t = await (await fetch(new URL(f, import.meta.url))).text(); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } } catch { return ''; }
@@ -306,6 +308,20 @@ function shipFrames(s) {
 }
 function laneAt(l, t) { const n = l.length - 1; const f = Math.max(0, Math.min(0.9999, t)) * n; const k = Math.floor(f); const u = f - k; return [l[k][0] + (l[k + 1][0] - l[k][0]) * u, l[k][1] + (l[k + 1][1] - l[k][1]) * u, Math.sign(l[k + 1][0] - l[k][0]) || 1]; }
 
+// Sprite Forge pieces in the living layer (whirlpool, ships, birds, dragons): each frame's image is
+// loaded once, then drawn at half an art pixel with its foot at (x, y). Returns false until it's ready.
+const LIVE_IMG = new Map();
+function liveImg(href) { if (!href) return null; let im = LIVE_IMG.get(href); if (!im) { im = new Image(); im.src = href; LIVE_IMG.set(href, im); } return im.complete && im.naturalWidth ? im : null; }
+function livePiece(g, mod, id, anim, i, x, y, flip = false, team, mid = false) {
+  if (!mod.hasSprite(id)) return false;
+  const im = liveImg(mod.animHref(id, anim, i, team)); if (!im) return false;
+  const d = mod.dims(id); const fw = d.w / d.px; const fh = d.h / d.px;
+  const fx = (d.ox + d.bodyW / 2) / 2; const fy = (d.oy + (mid ? d.bodyH / 2 : d.bodyH)) / 2;
+  if (flip) { g.save(); g.translate(Math.round(x * 2) / 2, 0); g.scale(-1, 1); g.drawImage(im, -fx, Math.round((y - fy) * 2) / 2, fw / 2, fh / 2); g.restore(); }
+  else g.drawImage(im, Math.round((x - fx) * 2) / 2, Math.round((y - fy) * 2) / 2, fw / 2, fh / 2);
+  return true;
+}
+
 // ---------------- Drawing ----------------
 let tick = 0; let lastTick = 0;
 function visible(x, y, m = 20) { return x > cam.x - m && y > cam.y - m && x < cam.x + sw / cam.s + m && y < cam.y + sh / cam.s + m; }
@@ -398,6 +414,7 @@ function marshMist(g) {
 }
 function whirlpool(g) {
   const [cx, cy] = WHIRL; if (!visible(cx, cy, 30)) return;
+  if (livePiece(g, SW, 'sedna-whirlpool', 'idle', Math.floor(tick / 1.5) % SW.animLen('sedna-whirlpool', 'idle'), cx, cy, false, undefined, true)) return;
   for (let k = 0; k < 60; k++) { const a = k * 0.35 + tick * 0.25; const r = 1 + k * 0.28; P(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r, k % 3 ? 'rgba(160,200,205,.55)' : 'rgba(230,240,240,.7)'); }
 }
 function shipsDraw(g) {
@@ -406,11 +423,13 @@ function shipsDraw(g) {
     const [x, y, d] = laneAt(s.lane, s.t); const facing = d * s.dir;
     if (!visible(x, y, 20)) continue;
     const bob = Math.sin(tick / 4 + s.t * 50) * 0.5;
-    const fr = shipFrames(s)[facing > 0 ? 'r' : 'l'][Math.floor(tick / 3 + s.t * 40) % 2];
-    // the sprite is at half an art pixel: 36 x 30 halves, standing with its waterline on (x, y)
-    const bx = Math.round(x * 2) / 2 - 9; const by = Math.round((y + bob) * 2) / 2 - 12.5;
+    // the sprite is at half an art pixel, standing with its waterline on (x, y)
+    const bx = Math.round(x * 2) / 2 - 9;
     g.fillStyle = 'rgba(10,25,35,.28)'; g.fillRect(bx + 2.5, y + 0.5, 13, 1); // its shadow on the water
-    g.drawImage(fr, bx, by, 18, 15);
+    if (!livePiece(g, SV, `ship-${s.kind}`, 'idle', Math.floor(tick / 3 + s.t * 40) % 2, x, y + bob, facing < 0, s.sail)) {
+      const fr = shipFrames(s)[facing > 0 ? 'r' : 'l'][Math.floor(tick / 3 + s.t * 40) % 2];
+      g.drawImage(fr, bx, Math.round((y + bob) * 2) / 2 - 12.5, 18, 15);
+    }
     // a bow wave and a wake that trails and breaks up behind
     const bow = facing > 0 ? bx + 17 : bx; const stern = facing > 0 ? bx + 2 : bx + 16;
     g.fillStyle = 'rgba(235,242,242,.7)'; g.fillRect(bow - 0.5, y - 0.5 + bob, 1, 0.5); g.fillRect(bow + (facing > 0 ? 0.5 : -1), y + bob, 1, 0.5);
@@ -426,9 +445,9 @@ function birds(g) {
     const fl = flocks[f]; fl.x += fl.vx; fl.y += fl.vy + Math.sin(tick / 9 + f) * 0.05;
     if (fl.x < -60 || fl.x > W + 60) { flocks[f] = makeFlock(birdRand); continue; }
     if (!visible(fl.x, fl.y, 40)) continue;
-    for (const b of fl.birds) { const x = Math.round(fl.x + b.dx); const y = Math.round(fl.y + b.dy); const upw = Math.floor(tick / 2 + b.ph) % 2 === 0; P(x, y + 4, 'rgba(10,12,8,.25)'); g.fillStyle = '#141311'; g.fillRect(x, y, 1, 1); if (upw) { g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x - 2, y - 1, 1, 1); g.fillRect(x + 2, y - 1, 1, 1); } else { g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x - 2, y + 1, 1, 1); g.fillRect(x + 2, y + 1, 1, 1); } }
+    for (const b of fl.birds) { const x = Math.round(fl.x + b.dx); const y = Math.round(fl.y + b.dy); const upw = Math.floor(tick / 2 + b.ph) % 2 === 0; P(x, y + 4, 'rgba(10,12,8,.25)'); if (livePiece(g, SV, 'crow', 'idle', upw ? 0 : 1, x, y + 1, fl.vx < 0)) continue; g.fillStyle = '#141311'; g.fillRect(x, y, 1, 1); if (upw) { g.fillRect(x - 1, y - 1, 1, 1); g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x - 2, y - 1, 1, 1); g.fillRect(x + 2, y - 1, 1, 1); } else { g.fillRect(x - 1, y, 1, 1); g.fillRect(x + 1, y, 1, 1); g.fillRect(x - 2, y + 1, 1, 1); g.fillRect(x + 2, y + 1, 1, 1); } }
   }
-  for (const s of gulls) { const a = s.ph + performance.now() * s.sp * 0.06; const x = Math.round(s.cx + Math.cos(a) * s.r); const y = Math.round(s.cy + Math.sin(a) * s.r * 0.5); if (!visible(x, y)) continue; const upw = Math.floor(tick / 2 + s.ph) % 2 === 0; g.fillStyle = '#e8ecee'; g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y - (upw ? 1 : 0), 1, 1); g.fillRect(x + 1, y - (upw ? 1 : 0), 1, 1); }
+  for (const s of gulls) { const a = s.ph + performance.now() * s.sp * 0.06; const x = Math.round(s.cx + Math.cos(a) * s.r); const y = Math.round(s.cy + Math.sin(a) * s.r * 0.5); if (!visible(x, y)) continue; const upw = Math.floor(tick / 2 + s.ph) % 2 === 0; if (livePiece(g, SV, 'gull', 'idle', upw ? 0 : 1, x, y + 1, Math.sin(a) * s.sp > 0)) continue; g.fillStyle = '#e8ecee'; g.fillRect(x, y, 1, 1); g.fillRect(x - 1, y - (upw ? 1 : 0), 1, 1); g.fillRect(x + 1, y - (upw ? 1 : 0), 1, 1); }
 }
 function dragons(g) {
   for (const d of DRAGONS) {
@@ -436,6 +455,8 @@ function dragons(g) {
     if (!visible(x, y, 30)) continue;
     const dir = Math.sign(-Math.sin(a) * d.sp) || 1; const flap = Math.floor(tick / 2) % 3;
     P(x + 3, y + 14, 'rgba(10,8,6,.25)', 6, 1);
+    const fire = tick % 60 < 4; // now and then a breath of fire
+    if (livePiece(g, SV, 'dragon', fire ? 'attack' : 'idle', fire ? tick % 60 : Math.floor(tick / 2) % 4, x, y + 4, dir < 0)) continue;
     g.fillStyle = '#3a1e1a';
     g.fillRect(Math.round(x - 4 * dir), Math.round(y), 9, 2); g.fillRect(Math.round(x + 5 * dir), Math.round(y - 1), 2, 2); // body and head
     g.fillRect(Math.round(x - 7 * dir), Math.round(y + 1), 3, 1); // tail

@@ -7,6 +7,9 @@ import { PLACES, RANGES, HILLS, FORESTS, MARSHES, DESERT, LANDUSE, WHIRLPOOL, WA
 import * as SB from './sprites/buildings.js';
 import * as SM from './sprites/mountains.js';
 import * as ST from './sprites/trees.js';
+import * as SW from './sprites/water.js';
+import * as SN from './sprites/novigrad.js';
+import * as SL from './sprites/landmarks.js';
 
 export { W, H };
 export const D = 2; // device pixels per art pixel
@@ -282,13 +285,19 @@ function roads() {
   ROADMASK.fill(0);
   const dirt = SEAS.id === 'winter' ? '#8a8070' : '#8c7650'; const edge = SEAS.id === 'winter' ? '#6a6255' : '#5e4e34';
   for (const pix of ROADS) for (const [x, y] of pix) { if (!inMap(x, y)) continue; const i = idx(x, y); ROADMASK[i] = 1; if (SEA[i] || LAKE[i]) continue; if (!RIVER[i]) { drect(x * D, y * D + 1, D, 1, edge); drect(x * D, y * D, D, 1, dirt); } }
-  for (const pix of ROADS) for (let k = 0; k < pix.length; k++) { // bridges where a road crosses a river
+  for (const pix of ROADS) for (let k = 0; k < pix.length; k++) { // a bridge where a road crosses a river
     const [x, y] = pix[k]; if (!inMap(x, y) || !RIVER[idx(x, y)]) continue;
-    const onWater = RIVER_PTS.length && nearRiverCentre(x, y);
-    if (onWater) { rect(x, y, 1, 1, '#6a4a2a'); px(x, y - 1, '#3a2a1a'); }
+    const onWater = RIVER_PTS.length && nearRiverCentre(x, y); if (!onWater) continue;
+    let e = k; while (e + 1 < pix.length && inMap(pix[e + 1][0], pix[e + 1][1]) && RIVER[idx(pix[e + 1][0], pix[e + 1][1])]) e++;
+    const a = pix[Math.max(0, k - 2)]; const b = pix[Math.min(pix.length - 1, e + 2)]; const m = pix[(k + e) >> 1];
+    const br = XP(SW, Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? 'bridge-wood-h@h' : 'bridge-wood-v@h', snowAt(m[0], m[1]) > 0.35);
+    if (br) blit(br, m[0], m[1] + (br.id.includes('-v') ? 2 : 1)); else for (let q = k; q <= e; q++) { rect(pix[q][0], pix[q][1], 1, 1, '#6a4a2a'); px(pix[q][0], pix[q][1] - 1, '#3a2a1a'); }
+    k = e;
   }
-  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA) { // Novigrad's and Oxenfurt's bridges
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2; const vert = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+  for (const [x0, y0, x1, y1] of BRIDGES_EXTRA) { // Novigrad's and Oxenfurt's bridges: stone spans laid end to end
+    const vert = Math.abs(y1 - y0) > Math.abs(x1 - x0); const sb = XP(SW, vert ? 'bridge-stone-v' : 'bridge-stone-h', snowAt(x0, y0) > 0.35);
+    if (sb) { const L = Math.hypot(x1 - x0, y1 - y0); const step = vert ? 6 : 14; const n2 = Math.max(1, Math.round(L / step)); for (let t = 0; t < n2; t++) { const f = (t + 0.5) / n2; blit(sb, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f + (vert ? 3 : 1)); } continue; }
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) * 2;
     for (let t = 0; t <= n; t++) { const x = x0 + ((x1 - x0) * t) / n; const y = y0 + ((y1 - y0) * t) / n; if (vert) { rect(x - 1, y, 3, 1, '#7a5a36'); px(x - 1, y, '#4a3420'); px(x + 1, y, '#4a3420'); } else { rect(x, y - 1, 1, 2, '#7a5a36'); px(x, y + 1, '#4a3420'); } }
   }
 }
@@ -299,6 +308,9 @@ const nearRiverCentre = (x, y) => RIVER_CENTRE[idx(x, y)] === 1;
 // Each piece is drawn at device resolution (one sprite pixel = half an art pixel), standing on its foot:
 // the middle of its lowest row that isn't shadow.
 const SPRITES = new Map();
+const MOD_KEY = new Map([[SB, 'B'], [SM, 'M'], [ST, 'T'], [SW, 'W'], [SN, 'N'], [SL, 'L']]);
+// An extra (water, Novigrad, landmarks) in its snowy version where snow lies, if it has one.
+const XP = (mod, id, snow) => { const h = id.endsWith('@h') ? '@h' : ''; const base = h ? id.slice(0, -2) : id; return (snow && spriteOf(mod, `${base}-snow${h}`)) || spriteOf(mod, id); };
 function parseCol(c) {
   if (!c) return null;
   if (c[0] === '#') return [C(c), 1];
@@ -308,14 +320,25 @@ function parseCol(c) {
 // pose null is the still picture; a number is that frame of the piece's idle (its sway in the wind).
 function spriteOf(mod, id, pose = null) {
   const key = `${id}|${pose}`; let s = SPRITES.get(key); if (s) return s;
+  if (id.endsWith('@h')) { const b = spriteOf(mod, id.slice(0, -2), pose); if (!b) return null; s = halve(b, id); SPRITES.set(key, s); return s; }
   if (!mod.hasSprite(id)) return null;
   const rows = pose === null ? mod.framePixels(id, 'walk', 0) : mod.framePixels(id, 'idle', pose); const h = rows.length; const w = rows[0].length;
   const col = new Uint32Array(w * h); const alpha = new Float32Array(w * h);
   let foot = 0; let minX = w; let maxX = 0;
   rows.forEach((r, y) => r.forEach((c, x) => { const pc = parseCol(c); if (!pc) return; col[y * w + x] = pc[0]; alpha[y * w + x] = pc[1]; if (pc[1] >= 1) { foot = Math.max(foot, y); minX = Math.min(minX, x); maxX = Math.max(maxX, x); } }));
   const d = mod.dims ? mod.dims(id) : { ox: 2, oy: 10 };
-  s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D, id, tree: mod === ST, m: mod === SB ? 'B' : mod === SM ? 'M' : 'T' };
+  s = { w, h, col, alpha, fx: Math.round((minX + maxX) / 2), fy: foot, ox: d.ox, oy: d.oy, map: mod.unitInfo(id).map || {}, aw: (maxX - minX + 1) / D, ah: foot / D, id, tree: mod === ST, m: MOD_KEY.get(mod) || 'T' };
   SPRITES.set(key, s); return s;
+}
+// A piece at half size (id ending '@h'): small river bridges and jetties, which would dwarf the water.
+function halve(b, id) {
+  const w = Math.ceil(b.w / 2); const h = Math.ceil(b.h / 2); const col = new Uint32Array(w * h); const alpha = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    let best = -1; let ba = 0;
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const x = i * 2 + dx; const y = j * 2 + dy; if (x >= b.w || y >= b.h) continue; const a = b.alpha[y * b.w + x]; if (a > ba) { ba = a; best = y * b.w + x; } }
+    if (best >= 0) { col[j * w + i] = b.col[best]; alpha[j * w + i] = ba; }
+  }
+  return { ...b, w, h, col, alpha, fx: Math.round(b.fx / 2), fy: Math.floor(b.fy / 2), ox: b.ox / 2, oy: b.oy / 2, map: {}, aw: b.aw / 2, ah: b.ah / 2, id };
 }
 // Draw a sprite with its foot at art pixel (x, y); returns the top-left corner in device pixels.
 function blit(s, x, y) {
@@ -430,12 +453,14 @@ function* treeSpots(rand) {
 export const SMOKE = []; export const BANNERS = []; export const MILLS = []; export const FORGES = []; export const SHIPS_AT = [];
 const WATER_CITY = new Set(['Novigrad', 'Oxenfurt']); // their walls are the river
 function wallRing(x, y, r, col = '#6c665c') { for (let a = 0; a < Math.PI * 2; a += 0.05) { const xx = x + Math.cos(a) * r; const yy = y + Math.sin(a) * r * 0.75 + 2; rect(xx, yy - 1, 1, 2, col); px(xx, yy - 2, '#8a847a'); } }
-function boat(x, y, sail) { rect(x - 3, y, 7, 1, '#4a3220'); rect(x - 2, y + 1, 5, 1, '#3a2818'); rect(x, y - 5, 1, 5, '#3a2a1a'); rect(x - 2, y - 4, 2, 3, sail || '#d8d0bc'); }
+function boat(x, y, sail) { const p = spriteOf(SW, sail === '#a3262b' ? 'fishing-boat-red' : 'fishing-boat-white'); if (p) { blit(p, x, y); return; } rect(x - 3, y, 7, 1, '#4a3220'); rect(x - 2, y + 1, 5, 1, '#3a2818'); rect(x, y - 5, 1, 5, '#3a2a1a'); rect(x - 2, y - 4, 2, 3, sail || '#d8d0bc'); }
 function docks(p, rand) { // a jetty or two and a boat, on the side facing the water
   let best = null;
   for (let a = 0; a < Math.PI * 2; a += 0.2) for (let r = 4; r < 24; r += 2) { const x = Math.round(p.x + Math.cos(a) * r); const y = Math.round(p.y + Math.sin(a) * r); if (inMap(x, y) && (SEA[idx(x, y)] || RIVER_CENTRE[idx(x, y)])) { if (!best || r < best.r) best = { x, y, a, r }; break; } }
   if (!best) return;
-  for (let k = 0; k < 2; k++) { const x = best.x + Math.round(Math.cos(best.a + 1.57) * (k * 6 - 3)); const y = best.y + Math.round(Math.sin(best.a + 1.57) * (k * 6 - 3)); for (let j = 0; j < 5; j++) px(x + Math.round(Math.cos(best.a) * j), y + Math.round(Math.sin(best.a) * j), '#6a4a2a'); }
+  const jet = XP(SW, Math.abs(Math.cos(best.a)) > Math.abs(Math.sin(best.a)) ? 'jetty-h@h' : 'jetty-v@h', snowAt(best.x, best.y) > 0.35);
+  if (jet) blit(jet, best.x + Math.round(Math.cos(best.a) * 2), best.y + Math.round(Math.sin(best.a) * 2) + 1);
+  else for (let k = 0; k < 2; k++) { const x = best.x + Math.round(Math.cos(best.a + 1.57) * (k * 6 - 3)); const y = best.y + Math.round(Math.sin(best.a + 1.57) * (k * 6 - 3)); for (let j = 0; j < 5; j++) px(x + Math.round(Math.cos(best.a) * j), y + Math.round(Math.sin(best.a) * j), '#6a4a2a'); }
   if (SEA[idx(best.x, best.y)]) SHIPS_AT.push([best.x + Math.round(Math.cos(best.a) * 8), best.y + Math.round(Math.sin(best.a) * 8)]);
   boat(best.x + Math.round(Math.cos(best.a) * 4), best.y + Math.round(Math.sin(best.a) * 4) + 1, rand() < 0.5 ? '#d8d0bc' : '#a3262b');
 }
@@ -531,6 +556,8 @@ function buildingSprites(rand) {
   return out;
 }
 function landmark(p, snow) {
+  if (/Tree/.test(p.n)) { const t = XP(SL, 'hanged-tree', snow); if (t) { blit(t, p.x, p.y); return; } }
+  if (/Mountain/.test(p.n)) { const m = XP(SL, 'bald-mountain', snow); if (m) { const [X0, Y0] = blit(m, p.x, p.y); if (m.map.glow) FORGES.push([(X0 + m.ox + m.map.glow[0]) / D, (Y0 + m.oy + m.map.glow[1]) / D]); return; } }
   if (/Tree/.test(p.n)) { drawTree(p.x, p.y, 'dead', snow); rect(p.x + 2, p.y - 5, 1, 3, '#8a7a5a'); return; }
   if (/Mountain/.test(p.n)) { for (const [dx, dy] of [[-4, 0], [-2, -2], [2, -2], [4, 0], [0, -3]]) { rect(p.x + dx, p.y + dy - 3, 1, 3, '#8a847a'); px(p.x + dx, p.y + dy - 4, '#b0aaa0'); } return; }
   if (/Isle/.test(p.n)) { const s = piece('ruins', snow); if (s) blit(s, p.x, p.y); return; }
@@ -546,6 +573,7 @@ function landmark(p, snow) {
 const NOVI = WATER_EDITS.filter((w) => w.city);
 const inIsle = (e, x, y, inset = 0) => ((x - e[0]) / (e[2] - inset)) ** 2 + ((y - e[1]) / (e[3] - inset)) ** 2 <= 1;
 const dr = (x, y, w, h, c, a) => drect(Math.round(x), Math.round(y), w, h, c, a); // device pixels
+const NOVI_HOUSES = ['novigrad-house-red', 'novigrad-house-blue', 'novigrad-house-slate', 'novigrad-house-brown'];
 const ROOFS = [['#a3423a', '#7e2f2a'], ['#9a4a34', '#743828'], ['#5f6a7a', '#465060'], ['#3f5f8f', '#2f476c'], ['#8a5a3a', '#684228']];
 // A narrow city house at the pack's scale (12 device pixels wide): plastered front, two rows of windows,
 // a steep roof. X, Y: device pixels of the front's bottom left.
@@ -581,6 +609,9 @@ function novigrad(rand) {
         }
       }
       const landmark = () => {
+        // the Sprite Forge pieces when they're there (the keep carries Novigrad's banner)
+        const lm = XP(SN, city === 'castle' ? 'novigrad-keep' : city === 'cathedral' ? 'novigrad-cathedral' : 'novigrad-harbour', snow);
+        if (lm) { const [X0, Y0] = blit(lm, keep[0], keep[1]); liveBits(lm, X0, Y0, flag); return; }
         if (city === 'castle') { // the keep: a great tower with four turrets behind a curtain wall
           const X = (keep[0] - 18) * D + 4; const Y = keep[1] * D; const sw = snow ? '#e8ecef' : '#7e2f2a'; const sd = snow ? '#d4dbe0' : '#5e2420';
           dr(X - 2, Y - 74, 76, 2, '#2a2018');
@@ -611,11 +642,44 @@ function novigrad(rand) {
       };
       // back rows of houses, then the landmark, then the front rows
       let drawn = false;
-      for (const h of homes) { if (!h) continue; const [X, Y] = h; if (!drawn && Y / D > keep[1]) { landmark(); drawn = true; } const v = hash(X, Y, 61); cityHouse(X, Y, ROOFS[Math.floor(v * ROOFS.length)], v, snow); if (v > 0.85) SMOKE.push([(X + 9) / D, (Y - 30) / D]); }
+      for (const h of homes) { if (!h) continue; const [X, Y] = h; if (!drawn && Y / D > keep[1]) { landmark(); drawn = true; } const v = hash(X, Y, 61); const hp = XP(SN, NOVI_HOUSES[Math.floor(v * NOVI_HOUSES.length)], snow); if (hp) { const [X0, Y0] = blit(hp, (X + 6) / D, Y / D); if (v > 0.85) liveBits(hp, X0, Y0); continue; } cityHouse(X, Y, ROOFS[Math.floor(v * ROOFS.length)], v, snow); if (v > 0.85) SMOKE.push([(X + 9) / D, (Y - 30) / D]); }
       if (!drawn) landmark();
     };
     out.push({ x: cx, by: cy + ry, draw });
   }
+  return out;
+}
+
+// ---------------- Props from the Sprite Forge: marshes, the desert, land use and roadsides ----------------
+// Scattered over the painted ground and drawn with everything else, back to front.
+function propSprites(rand) {
+  const out = []; const season = SEAS.id;
+  const free = (x, y) => inMap(x, y) && !SEA[idx(x, y)] && !LAKE[idx(x, y)] && !RIVER[idx(x, y)] && !MTN[idx(x, y)] && !CLEAR[idx(x, y)] && !ROADMASK[idx(x, y)];
+  const put = (mod, id, x, y, snowy = snowAt(x, y) > 0.35) => { const sp = XP(mod, id, snowy); if (sp) out.push({ x, by: y, draw: () => blit(sp, x, y) }); };
+  for (const m of MARSHES) { // reeds, bog pools and stumps
+    const [cx, cy, rx, ry] = m; const n = Math.round((rx * ry) / 90);
+    for (let k = 0; k < n; k++) { const a = rand() * 6.283; const r = Math.sqrt(rand()) * 0.9; const x = Math.round(cx + Math.cos(a) * r * rx); const y = Math.round(cy + Math.sin(a) * r * ry); if (!free(x, y)) continue; const t = rand(); put(SL, t < 0.5 ? 'reeds' : t < 0.75 ? 'bog-pool' : 'stump', x, y); }
+  }
+  { // the Korath desert: dunes, rocks and dry scrub (never snowy)
+    let x0 = W; let y0 = H; let x1 = 0; let y1 = 0; for (const [x, y] of DESERT) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const n = Math.round(((x1 - x0) * (y1 - y0)) / 260);
+    for (let k = 0; k < n; k++) { const x = Math.round(x0 + rand() * (x1 - x0)); const y = Math.round(y0 + rand() * (y1 - y0)); if (!inPoly(DESERT, x, y) || !free(x, y)) continue; const t = rand(); put(SL, t < 0.35 ? 'dune' : t < 0.65 ? 'dry-rock' : 'dry-shrub', x, y, false); }
+  }
+  for (const [cx, cy, rx, ry, kind] of LANDUSE) { // orchards, meadows, vineyards and horse paddocks
+    let id = null; let per = 0;
+    if (kind === 'orchard') { id = `orchard-${season}`; per = 70; }
+    else if (kind === 'flowers' && (season === 'spring' || season === 'summer')) { id = `meadow-${season}`; per = 120; }
+    else if (kind === 'vines') { id = `vines-${season}`; per = 110; }
+    else if (kind === 'plains') { id = 'paddock'; per = 420; }
+    if (!id) continue;
+    const n = Math.round((rx * ry) / per);
+    for (let k = 0; k < n; k++) { const a = rand() * 6.283; const r = Math.sqrt(rand()) * 0.95; const x = Math.round(cx + Math.cos(a) * r * rx); const y = Math.round(cy + Math.sin(a) * r * ry); if (!free(x, y)) continue; put(SL, id, x, y, id === 'paddock' ? snowAt(x, y) > 0.35 : false); }
+  }
+  ROADS.forEach((pix, i) => { // a signpost near the start of some roads, a wayside shrine on others
+    const h = hash(i, pix.length, 77); if (h > 0.45 || pix.length < 20) return;
+    const [x, y] = pix[h < 0.3 ? 8 : pix.length >> 1]; const sx = x + 2; const sy = y + 1;
+    if (free(sx, sy)) put(SL, h < 0.3 ? 'signpost' : 'shrine', sx, sy);
+  });
   return out;
 }
 
@@ -661,6 +725,7 @@ export function* paintSteps(seasonName, canvas) {
   const trees = yield* treeSpots(step(9));
   for (const [x, y, k, t] of trees) { const sn = snowAt(x, y) > 0.35; sprites.push({ x, by: y, draw: () => drawTree(x, y, k, sn, t) }); }
   sprites.push(...buildingSprites(step(7)));
+  sprites.push(...propSprites(step(11)));
   yield 'building';
   sprites.sort((a, b) => a.by - b.by || a.x - b.x);
   const ops = []; REC = ops;
@@ -695,7 +760,7 @@ function packOps(ops) {
   });
   return { ops: n, refs };
 }
-const MODS = { B: SB, M: SM, T: ST };
+const MODS = { B: SB, M: SM, T: ST, W: SW, N: SN, L: SL };
 // Which ops touch which tile, and which tiles hold trees at all (only those ever sway).
 export function indexTiles(season) {
   const tiles = Array.from({ length: TCOLS * TROWS }, () => []); const trees = new Set();

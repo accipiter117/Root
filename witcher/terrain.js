@@ -13,6 +13,7 @@ import * as SB from '../world/sprites/buildings.js';
 import * as SM from '../world/sprites/mountains.js';
 import * as ST from '../world/sprites/trees.js';
 import * as SF from '../world/sprites/farms.js';
+import * as SW from '../world/sprites/water.js';
 import { WCLEARINGS as CLEARINGS, WPATHS as PATHS, WFORESTS as FORESTS, PONTAR_EAST, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
@@ -443,7 +444,18 @@ const BRIDGES = (() => {
   }
   return out;
 })();
+// The Sprite Forge stone bridges, at double detail on the hills layer (the drawn ones stand in if missing).
+function bridgePieces(hctx) {
+  for (const { x, y, ux, uy } of BRIDGES) {
+    const id = Math.abs(ux) >= Math.abs(uy) ? 'bridge-stone-h' : 'bridge-stone-v';
+    const snowy = SEA.id === 'winter' && snowCover(x, y) > 0.45;
+    const s = (snowy && spr(SW, `${id}-snow`)) || spr(SW, id); if (!s) continue;
+    stamp(hctx, s, x, y + (id.endsWith('-v') ? 4 : 2));
+  }
+}
+const BRIDGE_PIECES = () => SW.hasSprite('bridge-stone-h');
 function bridges(ctx) {
+  if (BRIDGE_PIECES()) return;
   for (const { x, y, ux, uy, half } of BRIDGES) {
     const vx = -uy; const vy = ux; const R = Math.ceil(half + 5);
     const shadow = []; const deck = [];
@@ -869,6 +881,7 @@ function* seasonSteps(name) {
   const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
   const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
   drawFarms(hctx); // fields at double detail, under the buildings
+  bridgePieces(hctx);
   drawBuildings(hctx);
   mountains(hctx, step(8)); yield;
   const spots = treeSpots(step(9));
