@@ -1,6 +1,6 @@
 // Core rules engine shared by all factions.
 import { proposed, fortAt } from './proposals.js';
-import { swornAllies } from './relations.js';
+import { swornAllies, allied, allyOf, ALLY_SHARE } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE,
@@ -92,7 +92,7 @@ export function fogView(s, f) {
   const board = s.board.map((c) => {
     if (vis.has(c.id)) return c;
     const w = {}; if (c.w[f]) w[f] = c.w[f];
-    return { ...c, w, b: c.b.map((b) => (b && (b.f === f || b.t === 'ruin') ? b : null)), tok: c.tok.filter((t) => t.f === f || t.t === 'keep') };
+    return { ...c, w, b: c.b.map((b) => (b && (b.f === f || b.t === 'ruin') ? b : null)), tok: c.tok.filter((t) => t.f === f || t.t === 'keep' || t.t === 'hold') };
   });
   const monsters = s.monsters && Object.fromEntries(Object.entries(s.monsters).filter(([k]) => vis.has(+k)));
   return { ...s, board, monsters, fogOf: f };
@@ -277,7 +277,9 @@ export function tokensOf(s, cid, f, t) { return C(s, cid).tok.filter((k) => k.f 
 export function vbAt(s, cid) { const v = P(s, 'vagabond'); return !!v && v.vb.loc.k === 'c' && v.vb.loc.id === cid; }
 // Vizima's Imperial Palace (the Keep, Witcher games from Dec 2026: opts.palaceFixed) is part of the city:
 // nothing can destroy it, so it can't take hits and doesn't by itself make Nilfgaard a target.
-export const palaceFixed = (s, t) => !!(t && t.t === 'keep' && s.opts && s.opts.palaceFixed);
+// Mahakam's Great Gate (the 'hold' token at the Mahakam Mountains, campaign games from Dec 2026:
+// opts.mahakamHold) is the same: it marks their home and can never be destroyed.
+export const palaceFixed = (s, t) => !!(t && ((t.t === 'keep' && s.opts && s.opts.palaceFixed) || t.t === 'hold'));
 // Anything of f's here that a battle could hit.
 export function attackable(s, cid, f) {
   if (f === 'vagabond') return vbAt(s, cid);
@@ -320,7 +322,7 @@ export function countOnMap(s, f, t) {
   return n;
 }
 export function clearingsWith(s, pred) { return s.board.filter((c) => pred(c)).map((c) => c.id); }
-export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && attackable(s, cid, g) && !swornAllies(s, f, g)); } // sworn allies never fight
+export function enemiesIn(s, cid, f) { return s.players.map((p) => p.f).filter((g) => g !== f && attackable(s, cid, g) && !swornAllies(s, f, g) && !allied(s, f, g)); } // sworn allies and signed allies never fight
 
 // ---------- Scoring ----------
 // Where points came from, grouped for the end-of-game breakdown.
@@ -338,7 +340,7 @@ export function vpSource(why = '') {
   if (/Wild Hunt|rift/.test(why)) return 'Wild Hunt';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
-  if (/oath/.test(why)) return 'Oathbreaking';
+  if (/oath|breaking an alliance/.test(why)) return 'Oathbreaking';
   if (/trading house|dividend/.test(why)) return 'Trade';
   if (/temple|ritual|pyre/.test(why)) return 'Faith';
   if (/forge|trading hall|crown|council|Banker|Elder|mines/.test(why)) return 'Council and halls';
@@ -360,13 +362,21 @@ export function addVP(s, f, n, why) {
 export function setWinner(s, f, reason) {
   s.winner = f; s.winReason = reason;
   const v = P(s, 'vagabond');
-  if (v && v.coalition === f) s.coWinner = 'vagabond';
+  const co = [];
+  if (v && v.coalition === f) co.push('vagabond');
+  // An ally within ALLY_SHARE VP of the winner shares the victory (relations.js).
+  const al = allyOf(s, f); const pa = al && P(s, al); const pw = P(s, f);
+  if (pa && !co.includes(al) && pw && pa.vp >= pw.vp - ALLY_SHARE) co.push(al);
+  if (co.length) { s.coWinner = co[0]; s.coWinners = co; }
+  if (al && !co.includes(al)) s.allyMissed = al; // allied, but too far behind to share it
 }
 
 // ---------- Movement ----------
 export function canMoveWarriors(s, f, from, to) {
   if (warriors(s, from, f) <= 0) return false;
-  return rules(s, from, f) || rules(s, to, f);
+  if (rules(s, from, f) || rules(s, to, f)) return true;
+  const al = allyOf(s, f); // an ally's lands are open to you
+  return !!al && (rules(s, from, al) || rules(s, to, al));
 }
 // Where a faction's soldiers can go from a region: the roads and sea lanes, plus the rivers for the
 // Guilds and anyone who bought Passage from them this turn; never into or out of a frozen region.
@@ -408,7 +418,7 @@ export function moveActions(s, f, group = 'Move', extra = {}, filterFrom) {
 // their hand) and forcing the crossing means fighting the Raiders. Matthew's rules, Dec 2026.
 export const seaPath = (a, b) => !!(THEME.sea && THEME.sea.has(Math.min(a, b) + ',' + Math.max(a, b)));
 export const riverPath = (a, b) => !!(THEME.river && THEME.river.has(Math.min(a, b) + ',' + Math.max(a, b)));
-export const sailsFree = (s, f) => f === 'skellige' || hasUp(s, f, 'sail') || (has(s, 'skellige') && pactBetween(s, f, 'skellige'));
+export const sailsFree = (s, f) => f === 'skellige' || hasUp(s, f, 'sail') || (has(s, 'skellige') && (pactBetween(s, f, 'skellige') || allied(s, f, 'skellige')));
 export const raidersAt = (s, cid) => has(s, 'skellige') && C(s, cid).tok.some((t) => t.f === 'skellige' && t.t === 'raider');
 export function seaCards(s, f, from, to) { return P(s, f).hand.filter((c) => matches(c, suitOf(from)) || matches(c, suitOf(to))); }
 /** Returns how many of n come through the crossing (the Witcher's n is 1; he takes his losses on items). */
@@ -442,7 +452,7 @@ export async function moveWarriors(s, f, from, to, n) {
   await fx(s, { k: 'move', f, from, to, n });
   // The campaign: with seven other factions marching about, Reprisal comes only from removing insurgency
   // (marching into it fed the Scoia'tael half the deck: they won half the 8-faction bot games).
-  if (f !== 'alliance' && tokensOf(s, to, 'alliance', 'symp').length && !(s.opts && (s.opts.marchReprisal ?? s.opts.map !== 'continent') === false)) {
+  if (f !== 'alliance' && !allied(s, f, 'alliance') && tokensOf(s, to, 'alliance', 'symp').length && !(s.opts && (s.opts.marchReprisal ?? s.opts.map !== 'continent') === false)) {
     // Witcher ruleset (test option reprisalOnce): each faction pays Outrage once per sympathetic clearing per turn, however often it moves in.
     if (s.opts && (s.opts.reprisalOnce ?? s.opts.ruleset === 'witcher')) {
       const k = `${s.turn}:${f}:${to}`; s.ts.outraged ||= [];
@@ -507,7 +517,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     for (const h of HOOKS.removed) await h(s, cid, b, by);
     return b;
   }
-  if (palaceFixed(s, c.tok[idx])) { log(s, `The Imperial Palace in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
+  if (palaceFixed(s, c.tok[idx])) { log(s, `${c.tok[idx].t === 'hold' ? 'The Great Gate of Mahakam' : 'The Imperial Palace'} in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
   const t = c.tok.splice(idx, 1)[0];
   if (t && t.f) report(s, 'piece', { f: t.f, t: t.t, cid, by: by || null });
   if (t.t === 'jarl') { // the Jarl can't be killed: he falls back to Kaer Trolde (or stays, if this is Kaer Trolde)
@@ -631,6 +641,7 @@ export function canBeAttacked(s, cid, def) { return attackable(s, cid, def); }
 
 export async function battle(s, att, def, cid) {
   if (def === 'monster') return fightMonster(s, att, cid);
+  if (allied(s, att, def)) { log(s, `${fname(att)} will not attack their allies, ${fname(def)}.`); return; }
   const suit = suitOf(cid);
   let fallen = 0; // soldiers lost in a battle between armies may leave a monster behind (Witcher ruleset)
   const A = P(s, att); const D = P(s, def);
@@ -807,7 +818,7 @@ async function favor(s, f, suit) {
     if (suitOf(c.id) !== suit) continue;
     for (const p of s.players) {
       const g = p.f;
-      if (g === f || g === 'vagabond') continue;
+      if (g === f || g === 'vagabond' || allied(s, f, g)) continue;
       const w = c.w[g] || 0;
       c.w[g] = 0; fell(s, c.id, g, w, undefined, f);
       let other = 0;

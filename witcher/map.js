@@ -33,7 +33,8 @@ export const PLACES = [
   R(19, 'Dol Blathanna', 'Aedirn', 'rabbit', 5300, 3050, 2, 1), // the elves' Valley of Flowers
 ];
 export const WCLEARINGS = PLACES;
-export const WPATHS = [[7, 11], [11, 19], [2, 19], [16, 17], [15, 19], [14, 17], [15, 18], [0, 4], [4, 9], [10, 14], [12, 13], [13, 14], [2, 18], [14, 15], [5, 6], [4, 5], [6, 7], [3, 16], [0, 8], [8, 12], [3, 12], [1, 7], [8, 9], [10, 13], [11, 15], [13, 16], [1, 6], [9, 10], [18, 19], [7, 10], [17, 18], [5, 10]];
+export const WPATHS = [[7, 11], [11, 19], [2, 19], [16, 17], [15, 19], [14, 17], [15, 18], [0, 4], [4, 9], [10, 14], [12, 13], [13, 14], [2, 18], [14, 15], [5, 6], [4, 5], [6, 7], [3, 16], [0, 8], [8, 12], [3, 12], [1, 7], [8, 9], [10, 13], [11, 15], [13, 16], [1, 6], [9, 10], [18, 19], [7, 10], [17, 18], [5, 10],
+  [0, 9], [14, 16]]; // Dec 2026: Tretogor to Oxenfurt and Vizima to White Orchard (the wilds below are as before)
 // Forests: the spaces between roads (for the Witcher's travels), with the settlements round each.
 export const WFORESTS = [
   [4090, 2282, [7, 10, 11, 14, 15]], [4967, 2650, [11, 15, 19]], [4900, 3660, [2, 18, 19]], [2438, 3400, [13, 14, 16, 17]],

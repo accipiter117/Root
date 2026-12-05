@@ -258,6 +258,14 @@ export const DEALS_GUIDE = [
   ['Oathbreaking', 'Attacking while a pact stands breaks it: the attacker loses 2 VP, and if the Witcher was part of it, that side turns Hostile.'],
 ];
 
+// Alliances (campaign, from Dec 2026): shown after the deals.
+export const ALLIANCE_GUIDE = [
+  ['Signing', 'Once a Day, offer an alliance to any faction that isn\'t your sworn enemy, if neither of you already has one. If they accept, you each pay a card.'],
+  ['What it does', 'Allies never attack each other (an ally\'s Uprising passes them by), each may march through the other\'s lands as if they ruled them, an ally of Skellige sails free, and an ally of the Scoia\'tael pays no Reprisal for marching in.'],
+  ['Sharing the win', 'If one ally wins, the other wins with them, as long as they are within 10 VP of the winner.'],
+  ['Breaking it', 'It lasts until one side breaks it, once a Day as a deal: the breaker loses 3 VP and may attack straight away. Bots break an alliance with an ally running away with the game.'],
+];
+
 // Monsters: the same for every faction, shown after the deals.
 export const MONSTER_GUIDE = [
   ['Where they come from', 'Every soldier who falls in a battle between two armies has about a one in three chance of drawing a monster to that settlement. From round 3, unexplored ruins can also breed one at the start of each round. There is never more than one monster in a settlement, or more than five on the map.'],

@@ -17,3 +17,16 @@ export const SWORN_ALLIES = new Set([
 const on = (s) => !!(s && s.opts && s.opts.ruleset === 'witcher' && s.opts.relations !== false);
 export const swornEnemies = (s, a, b) => on(s) && SWORN_ENEMIES.has(pair(a, b));
 export const swornAllies = (s, a, b) => on(s) && SWORN_ALLIES.has(pair(a, b));
+
+// Alliances (Matthew, Dec 2026; opts.alliances, new Witcher games): any two factions that aren't sworn
+// enemies can sign one as a deal, each paying a card. Each faction holds at most one. Allies never
+// attack each other, may march through each other's lands (an ally's rule counts as their own for
+// moving), sail free with an allied Skellige and pay no Reprisal to allied Scoia'tael. It lasts until
+// one side breaks it (a deal action, ALLY_BREAK VP). If one ally wins, the other shares the victory if
+// within ALLY_SHARE VP of the winner. State: s.deals.alliances = [{ a, b, made }].
+export const ALLY_BREAK = 3;
+export const ALLY_SHARE = 10;
+export const alliesOn = (s) => !!(s && s.opts && s.opts.alliances);
+const list = (s) => (s && s.deals && s.deals.alliances) || [];
+export const allied = (s, a, b) => alliesOn(s) && a !== b && list(s).some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+export const allyOf = (s, f) => { if (!alliesOn(s)) return null; const x = list(s).find((y) => y.a === f || y.b === f); return x ? (x.a === f ? x.b : x.a) : null; };

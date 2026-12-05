@@ -1,7 +1,7 @@
 import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
 import { ALLIANCE, ADJ } from './data.js';
 import { THEME } from './theme.js';
-import { swornAllies } from './relations.js';
+import { swornAllies, allied } from './relations.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
@@ -25,8 +25,10 @@ export async function setup(s) {
   // The campaign: the Scoia'tael choose Dol Blathanna or Brokilon and begin with one insurgency there.
   const homes = s.opts && s.opts.ruleset === 'witcher' && THEME.start && THEME.start.scoiatael;
   if (homes && homes.length) {
-    const cid = await ask(s, 'alliance', { type: 'allianceHome', text: 'Choose where the uprising begins (one insurgency token).', options: homes.map((c) => ({ id: c, label: cname(c), clearing: c })) });
-    C(s, cid).tok.push({ t: 'symp', f: 'alliance' });
+    // The setup screen can fix it (opts.scoiaHome); otherwise the player or bot chooses here.
+    const fixed = homes.includes(s.opts.scoiaHome) ? s.opts.scoiaHome : null;
+    const cid = fixed ?? await ask(s, 'alliance', { type: 'allianceHome', text: 'Choose where the uprising begins (one insurgency token).', options: homes.map((c) => ({ id: c, label: cname(c), clearing: c })) });
+    C(s, cid).tok.push({ t: 'symp', f: 'alliance' }); s.scoiaHome = cid; // other bots plan round it (goals.js)
     log(s, `The Woodland Alliance raise their first sympathy in ${cname(cid)}.`);
   }
 }
@@ -97,7 +99,7 @@ async function revolt(s, cid) {
   const vp0 = P(s, 'alliance').vp;
   for (const p of s.players) {
     const g = p.f;
-    if (g === 'alliance' || g === 'vagabond' || swornAllies(s, 'alliance', g)) continue; // Mahakam's dwarves stand aside
+    if (g === 'alliance' || g === 'vagabond' || swornAllies(s, 'alliance', g) || allied(s, 'alliance', g)) continue; // Mahakam's dwarves and any ally stand aside
     const w = cl.w[g] || 0; cl.w[g] = 0; fell(s, cid, g, w, undefined, 'alliance');
     let other = 0;
     for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }

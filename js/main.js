@@ -18,8 +18,9 @@ import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
 import { pieceHref } from '../witcher/pieces.js';
-import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE, HUNT_GUIDE } from '../witcher/guides.js';
+import { GUIDES, GUIDE_ORDER, DEALS_GUIDE, WIN_GUIDE, MONSTER_GUIDE, HUNT_GUIDE, ALLIANCE_GUIDE } from '../witcher/guides.js';
 import { bountiesAt, pactBetween } from './deals.js';
+import { allyOf, ALLY_SHARE, ALLY_BREAK } from './relations.js';
 import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
@@ -228,11 +229,12 @@ const PIECE_HELP = {
   trade: ['Trading house', 'The Guilds score for each one they open, pay dividends once they have one, and recruit and craft here.'],
   temple: ['Temple', 'Holy ground: the Church rule this region whoever has more soldiers. They craft and recruit here, and a rite scores 1 VP for each temple of its type.'],
   citadel: ['Forge', 'Mahakam score when they build one, and each forge sends another dwarf into the Deep Halls every Dawn. Losing one sends their dearest elder home.'],
-  market: ['Trading hall', 'Mahakam score when they build one, craft here and draw a card more each Dusk for each; the Banker pays 1 VP for every hall.'],
+  market: ['Trading hall', 'Mahakam score when they build one, craft here and draw a card more each Dusk for each; the Banker pays out for every hall.'],
   shaft: ['Shaft', 'A way in and out of Mahakam\'s Deep Halls: dwarves rise here or go down here.'],
   longhall: ['Longhall', 'Skellige score for each new one, recruit here every Dawn and craft here.'],
   fire: ['Raiding fire', 'Every Dawn it may spread to a neighbouring region and burn an enemy building there.'],
   raider: ['Raiders', 'Anyone but Skellige setting sail from this port pays Skellige a card or fights the Raiders.'],
+  hold: ['The Great Gate of Mahakam', 'Mahakam\'s home under the mountains. It can never be destroyed and gives no points, but the dwarves will always fight to hold this region.'],
   jarl: ['The Jarl', 'Counts as two soldiers for rule and fights as two more. He can\'t be killed: left alone with enemies he goes home to Kaer Trolde.'],
 };
 function pieceTip(spec, cid) {
@@ -325,6 +327,8 @@ function guideHTML(f) {
   h += `<h4>How you score</h4>${li((cg && cg.score) || g.score)}<h4>Special rules</h4>${rules(CONT() ? g.rules.filter(([n]) => n !== 'Short wars') : g.rules)}`;
   h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
   if (cg && cg.turn) h += `<h4>In the campaign</h4>${li(cg.turn)}`;
+  const CHOME = { mahakam: 'The Great Gate of Mahakam stands in the Mahakam Mountains: it marks your home, can never be destroyed and gives no points.', alliance: 'Where you rise, Dol Blathanna or Brokilon, is picked on the setup screen.', eyrie: 'A road runs from Tretogor to Oxenfurt.', marquise: 'A road runs south from Vizima to Brugge.' };
+  if (CONT() && CHOME[f]) h += `<h4>${cg && cg.turn ? 'Also in the campaign' : 'In the campaign'}</h4>${li([CHOME[f]])}`;
   // The campaign's three approved rules also hold on the Northern Realms map (new games from Dec 2026).
   const rr = !CONT() && THEME.id === 'witcher' && (S && S.opts && S.phase !== 'setup' ? !!S.opts.realmsRules : true);
   const RRULES = { marquise: 'Imperial forts: your soldiers defending a settlement with barracks or the Imperial Palace deal one hit more.', eyrie: 'A Political Coup costs you at most 3 VP.' };
@@ -333,6 +337,7 @@ function guideHTML(f) {
   if (g.leaders) h += `<h4>Leaders</h4>${rules(g.leaders)}`;
   h += `<div class="gd-two"><div><h4>Playing as them</h4>${li(g.as)}</div><div><h4>Playing against them</h4>${li(g.against)}</div></div>`;
   h += `<h4>Deals (any faction, once per Day each)</h4>${rules(DEALS_GUIDE)}`;
+  if (CONT() || (S && S.opts && S.opts.alliances)) h += `<h4>Alliances (campaign)</h4>${rules(ALLIANCE_GUIDE)}`;
   // In the campaign the Witcher doesn't answer for others' losses to monsters (js/proposals.js, witcherNoLoss).
   h += `<h4>Monsters</h4>${rules(CONT() ? MONSTER_GUIDE.map(([n, t]) => [n, t.replace(/ But the realm holds him to account:[^.]*\./, '')]) : MONSTER_GUIDE)}`;
   if (CONT()) h += `<h4>The Wild Hunt (campaign winters)</h4>${rules(HUNT_GUIDE)}`;
@@ -1025,7 +1030,7 @@ function renderMapSeen() {
       }
       const own = st.tok.find((k) => k.t === t); const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
-      h += `<g data-pc="t:${t}:${own && own.f ? own.f : ''}"><circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t, x, y, 105, col)}</g>`;
+      h += `<g data-pc="t:${t}:${own && own.f ? own.f : ''}"><circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t === 'hold' ? 'citadel' : t, x, y, 105, col)}</g>`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
     });
     // The Wild Hunt: a rift (face down: you see where, not what) and the White Frost.
@@ -1146,6 +1151,7 @@ function tileSub(p, me) {
   if (me && p.f !== 'vagabond' && me.f === 'vagabond' && me.vb && relWord(me.vb.rel[p.f])) bits.push(relWord(me.vb.rel[p.f]));
   const pact = ((S.deals && S.deals.pacts) || []).find((x) => x.a === p.f || x.b === p.f);
   if (pact) bits.push(`truce with ${FACTIONS[pact.a === p.f ? pact.b : pact.a].short}`);
+  const al = allyOf(S, p.f); if (al) bits.unshift(`allied with ${FACTIONS[al].short}`); // alliances first: they last
   return bits.slice(0, 2).join(' · ');
 }
 function renderOpps() {
@@ -1580,7 +1586,9 @@ const onDark = (f) => (FACTIONS[f].color === '#2e2d35' ? '#c9c4d4' : FACTIONS[f]
 // Standing pacts for a faction (Witcher ruleset deals).
 function pactRows(f) {
   const ps = ((S.deals && S.deals.pacts) || []).filter((x) => x.a === f || x.b === f);
-  return ps.map((x) => { const o = x.a === f ? x.b : x.a; return `<div class="row">Pact with <b style="color:${onDark(o)}">${FACTIONS[o].short}</b> until ${FACTIONS[x.by].short}'s next turn</div>`; }).join('');
+  const al = allyOf(S, f);
+  const ally = al ? `<div class="row">Allied with <b style="color:${onDark(al)}">${FACTIONS[al].short}</b>: they never fight each other, march through each other's lands, and share a win within ${ALLY_SHARE} VP. Breaking it costs ${ALLY_BREAK} VP.</div>` : '';
+  return ally + ps.map((x) => { const o = x.a === f ? x.b : x.a; return `<div class="row">Pact with <b style="color:${onDark(o)}">${FACTIONS[o].short}</b> until ${FACTIONS[x.by].short}'s next turn</div>`; }).join('');
 }
 function clearingTip(cid) { return withFog(() => clearingTipSeen(cid)); }
 function clearingTipSeen(cid) {
@@ -1875,8 +1883,10 @@ const ACT_HELP = [
   [/^recruit/i, (f) => (f === 'marquise' ? `Place a warrior at each recruiter (${countOnMap(S, 'marquise', 'recruiter')} now). Once per turn.` : f === 'eyrie' ? 'Place a warrior at a roost in a clearing matching the card.' : f === 'alliance' ? 'Place a warrior in a clearing with a base.' : 'Place warriors.')],
   [/^overwork|forced labour/i, () => 'Spend a card matching a sawmill\'s clearing to put one wood there.'],
   [/^craft/i, (f) => `Spend crafting pieces (${{ marquise: 'workshops', eyrie: 'roosts', alliance: 'sympathy', vagabond: 'hammers' }[f] || 'crafting pieces'}) in clearings matching a card's cost. Items score points; Stones stay in play for good.`],
+  [/^offer an alliance/i, () => `Offer a lasting alliance (one at a time each): you each pay a card, never fight each other, can march through each other's lands, and if one of you wins, the other shares it when within ${ALLY_SHARE} VP. Breaking it costs ${ALLY_BREAK} VP.`],
+  [/^break the alliance/i, () => `End your alliance: you lose ${ALLY_BREAK} VP, and you may attack your old ally straight away.`],
   [/^treasury/i, () => 'Spend your coin: two soldiers where you rule, a fort (its defenders deal one hit more), or one of your three upgrades. Each kind once a Day. Coin comes in every Dawn.'],
-  [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract, or agree a truce. Each kind once per Day.${sellWhyNot()}`],
+  [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract, agree a truce${S && S.opts && S.opts.alliances ? ', or sign or break an alliance' : ''}. Each kind once per Day.${sellWhyNot()}`],
   [/spread sympathy/i, () => { const p = S.players.find((x) => x.f === 'alliance'); return `Spend supporters matching a clearing next to your sympathy to place a token there. ${p ? nextScore(p) : ''}`; }],
   [/^revolt|uprising/i, () => 'Spend two supporters matching a sympathetic clearing: remove every enemy piece there, build a base and place warriors.'],
   [/^mobili/i, () => 'Add a card from your hand to your supporters.'],
@@ -2926,7 +2936,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, goals: true, alliances: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -2934,6 +2944,14 @@ function lengthOpts(len) { return { winVP: len, ...(len <= 40 ? { nilCost: [0, 1
 // Game length (Witcher ruleset): the VP needed to win.
 const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
 try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
+// Where the Scoia'tael rise in the campaign: Dol Blathanna, Brokilon or either at random (opts.scoiaHome, a settlement id).
+const SCOIA_HOMES = [['Dol Blathanna', 'Dol Blathanna', 'the Valley of Flowers, east'], ['Brokilon', 'Brokilon', 'the dryad forest, south west'], ['random', 'Random', 'either']];
+try { pick.home = localStorage.getItem('woodland-scoiahome') || 'Dol Blathanna'; } catch (_) { pick.home = 'Dol Blathanna'; }
+function scoiaHomeId() {
+  const homes = (THEME.start && THEME.start.scoiatael) || []; if (!homes.length) return undefined;
+  const named = homes.find((c) => CLEARINGS[c] && THEME.names && THEME.names[c] === pick.home);
+  return named ?? homes[Math.floor(Math.random() * homes.length)];
+}
 try { pick.treas = localStorage.getItem('woodland-treasury') === '1'; } catch (_) { pick.treas = false; }
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
 function drawSetup() {
@@ -2952,6 +2970,8 @@ function drawSetup() {
   // The treasury on the Northern Realms is a choice (the campaign always has it): off by default.
   $('pickTreas').innerHTML = [[false, 'Off', 'as Root'], [true, 'On', 'coin, forts, upgrades']].map(([v, n, d]) => `<button data-v="${v ? 1 : 0}" class="${pick.treas === v ? 'on' : ''}" title="${v ? 'Each faction earns coin every Dawn to reinforce, build forts and buy three faction upgrades. Untested on this map: it may tip the balance.' : 'No treasury.'}">${n} <small>${d}</small></button>`).join('');
   $('treasRow').classList.toggle('hidden', pick.rules !== 'witcher');
+  $('pickHome').innerHTML = SCOIA_HOMES.map(([v, n, d]) => `<button data-v="${esc(v)}" class="${pick.home === v ? 'on' : ''}">${esc(n)} <small>${esc(d)}</small></button>`).join('');
+  $('homeRow').classList.toggle('hidden', pick.rules !== 'campaign');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
@@ -2969,6 +2989,7 @@ $('pickRules').addEventListener('click', (e) => {
   useTheme(...RULE(pick.rules)); drawSetup();
 });
 $('pickTreas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.treas = b.dataset.v === '1'; try { localStorage.setItem('woodland-treasury', b.dataset.v); } catch (_) { /* ignore */ } drawSetup(); });
+$('pickHome').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.home = b.dataset.v; try { localStorage.setItem('woodland-scoiahome', pick.home); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
 
@@ -3016,7 +3037,10 @@ async function host(fresh) {
   const w = S.players.find((p) => p.f === S.winner);
   play('win');
   const co = S.coWinner ? S.players.find((p) => p.f === S.coWinner) : null;
-  const youWon = mine(w) || (co && mine(co));
+  const cos = (S.coWinners || (S.coWinner ? [S.coWinner] : [])).map((f) => S.players.find((p) => p.f === f)).filter(Boolean);
+  const youWon = mine(w) || cos.some(mine);
+  const coWords = cos.map((p) => FACTIONS[p.f].short).join(' and ');
+  const coWhy = cos.map((p) => (p.f === 'vagabond' && p.coalition === S.winner ? "the Vagabond's coalition" : `their alliance with ${FACTIONS[p.f].short}`)).join(' and ');
   const watching = !S.players.some(mine);
   const rows = S.players.slice().sort((a, b) => b.vp - a.vp).map((p) => {
     const src = (S.vpSrc && S.vpSrc[p.f]) || {};
@@ -3026,7 +3050,7 @@ async function host(fresh) {
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
-  $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
+  $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with ${coWords}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, sharing it through ${coWhy}` : ''}${S.allyMissed ? `. Their allies, ${FACTIONS[S.allyMissed].short}, were more than ${ALLY_SHARE} VP behind and don't share it` : ''}.</p>${rows}
     <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}<button class="big" id="btnEndReport">Match report</button><button class="big" onclick="location.reload()">New setup</button></div>`);
   $('btnEndReport').addEventListener('click', () => { rpTab = 'points'; openReport(); });
   if ($('btnReplay')) $('btnReplay').addEventListener('click', () => startReplay(rec));

@@ -8,7 +8,7 @@
 
 import { isSea, regionAt, W as ART_W, H as ART_H } from '../world/paint.js';
 import { PLACES as WORLD_PLACES } from '../world/world-data.js';
-import { buildRegions, ROAD_VIA } from '../world/regions.js';
+import { buildRegions, ROAD_VIA, ROADS_LATE } from '../world/regions.js';
 
 export const K = 8; // map units per art pixel
 export const ORIGIN = { x: 206, y: 71 }; // the board's top left on the world map, in art pixels
@@ -54,8 +54,9 @@ export const CROAD_VIA = (() => {
   }
   return out;
 })();
+const LATE = new Set(ROADS_LATE.map(([a, b]) => Math.min(idOf(a), idOf(b)) + '-' + Math.max(idOf(a), idOf(b))));
 export const CFORESTS = (() => {
-  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]) && !CROAD_VIA[e[0] + '-' + e[1]]);
+  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]) && !CROAD_VIA[e[0] + '-' + e[1]] && !LATE.has(e[0] + '-' + e[1]));
   const nb = P.map((c) => land.filter((e) => e.includes(c.id)).map((e) => (e[0] === c.id ? e[1] : e[0]))
     .sort((a, b) => Math.atan2(P[a].y - c.y, P[a].x - c.x) - Math.atan2(P[b].y - c.y, P[b].x - c.x)));
   const used = new Set(); const faces = [];

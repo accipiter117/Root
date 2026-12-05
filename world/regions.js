@@ -91,7 +91,11 @@ export const ROADS_CUT = [['Lan Exeter', 'Pont Vanis'], ['Tretogor', 'Vizima'], 
 // Roads that bend round something on the way (art pixels, in order from the first hub to the second).
 // Hengfors to Daevon runs north round the mountains through the green pass by the white tower.
 export const ROAD_VIA = { 'Hengfors|Daevon': [[833, 121], [924, 115], [973, 136], [1012, 183], [1071, 201]] };
-export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon']];
+// Roads added after the wilds were settled (Dec 2026: Tretogor and Vizima joined up with their own
+// lands, never with each other). campaign/build.js leaves them out of the wilds, so the wilds and lairs
+// in saved games stay put. Tretogor to Oxenfurt joins two cities, the one break in the no-neighbours-alike rule.
+export const ROADS_LATE = [['Tretogor', 'Oxenfurt'], ['Vizima', 'Brugge']]; // Vizima to Gors Velen was tried: it opened Vizima to the west coast and Nilfgaard's bot fell from 14% to 5%
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon'], ...ROADS_LATE];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.

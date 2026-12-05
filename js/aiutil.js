@@ -6,6 +6,8 @@ import { THEME } from './theme.js';
 import { battleBonus } from './treasury.js';
 import { pactBetween } from './deals.js';
 import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards, palaceFixed } from './engine.js';
+import { goalMove, goalBattle } from './goals.js';
+import { allied } from './relations.js';
 
 export function cardValue(s, f, c) {
   const info = CARD_INFO[c.key];
@@ -37,7 +39,8 @@ export function income(s, f) { return f === 'eyrie' ? (EYRIE.roostVP[countOnMap(
 // How dangerous a faction looks: its score plus a couple of turns of income.
 export function threat(s, f) { const p = P(s, f); if (oldThreat(s)) return p.vp; return p.vp + 2.5 * income(s, f); }
 export function battleValue(s, att, def, cid) {
-  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0); // keep your word unless it's really worth it
+  if (allied(s, att, def)) return -99; // allies never fight
+  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0) + goalBattle(s, att, def, cid); // keep your word unless it's really worth it; campaign aims (goals.js)
 }
 function battleValueRaw(s, att, def, cid) {
   if (def === 'monster') return monsterBattleValue(s, att, cid);
@@ -216,6 +219,7 @@ export function scoreMove(s, f, m) {
   if (!(s.opts && s.opts.oldMarch) && s.ts && s.ts.moved && s.ts.moved.includes(`${f}:${to}>${from}`)) v -= 3;
   // Prefer moving surplus, not everything.
   v -= Math.abs(n - Math.max(1, cur - 1)) * 0.05;
+  v += goalMove(s, f, m); // campaign aims (goals.js)
   return v;
 }
 

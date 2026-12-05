@@ -22,6 +22,7 @@ import {
 } from './engine.js';
 import { THEME } from './theme.js';
 import { genericAnswer, scoreMove, cardValue, threatNear } from './aiutil.js';
+import { goalRally } from './goals.js';
 import { battleActs, bestOf, commonScore } from './kit.js';
 
 const shafts = (s) => s.board.filter((c) => c.tok.some((t) => t.f === 'mahakam' && t.t === 'shaft')).map((c) => c.id);
@@ -40,7 +41,7 @@ export async function setup(s) {
   const st = THEME.start || {};
   for (const [cid, n] of Object.entries((st.garrison && st.garrison.mahakam) || {})) C(s, +cid).w.mahakam = n;
   const home = st.mahakamHome;
-  if (home !== undefined) { const c = C(s, home); const i = c.b.indexOf(null); if (i >= 0) c.b[i] = { t: 'citadel', f: 'mahakam' }; c.tok.push({ t: 'shaft', f: 'mahakam' }); }
+  if (home !== undefined) { const c = C(s, home); const i = c.b.indexOf(null); if (i >= 0) c.b[i] = { t: 'citadel', f: 'mahakam' }; c.tok.push({ t: 'shaft', f: 'mahakam' }); if (s.opts && s.opts.mahakamHold) c.tok.push({ t: 'hold', f: 'mahakam' }); }
   log(s, `Mahakam opens its gates${home !== undefined ? ` at ${cname(home)}` : ''}.`);
 }
 
@@ -158,7 +159,7 @@ export const ai = {
       const ck = a.card !== undefined && a.card >= 0 ? p.hand.find((k) => k.id === a.card) : null; const cardCost = ck ? cardValue(s, 'mahakam', ck) * 0.4 : 0;
       if (a.type === 'build') return 3.2 + (a.bt === 'citadel' ? (countOnMap(s, 'mahakam', 'citadel') <= countOnMap(s, 'mahakam', 'market') ? 0.4 : 0) : 0.2) - threatNear(s, a.cid, 'mahakam') * 0.2 - cardCost;
       if (a.type === 'dig') return 2.2 + Math.min(4, ma.halls) * 0.3 - cardCost;
-      if (a.type === 'rise') return ma.halls >= 2 ? 1 + a.n * 0.25 + (C(s, a.cid).b.some((b) => b && b.f === 'mahakam') ? 0.4 : 0) - (a.n < Math.min(4, ma.halls) ? 0.3 : 0) : 0.2;
+      if (a.type === 'rise') return goalRally(s, 'mahakam', a.cid) + (ma.halls >= 2 ? 1 + a.n * 0.25 + (C(s, a.cid).b.some((b) => b && b.f === 'mahakam') ? 0.4 : 0) - (a.n < Math.min(4, ma.halls) ? 0.3 : 0) : 0.2);
       if (a.type === 'recruit') return 1.1;
       if (a.type === 'descend') return -1;
       if (a.type === 'move') return scoreMove(s, 'mahakam', a);

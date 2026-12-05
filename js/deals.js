@@ -16,14 +16,14 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed,
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed, discard,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
 import { ADJ } from './data.js';
-import { scoreMove } from './aiutil.js';
+import { scoreMove, threat } from './aiutil.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
-import { swornEnemies, swornAllies } from './relations.js';
+import { swornEnemies, swornAllies, alliesOn, allyOf, allied, ALLY_BREAK, ALLY_SHARE } from './relations.js';
 const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : fname(b.target));
 
 export const dealsOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.deals !== false);
@@ -78,6 +78,16 @@ export function dealActions(s, f) {
     if (!done.loan && !(s.loans || []).some((l) => l.f === f)) acts.push({ type: 'guildLoan', path: [{ v: 'Deal', label: 'Deals' }, { v: 'guild', label: 'Buy from the Guilds' }, { v: 'loan', label: 'A Vivaldi loan: two cards now, three back within two rounds' }] });
   }
   if (!done.expose) acts.push(...exposeActions(s, f));
+  // Alliances (relations.js): offer one to any faction that isn't a sworn enemy, when neither side has
+  // one, each paying a card; or break your own (ALLY_BREAK VP). Once a Day either way.
+  if (alliesOn(s) && !done.ally) {
+    const mine = allyOf(s, f);
+    if (mine) acts.push({ type: 'dealBreak', with: mine, path: [{ v: 'Deal', label: 'Deals' }, { v: 'break', label: `Break the alliance with ${fname(mine)} (-${ALLY_BREAK} VP)` }] });
+    else if (p.hand.length) for (const o of s.players) {
+      if (o.f === f || swornEnemies(s, f, o.f) || allyOf(s, o.f) || !o.hand.length) continue;
+      for (const k of p.hand) acts.push({ type: 'dealAlly', with: o.f, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'ally', label: 'Offer an alliance' }, { v: o.f, label: `To ${fname(o.f)}` }, { v: 'k' + k.id, label: `Pay ${cardLabel(k)}`, card: k.id }] });
+    }
+  }
   if (f !== 'vagabond') {
     // Sell a crafted item to the Witcher.
     if (!s.opts.noSell && v && !done.sell && p.items.length && v.hand.length && v.vb.rel[f] !== 'hostile') { // anywhere on the map: a rider carries it to him
@@ -106,7 +116,7 @@ export function dealActions(s, f) {
     // Offer a truce to a neighbouring faction.
     if (!s.opts.noTruce && !done.truce && p.hand.length) {
       for (const o of s.players) {
-        if (o.f === f || pactBetween(s, f, o.f) || swornEnemies(s, f, o.f) || swornAllies(s, f, o.f)) continue; // sworn enemies never deal; sworn allies need no truce
+        if (o.f === f || pactBetween(s, f, o.f) || swornEnemies(s, f, o.f) || swornAllies(s, f, o.f) || allied(s, f, o.f)) continue; // sworn enemies never deal; sworn allies need no truce
         // You can also pay the Witcher off, if he's in or next to one of your settlements.
         const near = o.f === 'vagabond' ? vc !== null && [vc, ...ADJ[vc]].some((n) => piecesAt(s, n, f))
           : s.board.some((c) => piecesAt(s, c.id, f) && [c.id, ...ADJ[c.id]].some((n) => piecesAt(s, n, o.f)));
@@ -175,6 +185,25 @@ export async function applyDeal(s, f, a) {
   if (a.type === 'guildLoan') {
     done.loan = true; draw(s, f, 2); (s.loans ||= []).push({ f, due: s.round + 2 });
     log(s, `${fname(f)} take a Vivaldi loan: two cards now, three to repay within two rounds.`);
+    return true;
+  }
+  if (a.type === 'dealAlly') {
+    done.ally = true;
+    const o = a.with;
+    const ok = await ask(s, o, { type: 'dealAlly', from: f, text: `${fname(f)} offer you an alliance. Neither of you may attack the other, each may march through the other's lands, and if one of you wins, the other shares the victory when within ${ALLY_SHARE} VP. It lasts until one side breaks it, which costs ${ALLY_BREAK} VP. Each side pays a card.`, options: yesNo });
+    if (ok !== 'yes' || allyOf(s, o) || allyOf(s, f)) { (d.allyNo ||= {})[f + '>' + o] = s.round; log(s, `${fname(o)} turn down ${fname(f)}'s offer of an alliance.`); return true; }
+    const theirs = await ask(s, o, { type: 'dealPay', text: `Seal the alliance with ${fname(f)}: pay which card?`, options: P(s, o).hand.map((k) => ({ id: k.id, label: cardLabel(k), card: k.id })) });
+    discard(s, takeFromHand(s, f, a.card)); discard(s, takeFromHand(s, o, theirs));
+    (d.alliances ||= []).push({ a: f, b: o, made: s.round });
+    d.pacts = d.pacts.filter((p) => !((p.a === f && p.b === o) || (p.a === o && p.b === f))); // the alliance replaces any truce
+    log(s, `${fname(f)} and ${fname(o)} sign an alliance.`);
+    return true;
+  }
+  if (a.type === 'dealBreak') {
+    done.ally = true;
+    d.alliances = (d.alliances || []).filter((x) => !(x.a === f || x.b === f));
+    log(s, `${fname(f)} break their alliance with ${fname(a.with)}!`);
+    addVP(s, f, -ALLY_BREAK, 'breaking an alliance');
     return true;
   }
   if (a.type === 'dealTruce' || a.type === 'dealSafe') {
@@ -314,6 +343,18 @@ export function dealPick(s, f, actions, cv) {
       if (bs.length) return cheapest(s, f, bs, cv);
     }
   }
+  // Alliances: break one with an ally running away with it (too far ahead to share the win), or offer
+  // one to a neighbour of about our size we don't mean to fight (test option noAllyBot: never).
+  if (alliesOn(s) && !s.opts.noAllyBot) {
+    const goal = s.opts.winVP || 30;
+    const brk = acts.find((a) => a.type === 'dealBreak');
+    if (brk) { const o = P(s, brk.with); const reach = s.board.some((c) => warriors(s, c.id, f) >= 3 && [c.id, ...ADJ[c.id]].some((n) => C(s, n).b.some((b) => b && b.f === o.f))); if (o.vp >= p.vp + ALLY_SHARE + 3 && o.vp >= goal * 0.6 && reach) return brk; }
+    const offers = acts.filter((a) => a.type === 'dealAlly' && wantAlly(s, f, a.with) > 0 && !recentlyRefused(s, f, a.with));
+    if (offers.length && p.hand.length >= 3 && s.round >= 2) {
+      const best = offers.map((a) => a.with).sort((x, y) => wantAlly(s, f, y) - wantAlly(s, f, x))[0];
+      return cheapest(s, f, offers.filter((a) => a.with === best), cv);
+    }
+  }
   // Pay off the Witcher if there's a bounty on us he can reach.
   const vc = vbHere(s);
   if (vc !== null && p.hand.length >= 2 && D(s).bounties.some((b) => b.target === f && (b.cid === vc || ADJ[vc].includes(b.cid)))) {
@@ -333,6 +374,26 @@ export function dealPick(s, f, actions, cv) {
   return null;
 }
 
+// How much a bot wants an alliance with o: neighbours of about the same score whose aims don't clash.
+// Lore: the Scoia'tael and Mahakam, and Redania and the Church, look for each other; Redania never
+// allies with the Merchants' Guild (it means to take Novigrad from them). Below 0: not at all.
+const ALLY_LIKE = { 'alliance|mahakam': 3, 'church|eyrie': 3 };
+const ALLY_NEVER = new Set(['eyrie|guilds']);
+const pk = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+const recentlyRefused = (s, f, o) => { const r = (s.deals && s.deals.allyNo) || {}; return r[f + '>' + o] !== undefined && s.round - r[f + '>' + o] < 3; };
+export function wantAlly(s, f, o) {
+  if (ALLY_NEVER.has(pk(f, o))) return -1;
+  const p = P(s, f); const q = P(s, o); if (!q) return -1;
+  // Never the faction most likely to win (points plus what they score each turn, aiutil threat()).
+  const topT = Math.max(...s.players.filter((x) => x.f !== f).map((x) => threat(s, x.f)));
+  if (threat(s, o) >= topT && threat(s, o) > threat(s, f) && !ALLY_LIKE[pk(f, o)]) return -1;
+  if (Math.abs(q.vp - p.vp) > 8) return -1; // too far apart for a shared win to mean much
+  let contact = 0; // our pieces next to theirs
+  for (const c of s.board) if (hasPieces(s, c.id, f)) for (const n of [c.id, ...ADJ[c.id]]) if (hasPieces(s, n, o)) contact++;
+  if (!contact && !ALLY_LIKE[pk(f, o)]) return -1;
+  return (ALLY_LIKE[pk(f, o)] || 0) + Math.min(contact, 6) * 0.5 - Math.abs(q.vp - p.vp) * 0.2;
+}
+
 /** A bot's answer to a deal offer, or undefined if the prompt isn't one. */
 export function dealAnswer(s, f, prompt, cv) {
   const top = (except) => Math.max(...s.players.filter((o) => o.f !== except).map((o) => o.vp));
@@ -350,6 +411,7 @@ export function dealAnswer(s, f, prompt, cv) {
     const owed = D(s).bounties.filter((b) => b.target === prompt.from).reduce((t, b) => t + b.cards.length, 0);
     return owed > 1 ? 'no' : 'yes';
   }
+  if (prompt.type === 'dealAlly') return wantAlly(s, f, prompt.from) >= 0 && P(s, f).hand.length >= 1 ? 'yes' : 'no';
   if (prompt.type === 'dealPact') {
     // Accept unless the offerer is out in front.
     return P(s, prompt.from).vp >= top(prompt.from) + 2 ? 'no' : 'yes';

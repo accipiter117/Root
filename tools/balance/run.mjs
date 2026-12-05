@@ -10,10 +10,13 @@ const FS = (process.env.F || 'marquise,eyrie,alliance,vagabond,guilds,church,mah
 const O = JSON.parse(process.env.O || '{}');
 const out = { n: 0, wins: {}, fin: {}, src: {}, rounds: 0, rule: {}, war: {}, bld: {}, vpR: {}, err: 0 };
 for (let i = START; i < START + N; i++) {
-  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, ...O }); // as a new campaign from the setup screen
+  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, goals: true, alliances: true, scoiaHome: i % 2 ? 38 : 21, ...O }); // as a new campaign from the setup screen
   let w;
   try { await runSetup(s); w = await playLoop(s); } catch (e) { out.err++; console.error(e.stack); continue; }
   out.n++; out.wins[w] = (out.wins[w] || 0) + 1; out.rounds += s.round;
+  const al = (out.al ||= { standing: 0, shared: 0, pairs: {}, co: {} });
+  for (const x of (s.deals && s.deals.alliances) || []) { al.standing++; const k = [x.a, x.b].sort().join('+'); al.pairs[k] = (al.pairs[k] || 0) + 1; }
+  for (const c of s.coWinners || []) { al.shared++; al.co[c] = (al.co[c] || 0) + 1; }
   for (const [f, o] of Object.entries(s.vpSrc || {})) for (const [k, v] of Object.entries(o)) { out.src[f] ||= {}; out.src[f][k] = (out.src[f][k] || 0) + v; }
   for (const p of s.players) {
     out.fin[p.f] = (out.fin[p.f] || 0) + p.vp;
