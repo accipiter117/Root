@@ -327,8 +327,8 @@ function guideHTML(f) {
   h += `<h4>How you score</h4>${li((cg && cg.score) || g.score)}<h4>Special rules</h4>${rules(CONT() ? g.rules.filter(([n]) => n !== 'Short wars') : g.rules)}`;
   h += `<h4>Your turn</h4><div class="gd-ph">${Object.entries(g.turn).map(([k, v]) => `<div>${k}</div><div>${li(v)}</div>`).join('')}</div>`;
   if (cg && cg.turn) h += `<h4>In the campaign</h4>${li(cg.turn)}`;
-  const CHOME = { mahakam: 'The Great Gate of Mahakam stands in the Mahakam Mountains: it marks your home, can never be destroyed and gives no points.', alliance: 'Where you rise, Dol Blathanna or Brokilon, is picked on the setup screen.', eyrie: 'A road runs from Tretogor to Oxenfurt.', marquise: 'A road runs south from Vizima to Brugge.' };
-  if (CONT() && CHOME[f]) h += `<h4>${cg && cg.turn ? 'Also in the campaign' : 'In the campaign'}</h4>${li([CHOME[f]])}`;
+  const CHOME = { mahakam: ['The Great Gate of Mahakam stands in the Mahakam Mountains: it marks your home, can never be destroyed and gives no points.', 'A small faction: 22 dwarves in all.'], alliance: ['Where you rise, Dol Blathanna or Brokilon, is picked on the setup screen.'], eyrie: ['A road runs from Tretogor to Oxenfurt.'], marquise: ['A road runs south from Vizima to Brugge.'], guilds: ['A small faction: 18 sellswords in all.'], church: ['A small faction: 26 of the Faithful in all.'] };
+  if (CONT() && CHOME[f]) h += `<h4>${cg && cg.turn ? 'Also in the campaign' : 'In the campaign'}</h4>${li(CHOME[f])}`;
   // The campaign's three approved rules also hold on the Northern Realms map (new games from Dec 2026).
   const rr = !CONT() && THEME.id === 'witcher' && (S && S.opts && S.phase !== 'setup' ? !!S.opts.realmsRules : true);
   const RRULES = { marquise: 'Imperial forts: your soldiers defending a settlement with barracks or the Imperial Palace deal one hit more.', eyrie: 'A Political Coup costs you at most 3 VP.' };
@@ -2936,7 +2936,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, goals: true, alliances: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.

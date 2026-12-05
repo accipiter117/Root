@@ -140,6 +140,13 @@ export const MAHAKAM = { leanCitadelVP: [2, 4, 5, 6], leanMarketVP: [3, 4, 5, 6]
     { k: 'envoy', name: 'Envoy', cost: 4, crown: 3, act: 'rise', text: 'Rise from the Deep Halls once more each Day.' },
     { k: 'elder', name: 'The Elder', cost: 4, crown: 3, act: 'elder', text: '2 VP at Dusk.', lean: 'One more action of any kind each Day.' },
   ] };
+// The smaller factions trimmed (Matthew, Dec 2026; opts.minorTrim, new campaigns): smaller armies and
+// lower scoring for the Guilds, the Church and Mahakam (read through minor() in engine.js).
+export const MINOR = {
+  guilds: { warriors: 18, divBase: 3, vivaldi: 1 }, // dividends: up to 3 VP plus 1 per trading house each Dawn (was 5, Vivaldi Bank +2)
+  church: { warriors: 26 }, // smaller army only (was 30); its bot already wins little
+  mahakam: { warriors: 22, citadelVP: [1, 3, 4, 5], marketVP: [2, 3, 4, 5] }, // tracks a point lower
+};
 // Skellige (Lords of the Hundreds): clansmen, the Jarl, 8 longhalls, 6 raiding fires, 6 Raider tokens.
 export const SKELLIGE = { warriors: 25, longhalls: 8, fires: 6, raiders: 6, command: 2, tribute: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6], longhallVP: [1, 1, 2, 2, 3, 3, 4, 4], // a new longhall scores like any builder's building
   // tribute: VP by regions held alone (two regions alone pay 1)

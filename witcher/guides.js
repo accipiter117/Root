@@ -184,10 +184,10 @@ Object.assign(GUIDES, {
   guilds: {
     title: 'Novigrad Guilds', tag: 'The merchants', who: 'The merchant princes of the Free City and the Vivaldi Bank. They rarely need to fight: everyone else makes them rich by buying from them.',
     setup: ['A trading house and 3 sellswords in Novigrad, and 2 coin.'],
-    score: ['Opening a trading house: 2, 3, 3 then 4 VP for each of a type.', 'Dividends at Dawn: 1 VP for every 2 coin you hold, up to 5, once you own a trading house.', 'Crafting at trading houses.'],
+    score: ['Opening a trading house: 2, 3, 3 then 4 VP for each of a type.', 'Dividends at Dawn: 1 VP for every 2 coin you hold, once you own a trading house, up to 3 plus 1 for each trading house.', 'Crafting at trading houses.'],
     rules: [['Open books', 'Your hand is shown to everyone. It is your shop window.'], ['Services', 'Once a Day each, any faction may buy a card from your hand, Passage on the rivers for a turn, or a Vivaldi loan (two cards now, three back within two rounds, or 2 VP to you). They pay in soldiers from their supply, which you hold as takings.'], ['Waterborne', 'Your sellswords use the rivers as roads.'], ['Novigrad\'s walls', 'Your sellswords defending Novigrad deal one hit more.'], ['Protectionism', 'If nobody bought anything, the bank gives you 3 coin at Dawn.'], ['Losing a house', 'A trading house destroyed costs you coin.']],
     turn: { Dawn: ['Takings become coin (the soldiers go home). Score dividends.'], Day: ['Craft at trading houses, then spend 1 coin each to move, battle, recruit (by water or at a trading house) or draw, or 2 coin to open a trading house where your sellswords stand.'], Dusk: ['Set the price of your cards, draw 1 plus 1 for every 3 trading houses, discard down to 5.'] },
-    as: ['Keep 8 to 10 coin at Dawn: dividends pay every turn.', 'Spread trading houses along the rivers and coast.', 'Price cards so others can afford them: every sale is coin.'],
+    as: ['Keep two coin at Dawn for every point your dividends can pay, and spend the rest: more trading houses raise the cap.', 'Spread trading houses along the rivers and coast.', 'Price cards so others can afford them: every sale is coin.'],
     against: ['Buying from them makes them richer; buy only what you need.', 'Burn trading houses: each costs them coin.'],
   },
   church: {
@@ -202,7 +202,7 @@ Object.assign(GUIDES, {
   mahakam: {
     title: 'Mahakam', tag: 'The dwarves', who: 'The dwarves under their Elder: mines, forges and trading halls, and a road under the map.',
     setup: ['A forge and a shaft at Mount Carbon, dwarves in Vergen and Mount Carbon, 2 in the Deep Halls.'],
-    score: ['Only two things of your own score: building forges (2, 4, 5, 6 VP) and trading halls (3, 4, 5, 6 VP), and a crown for each elder won (2, 4 or 6 VP, once each).', 'Like everyone, you also score for removing enemy pieces, slaying monsters and crafting at trading halls.', 'The Banker pays gold, not points (1 for every trading hall each Dawn); the Elder gives one more action of any kind each Day.'],
+    score: ['Only two things of your own score: building forges (1, 3, 4, 5 VP) and trading halls (2, 3, 4, 5 VP), and a crown for each elder won (2, 4 or 6 VP, once each).', 'Like everyone, you also score for removing enemy pieces, slaying monsters and crafting at trading halls.', 'The Banker pays gold, not points (1 for every trading hall each Dawn); the Elder gives one more action of any kind each Day.'],
     rules: [['The Deep Halls', 'Off the map, joined to every region with a shaft. Only Mahakam goes there.'], ['Shafts', 'Four, and only in the hills and mountains.'], ['The Council', 'Nine elders; each gives one more action every Day. Win one each Dusk by showing cards that match regions you rule.'], ['Price of Failure', 'Losing a forge or trading hall sends your dearest elder home.'], ['Sworn', 'Never at war with the Scoia\'tael.']],
     turn: { Dawn: ['Dwarves muster in the Deep Halls: 1, plus 1 for each forge.'], Day: ['Craft, then two assembly actions (move, rise from the Halls, go down, battle, recruit, build, dig a shaft), then each elder\'s action.'], Dusk: ['Win over an elder, draw 1 plus 1 for each trading hall.'] },
     as: ['Dig where you mean to fight: a shaft brings four dwarves up at once.', 'Guard your buildings: each one lost costs an elder.'],

@@ -11,6 +11,7 @@
 // opts.treasury: false turns it off; bots choose in treasuryPick().
 import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP, countOnMap } from './engine.js';
 import { THEME } from './theme.js';
+import { divCap } from './guilds.js';
 
 // On in every campaign, and in Northern Realms games started from Dec 2026 (opts.treasury: true, set for
 // new games so older saves play as before), with smaller numbers to suit the 20-settlement map.
@@ -40,7 +41,7 @@ export const UPGRADES = {
   eyrie: [['spies', "Dijkstra's Spies", 'draw1', 'Draw a card more every Dawn.'], ['guard', 'The Crown Guard', 'defB', 'Your soldiers defending a region with your outpost deal one hit more.'], ['treasury', 'The Royal Treasury', 'coupFree', 'A Political Coup costs you no points.']],
   alliance: [['francesca', "Francesca's Gold", 'campVP', 'Every Dawn, 1 VP for each of your camps on the map.'], ['bows', 'Elven Bows', 'defTok', 'Your soldiers defending a region with your camp or insurgency deal one hit more.'], ['blood', 'Aen Seidhe Blood', 'draw1', 'Draw a card more every Dawn.']],
   vagabond: [['signs', 'Witcher Signs', 'atkAll', 'Every battle you start: you deal one hit more.'], ['mutagens', 'Mutagens', 'mon1', 'You deal one hit more to monsters.'], ['roach', "Roach's Stamina", 'roach', 'A second free ride on Roach every turn.']],
-  guilds: [['vivaldi', 'The Vivaldi Bank', 'divCap', 'Dividends pay up to 2 VP more.'], ['fleet', 'The Merchant Fleet', 'sail', 'Your soldiers cross the sea free.'], ['company', 'The Free Company', 'atk1', 'Your first battle each turn: you deal one hit more.']],
+  guilds: [['vivaldi', 'The Vivaldi Bank', 'divCap', 'Dividends pay up to 1 VP more.'], ['fleet', 'The Merchant Fleet', 'sail', 'Your soldiers cross the sea free.'], ['company', 'The Free Company', 'atk1', 'Your first battle each turn: you deal one hit more.']],
   church: [['relics', 'Holy Relics', 'rite1', 'Every rite you hold scores 1 VP more.'], ['hunters', 'Witch Hunters', 'atk1', 'Your first battle each turn: you deal one hit more.'], ['sermons', 'Sermons', 'draw1', 'Draw a card more every Dawn.']],
   mahakam: [['veins', 'Deep Veins', 'mines', 'Every Dawn, 1 dwarf into the Deep Halls for every two shafts in regions you rule.'], ['steel', 'Mahakam Steel', 'defB', 'Your soldiers defending a region with your building deal one hit more.'], ['council', "Brouver Hoog's Council", 'draw1', 'Draw a card more every Dawn.']],
   skellige: [['sagas', "The Skalds' Sagas", 'trib1', 'Every Dawn, 1 VP for every two regions you hold alone.'], ['berserkers', 'Berserkers', 'atkAll', 'Every battle you start: you deal one hit more.'], ['upriver', 'Longships Upriver', 'river', 'Your soldiers use the rivers as roads.']],
@@ -149,7 +150,7 @@ export function treasuryPick(s, f, actions, threatNear) {
   const acts = actions.filter((a) => a.type && ['trUp', 'trReinforce', 'trFort', 'trRepair'].includes(a.type));
   if (!acts.length) return null;
   // The Guilds' coin also pays their dividends, so they only spend what's above 10 (5 VP a Dawn).
-  const have = coins(s, f) - (f === 'guilds' ? 10 : 0); const owned = TR(s, f).ups; const next = TT(s).ups[owned.length];
+  const have = coins(s, f) - (f === 'guilds' ? (s.opts && s.opts.minorTrim ? 2 * divCap(s) : 10) : 0); const owned = TR(s, f).ups; const next = TT(s).ups[owned.length];
   if (have < 0 || (f === 'guilds' && acts.every((a) => a.cost > have))) return null;
   const up = acts.filter((a) => a.type === 'trUp');
   if (up.length && up[0].cost <= have) { const order = (UPGRADES[f] || []).map((u) => u[0]); return up.sort((x, y) => order.indexOf(x.up) - order.indexOf(y.up))[0]; }

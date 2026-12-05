@@ -109,6 +109,7 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 `opts.lairs` set, so older saves behave as before.
 
 ## Recent work (5 Dec 2026, newest first)
+- **Smaller factions trimmed (new campaigns):** Guilds 18 sellswords and dividends capped at 3 plus 1 per trading house; Church 26 Faithful; Mahakam 22 dwarves and its forge and hall tracks a point lower. Bot wins: Guilds 14% to 7%, Mahakam 17% to about 5%, Church 5%.
 - **Campaign additions (5 Dec, live):**
   - setup choice of where the Scoia'tael rise (Dol Blathanna, Brokilon or Random)
   - new roads: Tretogor to Oxenfurt and Vizima to Brugge on the campaign; Tretogor to Oxenfurt and Vizima to White Orchard on the Northern Realms
@@ -146,7 +147,7 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 
 ## Outstanding (waiting on Matthew)
 1. **Alliances on the Northern Realms:** off for now. In 4-faction bot games the Scoia'tael allied with Nilfgaard and stopped revolting (Nilfgaard 44%, Scoia'tael 11%). Options: keep them campaign only, or bar the Scoia'tael bot from allying there.
-2. **Campaign balance after the aims:** Redania about 23%, the Church about 5%, Skellige about 6%. Vizima to Gors Velen was tried and dropped (Nilfgaard's bot fell to 5%).
+2. **Campaign balance:** after the small-faction trims Redania is about 27% and the Scoia'tael and Skellige about 8%. Vizima to Gors Velen was tried and dropped (Nilfgaard's bot fell to 5%).
 3. **Northern Realms Witcher penalty:** halve the 1 VP per soldier lost to monsters (`witcherLoss: 0.5`, about 23% wins) or keep it (removing it fully gave 35%).
 4. **Northern Realms treasury:** now a setup option (Treasury Off/On, off by default). Untested balance on that map: earlier bot games with it on gave the Scoia'tael about 49%, so watch for that.
 5. **Rethink exposing rifts:** Matthew will come back to it. About 3 of the 5 rifts each winter never open. Options worth offering: scouting a rift instead of guessing blind, only the Witcher reading them, unopened rifts carrying over or growing stronger.

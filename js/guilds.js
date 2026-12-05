@@ -14,7 +14,7 @@
 import { GUILDS } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, battle, moveWarriors, craftActions, doCraft,
-  commonDaylightActions, applyCommon, birdsongCommon, draw, discardDown, endAction, suitOf, addVP, fx, step, supplyOf, rules,
+  commonDaylightActions, applyCommon, birdsongCommon, draw, discardDown, endAction, suitOf, addVP, fx, step, supplyOf, rules, minor,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { hasUp } from './treasury.js';
@@ -24,7 +24,11 @@ import { battleActs, moveActs, bestOf, commonScore } from './kit.js';
 const houses = (s, suit) => s.board.reduce((n, c) => n + c.b.filter((b) => b && b.f === 'guilds' && b.t === 'trade' && (!suit || b.suit === suit)).length, 0);
 const byWater = (s, cid) => (THEME.start && THEME.start.water ? THEME.start.water.includes(cid) : false);
 // The most dividends a Dawn can pay (test option guildCapHouses: 3 plus one per trading house, up to 8).
-export const divCap = (s) => (s.opts && s.opts.guildCapHouses ? Math.min(8, 3 + houses(s)) : GUILDS.dividendCap) + (hasUp(s, 'guilds', 'divCap') ? 2 : 0); // the Vivaldi Bank (treasury.js)
+export const divCap = (s) => {
+  const t = minor(s, 'guilds'); // trimmed (opts.minorTrim): 1 VP per trading house, the Vivaldi Bank adds 1
+  if (t.vivaldi !== undefined) return (houses(s) ? (t.divBase || 0) + houses(s) : 0) + (hasUp(s, 'guilds', 'divCap') ? t.vivaldi : 0);
+  return (s.opts && s.opts.guildCapHouses ? Math.min(8, 3 + houses(s)) : GUILDS.dividendCap) + (hasUp(s, 'guilds', 'divCap') ? 2 : 0); // the Vivaldi Bank (treasury.js)
+};
 export const guildsTakings = (p) => Object.values(p.gu.takings).reduce((a, b) => a + b, 0);
 
 export async function setup(s) {
@@ -104,7 +108,7 @@ export const ai = {
   },
   pickAction(s, actions, ctx) {
     const p = P(s, 'guilds'); const g = p.gu;
-    const keep = houses(s) ? ((s.opts && s.opts.guildKeep) ?? 8) : 0; // coin left at Dawn pays dividends (1 VP per 2, up to 5): keep 8 for 4 VP a Dawn (keeping 4 won 5% of bot games, 8 won 12%)
+    const keep = houses(s) ? Math.min((s.opts && s.opts.guildKeep) ?? 8, minor(s, 'guilds').vivaldi !== undefined ? 2 * divCap(s) : 99) : 0; // trimmed: no point keeping more than the cap pays // coin left at Dawn pays dividends (1 VP per 2, up to 5): keep 8 for 4 VP a Dawn (keeping 4 won 5% of bot games, 8 won 12%)
     const sc = (a) => {
       if (a.type === 'house') return 4 + GUILDS.houseVP[houses(s, suitOf(a.cid))] - (warriors(s, a.cid, 'guilds') < 2 ? 0.5 : 0);
       if (a.type === 'craft') return commonScore(s, 'guilds', a) + 0.4;

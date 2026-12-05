@@ -19,6 +19,7 @@ import {
   P, C, ask, chooseAction, log, cname, openSlots, warriors, battle, moveWarriors, craftActions, doCraft,
   commonDaylightActions, applyCommon, birdsongCommon, draw, discardDown, endAction, suitOf, addVP, fx, step, supplyOf,
   rules, matches, cardLabel, spend, moveActions, countOnMap,
+  minor,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { genericAnswer, scoreMove, cardValue, threatNear } from './aiutil.js';
@@ -32,7 +33,7 @@ const elderOf = (k) => MAHAKAM.elders.find((e) => e.k === k);
 // forges and trading halls and for council crowns. The Banker pays gold, the Elder gives one more
 // assembly action, and Deep Veins musters dwarves, none of them points.
 export const lean = (s) => !!(s.opts && s.opts.mahakamLean);
-export const crownOf = (s, e) => (lean(s) ? Math.round(e.crown * (MAHAKAM.leanCrownK || 1)) : e.crown);
+export const crownOf = (s, e) => (lean(s) ? Math.round(e.crown * (minor(s, 'mahakam').crownK ?? MAHAKAM.leanCrownK ?? 1)) : e.crown); // x1.5 when trimmed (opts.minorTrim)
 const elderText = (s, e) => (lean(s) && e.lean ? e.lean : e.text);
 
 export async function setup(s) {
@@ -79,7 +80,7 @@ async function doAssembly(s, a) {
     spend(s, 'mahakam', a.card); const n = countOnMap(s, 'mahakam', a.bt); const c = C(s, a.cid);
     c.b[c.b.indexOf(null)] = { t: a.bt, f: 'mahakam' };
     log(s, `Mahakam builds a ${a.bt === 'citadel' ? 'forge' : 'trading hall'} in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'mahakam', cid: a.cid });
-    addVP(s, 'mahakam', (a.bt === 'citadel' ? (lean(s) ? MAHAKAM.leanCitadelVP : MAHAKAM.citadelVP) : (lean(s) ? MAHAKAM.leanMarketVP : MAHAKAM.marketVP))[n], a.bt === 'citadel' ? 'forge' : 'trading hall');
+    addVP(s, 'mahakam', (a.bt === 'citadel' ? (lean(s) ? (minor(s, 'mahakam').citadelVP || MAHAKAM.leanCitadelVP) : MAHAKAM.citadelVP) : (lean(s) ? (minor(s, 'mahakam').marketVP || MAHAKAM.leanMarketVP) : MAHAKAM.marketVP))[n], a.bt === 'citadel' ? 'forge' : 'trading hall');
   } else if (a.type === 'dig') {
     if (a.card >= 0) spend(s, 'mahakam', a.card);
     C(s, a.cid).tok.push({ t: 'shaft', f: 'mahakam' }); log(s, `Mahakam sinks a shaft in ${cname(a.cid)}.`);

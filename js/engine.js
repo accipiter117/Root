@@ -3,7 +3,7 @@ import { proposed, fortAt } from './proposals.js';
 import { swornAllies, allied, allyOf, ALLY_SHARE } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
 import {
-  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE,
+  CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
 import { THEME } from './theme.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween } from './deals.js';
@@ -262,8 +262,10 @@ export async function discardDown(s, f, limit = 5) {
 // Guilds that the Guilds still hold (payments return when the Guilds spend them), less officers and
 // soldiers waiting in Mahakam's Deep Halls.
 export const held = (s, f) => { const g = s.players.find((p) => p.f === 'guilds'); return (g && g.gu && g.gu.takings[f]) || 0; };
+// The trimmed numbers for a smaller faction (data.js MINOR) in games with opts.minorTrim, else {}.
+export const minor = (s, f) => (s && s.opts && s.opts.minorTrim && MINOR[f]) || {};
 export function supplyOf(s, f) {
-  const max = { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
+  const max = (minor(s, f).warriors) ?? { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
   if (max === undefined) return 0;
   const p = P(s, f);
   return max + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0);
