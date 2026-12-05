@@ -7,9 +7,9 @@ import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions,
   moveWarriors, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw,
   discardDown, endAction, cardLabel, matches, spend, suitOf, step, rint, tokensOf, addVP, buildingsOf, fx, ctl,
-  supplyOf,
+  supplyOf, noteScore, TRACE,
 } from './engine.js';
-import { genericAnswer, bestBattle, bestMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
+import { genericAnswer, bestBattle, bestMove, scoreMove, cardValue, lowestCard, threatNear, battleValue } from './aiutil.js';
 
 const TYPES = ['sawmill', 'workshop', 'recruiter'];
 const supply = (s) => supplyOf(s, 'marquise'); // stock less the map, officers and soldiers paid to the Guilds
@@ -200,6 +200,7 @@ export const ai = {
     const p = P(s, 'marquise');
     if (ctx.march || ctx.cobbler) {
       const moves = actions.filter((a) => a.type === 'move');
+      if (TRACE.cur) for (const m of moves) noteScore(m, scoreMove(s, 'marquise', m));
       const { best, value } = bestMove(s, 'marquise', moves);
       return value > 0.3 ? best : actions.find((a) => a.end);
     }
@@ -231,7 +232,7 @@ export const ai = {
         case 'end': v = 0.15; break;
         default: v = -1;
       }
-      scored.push([v, a]);
+      scored.push([v, a]); noteScore(a, v);
     }
     scored.sort((x, y) => y[0] - x[0]);
     // Avoid overworking cards needed: only pick overwork if no better use

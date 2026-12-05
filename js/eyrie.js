@@ -7,7 +7,7 @@ import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx, note,
-  supplyOf,
+  supplyOf, noteScore, TRACE,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -248,6 +248,10 @@ function simApply(sim, a) {
   else if (a.type === 'build') c.b[c.b.indexOf(null)] = { t: 'roost', f: 'eyrie' };
 }
 function simOnce(sim, decree) {
+  const keep = TRACE.cur; TRACE.cur = null; // a dry run's choices aren't the bot's real ones
+  try { return simRun(sim, decree); } finally { TRACE.cur = keep; }
+}
+function simRun(sim, decree) {
   for (const col of COLS) {
     const cards = decree[col].slice().sort((a, b) => (a.suit === 'bird') - (b.suit === 'bird'));
     for (const card of cards) {
@@ -352,7 +356,7 @@ export const ai = {
     if (ctx.cobbler) {
       const moves = actions.filter((a) => a.type === 'move');
       let best = null; let bv = 0.4;
-      for (const m of moves) { const v = scoreMove(s, 'eyrie', m); if (v > bv) { bv = v; best = m; } }
+      for (const m of moves) { const v = scoreMove(s, 'eyrie', m); noteScore(m, v); if (v > bv) { bv = v; best = m; } }
       return best || actions.find((a) => a.end);
     }
     // Carrying out the Decree: prefer a choice that leaves the rest of it possible (a Coup costs points
@@ -371,7 +375,7 @@ export const ai = {
       }
       else if (a.type === 'battle') v += battleValue(s, 'eyrie', a.def, a.cid);
       else if (a.type === 'build') v += 5 - threatNear(s, a.cid, 'eyrie') + warriors(s, a.cid, 'eyrie');
-      if (v > bv) { bv = v; best = a; }
+      noteScore(a, v); if (v > bv) { bv = v; best = a; }
     }
     return best;
   },

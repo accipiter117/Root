@@ -76,7 +76,7 @@ export async function turn(s) {
     ch.hunters -= cost;
     if (a.type === 'crusade') await battle(s, 'church', a.def, a.cid);
     else if (a.type === 'crusadeMarch') { const n2 = warriors(s, a.from, 'church'); await moveWarriors(s, 'church', a.from, a.cid, n2); if (warriors(s, a.cid, 'church') && enemiesIn(s, a.cid, 'church').includes(a.def)) await battle(s, 'church', a.def, a.cid); }
-    else if (a.type === 'convert') { C(s, a.cid).w[a.def]--; fell(s, a.cid, a.def, 1); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + 1; log(s, `A ${fname(a.def)} soldier in ${cname(a.cid)} takes up the Fire.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
+    else if (a.type === 'convert') { C(s, a.cid).w[a.def]--; fell(s, a.cid, a.def, 1, undefined, 'church'); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + 1; log(s, `A ${fname(a.def)} soldier in ${cname(a.cid)} takes up the Fire.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
     else if (a.type === 'purge') { const b = await removePieceAt(s, a.cid, 'b', a.i, 'church'); log(s, `The Church burns the ${b.t} in ${cname(a.cid)}.`); if (temples(s, suitOf(a.cid)) < CHURCH.temples) { placeTemple(s, a.cid); await fx(s, { k: 'build', f: 'church', cid: a.cid }); } addVP(s, 'church', 1, 'pyres'); }
     await step(s);
   }

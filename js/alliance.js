@@ -7,7 +7,7 @@ import {
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
   spend, addSupporter, has, keepBlocks, fx, fell,
-  supplyOf, palaceFixed,
+  supplyOf, palaceFixed, noteScore, TRACE,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -98,7 +98,7 @@ async function revolt(s, cid) {
   for (const p of s.players) {
     const g = p.f;
     if (g === 'alliance' || g === 'vagabond' || swornAllies(s, 'alliance', g)) continue; // Mahakam's dwarves stand aside
-    const w = cl.w[g] || 0; cl.w[g] = 0; fell(s, cid, g, w);
+    const w = cl.w[g] || 0; cl.w[g] = 0; fell(s, cid, g, w, undefined, 'alliance');
     let other = 0;
     for (let i = 0; i < cl.b.length; i++) if (cl.b[i] && cl.b[i].f === g) { await removePieceAt(s, cid, 'b', i, 'alliance'); other++; }
     for (let i = cl.tok.length - 1; i >= 0; i--) if (cl.tok[i].f === g && !palaceFixed(s, cl.tok[i])) { await removePieceAt(s, cid, 't', i, 'alliance'); other++; }
@@ -185,12 +185,14 @@ export const ai = {
       if (revolts.length) {
         // revolt where it removes most / gives most warriors
         const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length * 2 + s.players.reduce((t, q) => t + (q.f !== 'alliance' ? warriors(s, a.cid, q.f) : 0), 0) + s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length; };
+        revolts.forEach((x) => noteScore(x, val(x)));
         const r = revolts.sort((a, b) => val(b) - val(a))[0];
         if (val(r) >= 2 || countOnMap(s, 'alliance', 'base') === 0) return r;
       }
       const spreads = actions.filter((a) => a.type === 'spread');
       if (spreads.length) {
         const sc = (a) => -a.cost * 1.2 - threatNear(s, a.cid, 'alliance') * 0.2 + ADJ[a.cid].filter((n) => !symp(s, n)).length * 0.2;
+        spreads.forEach((x) => noteScore(x, sc(x)));
         const best = spreads.sort((a, b) => sc(b) - sc(a))[0];
         // keep a pair for revolt if no base yet
         const reserve = countOnMap(s, 'alliance', 'base') === 0 && al.supporters.length - best.cost < 2 && sympCount(s) >= 3;

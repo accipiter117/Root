@@ -52,7 +52,16 @@ export function log(s, msg) {
   s.log.push(msg);
   if (s.log.length > 400) s.log.splice(0, s.log.length - 400);
   if (ctl.onLog) ctl.onLog(msg);
+  if (ctl.report) ctl.report(s, 'log', msg);
 }
+
+// The match report (main.js sets ctl.report): every log line, points won and lost, soldiers and pieces
+// lost, and each bot decision with the scores it gave its best options. Bots call noteScore() as they
+// weigh each action; chooseAction collects them while ctl.report is set (nothing is kept otherwise).
+export const TRACE = { cur: null };
+export function noteScore(a, v) { if (TRACE.cur && a && !a.end && Number.isFinite(v)) TRACE.cur.push([a, v]); }
+export const actLabel = (a) => (a && a.path && a.path.length ? a.path.map((n) => n.label).join(' / ') : (a && a.type) || '?');
+function report(s, k, d) { if (ctl.report) ctl.report(s, k, d); }
 
 // Card shows (draws and plays) are queued by the UI and played at the next pause.
 export function note(s, e) { if (ctl.note) ctl.note(s, e); }
@@ -101,6 +110,7 @@ export async function ask(s, f, prompt) {
   let ans = dealAnswer(s, f, prompt, cardValue);
   if (ans === undefined) ans = ai && ai.answer ? ai.answer(botView(s, f), prompt) : undefined;
   if (ans === undefined || !prompt.options.some((o) => o.id === ans)) ans = prompt.options[0].id;
+  if (ctl.report && prompt.options.length > 1) report(s, 'ans', { f, text: prompt.text || prompt.type, pick: (prompt.options.find((o) => o.id === ans) || {}).label || String(ans), n: prompt.options.length });
   return ans;
 }
 
@@ -116,8 +126,18 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!actions.length) return null;
   const p = P(s, f);
   if (!p.human) {
-    const a = treasuryPick(s, f, actions, threatNear) || dealPick(s, f, actions, cardValue) || ctl.ai[f].pickAction(botView(s, f), actions, ctx);
-    return a || actions.find((x) => x.end) || actions[0];
+    const outer = TRACE.cur; TRACE.cur = ctl.report && !outer ? [] : null;
+    let via = 'treasury'; let a = treasuryPick(s, f, actions, threatNear);
+    if (!a) { via = 'deal'; a = dealPick(s, f, actions, cardValue); }
+    if (!a) { via = 'ai'; a = ctl.ai[f].pickAction(botView(s, f), actions, ctx); }
+    const sc = TRACE.cur; TRACE.cur = outer;
+    a = a || actions.find((x) => x.end) || actions[0];
+    if (sc) {
+      const best = new Map(); for (const [x, v] of sc) { const k = actLabel(x); if (!best.has(k) || best.get(k) < v) best.set(k, v); }
+      const top = [...best].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => [k, Math.round(v * 100) / 100]);
+      report(s, 'bot', { f, title, n: actions.length, pick: a.end ? 'End / pass' : actLabel(a), via, top });
+    }
+    return a;
   }
   // Humans walk the action paths step by step. At the top level they can also tap a
   // clearing on the map to see only the actions that involve it.
@@ -331,7 +351,7 @@ export function addVP(s, f, n, why) {
   const before = p.vp;
   p.vp = Math.max(0, p.vp + n);
   const d = p.vp - before;
-  if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; }
+  if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; report(s, 'vp', { f, d, why: why || '', src: k, total: p.vp }); }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
   const goal = (s.opts && s.opts.winVP) || RULES.winVP;
   if (p.vp >= goal && !s.winner) { setWinner(s, f, `${goal} victory points`); throw new GameOver(f); }
@@ -408,7 +428,7 @@ export async function seaCrossing(s, f, from, to, n) {
   log(s, `${fname(f)} ${tax ? 'fight the Raiders' : 'force the crossing'}: rolled ${d1} and ${d2}, ${lost} lost at sea.`);
   await fx(s, { k: 'battle', att: f, def: tax ? 'skellige' : null, cid: from, rolls: [Math.max(d1, d2), Math.min(d1, d2)], sea: true });
   if (f === 'vagabond') { if (lost) await damageItems(s, lost, from); return n; }
-  if (lost) { C(s, from).w[f] -= lost; fell(s, from, f, lost); log(s, `${fname(f)} lose ${lost} at sea.`); }
+  if (lost) { C(s, from).w[f] -= lost; fell(s, from, f, lost, undefined, 'sea'); log(s, `${fname(f)} lose ${lost} at sea.`); }
   return n - lost;
 }
 
@@ -467,6 +487,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   if (kind === 'b') {
     const b = c.b[idx];
     c.b[idx] = null;
+    if (b.f) report(s, 'piece', { f: b.f, t: b.t, cid, by: by || null });
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
     if (b.f && by && by !== b.f && s.opts?.loseOnRemove) addVP(s, b.f, -s.opts.loseOnRemove, `lost a ${b.t}`);
     // Witcher ruleset (test option campLoss): losing a base costs the Alliance 1 VP, plus 1 for every sympathetic clearing of its suit.
@@ -488,6 +509,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   }
   if (palaceFixed(s, c.tok[idx])) { log(s, `The Imperial Palace in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
   const t = c.tok.splice(idx, 1)[0];
+  if (t && t.f) report(s, 'piece', { f: t.f, t: t.t, cid, by: by || null });
   if (t.t === 'jarl') { // the Jarl can't be killed: he falls back to Kaer Trolde (or stays, if this is Kaer Trolde)
     const home = THEME.start && THEME.start.skelligeHome !== undefined ? THEME.start.skelligeHome : cid;
     C(s, home).tok.push(t); log(s, `The Jarl is driven out of ${cname(cid)} and falls back to ${cname(home)}.`); return t;
@@ -514,7 +536,10 @@ async function baseRemoved(s, suit) {
 // The fallen (Witcher ruleset, looks only): soldiers and monsters killed lie where they fell until
 // the season changes (s.fallen, cleared in seasonRoundStart). r is the round they fell, for the
 // colour they fade through on the map. Kept in the game state so saves, Undo and online all agree.
-export function fell(s, cid, f, n, t) {
+// Who is dealing the hits applyHits is handing out (for the report's losses).
+const FELL_BY = { by: null };
+export function fell(s, cid, f, n, t, by) {
+  if (n > 0 && f !== 'monster') report(s, 'dead', { f, n, cid, by: by === undefined ? FELL_BY.by : by });
   if (n <= 0 || !s.opts || s.opts.ruleset !== 'witcher') return;
   const L = (s.fallen ||= []);
   const same = L.find((x) => x.c === cid && x.f === f && x.r === s.round && x.t === t);
@@ -528,7 +553,7 @@ export async function applyHits(s, f, cid, n, by, ctx = {}) {
   if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); if (by === 'church' && n) addVP(s, 'church', Math.min(n, 2), 'pyres'); return { w: 0, other: 0 }; } // Pyres: the Church burns the Witcher's things
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
-  c.w[f] = (c.w[f] || 0) - w; fell(s, cid, f, w);
+  c.w[f] = (c.w[f] || 0) - w; fell(s, cid, f, w, undefined, by || ctx.cause || 'monster');
   if (f === 'church' && w && ctx.defending && P(s, 'church').ch) { P(s, 'church').ch.hunters += w; log(s, `${w} martyr${w > 1 ? 's' : ''} of the Fire: the Church gains witch hunters.`); } // Martyrs
   let left = n - w; let other = 0;
   if (w) log(s, `${fname(f)} lose ${w} warrior${w > 1 ? 's' : ''} in ${cname(cid)}.`);
@@ -784,7 +809,7 @@ async function favor(s, f, suit) {
       const g = p.f;
       if (g === f || g === 'vagabond') continue;
       const w = c.w[g] || 0;
-      c.w[g] = 0; fell(s, c.id, g, w);
+      c.w[g] = 0; fell(s, c.id, g, w, undefined, f);
       let other = 0;
       for (let i = 0; i < c.b.length; i++) if (c.b[i] && c.b[i].f === g) { await removePieceAt(s, c.id, 'b', i, f); other++; }
       for (let i = c.tok.length - 1; i >= 0; i--) if (c.tok[i].f === g && !palaceFixed(s, c.tok[i])) { await removePieceAt(s, c.id, 't', i, f); other++; }

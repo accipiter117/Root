@@ -7,7 +7,7 @@ import { lairsOn, lairsIn, seaLairsAt, lairName, fightLair, lairValue } from './
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
-  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies, seaPath, seaCrossing,
+  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies, seaPath, seaCrossing, noteScore, TRACE,
 } from './engine.js';
 import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
 
@@ -401,6 +401,7 @@ export const ai = {
         case 'coalition': { const lead = Math.max(...s.players.filter((o) => o.f !== 'vagabond').map((o) => o.vp)); val = p.vp < lead - 8 ? 3 : -1; break; }
         default: val = -1;
       }
+      noteScore(a, val);
       if (val > bv) { bv = val; best = a; }
     }
     return best;

@@ -1,6 +1,6 @@
 // Shared pieces for the campaign's new factions (guilds.js, church.js, mahakam.js, skellige.js):
 // action builders that read the same as the base factions' and a few bot helpers.
-import { P, C, cname, fname, warriors, enemiesIn, countOnMap, openSlots, rules, suitOf, matches, cardLabel, moveActions } from './engine.js';
+import { noteScore, P, C, cname, fname, warriors, enemiesIn, countOnMap, openSlots, rules, suitOf, matches, cardLabel, moveActions } from './engine.js';
 import { monsterTarget } from './monsters.js';
 import { battleValue, scoreMove, cardValue } from './aiutil.js';
 
@@ -26,7 +26,7 @@ export const onMap = (s, f, t) => s.board.filter((c) => c.b.some((b) => b && b.f
 /** The best action by a scoring function; ends the phase when nothing scores above `floor`. */
 export function bestOf(actions, score, floor = 0.3) {
   let best = actions.find((a) => a.end); let bv = floor;
-  for (const a of actions) { if (a.end) continue; const v = score(a); if (v > bv) { bv = v; best = a; } }
+  for (const a of actions) { if (a.end) continue; const v = score(a); noteScore(a, v); if (v > bv) { bv = v; best = a; } }
   return best;
 }
 /** A general score for the actions every faction shares: moves, battles, crafting. */

@@ -53,12 +53,12 @@ async function openRift(s) {
   else if (r.kind === 'abduction') {
     for (const p of s.players) {
       if (p.f === 'vagabond' || !warriors(s, r.cid, p.f)) continue;
-      C(s, r.cid).w[p.f]--; fell(s, r.cid, p.f, 1);
+      C(s, r.cid).w[p.f]--; fell(s, r.cid, p.f, 1, undefined, 'hunt');
       if (p.hand.length) discard(s, p.hand.splice(rint(s, p.hand.length), 1)[0]);
       log(s, `The Hunt takes a ${fname(p.f)} soldier and a card.`);
     }
   } else if (r.kind === 'naglfar') {
-    for (const p of s.players) if (p.f !== 'vagabond' && warriors(s, r.cid, p.f)) await applyHits(s, p.f, r.cid, 2, null);
+    for (const p of s.players) if (p.f !== 'vagabond' && warriors(s, r.cid, p.f)) await applyHits(s, p.f, r.cid, 2, null, { cause: 'hunt' });
     await fx(s, { k: 'place', cid: r.cid });
   }
 }

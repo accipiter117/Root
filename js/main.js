@@ -29,6 +29,7 @@ import { say, selectVoice, voiceVolume, setVoiceVolume, beast } from './voices.j
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
+import { record as reportRecord, markReport, cutReport, saveReport, resetReport, reportHTML, reportText } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE = 'woodland-save-v1';
@@ -2718,7 +2719,7 @@ $('btnNew').addEventListener('click', () => { if (confirm('Abandon this game and
 // since the random seed is restored), then hands control back. At that point the seed is
 // replaced with a fresh random one, so whatever you do next (a re-rolled attack, a draw) is a
 // new roll. The new seed is recorded with the answers so a later undo still replays correctly.
-let turnAnswers = []; let replaying = null; let reseed = false;
+let turnAnswers = []; let replaying = null; let reseed = false; let lastRpSave = -1;
 // The whole game's record, for the replay on the victory screen: the game's options plus every answer
 // you gave, turn by turn, once a turn is over (Undo and Restart only ever change the turn in hand).
 // Kept in localStorage (woodland-record) so a resumed game still has it. REPLAY plays it back.
@@ -2739,7 +2740,7 @@ async function replayAnswer(s, prompt) {
   return prompt.options[0].id; // the record ran out or drifted: carry on as best it can
 }
 function startReplay(r) {
-  REPLAY = { answers: r.answers.slice() }; rec = r;
+  REPLAY = { answers: r.answers.slice() }; rec = r; resetReport();
   $('endgame').classList.add('hidden'); $('setup').classList.add('hidden'); $('replayBar').classList.remove('hidden');
   gameMusic();
   const opts = JSON.parse(JSON.stringify(r.opts));
@@ -2749,6 +2750,23 @@ function startReplay(r) {
 }
 $('btnReplayStop').addEventListener('click', () => location.reload());
 $('btnReplayLast').addEventListener('click', () => { try { const r = JSON.parse(localStorage.getItem(RECORD)); if (r && r.done) startReplay(r); } catch (_) { /* ignore */ } });
+// The match report: every move, every point won and lost, every loss, and each bot's weighing of its
+// options (report.js). Kept for every game played or watched in this browser, not online games' others.
+ctl.report = (s, k, d) => { if (s === S) reportRecord(s, k, d); };
+const RU = { name: (f) => FACTIONS[f] ? FACTIONS[f].name : f, short: (f) => FACTIONS[f] ? FACTIONS[f].short : f, colour: (f) => FACTIONS[f] ? FACTIONS[f].color : '#999', place: (c) => cname(c), tx: (x) => tx(String(x)) };
+let rpTab = 'points'; let rpF = 'all';
+function openReport() {
+  if (!S) return;
+  const el = $('reportPanel'); el.innerHTML = reportHTML(S, RU, rpTab, rpF); el.classList.remove('hidden');
+  el.querySelectorAll('[data-rpt]').forEach((b) => b.addEventListener('click', () => { rpTab = b.dataset.rpt; openReport(); }));
+  el.querySelectorAll('[data-rpf]').forEach((b) => b.addEventListener('click', () => { rpF = b.dataset.rpf; openReport(); }));
+  $('rpClose').addEventListener('click', () => el.classList.add('hidden'));
+  $('rpDown').addEventListener('click', () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([reportText(S, RU)], { type: 'text/plain' }));
+    a.download = `match-report-${S.opts.seed}.txt`; document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+$('btnReport').addEventListener('click', () => { menuOpen(false); openReport(); });
 ctl.askHuman = (s, f, prompt) => (ONLINE ? askOnline(s, f, prompt) : askLocal(s, f, prompt));
 async function askLocal(s, f, prompt) {
   if (REPLAY) return replayAnswer(s, prompt);
@@ -2917,6 +2935,8 @@ async function host(fresh) {
           commitAnswers(); // the turn just finished goes into the game's record (the replay)
           if (s.players.some(mine) && !ONLINE && !REPLAY) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
           turnSnap = mine(s.players[s.cur]) && !ONLINE && !REPLAY ? snapshot(s) : null; // no Undo online (others may already have seen it) or in a replay
+          if (turnSnap) markReport(); // Undo and Restart take the turn's report lines back out
+          if (s.round !== lastRpSave) { lastRpSave = s.round; saveReport(); }
           if (!replaying) turnAnswers = [];
           if (ONLINE && !quiet() && mine(s.players[s.cur]) && s.players.filter((p) => p.human).length > 1) toast(`Your turn${THEME.id === 'witcher' ? `, ${esc(FACTIONS[s.players[s.cur].f].short)}` : ''}.`);
           render();
@@ -2925,7 +2945,7 @@ async function host(fresh) {
       break;
     } catch (e) {
       if (e instanceof Restart) {
-        cardQueue.length = 0; restore(S, turnSnap); lastVP = {};
+        cardQueue.length = 0; restore(S, turnSnap); lastVP = {}; cutReport();
         replaying = undoTo && undoTo.length ? undoTo : null;
         S.log.push(undoTo ? 'Last action undone.' : 'Turn restarted.');
         undoTo = null; turnAnswers = [];
@@ -2938,6 +2958,7 @@ async function host(fresh) {
   }
   render();
   commitAnswers(); if (rec) { rec.done = true; saveRecord(); }
+  saveReport();
   const replayed = !!REPLAY; REPLAY = null; $('replayBar').classList.add('hidden');
   victoryMusic();
   if (ONLINE) { if (ONLINE.game.host === ONLINE.be.uid) ONLINE.be.endGame(ONLINE.game.id); }
@@ -2956,7 +2977,8 @@ async function host(fresh) {
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with the ${FACTIONS[co.f].short}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, with the Vagabond's coalition` : ''}.</p>${rows}
-    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}<button class="big" onclick="location.reload()">New setup</button></div>`);
+    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}<button class="big" id="btnEndReport">Match report</button><button class="big" onclick="location.reload()">New setup</button></div>`);
+  $('btnEndReport').addEventListener('click', () => { rpTab = 'points'; openReport(); });
   if ($('btnReplay')) $('btnReplay').addEventListener('click', () => startReplay(rec));
   if (ONLINE) { $('btnAgain').textContent = 'Back to the setup'; $('btnAgain').onclick = () => { location.href = location.pathname + (THEME.id === 'witcher' ? '?witcher' : ''); }; }
   else $('btnAgain').addEventListener('click', () => {
