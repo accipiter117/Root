@@ -12,6 +12,7 @@ import { MAP_W, MAP_H } from '../js/data.js';
 import * as SB from '../world/sprites/buildings.js';
 import * as SM from '../world/sprites/mountains.js';
 import * as ST from '../world/sprites/trees.js';
+import * as SF from '../world/sprites/farms.js';
 import { WCLEARINGS as CLEARINGS, WPATHS as PATHS, WFORESTS as FORESTS, PONTAR_EAST, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
 
 const PX = 8; const HI = 2; // map units per art pixel; mountain detail factor
@@ -530,13 +531,18 @@ function planFarms(g, rand, n) {
     i++;
   }
 }
+// Fields are Sprite Forge pieces (world/sprites/farms.js): crop 0 wheat, 1 greens, 2 plough; small up to
+// 12 art pixels wide, large above; the winter field wherever the snow lies. Each stands centred on its footprint.
+const CROPS = ['wheat', 'greens', 'plough'];
 function drawFarms(ctx) {
-  for (const { x, y, w, h, crop, crow } of FARMS) {
-    let c = SEA.fields[crop]; // wheat, greens, ploughed earth (by season)
-    if (SEA.id !== 'summer' && snowCover(x, y) > 0.4) c = ['#dce2e7', '#c9d1d8'];
-    for (let k = 0; k < h; k++) rect(ctx, x - w / 2, y - h / 2 + k, w, 1, c[k % 2]);
-    for (let k = 0; k <= w; k += 2) { px(ctx, x - w / 2 + k, y - h / 2 - 1, '#4a3220'); px(ctx, x - w / 2 + k, y + h / 2, '#4a3220'); }
-    if (crow) { rect(ctx, x, y - 3, 1, 4, '#4a3220'); rect(ctx, x - 1, y - 2, 3, 1, '#6e5a3c'); px(ctx, x, y - 4, '#a88f42'); } // a scarecrow
+  for (const { x, y, w, h, crop } of FARMS) {
+    const snowy = SEA.id === 'winter' || (SEA.id !== 'summer' && snowCover(x, y) > 0.4);
+    const id = `farm-${CROPS[crop]}-${w > 12 ? 'l' : 's'}-${snowy ? 'winter' : SEA.id}`;
+    const sp = spr(SF, id);
+    if (sp) { ctx.drawImage(sp.c, Math.round(x * HI - sp.c.width / 2), Math.round(y * HI - sp.c.height / 2)); continue; }
+    let c = SEA.fields[crop]; // fallback: the old striped field
+    if (snowy) c = ['#dce2e7', '#c9d1d8'];
+    for (let k = 0; k < h; k++) rect(ctx, (x - w / 2) * HI, (y - h / 2 + k) * HI, w * HI, HI, c[k % 2]);
   }
 }
 // Pack buildings into a cluster round the centre, keep the streets clear, and draw back to front.
@@ -855,7 +861,6 @@ function* seasonSteps(name) {
   ground(b, step(2)); yield;
   waters(b, step(3)); yield;
   bogs(b, step(4)); yield;
-  drawFarms(b);
   paths(b);
   rand = step(5); G.forEach((g) => settlementGround(b, g, rand));
   river(b); bridges(b);
@@ -863,6 +868,7 @@ function* seasonSteps(name) {
   rand = step(7); G.forEach((g) => settlement(b, g, rand)); yield;
   const hills = document.createElement('canvas'); hills.width = FW * HI; hills.height = FH * HI;
   const hctx = hills.getContext('2d'); hctx.translate(PADX * HI, PADY * HI);
+  drawFarms(hctx); // fields at double detail, under the buildings
   drawBuildings(hctx);
   mountains(hctx, step(8)); yield;
   const spots = treeSpots(step(9));
