@@ -140,9 +140,9 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 
 ## Outstanding (waiting on Matthew)
 1. **Northern Realms Witcher penalty:** halve the 1 VP per soldier lost to monsters (`witcherLoss: 0.5`, about 23% wins) or keep it (removing it fully gave 35%).
-2. **Northern Realms treasury:** draft its upgrades on paper first, offer it as a setup option, or keep it campaign-only. It's built but off (`opts.treasury: true` turns it on).
+2. **Northern Realms treasury:** now a setup option (Treasury Off/On, off by default). Untested balance on that map: earlier bot games with it on gave the Scoia'tael about 49%, so watch for that.
 3. **Rethink exposing rifts:** Matthew will come back to it. About 3 of the 5 rifts each winter never open. Options worth offering: scouting a rift instead of guessing blind, only the Witcher reading them, unopened rifts carrying over or growing stronger.
-4. **Smaller castles follow-ups:** crisp Sprite Forge castles at the new size, lower houses beside each keep instead of tall townhouses, and whether Nilfgaard's Imperial Palace piece should shrink too.
+4. **Smaller castles follow-ups:** low houses inside the walls and a smaller Imperial Palace piece are done; crisp Sprite Forge castles at the new size are still to come.
 5. **Mahakam:** watch the Match report for a Mahakam that climbs by rebuilding halls; scoring each track place once is the fix if so.
 6. **Voice recordings:** he'll record or source them later; `docs/voices.md` holds the script and file names.
 7. Settled: monster table is fine as is, fleders are loners, the Witcher deals one hit more to sea serpents.

@@ -124,6 +124,7 @@ function act(cid, f, kind, delay = 0) { acting[`${cid}:${f}`] = { kind, t0: perf
 
 // ---------------- Map layout (Northern Realms or the campaign's Continent) ----------------
 const CONT = () => THEME.map === 'continent';
+const BIG_KEEPS = new URLSearchParams(location.search).has('bigkeeps'); // the old big castles (world/paint.js SMALL_KEEPS)
 const coreOf = (id) => (CONT() ? cCoreOf(id) : wCoreOf(id));
 const slotSpots = (id) => (CONT() ? cSlotSpots(id) : wSlotSpots(id));
 const nameRadius = (id) => (CONT() ? cNameRadius(id) : wNameRadius(id));
@@ -1018,7 +1019,7 @@ function renderMapSeen() {
         if (isWaterPiece(tid)) { const lane = SEA_PATHS.find(([a, b2]) => a === c.id || b2 === c.id); if (lane) [tx3, ty3] = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]); }
         if (t === 'keep') [tx3, ty3] = [c.x, c.y + core * 0.35]; // the Imperial Palace stands in the heart of Vizima
         const key = `${c.id}:t${t}`; seen3[key] = { id: tid, x: tx3, y: ty3, n: k };
-        h += `<g data-pc="t:${t}:${own0 && own0.f ? own0.f : ''}" data-bk="${key}">${pieceSVG(tid, tx3, ty3, { f: own0 && own0.f, mirror: t !== 'keep' && hashF(c.id, i + 90) < 0.5, windLeft: windLeft3(), o: (c.id * 5 + i) % 8, k: t === 'keep' ? 1.1 : 1 })}</g>`;
+        h += `<g data-pc="t:${t}:${own0 && own0.f ? own0.f : ''}" data-bk="${key}">${pieceSVG(tid, tx3, ty3, { f: own0 && own0.f, mirror: t !== 'keep' && hashF(c.id, i + 90) < 0.5, windLeft: windLeft3(), o: (c.id * 5 + i) % 8, k: t === 'keep' ? (CONT() && !BIG_KEEPS ? 0.75 : 1.1) : 1 })}</g>`;
         if (k > 1) h += `<circle cx="${tx3 + 90}" cy="${ty3 - 150}" r="48" fill="#2e2618"/><text x="${tx3 + 90}" y="${ty3 - 148}" class="cnt" font-size="70">${k}</text>`;
         return;
       }
@@ -2925,7 +2926,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -2933,6 +2934,7 @@ function lengthOpts(len) { return { winVP: len, ...(len <= 40 ? { nilCost: [0, 1
 // Game length (Witcher ruleset): the VP needed to win.
 const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
 try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
+try { pick.treas = localStorage.getItem('woodland-treasury') === '1'; } catch (_) { pick.treas = false; }
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
@@ -2947,6 +2949,9 @@ function drawSetup() {
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
   $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher'); // the campaign is always 100 VP
+  // The treasury on the Northern Realms is a choice (the campaign always has it): off by default.
+  $('pickTreas').innerHTML = [[false, 'Off', 'as Root'], [true, 'On', 'coin, forts, upgrades']].map(([v, n, d]) => `<button data-v="${v ? 1 : 0}" class="${pick.treas === v ? 'on' : ''}" title="${v ? 'Each faction earns coin every Dawn to reinforce, build forts and buy three faction upgrades. Untested on this map: it may tip the balance.' : 'No treasury.'}">${n} <small>${d}</small></button>`).join('');
+  $('treasRow').classList.toggle('hidden', pick.rules !== 'witcher');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn);
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
@@ -2963,6 +2968,7 @@ $('pickRules').addEventListener('click', (e) => {
   try { localStorage.setItem('woodland-ruleset', pick.rules); } catch (_) { /* ignore */ }
   useTheme(...RULE(pick.rules)); drawSetup();
 });
+$('pickTreas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.treas = b.dataset.v === '1'; try { localStorage.setItem('woodland-treasury', b.dataset.v); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
 

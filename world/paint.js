@@ -490,7 +490,7 @@ const FLAG = {
 // A building from the pack, in its snowy version where snow lies.
 const piece = (id, snow) => spriteOf(SB, snow ? `${id}-snow` : id) || spriteOf(SB, id);
 // Pack pieces into a cluster round the centre, keeping clear of water, and draw them back to front.
-function clusterSpots(p, rand, list, radius, reserved, snow, flag, notIsles = false) {
+function clusterSpots(p, rand, list, radius, reserved, snow, flag, notIsles = false, swap = null) {
   const placed = reserved.slice(); const out = [];
   // Pieces in different rows may overlap (the nearer one hides the foot of the one behind);
   // in the same row they need room side by side.
@@ -503,7 +503,9 @@ function clusterSpots(p, rand, list, radius, reserved, snow, flag, notIsles = fa
       if (!inMap(x, y) || SEA[idx(x, y)] || LAKE[idx(x, y)] || RIVER_CENTRE[idx(x, y)]) continue;
       if (notIsles && NOVI.some(({ e }) => inIsle(e, x, y, -2))) continue;
       if (!free(x, y, w)) continue;
-      placed.push({ x, by: y, w }); out.push({ x, by: y, w, draw: () => { const [X0, Y0] = blit(s, x, y); liveBits(s, X0, Y0, flag); } });
+      // swap: a different look at the same spot (drawing only, so no random numbers change)
+      const s2 = swap ? piece(swap(id, x, y), snow) || s : s;
+      placed.push({ x, by: y, w }); out.push({ x, by: y, w, draw: () => { const [X0, Y0] = blit(s2, x, y); liveBits(s2, X0, Y0, flag); } });
       break;
     }
   }
@@ -527,7 +529,9 @@ function buildingSprites(rand) {
         const set = p.k === 'palace' ? ['townhouse-blue', 'villa'] : NORTH_STONE.has(p.r) ? ['house-slate', 'townhouse', 'house-slate'] : ['house', 'townhouse', 'townhouse-blue', 'house'];
         const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
         if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 580, y: 573 }, rand, houses(8, set), 16, [], snow, flag, true)); break; }
-        const first = clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag); out.push(...first);
+        // with the smaller castles, tall townhouses close to the keep become low houses so the keep stands above them
+        const lowNear = SMALL_KEEPS ? (k, x, y) => ((k === 'townhouse' || k === 'townhouse-blue') && Math.hypot(x - p.x, (y - p.y) / 0.8) < R * 1.05 ? (NORTH_STONE.has(p.r) ? 'house-slate' : hash(x, y, 81) < 0.5 ? 'house' : 'house-slate') : k) : null;
+        const first = clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag, false, lowNear); out.push(...first);
         // low houses packed in round the smaller keep, from its own random numbers so nothing else on the map moves
         if (SMALL_KEEPS) { const lr = rng(p.x * 977 + p.y * 131); const low = NORTH_STONE.has(p.r) ? ['house-slate', 'cottage', 'house-slate'] : ['house', 'cottage', 'house', 'house-slate']; const l = []; for (let i = 0; i < (big ? 16 : 9); i++) l.push(low[Math.floor(lr() * low.length)]); out.push(...clusterSpots(p, lr, l, R, [footOf(id, 2), ...first], snow, flag)); }
         // the wall goes round in short pieces, each drawn at its own depth, so the castle and houses
