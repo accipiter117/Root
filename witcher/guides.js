@@ -202,11 +202,11 @@ Object.assign(GUIDES, {
   mahakam: {
     title: 'Mahakam', tag: 'The dwarves', who: 'The dwarves under their Elder: mines, forges and trading halls, and a road under the map.',
     setup: ['A forge and a shaft at Mount Carbon, dwarves in Vergen and Mount Carbon, 2 in the Deep Halls.'],
-    score: ['Building forges (1, 2, 3, 4 VP) and trading halls (2, 2, 3, 3 VP).', 'A crown for each elder won (1 to 3 VP).', 'Each Dusk the Banker pays 1 VP for every trading hall, and the Elder 2 VP.', 'Crafting at trading halls.'],
+    score: ['Only two things of your own score: building forges (2, 4, 5, 6 VP) and trading halls (3, 4, 5, 6 VP), and a crown for each elder won (2, 4 or 6 VP, once each).', 'Like everyone, you also score for removing enemy pieces, slaying monsters and crafting at trading halls.', 'The Banker pays gold, not points (1 for every trading hall each Dawn); the Elder gives one more action of any kind each Day.'],
     rules: [['The Deep Halls', 'Off the map, joined to every region with a shaft. Only Mahakam goes there.'], ['Shafts', 'Four, and only in the hills and mountains.'], ['The Council', 'Nine elders; each gives one more action every Day. Win one each Dusk by showing cards that match regions you rule.'], ['Price of Failure', 'Losing a forge or trading hall sends your dearest elder home.'], ['Sworn', 'Never at war with the Scoia\'tael.']],
     turn: { Dawn: ['Dwarves muster in the Deep Halls: 1, plus 1 for each forge.'], Day: ['Craft, then two assembly actions (move, rise from the Halls, go down, battle, recruit, build, dig a shaft), then each elder\'s action.'], Dusk: ['Win over an elder, draw 1 plus 1 for each trading hall.'] },
     as: ['Dig where you mean to fight: a shaft brings four dwarves up at once.', 'Guard your buildings: each one lost costs an elder.'],
-    against: ['Hit forges and trading halls: the Council loses its best member.'],
+    against: ['Hit forges and trading halls: the Council loses its best member, and a rebuilt hall is the only way they score again.'],
   },
   skellige: {
     title: 'Skellige', tag: 'The raiders', who: 'The clans of the Isles under their Jarl, with longships, berserkers and sagas.',

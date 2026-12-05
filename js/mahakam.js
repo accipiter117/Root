@@ -27,6 +27,12 @@ import { battleActs, bestOf, commonScore } from './kit.js';
 const shafts = (s) => s.board.filter((c) => c.tok.some((t) => t.f === 'mahakam' && t.t === 'shaft')).map((c) => c.id);
 const hilly = (cid) => !!(THEME.start && THEME.start.hills && THEME.start.hills.includes(cid));
 const elderOf = (k) => MAHAKAM.elders.find((e) => e.k === k);
+// Lean scoring (Matthew, Dec 2026; opts.mahakamLean, new campaign games): Mahakam scores only for its
+// forges and trading halls and for council crowns. The Banker pays gold, the Elder gives one more
+// assembly action, and Deep Veins musters dwarves, none of them points.
+export const lean = (s) => !!(s.opts && s.opts.mahakamLean);
+export const crownOf = (s, e) => (lean(s) ? Math.round(e.crown * (MAHAKAM.leanCrownK || 1)) : e.crown);
+const elderText = (s, e) => (lean(s) && e.lean ? e.lean : e.text);
 
 export async function setup(s) {
   const p = P(s, 'mahakam');
@@ -72,7 +78,7 @@ async function doAssembly(s, a) {
     spend(s, 'mahakam', a.card); const n = countOnMap(s, 'mahakam', a.bt); const c = C(s, a.cid);
     c.b[c.b.indexOf(null)] = { t: a.bt, f: 'mahakam' };
     log(s, `Mahakam builds a ${a.bt === 'citadel' ? 'forge' : 'trading hall'} in ${cname(a.cid)}.`); await fx(s, { k: 'build', f: 'mahakam', cid: a.cid });
-    addVP(s, 'mahakam', (a.bt === 'citadel' ? MAHAKAM.citadelVP : MAHAKAM.marketVP)[n], a.bt === 'citadel' ? 'forge' : 'trading hall');
+    addVP(s, 'mahakam', (a.bt === 'citadel' ? (lean(s) ? MAHAKAM.leanCitadelVP : MAHAKAM.citadelVP) : (lean(s) ? MAHAKAM.leanMarketVP : MAHAKAM.marketVP))[n], a.bt === 'citadel' ? 'forge' : 'trading hall');
   } else if (a.type === 'dig') {
     if (a.card >= 0) spend(s, 'mahakam', a.card);
     C(s, a.cid).tok.push({ t: 'shaft', f: 'mahakam' }); log(s, `Mahakam sinks a shaft in ${cname(a.cid)}.`);
@@ -93,9 +99,10 @@ export async function turn(s) {
     const acts = [...craftActions(s, 'mahakam'), ...commonDaylightActions(s, 'mahakam')];
     if (left > 0) acts.push(...assembly(s));
     for (const k of ma.elders) {
-      const e = elderOf(k); if ((s.ts.elderUsed || []).includes(k) || ['bank', 'elder', 'draw'].includes(e.act)) continue;
+      const e = elderOf(k); if ((s.ts.elderUsed || []).includes(k) || ['bank', 'draw'].includes(e.act) || (e.act === 'elder' && !lean(s))) continue;
       s.ts.engineer = e.act === 'dig';
-      for (const a of assembly(s, [e.act])) acts.push({ ...a, elder: k, path: [{ v: 'E' + k, label: `${e.name}: ${e.act}` }, ...a.path.slice(1)] });
+      const kinds = e.act === 'elder' ? null : [e.act]; // the Elder (lean scoring): any assembly action
+      for (const a of assembly(s, kinds)) acts.push({ ...a, elder: k, path: [{ v: 'E' + k, label: `${e.name}: ${e.act === 'elder' ? 'any action' : e.act}` }, ...a.path.slice(1)] });
       s.ts.engineer = false;
     }
     acts.push(endAction('End the Day'));
@@ -109,18 +116,18 @@ export async function turn(s) {
   }
   s.ts.phase = 'Evening';
   if (ma.elders.includes('brewmaster')) draw(s, 'mahakam', 1);
-  if (ma.elders.includes('banker')) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / (MAHAKAM.bankEvery || 2)); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
+  if (ma.elders.includes('banker') && !lean(s)) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / (MAHAKAM.bankEvery || 2)); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
   // Mahakam's mines: each shaft in a region the dwarves rule yields ore worth MAHAKAM.mineVP at Dusk.
   if (MAHAKAM.mineVP) { const m = Math.floor(shafts(s).filter((cid) => rules(s, cid, 'mahakam')).length * MAHAKAM.mineVP); if (m) addVP(s, 'mahakam', m, 'the mines'); }
-  if (ma.elders.includes('elder')) addVP(s, 'mahakam', MAHAKAM.elderVP || 1, 'the Elder');
+  if (ma.elders.includes('elder') && !lean(s)) addVP(s, 'mahakam', MAHAKAM.elderVP || 1, 'the Elder');
   // win over an elder
   const ruled = new Set(s.board.filter((c) => rules(s, c.id, 'mahakam')).map((c) => suitOf(c.id)));
   const usable = p.hand.filter((c) => c.suit === 'bird' || ruled.has(c.suit)).length;
   const can = MAHAKAM.elders.filter((e) => !ma.elders.includes(e.k) && e.cost <= usable);
   if (can.length) {
-    const k = await ask(s, 'mahakam', { type: 'elder', text: `Win over an elder of the Council (you can show ${usable} matching card${usable === 1 ? '' : 's'}).`, options: [...can.map((e) => ({ id: e.k, label: `${e.name} (${e.cost} cards, ${e.crown} VP): ${e.text}` })), { id: 'no', label: 'Not this turn' }] });
+    const k = await ask(s, 'mahakam', { type: 'elder', text: `Win over an elder of the Council (you can show ${usable} matching card${usable === 1 ? '' : 's'}).`, options: [...can.map((e) => ({ id: e.k, label: `${e.name} (${e.cost} cards, ${crownOf(s, e)} VP): ${elderText(s, e)}` })), { id: 'no', label: 'Not this turn' }] });
     if (k !== 'no') {
-      const e = elderOf(k); ma.elders.push(k); log(s, `${e.name} joins the Council of Mahakam.`); if (!(ma.crowned ||= []).includes(k)) { ma.crowned.push(k); addVP(s, 'mahakam', e.crown, 'council crown'); } // a crown is scored once: an elder sent home and won back brings none
+      const e = elderOf(k); ma.elders.push(k); log(s, `${e.name} joins the Council of Mahakam.`); if (!(ma.crowned ||= []).includes(k)) { ma.crowned.push(k); addVP(s, 'mahakam', crownOf(s, e), 'council crown'); } // a crown is scored once: an elder sent home and won back brings none
       // one of the cards shown is given as a gift to the elder (the rest go back to hand)
       const gift = p.hand.filter((c) => c.suit === 'bird' || ruled.has(c.suit)).sort((x, y) => cardValue(s, 'mahakam', x) - cardValue(s, 'mahakam', y))[0];
       if (gift) spend(s, 'mahakam', gift.id);

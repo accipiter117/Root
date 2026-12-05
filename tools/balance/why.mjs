@@ -7,7 +7,7 @@ const N = +process.argv[2] || 20; const ONLY = process.argv[3]; const O = JSON.p
 const FS = 'marquise,eyrie,alliance,vagabond,guilds,church,mahakam,skellige'.split(',');
 const tally = {}; let games = 0;
 for (let i = 0; i < N; i++) {
-  const s = createGame({ factions: FS.map((f) => ({ f, human: false })), seed: 9100 + i, ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, ...O });
+  const s = createGame({ factions: FS.map((f) => ({ f, human: false })), seed: 9100 + i, ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, ...O });
   E.ctl.onLog = (m) => { const x = /^(.+?) (scores|loses) (\d+) VP \((.+)\)\.$/.exec(m); if (!x) return; const k = `${x[1]}|${x[4].replace(/\d+/g, '#')}`; tally[k] = (tally[k] || 0) + (x[2] === 'scores' ? +x[3] : -x[3]); };
   try { await runSetup(s); await playLoop(s); games++; } catch (e) { console.error(e.message); }
 }

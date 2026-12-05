@@ -9,7 +9,7 @@
 //   Upgrades (6, then 9, then 12): three per faction, each bought once (UPGRADES below).
 // State: p.tr = { c: coin, ups: [keys], levy } (the Guilds keep their coin in p.gu.coin).
 // opts.treasury: false turns it off; bots choose in treasuryPick().
-import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP } from './engine.js';
+import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP, countOnMap } from './engine.js';
 import { THEME } from './theme.js';
 
 // On in every campaign, and in Northern Realms games started from Dec 2026 (opts.treasury: true, set for
@@ -42,7 +42,7 @@ export const UPGRADES = {
   vagabond: [['signs', 'Witcher Signs', 'atkAll', 'Every battle you start: you deal one hit more.'], ['mutagens', 'Mutagens', 'mon1', 'You deal one hit more to monsters.'], ['roach', "Roach's Stamina", 'roach', 'A second free ride on Roach every turn.']],
   guilds: [['vivaldi', 'The Vivaldi Bank', 'divCap', 'Dividends pay up to 2 VP more.'], ['fleet', 'The Merchant Fleet', 'sail', 'Your soldiers cross the sea free.'], ['company', 'The Free Company', 'atk1', 'Your first battle each turn: you deal one hit more.']],
   church: [['relics', 'Holy Relics', 'rite1', 'Every rite you hold scores 1 VP more.'], ['hunters', 'Witch Hunters', 'atk1', 'Your first battle each turn: you deal one hit more.'], ['sermons', 'Sermons', 'draw1', 'Draw a card more every Dawn.']],
-  mahakam: [['veins', 'Deep Veins', 'mines', 'Every Dawn, 1 VP for every two shafts in regions you rule.'], ['steel', 'Mahakam Steel', 'defB', 'Your soldiers defending a region with your building deal one hit more.'], ['council', "Brouver Hoog's Council", 'draw1', 'Draw a card more every Dawn.']],
+  mahakam: [['veins', 'Deep Veins', 'mines', 'Every Dawn, 1 dwarf into the Deep Halls for every two shafts in regions you rule.'], ['steel', 'Mahakam Steel', 'defB', 'Your soldiers defending a region with your building deal one hit more.'], ['council', "Brouver Hoog's Council", 'draw1', 'Draw a card more every Dawn.']],
   skellige: [['sagas', "The Skalds' Sagas", 'trib1', 'Every Dawn, 1 VP for every two regions you hold alone.'], ['berserkers', 'Berserkers', 'atkAll', 'Every battle you start: you deal one hit more.'], ['upriver', 'Longships Upriver', 'river', 'Your soldiers use the rivers as roads.']],
 };
 
@@ -73,7 +73,14 @@ export function treasuryTurnStart(s, f) {
   if (hasUp(s, f, 'draw1')) draw(s, f, 1);
   // Upgrades that pay points at Dawn.
   if (hasUp(s, f, 'campVP')) { const n = s.board.reduce((t, c) => t + c.b.filter((b) => b && b.f === f && b.t === 'base').length, 0); if (n) addVP(s, f, n, "Francesca's gold"); }
-  if (hasUp(s, f, 'mines')) { const n = Math.floor(s.board.filter((c) => c.tok.some((t) => t.f === f && t.t === 'shaft') && rules(s, c.id, f)).length / 2); if (n) addVP(s, f, n, 'the deep veins'); }
+  if (hasUp(s, f, 'mines')) {
+    const n = Math.floor(s.board.filter((c) => c.tok.some((t) => t.f === f && t.t === 'shaft') && rules(s, c.id, f)).length / 2);
+    // Lean Mahakam (opts.mahakamLean): the veins muster dwarves in the Deep Halls instead of scoring.
+    if (n && s.opts && s.opts.mahakamLean) { const k = Math.min(n, supplyOf(s, f)); if (k > 0 && P(s, f).ma) { P(s, f).ma.halls += k; log(s, `The deep veins: ${k} dwarf${k > 1 ? 's' : ''} muster in the Deep Halls.`); } }
+    else if (n) addVP(s, f, n, 'the deep veins');
+  }
+  // Lean Mahakam: the Banker pays 1 gold for every trading hall.
+  if (f === 'mahakam' && s.opts && s.opts.mahakamLean && P(s, f).ma && (P(s, f).ma.elders || []).includes('banker')) { const k = countOnMap(s, f, 'market'); if (k) setCoins(s, f, Math.min(TT(s).cap, coins(s, f) + k)); }
   if (hasUp(s, f, 'trib1')) { const n = s.board.filter((c) => rules(s, c.id, f) && !s.players.some((o) => o.f !== f && hasPieces(s, c.id, o.f))).length; if (n >= 2) addVP(s, f, Math.floor(n / 2), "the skalds' sagas"); }
 }
 
