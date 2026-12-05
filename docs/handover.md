@@ -1,4 +1,4 @@
-# Handover: Woodland, the Witcher ruleset and the Campaign (4 Dec 2026, evening)
+# Handover: Woodland, the Witcher ruleset and the Campaign (updated 5 Dec 2026)
 
 Start here, then read `CLAUDE.md`. That file is the full, current reference for the code: every
 system, file and function name, plus the balance history. This file covers who Matthew is and how he
@@ -108,7 +108,15 @@ Sprite Forge art.
 The wyvern is still in the code, but harpies replaced it. New beast rules only apply to games with
 `opts.lairs` set, so older saves behave as before.
 
-## Recent work (4 Dec 2026, newest first)
+## Recent work (5 Dec 2026, newest first)
+- **Smoother play and a clean campaign load:** the campaign board waits under a "Drawing the Continent" slip until the world map is painted; the world map paints its other seasons in small slices in idle moments; swaying trees are composed once per pose update on all three maps; blood splashes are one cached image each instead of hundreds of SVG rects.
+- **Smaller castles** on the world map and in the campaign, with more low houses round them (`?bigkeeps` shows the old look).
+- **Lean Mahakam scoring:** only forges and trading halls (2, 4, 5, 6 and 3, 4, 5, 6) and council crowns (doubled) score; the Banker pays gold, the Elder gives an extra action, Deep Veins musters dwarves. New campaigns only.
+- **Match report** (menu and victory screen): points by reason and round, losses by who took them, every bot decision with its top scores, the full log, and a text download.
+- **3D buildings and fields** from the Sprite Forge on both Witcher maps; **3D trees** everywhere; quieter woods (one tree in 24 sways at rest).
+- **Map fixes:** Lan Exeter to Pont Vanis is a sea lane only; ships sail 15% faster on Watch.
+
+## Earlier work (4 Dec 2026, newest first)
 - **Pont Vanis to Baldhorn** is now a sea lane rather than a road across the bay. Neighbours are unchanged.
 - **Rift tooltips:** the choices that fan out round a settlement now have hover tooltips. Expose a rift and each "Name it" guess explain what that rift does.
 - **Crash fix for Matthew's live campaign:** "Cannot read properties of undefined (reading 'color')". A Wild Hunt rift opening (Naglfar over Aldersberg) and sea crossings with no raiders sent animation events with no faction attached. All faction colours in the animations now go through `fcolOr()`. Separately, his game started working again after a reload.
@@ -131,16 +139,13 @@ The wyvern is still in the code, but harpies replaced it. New beast rules only a
 - **3D sprites from the Sprite Forge:** two zips (armies, then monsters, Hunt and boats) are integrated on `voxel-sprites`, loaded on demand. `?oldsprites` keeps the 2D set.
 
 ## Outstanding (waiting on Matthew)
-1. Done 4 Dec 2026: the 3D sprites are live on main (merged from `voxel-sprites`). `?oldsprites` keeps the 2D set.
-2. **Monster rebalance notes:** he asked for the list above so he could adjust it row by row.
-3. **Should fleders be loners**, like hags and griffins? Asked, no answer yet.
-4. **The Witcher against a sea serpent:** he deals one hit more (so 2 hits instead of 3). This was my reading of "3 hits from regular units (not Witcher)", so confirm it with him.
-5. **Rethink exposing rifts.** He said "not sure that's how it should work but we'll come to that in a minute", then asked what happens to unexposed rifts. The answer: about 3 of the 5 rifts each winter never open and vanish in spring, so only the 3 seen in late autumn really threaten anyone. Expect a redesign request. Options worth offering:
-   - scouting a rift instead of guessing blind
-   - the Witcher alone being able to read them
-   - unopened rifts carrying over or growing stronger
-6. **Pont Vanis lane:** check it reads well on the game map. It shows as a dashed lane on the world map's regions view.
-7. **Voice recordings:** he'll record or source them later; `docs/voices.md` holds the script and the file names.
+1. **Northern Realms Witcher penalty:** halve the 1 VP per soldier lost to monsters (`witcherLoss: 0.5`, about 23% wins) or keep it (removing it fully gave 35%).
+2. **Northern Realms treasury:** draft its upgrades on paper first, offer it as a setup option, or keep it campaign-only. It's built but off (`opts.treasury: true` turns it on).
+3. **Rethink exposing rifts:** Matthew will come back to it. About 3 of the 5 rifts each winter never open. Options worth offering: scouting a rift instead of guessing blind, only the Witcher reading them, unopened rifts carrying over or growing stronger.
+4. **Smaller castles follow-ups:** crisp Sprite Forge castles at the new size, lower houses beside each keep instead of tall townhouses, and whether Nilfgaard's Imperial Palace piece should shrink too.
+5. **Mahakam:** watch the Match report for a Mahakam that climbs by rebuilding halls; scoring each track place once is the fix if so.
+6. **Voice recordings:** he'll record or source them later; `docs/voices.md` holds the script and file names.
+7. Settled: monster table is fine as is, fleders are loners, the Witcher deals one hit more to sea serpents.
 
 ## Ideas and improvements on the list
 - Buying items from the Witcher, as a new deal.
