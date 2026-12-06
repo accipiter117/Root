@@ -55,69 +55,139 @@ export function setVoiceVolume(v) {
   if (out && ctx) out.gain.setTargetAtTime(vol, ctx.currentTime, 0.02);
 }
 
+// The room's echo: 0.7 s of decaying noise, darker as it fades (a wood-panelled room, not a hall).
+function voiceRoom(ac) {
+  const sr = ac.sampleRate; const len = Math.floor(sr * 0.7); const b = ac.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < len; i++) { const t = i / len; const a = Math.pow(1 - t, 3); const k = 0.5 - 0.42 * t; lp += (Math.random() * 2 - 1 - lp) * k; d[i] = lp * a * (i < sr * 0.012 ? i / (sr * 0.012) : 1); }
+  }
+  return b;
+}
 function setup(ac) {
   if (ctx === ac) return;
   ctx = ac; out = ctx.createGain(); out.gain.value = vol;
-  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.15;
-  out.connect(comp).connect(ctx.destination);
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.2;
+  // A small warm room (a short soft reverb) and a gentle top cut, so the voices sound spoken
+  // somewhere rather than piped straight out of an oscillator.
+  const soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 3800; soft.gain.value = -6;
+  const room = ctx.createConvolver(); room.buffer = voiceRoom(ctx);
+  const wet = ctx.createGain(); wet.gain.value = 0.16; const dry = ctx.createGain(); dry.gain.value = 0.92;
+  out.connect(soft); soft.connect(dry).connect(comp); soft.connect(room).connect(wet).connect(comp);
+  comp.connect(ctx.destination);
   const len = ctx.sampleRate; noise = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 }
 
 // One speaker saying one line. Returns how long it lasts, in seconds.
+// A softer, more human babble (Dec 2026; the first version buzzed like a keyboard synth): a glottal
+// pulse (harmonics falling away steeply, not a raw sawtooth) with breath mixed in, through three
+// vowel formants and a warm low path; the pitch glides through the phrase with a little jitter
+// instead of stepping per syllable; syllables swell and fade and run together within a word; the
+// consonants are soft hisses, stops (a short silence and a tiny burst), hums (m, n) and glides
+// (l, r); and the whole voice sits in a small warm room (voiceRoom()).
+const VOWEL3 = [[730, 1090, 2440], [530, 1840, 2480], [390, 1990, 2550], [570, 840, 2410], [440, 1020, 2240], [500, 1500, 2500], [660, 1700, 2400], [490, 1350, 1690]];
+let GLOTTAL = null; let GLOTTAL_CTX = null;
+function glottal() {
+  if (GLOTTAL && GLOTTAL_CTX === ctx) return GLOTTAL;
+  const N = 48; const re = new Float32Array(N); const im = new Float32Array(N);
+  for (let n = 1; n < N; n++) im[n] = 1 / Math.pow(n, 1.55); // about -9 dB an octave: a voice, not a buzz
+  GLOTTAL = ctx.createPeriodicWave(re, im); GLOTTAL_CTX = ctx; return GLOTTAL;
+}
 function utter(P, K, at, pan, level, shift, dest = out) {
   const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1] + 0.99) * (K.grunt ? 1 : P.say) - 0.49));
-  const sylLen = (P.syl * 1.45) / K.fast; // drawn out a little, so the words carry
-  const f0 = P.pitch * shift;
-  const osc = ctx.createOscillator(); osc.type = 'sawtooth';
-  const vib = ctx.createOscillator(); vib.frequency.value = rnd(4.5, 6.5);
-  const vibAmt = ctx.createGain(); vibAmt.gain.value = f0 * P.vib; vib.connect(vibAmt).connect(osc.frequency);
-  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true; hiss.loopStart = Math.random() * 0.5;
-  const hissAmt = ctx.createGain(); hissAmt.gain.value = 0.25 + P.rough * 0.9;
-  const src = ctx.createGain(); src.gain.value = 1;
-  osc.connect(src); hiss.connect(hissAmt).connect(src);
-  // Two vowel formants in parallel, then a soft top cut.
-  const F1 = ctx.createBiquadFilter(); F1.type = 'bandpass'; F1.Q.value = 5;
-  const F2 = ctx.createBiquadFilter(); F2.type = 'bandpass'; F2.Q.value = 8;
-  const g2 = ctx.createGain(); g2.gain.value = 0.7;
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400 * P.form;
+  const sylLen = (P.syl * 1.45) / K.fast;
+  const f0 = P.pitch * shift; const form = P.form;
+  const breath = (P.breath ?? 0.1) + P.rough * 0.22; // how airy the voice is
+  // The voice source: a glottal tone with a slow tremble (vibrato) and an uneven wobble (jitter).
+  const osc = ctx.createOscillator(); osc.setPeriodicWave(glottal()); osc.frequency.value = f0 * K.up;
+  const vib = ctx.createOscillator(); vib.frequency.value = rnd(4.6, 6.2);
+  const vibAmt = ctx.createGain(); vibAmt.gain.value = f0 * P.vib * 0.7; vib.connect(vibAmt).connect(osc.frequency);
+  const jit = ctx.createBufferSource(); jit.buffer = noise; jit.loop = true; jit.loopStart = Math.random() * 0.5;
+  const jitLp = ctx.createBiquadFilter(); jitLp.type = 'lowpass'; jitLp.frequency.value = 18;
+  const jitAmt = ctx.createGain(); jitAmt.gain.value = f0 * 0.06; jit.connect(jitLp).connect(jitAmt).connect(osc.frequency);
+  const voiced = ctx.createGain(); voiced.gain.value = 0.55; osc.connect(voiced);
+  const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true; air.loopStart = Math.random() * 0.5;
+  const airAmt = ctx.createGain(); airAmt.gain.value = breath * 0.5; air.connect(airAmt);
+  const src = ctx.createGain(); voiced.connect(src); airAmt.connect(src);
+  // Three formants in parallel, plus a warm low path so the voice has a chest, not just a nose.
+  const F = [6, 11, 14].map((q) => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; return f; });
+  const FG = [1, 0.55, 0.22].map((g) => { const x = ctx.createGain(); x.gain.value = g; return x; });
+  const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 420 * form; warm.Q.value = 0.5;
+  const warmG = ctx.createGain(); warmG.gain.value = 0.22;
+  const mix = ctx.createGain();
+  F.forEach((f, i) => { src.connect(f).connect(FG[i]).connect(mix); });
+  src.connect(warm).connect(warmG).connect(mix);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600 * form; lp.Q.value = 0.4;
   const env = ctx.createGain(); env.gain.value = 0;
-  src.connect(F1).connect(lp); src.connect(F2).connect(g2).connect(lp); lp.connect(env);
-  // Consonants: short bursts of filtered hiss before most syllables.
-  const cons = ctx.createBufferSource(); cons.buffer = noise; cons.loop = true;
-  const cf = ctx.createBiquadFilter(); cf.type = 'highpass'; cf.frequency.value = 2600;
+  mix.connect(lp).connect(env);
+  // Consonant hiss: filtered noise with its own envelope.
+  const cons = ctx.createBufferSource(); cons.buffer = noise; cons.loop = true; cons.loopStart = Math.random() * 0.5;
+  const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.Q.value = 1.6;
   const cenv = ctx.createGain(); cenv.gain.value = 0;
   cons.connect(cf).connect(cenv);
   const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  const tail = ctx.createGain(); tail.gain.value = level * K.loud * 8 * (K.grunt ? 1.8 : 1);
+  const tail = ctx.createGain(); tail.gain.value = level * K.loud * 11 * (K.grunt ? 1.6 : 1);
   env.connect(tail); cenv.connect(tail);
   if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner).connect(dest); } else tail.connect(dest);
 
-  let t = at;
+  const setV = (v, t, tc) => { F.forEach((f, i) => f.frequency.setTargetAtTime(v[i] * form, t, tc)); };
+  setV(VOWEL3[5], at, 0.01);
+  let t = at; let inWord = 0; let wordLen = 1 + Math.floor(Math.random() * 3);
+  const total = n * sylLen;
   for (let i = 0; i < n; i++) {
     const last1 = i === n - 1;
-    const len = sylLen * rnd(0.75, 1.3) * (last1 && K.long ? K.long : 1) * (K.grunt ? 1.8 : 1);
-    const k = n === 1 ? 1 : i / (n - 1);
-    let p = f0 * (K.up + (K.down - K.up) * k) * (1 + rnd(-P.lilt, P.lilt) * 0.5);
-    if (K.q && last1) p *= 1.12;
-    const v = VOWELS[Math.floor(Math.random() * VOWELS.length)];
-    if (!K.grunt && Math.random() < 0.7) { // a consonant
-      const cl = rnd(0.02, 0.045);
-      cf.frequency.setValueAtTime(rnd(2200, 5200), t);
-      cenv.gain.setValueAtTime(0, t); cenv.gain.linearRampToValueAtTime(rnd(0.04, 0.09), t + 0.006); cenv.gain.linearRampToValueAtTime(0, t + cl);
-      t += cl * 0.8;
+    const len = sylLen * rnd(0.8, 1.25) * (last1 && K.long ? K.long : 1) * (K.grunt ? 1.8 : 1);
+    const k = Math.min(1, (t - at) / Math.max(0.01, total)); // how far through the line
+    const stress = inWord === 0 ? 1.05 : 0.97; // a word leans on its first syllable
+    let p = f0 * (K.up + (K.down - K.up) * k) * stress * (1 + rnd(-P.lilt, P.lilt) * 0.35);
+    if (K.q && last1) p *= 1.1;
+    const v = VOWEL3[Math.floor(Math.random() * VOWEL3.length)];
+    const peak = (inWord === 0 ? 0.2 : 0.16) * rnd(0.9, 1.08);
+    if (!K.grunt) { // a consonant before the vowel, of one of four kinds
+      const r = Math.random();
+      if (r < 0.32) { // a hiss: s, sh, f, th
+        const cl = rnd(0.05, 0.085); const band = [5600, 3000, 1900, 4200][Math.floor(Math.random() * 4)];
+        cf.frequency.setValueAtTime(band, t);
+        env.gain.setTargetAtTime(0.03, t, 0.02);
+        cenv.gain.setTargetAtTime(rnd(0.012, 0.028), t, 0.012); cenv.gain.setTargetAtTime(0, t + cl * 0.7, 0.015);
+        t += cl;
+      } else if (r < 0.58) { // a stop: p, t, k, b, d, g (a little silence, then a tiny burst)
+        const cl = rnd(0.03, 0.05);
+        env.gain.setTargetAtTime(0.0, t, 0.008);
+        cf.frequency.setValueAtTime(rnd(1500, 4000), t + cl);
+        cenv.gain.setValueAtTime(0, t + cl); cenv.gain.linearRampToValueAtTime(rnd(0.012, 0.022), t + cl + 0.006); cenv.gain.linearRampToValueAtTime(0, t + cl + 0.02);
+        t += cl + 0.012;
+      } else if (r < 0.74) { // a hum: m, n (low and closed)
+        const cl = rnd(0.045, 0.07);
+        setV([260, 1000, 2300], t, 0.015); env.gain.setTargetAtTime(peak * 0.38, t, 0.02);
+        t += cl;
+      } else if (r < 0.88) { // a glide: l, r, w, y (the formants slide into the vowel)
+        setV([380, Math.random() < 0.5 ? 1100 : 1300, 2000], t, 0.015);
+        t += rnd(0.03, 0.05);
+      }
     }
-    osc.frequency.setTargetAtTime(p, t, 0.015);
-    if (K.grunt) osc.frequency.setTargetAtTime(p * 0.6, t + len * 0.3, len * 0.4);
-    else if (last1 && K.q) osc.frequency.setTargetAtTime(p * 1.18, t + len * 0.4, len * 0.3);
-    F1.frequency.setTargetAtTime(v[0] * P.form, t, 0.02); F2.frequency.setTargetAtTime(v[1] * P.form, t, 0.025);
-    env.gain.setTargetAtTime(0.17, t, 0.018); // a firmer start, held for most of the syllable
-    env.gain.setTargetAtTime(0.11, t + len * 0.45, 0.06);
-    env.gain.setTargetAtTime(0, t + len * 0.9, 0.035);
-    t += len + rnd(0.02, 0.06) * (K.fast > 1.15 ? 0.5 : 1);
+    // The vowel: formants glide into place, the voice swells and eases off; the pitch glides there too.
+    setV(v, t, 0.035);
+    osc.frequency.setTargetAtTime(p, t, 0.07);
+    if (K.grunt) osc.frequency.setTargetAtTime(p * 0.65, t + len * 0.3, len * 0.4);
+    else if (last1 && K.q) osc.frequency.setTargetAtTime(p * 1.16, t + len * 0.35, len * 0.35);
+    else if (last1) osc.frequency.setTargetAtTime(p * 0.9, t + len * 0.4, len * 0.5); // lines settle at the end
+    env.gain.setTargetAtTime(peak, t, 0.035);
+    env.gain.setTargetAtTime(peak * 0.7, t + len * 0.5, 0.08);
+    inWord++;
+    const wordEnd = inWord >= wordLen || last1;
+    if (wordEnd) { // between words the voice nearly stops; inside a word it only dips
+      env.gain.setTargetAtTime(0, t + len * 0.85, last1 ? 0.07 : 0.03);
+      t += len + rnd(0.03, 0.08) * (K.fast > 1.15 ? 0.5 : 1);
+      inWord = 0; wordLen = 1 + Math.floor(Math.random() * 3);
+    } else {
+      env.gain.setTargetAtTime(peak * 0.35, t + len * 0.85, 0.03);
+      t += len;
+    }
   }
-  const end = t + 0.25;
-  for (const node of [osc, vib, hiss, cons]) { node.start(at); node.stop(end); }
+  const end = t + 0.35;
+  for (const node of [osc, vib, jit, air, cons]) { node.start(at); node.stop(end); }
   return end - at;
 }
 
@@ -163,7 +233,7 @@ export function say(ac, f, kind, o = {}) {
 // A lofty old gentleman: low and unhurried, a slight tremble in the voice, a rounded, open throat
 // (formants a little lower), and a genteel lilt: each phrase rises to its middle and settles at its
 // end, the last of a sentence settling lowest, a question lifting.
-export const NARRATOR = { pitch: 98, syl: 0.155, rough: 0.16, vib: 0.045, form: 0.9, lilt: 0.1, say: 1 };
+export const NARRATOR = { pitch: 104, syl: 0.15, rough: 0.12, breath: 0.16, vib: 0.03, form: 0.92, lilt: 0.12, say: 1 };
 /**
  * Babble a line of text in the narrator's voice, phrase by phrase (split at commas, colons and full
  * stops, with pauses between). Lasts about as long as the line takes to read. Returns a function that
