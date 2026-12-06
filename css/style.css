@@ -1179,3 +1179,5 @@ body.prologue #signs, body.duel #signs { opacity: 0; }
 html, body { cursor: var(--cur-def, default); }
 button, a, select, summary, label[for], input[type=range], input[type=checkbox], [data-clearing], [data-forest], .pill, .tile { cursor: var(--cur-ptr, pointer); }
 body.panning, body.panning * { cursor: var(--cur-grab, grabbing) !important; }
+/* The open gauntlet closes into a fist while you press. */
+button:active, a:active, summary:active, label[for]:active, input[type=range]:active, [data-clearing]:active, [data-forest]:active, .pill:active, .tile:active, #map:active { cursor: var(--cur-grab, grabbing); }
