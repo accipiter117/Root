@@ -1086,12 +1086,18 @@ function cardHTML(c, hot, me) {
 // Your hand: a fan of cards peeking up at the bottom right. Tap it to raise it; it rises by itself
 // when the choice in front of you is a card (craft, discard, ambush and so on).
 let fanUp = false;
+// A card choice raises the hand by itself, but you can put it away to look at the map first; the game
+// waits until you open the hand again and pick (handAway holds the prompt it was put away for).
+let handAway = null;
+const handForced = () => !!(pending && handHot().size && handAway !== pending);
+function putHandAway() { fanUp = false; if (pending && handHot().size) handAway = pending; render(); }
 function renderHand() {
   const el = $('hand');
   const human = S.players.find(mine);
   if (!human || S.phase === 'over') { el.innerHTML = ''; el.className = ''; return; }
   const hk = handHot();
-  const auto = !!(pending && hk.size);
+  const choosing = !!(pending && hk.size);
+  const auto = choosing && handAway !== pending;
   const up = fanUp || auto;
   const cards = human.hand; const n = cards.length;
   // Spending a card for its suit (Decree, supporters, Overwork, Train, Outrage...): its name and ability
@@ -1099,9 +1105,10 @@ function renderHand() {
   const bySuit = !!(pending && hk.size && (pending.prompt.bySuit || pending.prompt.options.some((o) => o.bySuit)));
   let h = cards.map((c, i) => `<div class="fc ${hk.has(c.id) ? 'hot' : ''}" data-card="${c.id}" style="--i:${i - (n - 1) / 2};--n:${n}"><div class="fc-in">${bigCardHTML(c)}</div></div>`).join('');
   if (!n) h = '<div class="fan-empty">No cards</div>';
-  if (up && !auto) h += `<div class="fan-cap"><button class="fan-x">Put away</button></div>`;
-  else h += `<div class="fan-n">${n}</div>`;
-  el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''} ${bySuit ? 'bysuit' : ''}`;
+  if (up && choosing) h += `<div class="fan-cap"><span>${escT(cap1(pending.prompt.text || 'Pick a card'))}</span><button class="fan-x">Look at the map</button></div>`;
+  else if (up) h += `<div class="fan-cap"><button class="fan-x">Put away</button></div>`;
+  else h += `<div class="fan-n">${n}</div>${choosing ? '<div class="fan-wait">Pick a card</div>' : ''}`;
+  el.className = `${up ? 'up' : ''} ${hk.size ? 'glow' : ''} ${bySuit ? 'bysuit' : ''} ${choosing && !up ? 'waiting' : ''}`;
   el.innerHTML = txH(h);
 }
 
@@ -2625,7 +2632,7 @@ document.addEventListener('keydown', (e) => {
     if (!$('guide').classList.contains('hidden')) { $('guide').classList.add('hidden'); return; }
     if (skipHold) { skipHold(); return; }
     if (popFor) { popFor = null; render(); return; }
-    if (fanUp) { fanUp = false; render(); return; }
+    if (fanUp || handForced()) { putHandAway(); return; }
     const back = document.querySelector('#hud button.back'); if (back) back.click();
     return;
   }
@@ -2732,11 +2739,11 @@ $('me').addEventListener('click', (e) => {
   const c = p && p.craftedCards.find((k) => k.key === b.dataset.stone); if (c) previewCard(c);
 });
 $('hand').addEventListener('click', (e) => {
-  if (e.target.closest('.fan-x')) { fanUp = false; render(); return; }
+  if (e.target.closest('.fan-x')) { putHandAway(); return; }
   const el = $('hand');
-  if (!el.classList.contains('up')) { fanUp = true; render(); return; }
+  if (!el.classList.contains('up')) { handAway = null; fanUp = true; render(); return; }
   const c = e.target.closest('[data-card]');
-  if (!c) { if (!e.target.closest('.fan-cap') && !(pending && handHot().size)) { fanUp = false; render(); } return; }
+  if (!c) { if (!e.target.closest('.fan-cap')) putHandAway(); return; } // tapping the dimmed map puts the hand away
   const { hk } = hotSets();
   if (hk.has(+c.dataset.card)) { answer(hk.get(+c.dataset.card)); return; }
   const me = S.players.find(mine);
