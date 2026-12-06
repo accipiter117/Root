@@ -919,6 +919,7 @@ async function jumpFx(e, sc) {
   // Departure
   const p0 = [src[0] + 170, src[1] + (e.from === null ? 60 : -10)];
   await camTo([src, p0], Math.max(300, ms(500)));
+  duelOn(e.from === null ? null : e.from, p0[0], p0[1], 560);
   const nav = hasSprite('navigator') ? fxEl(squad(p0[0] - 150, p0[1] + 30, 'navigator', 1, { scale: figK() })) : null; // the Navigator works the Portal
   const g0 = portalFx(p0[0], p0[1]); await g0.open(ms(1100));
   floatWord(p0[0], p0[1] - 300, 'Portal', '#bfe4ff');
@@ -927,6 +928,7 @@ async function jumpFx(e, sc) {
   // Arrival
   const p1 = [dst[0] + 170, dst[1] - 10];
   await camTo([dst, p1], Math.max(400, ms(900)));
+  duelOn(e.to, p1[0], p1[1], 560);
   const g1 = portalFx(p1[0], p1[1]); await g1.open(ms(1000));
   floatWord(p1[0], p1[1] - 300, n > 1 ? 'The Hunt steps through' : 'Through the Portal', '#bfe4ff');
   await unitsOut(p1, dst, ms(800));
@@ -2569,6 +2571,7 @@ async function fxBody(s, e, sc) {
   if (e.k === 'naglfar') { // Naglfar sails (walk, facing its way), or is driven off (hurt, depart, arrive)
     const [x, y] = naglfarXY(e.to); const [x0, y0] = e.from ? naglfarXY(e.from) : [x, y];
     await camTo([[x0, y0], [x, y]], Math.max(300, ms(600)));
+    duelOn(e.to && e.to.k === 'c' ? e.to.id : null, (x0 + x) / 2, (y0 + y) / 2, Math.hypot(x - x0, y - y0) / 2 + 420); // the vignette over its flight
     if (e.rout) {
       play('hit'); await nagPlay('hurt', x0, y0, Math.max(400, ms(500)));
       await nagPlay('depart', x0, y0, Math.max(900, ms(1300)));
@@ -3263,16 +3266,21 @@ $('mPro').addEventListener('click', (e) => {
   if (b.dataset.plen) proSet('woodland-prologue-len', b.dataset.plen);
   drawMenuPro();
 });
+const PRO_FOCUS = 0.36; // where the intro and outro put what they're showing: 36% of the way down the screen
 async function proFrame(at, zMax, ms) {
   const vig = $('plVig'); if (vig) { vig.classList.toggle('none', !at || !at.length); vig.classList.toggle('wide', !!at && at.length > 1); }
   if (!at || !at.length) cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
   else {
-    const pad = at.length > 1 ? 480 : 300; const xs = at.map((c) => CLEARINGS[c].x); const ys = at.map((c) => CLEARINGS[c].y);
+    // `at` holds settlement ids, or { x, y } map points (a wild, say)
+    const pt = (c) => (typeof c === 'number' ? CLEARINGS[c] : c);
+    const pad = at.length > 1 ? 480 : 300; const xs = at.map((c) => pt(c).x); const ys = at.map((c) => pt(c).y);
     const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad; const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
     const { ch, sc, vw } = mapBox();
-    let z = Math.max(1, Math.min(zMax, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+    // The focus sits in the upper middle (PRO_FOCUS of the way down), clear of the caption at the bottom,
+    // so it is framed into the top part of the screen only.
+    let z = Math.max(1, Math.min(zMax, vw / ((x2 - x1) * sc), (ch * 0.62) / ((y2 - y1) * sc)));
     if (at.length === 1) z = Math.min(MAX_ZOOM(), z * 1.15); // one place: 15% closer, so it's clear what to look at
-    cam = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 + 140 / z }; // a little low, so the caption doesn't cover the place
+    cam = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 + ((0.5 - PRO_FOCUS) * ch) / (z * sc) };
   }
   camAuto = true; camApply(ms); if (ms) await sleep(ms);
 }
@@ -3296,6 +3304,7 @@ async function proAct(act, view) {
     const h = view.players.find((p) => p.f === 'wildhunt');
     if (h && h.wh) { // Naglfar comes through its own Portal, then the Hunt is ashore
       const [x, y] = naglfarXY(h.wh.nag); NAG_HIDE = true; render();
+      await proFrame([spk, { x, y }], 3.4, 900); // take in the ship's mooring as well as the island
       await nagPlay('arrive', x, y, 2000); floatWord(x, y - 240, 'Naglfar', '#bfe4ff');
     }
     floatWord(c.x, c.y - 160, 'The Wild Hunt', '#bfe4ff');
@@ -3325,7 +3334,6 @@ async function maybePrologue() {
   const hasHunt = view.players.some((p) => p.f === 'wildhunt');
   if (hasHunt) { proHide = { hunt: true, ciri: true }; render(); }
   const onScene = (i, n, sc) => {
-    if (sc && sc.act) proAct(sc.act, view);
     if (!WORLD || !WORLD.seasonHold) return;
     if (!thawing) { thawing = true; WORLD.seasonHold('spring'); }
     const t = n > 1 ? i / (n - 1) : 1;
@@ -3333,7 +3341,8 @@ async function maybePrologue() {
     if (t >= 0.5 && view.season === 'winter') setTimeout(() => { if (S === view) { view.season = 'spring'; PREV3 = null; render(); } }, 3500); // the snow leaves the roofs about when the map turns
   };
   const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
-  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
+  const onArrive = (i, sc) => { if (sc && sc.act) proAct(sc.act, view); };
+  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
   drawMenuPro();
 }
 // The campaign's epilogue: Jaskier tells how the realm ended up, over a tour of the final board, before

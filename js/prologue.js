@@ -4,6 +4,7 @@
 // prologueScenes() builds the script from the board as dealt (where the Scoia'tael rose, Nilfgaard's
 // garrisons); playPrologue() runs it with the camera function main.js passes in. Text only, no rules.
 import { THEME } from './theme.js';
+import { FORESTS } from './data.js';
 
 const id = (name) => (THEME.names ? THEME.names.indexOf(name) : -1);
 const ids = (...names) => names.map(id).filter((c) => c >= 0);
@@ -12,6 +13,22 @@ const ids = (...names) => names.map(id).filter((c) => c >= 0);
  * The scenes for this board. Each is { at: [settlement ids] or null for the whole map, z: the closest
  * zoom, lines: [...] }; `short` marks the scenes kept in the short intro.
  */
+/** The witchers' scene: one witcher at Kaer Morhen, or (three witchers) Geralt and Vesemir setting out from
+ * Kaer Morhen or from the wilds by White Orchard, as chosen on the setup screen. */
+function witchers(s) {
+  const v = s.players.find((p) => p.f === 'vagabond');
+  const loc = v && v.team ? v.team[0].loc : null;
+  if (loc && loc.k === 'f' && FORESTS[loc.id]) return { at: [{ x: FORESTS[loc.id].x, y: FORESTS[loc.id].y }], z: 3.4, short: true, lines: [
+    'Down in Temeria, in the wilds outside White Orchard, two riders made camp by a burnt-out inn: Geralt of Rivia, and old Vesemir, who taught him everything worth knowing.',
+    'They had come south on the trail of someone dear to them both. And war is good for business, if your business is killing what crawls out of the battlefields.'] };
+  if (v && v.team) return { at: ids('Kaer Morhen'), z: 3.4, short: true, lines: [
+    'And high in the Blue Mountains, in the ruins of Kaer Morhen, two witchers sharpened their swords: Geralt of Rivia, and old Vesemir, the last of the old school.',
+    'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though these two were looking for someone, too.'] };
+  return { at: ids('Kaer Morhen'), z: 3.4, short: true, lines: [
+    'And high in the Blue Mountains, in the ruins of Kaer Morhen, a witcher sharpened two swords: steel for men, silver for monsters.',
+    'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though this witcher was looking for someone, too.'] };
+}
+
 export function prologueScenes(s, full) {
   const elves = s.scoiaHome ?? s.opts.scoiaHome;
   const inBrokilon = elves === id('Brokilon');
@@ -38,6 +55,7 @@ export function prologueScenes(s, full) {
     inBrokilon
       ? { at: ids('Brokilon'), z: 3.2, short: true, lines: [
         'Under the dark eaves of Brokilon, where the dryads suffer no man to walk and live, the Scoia\'tael sharpened their arrows.',
+        'Queen Eithné gave the commandos shelter, and asked only that they bring the war to the men who burned her borders.',
         'They had trusted an emperor\'s promises once. They would not make that mistake twice. Probably.'] }
       : { at: ids('Dol Blathanna'), z: 3.2, short: true, lines: [
         'In Dol Blathanna, the Valley of Flowers, the elves remembered every wrong ever done to them, and that is a great many wrongs.',
@@ -48,9 +66,7 @@ export function prologueScenes(s, full) {
     { at: ids('Kaer Trolde'), z: 3.2, lines: [
       'Far out over the Great Sea, the Isles of Skellige buried a king and quarrelled over the next.',
       'Meanwhile their longships smelled weakness on the wind, and the coasts of the North have always been rich pickings.'] },
-    { at: ids('Kaer Morhen'), z: 3.4, short: true, lines: [
-      'And high in the Blue Mountains, in the ruins of Kaer Morhen, a witcher sharpened two swords: steel for men, silver for monsters.',
-      'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though this witcher was looking for someone, too.'] },
+    witchers(s),
     ...(s.players.some((p) => p.f === 'wildhunt') ? [ // the Wild Hunt is in this war: Ciri arrives, and they follow
       { at: ids('Spikeroog'), z: 3.6, short: true, act: 'portal', lines: [
         'And then, on a winter\'s night out on Spikeroog, the sky itself tore open.',
@@ -80,7 +96,7 @@ const TITLE_MS = 4000; // the shortest time the title card ("The Continent, 1272
  * drawn. Click or Space brings in the next line (and on the last, the next scene); Escape or Skip ends it.
  * `onScene(i, n)` is told as each scene starts and `onEnd()` once the tale is told (the season fade).
  */
-export async function playPrologue(scenes, { frame, ready, swap, speak, title, onScene, onEnd }) {
+export async function playPrologue(scenes, { frame, ready, swap, speak, title, onScene, onArrive, onEnd }) {
   const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
   // The title card: the prologue's by default; the epilogue passes its own (and has nothing to load).
   const T = title || { year: 'The Continent, 1272', by: 'as told by Jaskier, poet and troubadour', load: 'Drawing the Continent…' };
@@ -112,6 +128,7 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
     cap.classList.add('out'); await wait(450); cap.innerHTML = ''; cap.classList.remove('out');
     await frame(sc.at, sc.z, sc === scenes[0] ? 0 : 2600);
     if (skip) break;
+    if (onArrive) onArrive(i, sc); // the scene's animation plays once the camera has arrived
     // Lines fade in one at a time, each spoken; Space or a click brings in the next line at once (cutting
     // Jaskier off and starting him on it), and on the last line moves to the next scene.
     const els = sc.lines.map((t) => { const p = document.createElement('p'); p.textContent = t; cap.appendChild(p); return p; });

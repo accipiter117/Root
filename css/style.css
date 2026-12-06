@@ -1115,8 +1115,8 @@ body.prologue #hud, body.prologue #stones, body.prologue #camReset, body.prologu
 #prologue { position: fixed; inset: 0; z-index: 60; cursor: var(--cur-ptr, pointer); font-family: 'Fell SC', 'IM Fell English', Georgia, serif; color: #efe4c6; }
 /* The vignette: darkens the edges so the eye goes to the place Jaskier is talking about (a little above
    the middle, where proFrame puts it); wider for a scene about several places. */
-#plVig { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.2s ease; background: radial-gradient(ellipse 34% 38% at 50% 41%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .18) 45%, rgba(6, 5, 4, .62) 100%); }
-#plVig.wide { background: radial-gradient(ellipse 52% 50% at 50% 42%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .12) 55%, rgba(6, 5, 4, .5) 100%); }
+#plVig { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.2s ease; background: radial-gradient(ellipse 34% 36% at 50% 36%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .18) 45%, rgba(6, 5, 4, .62) 100%); }
+#plVig.wide { background: radial-gradient(ellipse 52% 46% at 50% 37%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .12) 55%, rgba(6, 5, 4, .5) 100%); }
 #plVig.none { opacity: 0; }
 #plBlack { position: absolute; inset: 0; background: #0b0907; display: flex; align-items: center; justify-content: center; transition: opacity 1.2s ease; }
 #plBlack.gone { opacity: 0; pointer-events: none; }

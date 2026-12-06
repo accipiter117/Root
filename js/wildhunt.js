@@ -10,7 +10,8 @@
 //   Dawn: Naglfar takes a captive from every faction where it lies; Ciri escapes after 2 rounds; when winter
 //   ends every Slave goes home.
 //   Day: 4 actions (6 in winter): deploy 2 Riders at Naglfar (ashore, or aboard at sea or in the wilds),
-//   march (one step, rule never matters), Hounds run (two steps), battle, sail Naglfar (once), or the
+//   march (one step, rule never matters), Hounds run (two steps), battle, fly Naglfar (once, free, over land
+//   or sea to a neighbouring settlement or wild), or the
 //   Navigator's Portal: one card of the destination's type sends a group from a settlement or from Naglfar
 //   (its crew, Eredin, and in winter its slaves) to any settlement.
 //   Dusk: draw 1 (2 in winter), then discard down to 5.
@@ -309,27 +310,22 @@ function dayActions(s) {
   return acts;
 }
 
+/** Naglfar flies (Matthew, 6 Dec 2026): once a Day, for nothing, to any settlement next to it by road or
+ * sea lane or across a wild they share, or into a neighbouring wild or sea lane. */
 function sailOptions(s) {
-  const p = P(s, F); const n = nag(s); const out = [];
-  const free = winter(s);
-  const add = (to, card, carry) => out.push({ type: 'sail', to, card, carry, path: [{ v: 'Sail', label: 'Naglfar' }, { v: 'w' + JSON.stringify(to), label: `To ${wildLabel(to)}`, ...(to.k === 'c' ? { clearing: to.id } : {}) }, ...(card ? [{ v: 'k' + card, label: `Pay ${cardLabel(p.hand.find((k) => k.id === card))}`, card }] : []), ...(carry !== null ? [{ v: 'm' + carry, label: carry ? `Carry ${carry === 4 ? 'Eredin and 3' : carry}` : 'Carry no one' }] : [])] });
-  const intoSettlement = (cid) => {
-    if (free) return add({ k: 'c', id: cid }, null, null);
-    for (const k of p.hand.filter((x) => matches(x, suitOf(cid)))) add({ k: 'c', id: cid }, k.id, null);
-  };
+  const n = nag(s); const out = [];
+  const add = (to, carry) => out.push({ type: 'sail', to, card: null, carry, path: [{ v: 'Sail', label: 'Naglfar' }, { v: 'w' + JSON.stringify(to), label: `To ${wildLabel(to)}`, ...(to.k === 'c' ? { clearing: to.id } : {}) }, ...(carry !== null ? [{ v: 'm' + carry, label: carry ? `Carry ${carry === 4 ? 'Eredin and 3' : carry}` : 'Carry no one' }] : [])] });
   if (n.k === 'c') {
     const units = warriors(s, n.id, F) + (eredinAt(s) === n.id ? 1 : 0);
     const carries = [...new Set([0, Math.min(3, units)])];
-    for (const t of ADJ[n.id]) {
-      if (free) for (const c of carries) add({ k: 'c', id: t }, null, c);
-      else for (const k of p.hand.filter((x) => matches(x, suitOf(t)))) for (const c of carries) add({ k: 'c', id: t }, k.id, c);
-    }
-    for (const w of wildsBy(n.id)) for (const c of carries) add(w, null, c);
+    const near = new Set([...ADJ[n.id], ...FORESTS.filter((f) => f.clearings.includes(n.id)).flatMap((f) => f.clearings)]); near.delete(n.id);
+    for (const t of near) for (const c of carries) add({ k: 'c', id: t }, c);
+    for (const w of wildsBy(n.id)) for (const c of carries) add(w, c);
   } else {
-    for (const cid of wildClearings(n)) intoSettlement(cid);
+    for (const cid of wildClearings(n)) add({ k: 'c', id: cid }, null);
     const mine = wildClearings(n);
     const near = [...FORESTS.filter((f) => f.clearings.some((c) => mine.includes(c))).map((f) => ({ k: 'f', id: f.id })), ...lanes().filter(([a, b]) => mine.includes(a) || mine.includes(b)).map(([a, b]) => (mine.includes(a) ? { k: 'sea', a, b } : { k: 'sea', a: b, b: a }))]; // off the port it shares
-    for (const w of near) if (!sameLoc(w, n)) add(w, null, null);
+    for (const w of near) if (!sameLoc(w, n)) add(w, null);
   }
   return out;
 }
