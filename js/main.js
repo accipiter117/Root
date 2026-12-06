@@ -2678,8 +2678,23 @@ $('hud').addEventListener('click', (e) => {
   const crest = e.target.closest('.crest');
   if (crest) { popFor = popFor === crest.dataset.f ? null : crest.dataset.f; render(); }
 });
+// Which settlement a tap means. Where settlements crowd together (Novigrad, Temple Isle, Oxenfurt) their
+// tap areas overlap, so when you're choosing a settlement the tap goes to the nearest glowing one within
+// reach (about 70 screen pixels), and otherwise to the nearest settlement centre under the finger.
+function tapClearing(e) {
+  const svg = $('map'); const m = svg.getScreenCTM && svg.getScreenCTM(); if (!m) return null;
+  const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+  const unit = 1 / Math.max(1e-6, Math.hypot(m.a, m.b)); // map units per screen pixel
+  const near = (ids, reach) => { let best = null; let bd = reach; for (const id of ids) { const c = CLEARINGS[id]; if (!c) continue; const d = Math.hypot(c.x - pt.x, c.y - pt.y); if (d < bd) { bd = d; best = id; } } return best; };
+  if (pending) { const { hc } = hotSets(); if (hc.size) { const h = near(hc.keys(), Math.max(70 * unit, 160)); if (h !== null) return h; } }
+  const dom = e.target.closest && e.target.closest('[data-clearing]');
+  if (!dom) return null;
+  return near(CLEARINGS.map((c) => c.id), Math.max(60 * unit, 200)) ?? +dom.dataset.clearing;
+}
 $('map').addEventListener('click', (e) => {
-  const g = e.target.closest('[data-clearing],[data-forest]');
+  let g = e.target.closest('[data-clearing],[data-forest]');
+  const hotWild = g && g.dataset.forest !== undefined && pending && hotSets().hf.has(+g.dataset.forest);
+  if (!hotWild) { const tc = tapClearing(e); if (tc !== null) g = { dataset: { clearing: String(tc) } }; else if (g && g.dataset.clearing !== undefined) g = null; }
   // Any tap on a region shows its open building spaces (a tap elsewhere hides them), your turn or not.
   viewPick = g && g.dataset.clearing !== undefined ? +g.dataset.clearing : null; syncPicked();
   { const lg = e.target.closest && e.target.closest('g.lair'); const mg = e.target.closest && e.target.closest('image.mfig');

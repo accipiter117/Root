@@ -1130,3 +1130,9 @@ body.m #plCap { padding: 40px 6vw 40px; }
 body.m #plHint { display: none; }
 #mPro { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
 #mPro .spb { flex: 1; }
+
+/* The right column is mostly empty space now the faction tiles tuck away: let taps through to the map
+   behind it, and only catch them on what's actually there (the round, the tiles, the hand...). */
+#hud #rbar, #hud #opps { pointer-events: none; }
+#hud #rbar > *:not(#opps), #hud #opps > * { pointer-events: auto; }
+body.hudIdle #hud #rbar > *, body.hudIdle #hud #opps > * { pointer-events: none; }
