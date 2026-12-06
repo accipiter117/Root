@@ -4,7 +4,7 @@ import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
 import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS, GUILDS } from './data.js';
 import { THEME } from './theme.js';
 import { battleBonus } from './treasury.js';
-import { pactBetween } from './deals.js';
+import { pactBetween, commissionBonus } from './deals.js';
 import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards, palaceFixed } from './engine.js';
 import { goalMove, goalBattle } from './goals.js';
 import { allied } from './relations.js';
@@ -40,7 +40,7 @@ export function income(s, f) { return f === 'eyrie' ? (EYRIE.roostVP[countOnMap(
 export function threat(s, f) { const p = P(s, f); if (oldThreat(s)) return p.vp; return p.vp + 2.5 * income(s, f); }
 export function battleValue(s, att, def, cid) {
   if (allied(s, att, def)) return -99; // allies never fight
-  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0) + goalBattle(s, att, def, cid); // keep your word unless it's really worth it; campaign aims (goals.js)
+  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0) + goalBattle(s, att, def, cid) + commissionBonus(s, att, def, cid); // keep your word unless it's really worth it; campaign aims (goals.js)
 }
 function battleValueRaw(s, att, def, cid) {
   if (def === 'monster') return monsterBattleValue(s, att, cid);

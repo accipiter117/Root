@@ -6,7 +6,7 @@ import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
 import { THEME } from './theme.js';
-import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween } from './deals.js';
+import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween, claimCommission } from './deals.js';
 import { cardValue, threatNear } from './aiutil.js';
 import { treasuryActions, applyTreasury, treasuryPick, battleBonus, levyOf, hasUp } from './treasury.js';
 
@@ -370,7 +370,8 @@ export function vpSource(why = '') {
   if (/quest|exploring/.test(why)) return 'Quests and ruins';
   if (/relationship|aiding/.test(why)) return 'Aid';
   if (/Turmoil/.test(why)) return 'Turmoil';
-  if (/^lost /.test(why)) return 'Losses';
+  if (/^lost[ :]/.test(why)) return 'Losses';
+  if (/Emperor's gold/.test(why)) return "Emperor's gold";
   if (/Francesca|deep veins/.test(why)) return 'Upgrades';
   if (/Wild Hunt|rift/.test(why)) return 'Wild Hunt';
   if (/monster/.test(why)) return 'Monsters';
@@ -549,6 +550,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
       log(s, `The ${b.t} in ${cname(cid)} falls to ruin. Something may still lie in the rubble.`);
     }
     if (b.f === 'alliance' && b.t === 'base') await baseRemoved(s, b.suit);
+    if (by === 'alliance' && b.f) claimCommission(s, b.f, cid);
     for (const h of HOOKS.removed) await h(s, cid, b, by);
     return b;
   }
@@ -564,6 +566,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   if (t.t === 'symp' && by && by !== 'alliance' && (s.opts?.sympLost ?? s.opts?.ruleset === 'witcher')) { const al = P(s, 'alliance').al; al.lost = (al.lost || 0) + 1; }
   if (t.t === 'symp' && by && by !== 'alliance' && !(s.opts && s.opts.noReprisalOnRemove)) await outrage(s, by, cid);
   if (t.t === 'symp' && by === 'church') addVP(s, 'church', 1, 'pyres'); // Pyres: the Church burns insurgents
+  if (by === 'alliance' && t.f) claimCommission(s, t.f, cid);
   for (const h of HOOKS.removed) await h(s, cid, t, by);
   return t;
 }

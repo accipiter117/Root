@@ -1043,11 +1043,11 @@ function renderMapSeen() {
     if (P3() && S.frozen && S.frozen.includes(c.id)) h += pieceSVG('frost', c.x + core * 0.5, c.y - core * 0.6 + 100, { o: c.id % 8 });
     if (S.frozen && S.frozen.includes(c.id)) h += `<circle class="frost" cx="${c.x}" cy="${c.y}" r="${hitR - 30}" fill="rgba(200,232,255,.28)" stroke="#e8f6ff" stroke-width="14" stroke-dasharray="40 26"/>`;
     // A bounty: a wanted notice in the faction's colour, with the cards on offer.
-    const bnt = bountiesAt(S, c.id);
+    const bnt = bountiesAt(S, c.id, true); // Witcher bounties and Nilfgaard's gold for the Scoia'tael (ringed in their green)
     if (bnt.length) {
       const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
-      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke="#fff" stroke-width="8"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
+      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke="${bnt[0].for ? FACTIONS.alliance.color : '#fff'}" stroke-width="${bnt[0].for ? 14 : 8}"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
       else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
@@ -1357,7 +1357,7 @@ const shortLabel = (l) => { const s = SHORT.find(([re]) => re.test(l)); if (s) r
 const shortLabel0 = (l) => cap1(String(l).replace(/\s*\((boot|sword|crossbow|torch|hammer|tea|coin|bag|sign|horse|potion|purse|satchel|toolkit)\)\s*$/i, ''));
 // The fewest words that still say it, in the ruleset's own terms (the tooltip has the full label).
 const WORDS = [[/^forced labour$/i, 'Labour'], [/^spread (sympathy|insurgency)$/i, 'Spread'], [/^resolve the (decree|edict)$/i, 'Resolve'], [/^take a dominance card$/i, 'Dominance'],
-  [/^post a (bounty|contract)/i, 'Bounty'], [/^(end|finish) (the )?/i, 'End '], [/^done (crafting|adding)$/i, 'Done'], [/^work for/i, 'Work for'], [/^extra action$/i, '+1 action'], [/^spend an? (bird|monster)( card)? for \+1 action$/i, '+1 action']];
+  [/^post a (bounty|contract)/i, 'Bounty'], [/^pay the scoia/i, 'Hire'], [/^(end|finish) (the )?/i, 'End '], [/^done (crafting|adding)$/i, 'Done'], [/^work for/i, 'Work for'], [/^extra action$/i, '+1 action'], [/^spend an? (bird|monster)( card)? for \+1 action$/i, '+1 action']];
 function btnWord(label, end = false) {
   let w = tx(end ? cap1(label) : shortLabel(label));
   for (const [re, r] of WORDS) if (re.test(w)) { w = w.replace(re, r); break; }
@@ -1623,7 +1623,7 @@ function clearingTipSeen(cid) {
   if (rift) rows.push(`<div style="color:#9fd8ff"><b>A rift</b>${rift.known ? `: ${RIFTS[rift.kind]} (revealed)` : ' (what it holds is hidden)'}. Expose it under Deals.</div>`);
   const fort = st.tok.find((t) => t.t === 'fort');
   if (fort) rows.push(`<div><b>${FORT[fort.f]}</b> (${FACTIONS[fort.f].short}): its defenders deal one hit more.</div>`);
-  for (const b of bountiesAt(S, cid)) rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
+  for (const b of bountiesAt(S, cid, true)) if (b.for) rows.push(`<div><b>Emperor's gold</b> on ${FACTIONS[b.target].short}: Nilfgaard pay the Scoia'tael ${b.cards.length} card${b.cards.length > 1 ? 's' : ''} and 1 VP to strike here</div>`); else rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
   return rows.join('');
 }
 // ---- Tooltips and pop-outs ----
@@ -1766,7 +1766,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(tr
 document.addEventListener('click', (e) => { if (!tipPinned && e.target.closest && e.target.closest('#hud button, #menuPop button')) hideTip(true); });
 
 // ---- What a faction is up to, in brief (hover) and in full (pinned) ----
-const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Losses: '#4a4440', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', Oathbreaking: '#555', Other: '#b0a387' };
+const SRC_C = { Buildings: '#e0782f', Roosts: '#3b6fc4', Sympathy: '#3fa34d', Losses: '#4a4440', Crafting: '#d4a52b', Battle: '#c0392b', 'Quests and ruins': '#a8743f', Aid: '#9a9a9a', Turmoil: '#6e6a65', Monsters: '#b33a2c', Bounties: '#c9b27a', "Emperor's gold": '#c8a040', Oathbreaking: '#555', Other: '#b0a387' };
 function vpBar(p) {
   const src = (S.vpSrc && S.vpSrc[p.f]) || {};
   const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
@@ -1800,7 +1800,8 @@ function stoneRows(p) {
 }
 function bountyRows(f) {
   const bs = ((S.deals && S.deals.bounties) || []).filter((b) => b.by === f || b.target === f);
-  return bs.map((b) => `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' ? 'contract' : 'bounty'} on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
+  const al = f === 'alliance' ? ((S.deals && S.deals.bounties) || []).filter((b) => b.for) : [];
+  return al.map((b) => `<div class="row">Nilfgaard pay to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}</div>`).join('') + bs.map((b) => b.for ? `<div class="row">${b.by === f ? `Paid the Scoia'tael to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}` : `Nilfgaard paid the Scoia'tael to strike them in ${cname(b.cid)}`}</div>` : `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' ? 'contract' : 'bounty'} on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
 }
 // What a faction has left to put on the map, all public: so you can see the end of a track coming.
 function piecesHTML(p) {
@@ -1881,6 +1882,7 @@ function popHTML(p) {
 // ---- What each action does (hover an action button) ----
 const RIFT_TAIL = ' Name it right and the rift closes for 1 VP. Name it wrong and the card is lost, but the rift shows everyone what it holds. Rifts open in winter, oldest first; unopened ones vanish in spring.';
 const ACT_HELP = [
+  [/^pay the scoia/i, () => "Emperor's gold: pay the Scoia'tael a card to strike a building or token of Redania, the Church or the Guilds in one settlement. If they destroy one there before their next turn ends, by battle or Uprising, they keep the card and score 1 VP; otherwise it comes back to you. One open at a time."],
   [/^name it: raid/i, () => 'Raid: when it opens, 3 Red Riders appear here and 1 in each neighbouring region with no monster. They strike whoever stands with them and ride towards the Witcher each winter round.' + RIFT_TAIL],
   [/^name it: white frost/i, () => 'White Frost: when it opens, this region freezes until spring. Nobody can move in or out.' + RIFT_TAIL],
   [/^name it: abduction/i, () => 'Abduction: when it opens, every faction with soldiers here loses one soldier and a random card from its hand (not the Witcher).' + RIFT_TAIL],
@@ -1897,7 +1899,7 @@ const ACT_HELP = [
   [/^offer an alliance/i, () => `Offer a lasting alliance (one at a time each): you each pay a card, never fight each other, can march through each other's lands, and if one of you wins, the other shares it when within ${ALLY_SHARE} VP. Breaking it costs ${ALLY_BREAK} VP.`],
   [/^break the alliance/i, () => `End your alliance: you lose ${ALLY_BREAK} VP, and you may attack your old ally straight away.`],
   [/^treasury/i, () => 'Spend your coin: two soldiers where you rule, a fort (its defenders deal one hit more), or one of your three upgrades. Each kind once a Day. Coin comes in every Dawn.'],
-  [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract, agree a truce${S && S.opts && S.opts.alliances ? ', or sign or break an alliance' : ''}. Each kind once per Day.${sellWhyNot()}`],
+  [/^deals?/i, () => `Trade with the others: sell a crafted item to the Witcher (he pays a card, and it counts as working for you), post a bounty or a monster contract,${S && S.opts && S.opts.commissions ? " pay the Scoia'tael to strike the North (Nilfgaard only)," : ''} agree a truce${S && S.opts && S.opts.alliances ? ', or sign or break an alliance' : ''}. Each kind once per Day.${sellWhyNot()}`],
   [/spread sympathy/i, () => { const p = S.players.find((x) => x.f === 'alliance'); return `Spend supporters matching a clearing next to your sympathy to place a token there. ${p ? nextScore(p) : ''}`; }],
   [/^revolt|uprising/i, () => 'Spend two supporters matching a sympathetic clearing: remove every enemy piece there, build a base and place warriors.'],
   [/^mobili/i, () => 'Add a card from your hand to your supporters.'],
@@ -2555,7 +2557,7 @@ function makeCard(inner, [x, y]) {
   $('cardStage').appendChild(el);
   return el;
 }
-const VERB = { bounty: 'post a bounty', contract: 'post a monster contract', coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
+const VERB = { commission: "pay the Scoia'tael", bounty: 'post a bounty', contract: 'post a monster contract', coalition: 'form a coalition!', craft: 'craft', ambush: 'spring an ambush!', counter: 'cancel the ambush!', dominance: 'activate dominance!', decree: 'add to the Decree' };
 async function showCards(e, sc) {
   const stage = $('cardStage');
   const human = isHumanF(e.f);
@@ -2583,7 +2585,7 @@ async function showCards(e, sc) {
   play('card');
   const n = cards.length; const gap = Math.min(260, 900 / n) * cardK();
   const els = cards.map((c, i) => {
-    const face = !human && (e.verb === 'bounty' || e.verb === 'contract') ? backHTML() : bigCardHTML(c); // paid from a hidden hand
+    const face = !human && (e.verb === 'bounty' || e.verb === 'contract' || e.verb === 'commission') ? backHTML() : bigCardHTML(c); // paid from a hidden hand
     const el = makeCard(`<div class="face front">${face}</div><div class="face backface">${backHTML()}</div>`, from);
     const tx = cx + (i - (n - 1) / 2) * gap - from[0]; const ty = cy - from[1]; const tilt = (i - (n - 1) / 2) * 3 + (Math.random() - 0.5) * 3;
     el.animate([{ transform: 'scale(.2) rotateY(180deg) rotate(-25deg)' }, { transform: `translate(${tx}px, ${ty}px) scale(1) rotateY(0deg) rotate(${tilt}deg)` }],
@@ -2962,7 +2964,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -3146,7 +3148,7 @@ async function host(fresh) {
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
-  $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with ${coWords}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, sharing it through ${coWhy}` : ''}${S.allyMissed ? `. Their allies, ${FACTIONS[S.allyMissed].short}, were more than ${ALLY_SHARE} VP behind and don't share it` : ''}.</p>${rows}
+  $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with ${coWords}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, sharing it through ${coWhy}` : ''}${S.allyMissed ? `. ${youWon ? 'Your ally' : 'Their ally'}, ${FACTIONS[S.allyMissed].short}, was more than ${ALLY_SHARE} VP behind and doesn't share it` : ''}.</p>${rows}
     <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}${S.chron ? '<button class="big" id="btnEpilogue">Hear Jaskier\'s epilogue</button>' : ''}<button class="big" id="btnEndReport">Match report</button><button class="big" onclick="location.reload()">New setup</button></div>`);
   $('btnEndReport').addEventListener('click', () => { rpTab = 'points'; openReport(); });
   if ($('btnEpilogue')) $('btnEpilogue').addEventListener('click', async () => { $('endgame').classList.add('hidden'); try { await playEpilogueNow(); } finally { $('endgame').classList.remove('hidden'); } });

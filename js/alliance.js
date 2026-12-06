@@ -9,6 +9,7 @@ import {
   spend, addSupporter, has, keepBlocks, fx, fell,
   supplyOf, palaceFixed, noteScore, TRACE,
 } from './engine.js';
+import { commissionAt } from './deals.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
 const symp = (s, cid) => tokensOf(s, cid, 'alliance', 'symp').length > 0;
@@ -229,7 +230,7 @@ export const ai = {
       if (a.type === 'organize') v = 2 + ALLIANCE.sympVP[sympCount(s)] - (warriors(s, a.cid, 'alliance') === 1 && C(s, a.cid).b.some((b) => b && b.f === 'alliance') ? 3 : 0);
       else if (a.type === 'recruit') v = 1.6;
       else if (a.type === 'battle') v = battleValue(s, 'alliance', a.def, a.cid);
-      else if (a.type === 'move') v = scoreMove(s, 'alliance', a) * 0.7 + (!symp(s, a.to) && warriors(s, a.from, 'alliance') - a.n >= 1 ? 0.6 : 0);
+      else if (a.type === 'move') v = scoreMove(s, 'alliance', a) * 0.7 + (!symp(s, a.to) && warriors(s, a.from, 'alliance') - a.n >= 1 ? 0.6 : 0) + (commissionAt(s, a.to) && a.n >= 2 ? 1.2 : 0); // march on a target Nilfgaard paid for
       if (v > bv) { bv = v; best = a; }
     }
     return best;

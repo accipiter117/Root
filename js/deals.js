@@ -12,6 +12,11 @@
 //    If anyone else kills it first, or he doesn't come, the card goes back.
 //  - Safe conduct: the Witcher gives a faction a card for a pact until his next turn.
 //  - Truces: one faction gives another a card for a pact until its own next turn.
+//  - Emperor's gold (opts.commissions, new Witcher games): Nilfgaard alone may pay the Scoia'tael a
+//    card to strike a building or token of a Northern power (Redania, the Church, the Guilds) in a
+//    settlement, as Emhyr's agents armed the commandos to bleed the North. If the Scoia'tael destroy
+//    one there before their next turn ends (battle or Uprising), they take the card and 1 VP. Kept
+//    with the bounties, marked for: 'alliance', so the Witcher neither sees nor claims them.
 // Attacking while a pact stands is oathbreaking: -2 VP, and the Witcher's side turns Hostile.
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
@@ -32,7 +37,11 @@ const vbHere = (s) => { const v = P(s, 'vagabond'); return v && v.vb && v.vb.loc
 const piecesAt = (s, cid, f) => hasPieces(s, cid, f);
 
 export const pactBetween = (s, a, b) => dealsOn(s) && D(s).pacts.some((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
-export const bountiesAt = (s, cid) => (dealsOn(s) ? D(s).bounties.filter((b) => b.cid === cid) : []);
+export const bountiesAt = (s, cid, all) => (dealsOn(s) ? D(s).bounties.filter((b) => b.cid === cid && (all || !b.for)) : []);
+// Emperor's gold: who may be struck (the Northern powers) and whether it's on in this game.
+export const NORTH = ['eyrie', 'church', 'guilds'];
+export const commOn = (s) => dealsOn(s) && !!s.opts.commissions && !!P(s, 'marquise') && !!P(s, 'alliance');
+const isComm = (b) => b.for === 'alliance';
 
 /** Start of each turn: pacts end when the faction that made them starts its next turn, and
  *  bounties end once the Witcher has had a full turn to claim them. */
@@ -53,12 +62,13 @@ export function dealsTurnStart(s, f) {
   d.bounties = d.bounties.filter((b) => {
     if (b.seen >= 1) {
       P(s, b.by).hand.push(...b.cards);
-      log(s, `The ${b.target === 'monster' ? 'contract' : 'bounty'} on ${tname(s, b)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
+      log(s, `The ${isComm(b) ? "Emperor's gold" : b.target === 'monster' ? 'contract' : 'bounty'} on ${tname(s, b)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
       return false;
     }
     return true;
   });
-  if (f === 'vagabond') for (const b of d.bounties) b.seen++;
+  if (f === 'vagabond') for (const b of d.bounties) if (!isComm(b)) b.seen++;
+  if (f === 'alliance') for (const b of d.bounties) if (isComm(b)) b.seen++;
 }
 
 /** Deal actions open to faction f this Day. */
@@ -102,7 +112,7 @@ export function dealActions(s, f) {
         for (const c of p.hand) acts.push({ type: 'dealContract', target: 'monster', cid, card: c.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'contract', label: 'Post a monster contract' }, { v: 'c' + cid, label: `The ${monsterName(m).toLowerCase()} in ${cname(cid)}`, clearing: cid }, { v: 'k' + c.id, label: `Pay ${cardLabel(c)}`, card: c.id }] });
       }
     }
-    if (!s.opts.noBounty && v && !done.bounty && p.hand.length && !D(s).bounties.some((b) => b.by === f && b.target !== 'monster')) {
+    if (!s.opts.noBounty && v && !done.bounty && p.hand.length && !D(s).bounties.some((b) => b.by === f && b.target !== 'monster' && !isComm(b))) {
       for (const o of s.players) {
         if (o.f === f || o.f === 'vagabond') continue;
         for (const c of s.board) {
@@ -110,6 +120,17 @@ export function dealActions(s, f) {
           const prize = C(s, c.id).b.some((x) => x && x.f === o.f) || C(s, c.id).tok.some((t) => t.f === o.f && t.t !== 'wood' && !palaceFixed(s, t));
           if (!(s.opts.bountyAny ? piecesAt(s, c.id, o.f) : prize)) continue;
           for (const k of p.hand) acts.push({ type: 'dealBounty', target: o.f, cid: c.id, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'bounty', label: 'Post a bounty for the Witcher' }, { v: o.f, label: `On ${fname(o.f)}` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: `Pay ${cardLabel(k)}`, card: k.id }] });
+        }
+      }
+    }
+    // Emperor's gold: Nilfgaard pays the Scoia'tael to strike a Northern power, one open at a time.
+    if (f === 'marquise' && commOn(s) && !done.commission && p.hand.length && !D(s).bounties.some((b) => isComm(b))) {
+      for (const o of s.players) {
+        if (!NORTH.includes(o.f) || allied(s, 'alliance', o.f) || swornAllies(s, 'alliance', o.f)) continue;
+        for (const c of s.board) {
+          const prize = C(s, c.id).b.some((x) => x && x.f === o.f) || C(s, c.id).tok.some((t) => t.f === o.f && !palaceFixed(s, t));
+          if (!prize) continue;
+          for (const k of p.hand) acts.push({ type: 'dealCommission', target: o.f, cid: c.id, card: k.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'commission', label: "Pay the Scoia'tael (Emperor's gold)" }, { v: o.f, label: `Against ${fname(o.f)}` }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: `Pay ${cardLabel(k)}`, card: k.id }] });
         }
       }
     }
@@ -161,6 +182,14 @@ export async function applyDeal(s, f, a) {
     d.bounties.push({ id: ++d.n, by: f, target: a.target, cid: a.cid, cards: [card], seen: 0 });
     note(s, { k: 'play', f, card: cardCopy(card), verb: 'bounty' });
     log(s, `${fname(f)} post a bounty on ${fname(a.target)} in ${cname(a.cid)}.`);
+    return true;
+  }
+  if (a.type === 'dealCommission') {
+    done.commission = true;
+    const card = takeFromHand(s, f, a.card);
+    d.bounties.push({ id: ++d.n, by: f, for: 'alliance', target: a.target, cid: a.cid, cards: [card], seen: 0 });
+    note(s, { k: 'play', f, card: cardCopy(card), verb: 'commission' });
+    log(s, `${fname(f)} send the Scoia'tael gold to strike ${fname(a.target)} in ${cname(a.cid)}.`);
     return true;
   }
   if (a.type === 'dealContract') {
@@ -242,7 +271,7 @@ export function oathCheck(s, att, def) {
 export function claimBounty(s, f, cid) {
   if (!dealsOn(s)) return false;
   const d = D(s);
-  const hit = d.bounties.filter((b) => b.target === f && b.cid === cid);
+  const hit = d.bounties.filter((b) => b.target === f && b.cid === cid && !isComm(b));
   if (!hit.length) return false;
   d.bounties = d.bounties.filter((b) => !hit.includes(b));
   for (const b of hit) {
@@ -252,6 +281,23 @@ export function claimBounty(s, f, cid) {
   }
   return true;
 }
+
+/** The Scoia'tael destroyed a piece of f in cid: Emperor's gold posted there pays out (the cards and 1 VP). */
+export function claimCommission(s, f, cid) {
+  if (!commOn(s)) return;
+  const d = D(s);
+  const hit = d.bounties.filter((b) => isComm(b) && b.target === f && b.cid === cid);
+  if (!hit.length) return;
+  d.bounties = d.bounties.filter((b) => !hit.includes(b));
+  for (const b of hit) {
+    P(s, 'alliance').hand.push(...b.cards);
+    log(s, `The Scoia'tael earn Nilfgaard's gold for the blow against ${fname(f)} in ${cname(cid)}.`);
+    addVP(s, 'alliance', s.opts.commissionVP ?? 1, "Emperor's gold");
+  }
+}
+export const commissionAt = (s, cid) => commOn(s) && D(s).bounties.some((b) => isComm(b) && b.cid === cid);
+/** Bots: what an open commission adds to a Scoia'tael attack on def in cid. */
+export const commissionBonus = (s, att, def, cid) => (att === 'alliance' && commOn(s) && D(s).bounties.some((b) => isComm(b) && b.target === def && b.cid === cid) ? 2.5 : 0);
 
 /** A monster in cid has died. If the Witcher killed it, any contract on it pays: the cards and
  *  1 VP on top of the kill. If someone else did, the payment goes back to whoever posted it. */
@@ -333,6 +379,17 @@ export function dealPick(s, f, actions, cv) {
   // pushed the Witcher to 31% of short bot games. You can sell to him from anywhere.)
   const vcb = vbHere(s);
   if (sell && v && vcb !== null && piecesAt(s, vcb, f) && v.vp < top - 2 && v.vp < p.vp + 4) return sell;
+  // Emperor's gold: Nilfgaard pays the Scoia'tael to hit the strongest Northern power where a commando
+  // band stands in or beside the target, unless the Scoia'tael are already the ones to beat.
+  if (f === 'marquise' && p.hand.length >= 3) {
+    const al = P(s, 'alliance');
+    const cs = acts.filter((a) => a.type === 'dealCommission');
+    if (cs.length && al && al.vp < top) {
+      const strike = (cid) => [cid, ...ADJ[cid]].reduce((t, n) => t + warriors(s, n, 'alliance'), 0);
+      const ok = cs.filter((a) => strike(a.cid) >= 2 && strike(a.cid) > warriors(s, a.cid, a.target));
+      if (ok.length) { const tgt = ok.map((a) => a.target).sort((x, y) => threat(s, y) - threat(s, x))[0]; return cheapest(s, f, ok.filter((a) => a.target === tgt), cv); }
+    }
+  }
   // Bounty on the leader (not us), where the Witcher can reach it soon.
   if (v && p.hand.length >= 3) {
     const leader = s.players.filter((o) => o.f !== f && o.f !== 'vagabond').sort((a, b) => b.vp - a.vp)[0];
@@ -357,7 +414,7 @@ export function dealPick(s, f, actions, cv) {
   }
   // Pay off the Witcher if there's a bounty on us he can reach.
   const vc = vbHere(s);
-  if (vc !== null && p.hand.length >= 2 && D(s).bounties.some((b) => b.target === f && (b.cid === vc || ADJ[vc].includes(b.cid)))) {
+  if (vc !== null && p.hand.length >= 2 && D(s).bounties.some((b) => !isComm(b) && b.target === f && (b.cid === vc || ADJ[vc].includes(b.cid)))) {
     const off = acts.filter((a) => a.type === 'dealTruce' && a.with === 'vagabond');
     if (off.length) return cheapest(s, f, off, cv);
   }
@@ -408,7 +465,7 @@ export function dealAnswer(s, f, prompt, cv) {
   }
   if (prompt.type === 'dealPact' && f === 'vagabond') {
     // The Witcher takes a bribe unless a bigger bounty on the same faction is waiting.
-    const owed = D(s).bounties.filter((b) => b.target === prompt.from).reduce((t, b) => t + b.cards.length, 0);
+    const owed = D(s).bounties.filter((b) => !isComm(b) && b.target === prompt.from).reduce((t, b) => t + b.cards.length, 0);
     return owed > 1 ? 'no' : 'yes';
   }
   if (prompt.type === 'dealAlly') return wantAlly(s, f, prompt.from) >= 0 && P(s, f).hand.length >= 1 ? 'yes' : 'no';

@@ -19,6 +19,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Short wars', 'In a Short game (40 VP) your buildings cost a little more timber: 0, 1, 2, 3, 4, 4, 5, 5.'],
+      ['Emperor\'s gold', 'As a deal once per Day, pay the Scoia\'tael a card to strike a building or token of Redania, the Church or the Guilds in one settlement. If they destroy one there before their next turn ends, they keep the card and score 1 VP; if not, it comes back to you. One open at a time. Emhyr armed the commandos to bleed the North from within.'],
       ['Imperial Palace', 'Only Nilfgaard may place pieces in Vizima. Whenever you lose soldiers in a settlement you may spend a card of that settlement\'s type to send them back to Vizima. The Palace is part of the city: it can never be destroyed, so this lasts all game.'],
     ],
     turn: {
@@ -99,6 +100,7 @@ export const GUIDES = {
       'Crafting.',
     ],
     rules: [
+      ['Emperor\'s gold', 'Nilfgaard may pay you a card to strike Redania, the Church or the Guilds in one settlement (a gold notice ringed in green marks it). Destroy one of their buildings or tokens there, in battle or by Uprising, before your next turn ends: you keep the card and score 1 VP.'],
       ['Guerrilla Warfare', 'When you defend, you use the higher die and the attacker the lower.'],
       ['Crushed insurgency', 'Every second insurgency token an enemy destroys is gone for good: your supply of 15 shrinks over a long war.'],
       ['Lost camps', 'When an enemy destroys one of your camps you lose 1 VP, plus 1 for every insurgent settlement of that camp\'s type.'],
@@ -252,6 +254,7 @@ export const HUNT_GUIDE = [
 export const DEALS_GUIDE = [
   ['Sell to the Witcher', 'If the Witcher is in one of your settlements, offer him one of your crafted items. If he buys, he pays you a card of his choice, and it counts as working for you (he moves up your reputation track).'],
   ['Post a bounty', 'Pay a card to put a contract on an enemy building or token in a settlement. If the Witcher destroys one of their buildings or tokens there before his next turn ends, he takes the payment and 2 VP, and the job doesn\'t make that faction Hostile to him. Unclaimed, the card comes back to you.'],
+  ['Emperor\'s gold (Nilfgaard only)', 'Nilfgaard may pay the Scoia\'tael a card to strike a building or token of Redania, the Church or the Guilds in one settlement. If the Scoia\'tael destroy one there before their next turn ends, they keep the card and score 1 VP. Unclaimed, the card comes back. Only one open at a time, and never against an ally of the Scoia\'tael.'],
   ['Monster contract', 'Pay a card to put a contract on a monster anywhere on the map. If the Witcher slays it before his next turn ends, he takes the payment, the monster\'s usual VP and 1 VP more. If someone else kills it first, or he doesn\'t come, the card comes back to you.'],
   ['Truce', 'Give a card to a faction near you for a truce until your next turn: neither of you may attack the other. You can also pay off the Witcher this way, if he\'s in or next to one of your settlements, which is a good answer to a bounty on you.'],
   ['Safe conduct', 'The Witcher\'s version: he gives a card to a faction in his settlement for the same kind of pact.'],
