@@ -234,12 +234,16 @@ export function newState(opts) {
     seed: opts.seed | 0,
     players: [],
     board: CLEARINGS.map((c) => ({ id: c.id, w: {}, b: Array.from({ length: c.slots }, (_, i) => (i >= c.slots - c.ruins ? { t: 'ruin' } : null)), tok: [] })),
-    deck: [], discard: [], domAvail: [], items: { ...ITEM_SUPPLY },
+    deck: [], discard: [], domAvail: [], items: Object.fromEntries(Object.entries(ITEM_SUPPLY).map(([k, n]) => [k, n * (opts.itemK || 1)])),
     ruinItems: {}, turn: 0, round: 1, cur: 0, phase: 'setup', log: [], winner: null, ts: {},
     speed: opts.speed ?? 1,
   };
   let id = 0;
-  for (const [suit, key, cost] of DECK_LIST) s.deck.push({ id: id++, suit, key, cost });
+  // New games leave out the three Favor cards (opts.noFavors), and the campaign shuffles in more than
+  // one copy of the deck (opts.deckCopies), as eight factions emptied a single deck by round 5.
+  for (let k = 0; k < (opts.deckCopies || 1); k++) {
+    for (const [suit, key, cost] of DECK_LIST) if (!(opts.noFavors && key.startsWith('favor_'))) s.deck.push({ id: id++, suit, key, cost });
+  }
   shuffle(s, s.deck);
   return s;
 }
@@ -881,6 +885,8 @@ export function commonDaylightActions(s, f) {
   if (crafted(s, f, 'codebreakers') && !s.ts.codeUsed) {
     for (const o of s.players) if (o.f !== f) acts.push({ type: 'code', target: o.f, path: [{ v: 'Code', label: 'Codebreakers' }, { v: o.f, label: fname(o.f) }] });
   }
+  // A player may throw away a Lasting card they crafted (bots never do).
+  if (p.human) for (const key of p.crafted) acts.push({ type: 'unCraft', key, path: [{ v: 'Unlast', label: 'Discard a Lasting card' }, { v: 'k' + key, label: CARD_INFO[key] ? CARD_INFO[key].name : key }] });
   acts.push(...dealActions(s, f));
   acts.push(...treasuryActions(s, f)); // the campaign's treasury (js/treasury.js)
   return acts;
@@ -889,6 +895,11 @@ export async function applyCommon(s, f, a) {
   const p = P(s, f);
   if (await applyDeal(s, f, a)) return true;
   if (await applyTreasury(s, f, a)) return true;
+  if (a.type === 'unCraft') {
+    dropCrafted(s, f, a.key);
+    log(s, `${fname(f)} discard ${CARD_INFO[a.key] ? CARD_INFO[a.key].name : a.key}.`);
+    return true;
+  }
   if (a.type === 'domPlay') {
     const c = takeFromHand(s, f, a.card);
     note(s, { k: 'play', f, card: cardCopy(c), verb: 'dominance' });
