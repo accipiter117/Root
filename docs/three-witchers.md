@@ -1,90 +1,112 @@
-# Three witchers on the campaign map (plan, Dec 2026)
+# Three witchers and a louder Wild Hunt (campaign plan, Dec 2026)
 
-Matthew's brief: in the campaign, Geralt, Ciri and Vesemir all take the field at once, as one faction. Their work is clearing ruins (which block building spaces and breed monsters) and taking monster contracts posted by the other factions. Killing a monster scores no VP any more, unless a witcher does it under contract.
+Matthew's brief:
+- In the campaign, Geralt, Vesemir and Ciri are one Witcher faction with three pawns.
+- Their work is clearing ruins (which block building spaces and breed monsters) and taking contracts posted by the other factions.
+- Killing a monster scores nothing, except when a witcher does it under contract.
+- The Wild Hunt should be felt across the whole game, not only in winter.
+- Everything is gated by an option set for new campaigns only (`opts.trio`), so saves and replays keep the current rules.
 
-## 1. One faction, three pawns
-- The Witcher stays one player with one score, one hand and one reputation with each faction. It gets three pawns, each with its own location and kit: `p.wit = [vb, vb, vb]`, gated by `opts.trio` (new campaigns only, so saves and replays keep one witcher).
-- Each turn the three act one after another (Geralt, Ciri, Vesemir). While a pawn acts, `p.vb` points at it, so the existing turn code in vagabond.js works unchanged.
-- Code that asks about the Witcher from outside his turn needs to know about all three pawns: about 60 references across engine.js (`vbAt`, battles, fog, aid), deals.js, hunt.js, treasury.js, aiutil.js, epilogue.js and main.js. A helper `pawns(s)` replaces `p.vb.loc` in those places, and `vbAt(s, cid)` becomes "any witcher here".
-- UI: three figures on the map (Geralt the veteran, Ciri the young witcher, Vesemir the elder), each with its own tooltip and item row in the faction screen.
-  - When you play the Witcher, the turn asks which witcher acts next. Tapping a settlement with a witcher in it picks him. Ending one witcher's actions moves on to the next.
+## 1. The three witchers
+- **One faction, three pawns.** One player, one score, one hand of cards, one reputation with each faction. Each pawn has its own position on the map and its own items: `p.wit`.
+  - When a pawn acts, `p.vb` points at it, so the existing turn code in vagabond.js keeps working.
+  - Code that looks at the Witcher from outside his turn moves to a `pawns(s)` helper: about 60 places across engine.js, deals.js, hunt.js, treasury.js, aiutil.js, epilogue.js and main.js.
+- **Every witcher moves and acts each turn.** A human player controls all three: pick a witcher (from the faction card or by tapping his settlement), act, then switch to another at any point until End.
+- **Starting positions:**
+  - Geralt and Vesemir start in Kaer Morhen or the wild beside White Orchard. Choosing between them is a new option on the setup screen.
+  - Ciri isn't on the map at the start. She steps out of the first rift, which always appears at Spikeroog at its usual time (the end of the first autumn), never sooner. She stays in play for the rest of the game.
+- **At most two witchers in one place.**
+  - Any two may share a settlement or a wild.
+  - If all three end up together for any reason, Vesemir dies and never comes back. The camera pans to him and a banner marks his death.
+  - When you play the Witcher and a move would put a third witcher in, the game warns you first. Bots never do it.
+- **Rule changes for every witcher:**
+  - +1 hit when fighting monsters or the Wild Hunt.
+  - Roach is Geralt's horse: one free move a turn.
+  - Ciri's Blink: one free move a turn.
+  - Ciri draws the Wild Hunt (section 3).
+- **Kits.** Each witcher starts with a smaller kit than the single Witcher has now, so three aren't three times as strong:
 
-## 2. Splitting the kits
-At the moment one witcher carries a full kit (about 6 to 8 items). Three full kits would be about three times as strong, so each witcher gets a smaller kit with a clear job:
+  | Witcher | Kit |
+  |---|---|
+  | Geralt | 2 swords, boot, torch |
+  | Vesemir | Hammer, torch, sword, satchel |
+  | Ciri | Sword, boot, torch, plus Blink |
 
-| Witcher | Starting kit | Job | Special |
-|---|---|---|---|
-| Geralt | 2 swords, boot, torch | Monster hunter: contracts, packs, lairs | Deals 1 extra hit to monsters (as the sea serpent rule does now) |
-| Ciri | 2 boots, sword, torch | Fast mover: far contracts, bounties | Blink: one free move a turn (Roach's job moves to her) |
-| Vesemir | Hammer, torch, sword, satchel | Ruin clearer and smith | Clears a ruin without exhausting a torch, and repairs one item for a teammate in the same settlement |
+  Vesemir clears ruins without spending his torch, and repairs an item for another witcher in the same settlement.
+  - Exact kits get set by balance runs.
+- **Ruins:**
+  - The rate ruins appear stays as it is now.
+  - New action, Clear the ruin: a torch (free for Vesemir) clears it. The building space opens, the witcher takes the item, and any monster the ruin bred is driven out into the nearest wild.
 
-- Items found in ruins or bought go to the witcher who found or bought them.
-- Refresh at Dusk is shared out: 2 per witcher, plus 1 per tea.
-- The Blacksmith treasury upgrade repairs one item on every witcher.
-
-## 3. Clearing ruins
-- **New action, Clear the ruin:** a witcher in a settlement with a ruin exhausts a torch (Vesemir needs none) to clear it.
-  - The building space opens.
-  - He takes the ruin's item if it has one.
-  - Any monster bred there is driven out into the nearest wild.
-- **Clearing pays the witchers, not points:** 1 coin from the treasury, plus 1 card from the faction that rules the settlement, which bots pay if they have a building waiting to go there. Clearing ruins stays a service to the other factions, not a scoring engine.
-- **Ruins become more common, to give the witchers work:**
-  - Any building destroyed has a 30% chance of leaving a ruin (now 20%).
-  - From round 4, a settlement where two or more battles happened in the same round can crumble into a ruin.
-  - Uncleared ruins keep breeding monsters (20% a round now). A ruin left standing for three rounds breeds every round.
-- **Bots:** the Witcher bot ranks ruins next to busy factions' buildings highly. The other factions' bots count a ruin in a settlement they want as a reason to post a ruin contract (below).
-
-## 4. Contracts as the main way to score
-- **Monster kills (everyone, campaign):**
-  - A monster slain scores nothing, for any faction and in lairs too.
-  - A witcher who kills one under contract scores its value (common 1, rare 2, serpent 4) plus the contract bonus (1), and keeps the card paid for the contract.
+## 2. Contracts
+- **What can be contracted:** a faction pays a card to post a contract on a monster, or on a ruin. A faction that can't build because a monster-infested ruin is in the way can post one to get it cleared.
+- **Claiming a contract:**
+  - A witcher takes a contract with a Claim action from anywhere. It is then his job.
+  - He has 3 of the Witcher's turns to finish it.
+  - If it isn't done by then, the Witcher faction loses 1 VP and the card goes back to whoever posted it.
+- **Pay on completion:**
+  - A contracted monster pays its value plus 1 VP, and the card.
+  - A contracted ruin pays 1 VP, the card and the ruin's item.
+- **Scoring for monsters:**
+  - A monster slain outside a contract scores nothing for anyone, including monsters in lairs. A witcher who kills one with no contract earns 1 coin per monster instead. Built: `opts.contractOnly`.
+  - There are no notices posted by the realm itself.
   - Losses for soldiers killed by monsters stay as they are.
-- **Ruin contracts:** a faction can now post a contract on a ruin as well as on a monster.
-  - A witcher who clears it before his next turn ends takes the card and 1 VP.
-- **Notice boards:** a monster or ruin left uncontracted for two rounds gets a notice from the realm itself.
-  - It pays 1 VP to the witcher who deals with it, and no card.
-  - That keeps work on the map when bots are slow to post. It's the main lever for tuning the Witcher's score.
-- **More contracts allowed:**
-  - Up to two open contracts per faction (one now).
-  - A contract lasts two of the Witcher's turns (one now), since there's further to travel.
-- **Bots post more:** a bot posts a contract whenever a monster sits on or next to its soldiers or buildings, as long as some witcher can get there within its next two turns (now only when the single witcher is within two steps).
-- **Bounties on buildings and tokens:** these stay as they are, claimed by any witcher.
-- **Bot coordination:** each witcher claims a target as it moves. Later witchers in the same turn skip claimed targets, so all three don't chase the same nekker.
+  - The Wild Hunt is not a monster for scoring: Riders and Eredin keep their points for whoever kills them.
+- **Bots:**
+  - Other factions post contracts whenever a monster or ruin sits on or next to their soldiers or buildings, or on a settlement where they want to build.
+  - The Witcher bot claims contracts it can finish in time and shares the jobs out among the three witchers.
 
-## 5. What stays and what goes
-- **Stays:**
-  - quests (contracts with the factions)
-  - reputation and working for factions (aid)
-  - taking sides
-  - deals
-  - the Wild Hunt
-- **Wild Hunt:** riders and Eredin are monsters too, so they score only under contract. Closing rifts still pays 1 VP.
-- **Northern Realms map and Root:** unchanged, with one witcher and the old monster scoring.
+## 3. The Wild Hunt, louder
+At the moment the Hunt appears only in winter and vanishes in spring, so most of the game never sees it. The plan:
+- **Ciri is the quarry.**
+  - The first rift opens in West Skellige and Ciri steps out of it.
+  - From then on, Red Riders ride one step towards her at the start of every round, whatever the season.
+  - Riders no longer go home when winter ends.
+- **Rifts all year, from Ciri's arrival:** the first rift comes at its usual time. After that:
+  - One rift appears each season.
+  - Two rifts in autumn.
+  - In winter, the current rhythm (one opens and one appears each round).
+  - They lean towards where Ciri has been.
+- **Hounds of the Hunt:** packs that run ahead of the Riders, two steps a round, hitting whoever is in their way. They're common, so the Hunt shows up on the map every round.
+- **Eredin:**
+  - He rides out when Ciri has been on the map for two seasons, or at the first winter, whichever comes first.
+  - He hunts her, one step a round.
+  - He still withdraws the Hunt for a season when he falls.
+- **When the Hunt catches Ciri** (Riders or Eredin in her settlement at the start of a round):
+  - She has to win a fight or flee.
+  - If she loses, her items are damaged and she escapes through a rift to a random place on the map.
+  - The Witcher faction loses 1 VP.
+- **White Frost spreads:** each winter round, a frozen settlement freezes one neighbour. The frost thaws in spring as now.
+- **Showing the Hunt:**
+  - A horn and a banner when a rift opens.
+  - A cold blue glow on rifts.
+  - The spectral ship Naglfar off the coast when a Naglfar rift opens.
+  - Frost spreading on the map.
+  - A line in Jaskier's epilogue for every time the Hunt caught Ciri.
+- **Limits so it doesn't overrun the map:**
+  - At most 6 Rider packs and 3 hound packs at once.
+  - Riders on frozen ground move no further.
 
-## 6. Balance targets and how to measure them
-Run 300 campaign bot games before and after each step and compare:
-- **Win rates:** the Witcher at 10 to 15% (one witcher now: 23 to 29%), every other faction 8 to 20%.
-- **Monsters:** monsters on the map at the start of each round, and the most at once in a game. Aim for roughly half of today's.
-- **Ruins:** standing ruins and building spaces blocked per round. A ruin should be cleared within about 2 rounds of appearing.
-- **Contracts:** contracts posted and claimed per game, and notices claimed.
-- **Monster points:** losses to monsters per faction. Monster VP should fall to zero outside contracts.
+## 4. Balance targets
+Run 300 campaign bot games after each step and compare against today:
+- **Win rates:** the Witcher 10 to 15%, every other faction 8 to 20%.
+- **Monsters on the map:** about half of today.
+- **Ruins:** each cleared within about 2 rounds of appearing.
+- **Contracts:** posted, claimed and expired per game.
+- **Hunt:**
+  - how many rounds have Hunt pieces on the map (aim for most rounds after Ciri arrives)
+  - how often Ciri is caught (aim for once or twice a game)
+- **Vesemir:** deaths per game (should be near zero for bots).
 
-The levers, in order:
-1. notice board VP
-2. kit size
-3. the ruin and breeding chances
-4. contract length
-
-## 7. Build order
-1. The scoring change on its own (no monster VP outside witcher contracts), measured with one witcher.
-2. Three pawns with `pawns(s)` and the alias, with the bot playing them one after another, no new rules yet. Check for 0 errors.
-3. Split kits and specials.
-4. The Clear the ruin action, ruin contracts and notice boards.
-5. The UI: three figures, picking which witcher acts, the faction screen.
-6. Balance passes, then guides (the Witcher guide, the monster section in every guide) and CLAUDE.md.
-
-## Questions for Matthew
-1. Should the Wild Hunt's riders and Eredin also score only under contract, or keep their points as a special case?
-2. Should notice boards (contracts posted by the realm itself) exist, or should every contract come from a faction?
-3. In a campaign where you play the Witcher, do you want to control all three witchers, or pick one and let the bot run the other two?
-4. Ciri's Blink takes over from Roach. Should Roach stay as Geralt's free move as well?
+## 5. Build order
+1. Scoring: no monster VP outside contracts, and the Hunt left out of it. Measured with one witcher.
+2. Three pawns moving and acting (`pawns(s)`, the swap of `p.vb` while each acts, the bot playing each), with:
+   - Ciri arriving from the first rift
+   - the two-witchers rule and Vesemir's death
+   - the setup option for where Geralt and Vesemir start
+   - 0 errors.
+3. Kits, Roach and Blink, +1 against monsters and the Hunt, Clear the ruin.
+4. Contracts: ruins, the Claim action, the 3-turn limit and the 1 VP penalty.
+5. The Wild Hunt: rifts all year, Riders chasing Ciri, hounds, Eredin, the catch, frost spreading, and how it all shows on screen.
+6. The UI for three witchers: figures, switching between them, the warning, the faction screen, Vesemir's death camera.
+7. Balance passes, then guides, the epilogue lines and CLAUDE.md.

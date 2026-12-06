@@ -65,6 +65,8 @@ export const monsterAt = (s, cid) => (s.monsters && s.monsters[cid]) || null;
 export const monsterN = (m) => m.n ?? 1; // (?? not ||: a pack down to 0 is gone)
 export const monsterHP = (m) => MONSTERS[m.t].hp ?? (MONSTERS[m.t].rare ? 2 : 1); // hits to kill one
 export const monsterPower = (m) => (MONSTERS[m.t].power ?? (MONSTERS[m.t].rare ? 2 : 1)) * monsterN(m) + (m.fury || 0); // hits the whole pack deals (a solitary one grows fiercer instead of breeding)
+/** Coin for a witcher's kill with no contract (campaign treasury only). */
+export function witcherCoin(s, n) { const p = s.players.find((x) => x.f === 'vagabond'); if (!p || s.opts.treasury === false || s.opts.map !== 'continent') return; (p.tr ||= { c: 0, ups: [], levy: 0 }).c += n; log(s, `The Witcher is paid ${n} coin by grateful folk.`); }
 export const monsterVP = (m) => MONSTERS[m.t].vp ?? (MONSTERS[m.t].rare ? 2 : 1); // per monster slain
 export const monsterName = (m) => (monsterN(m) > 1 ? `${monsterN(m)} ${MONSTERS[m.t].plural}` : MONSTERS[m.t].name);
 export const monsterCount = (s) => Object.values(s.monsters || {}).reduce((t, m) => t + monsterN(m), 0);
@@ -194,9 +196,14 @@ export async function fightMonster(s, att, cid) {
     if (gone) delete s.monsters[cid];
     log(s, slain > 1 ? `${slain} ${MONSTERS[m.t].plural.toLowerCase()} in ${cname(cid)} are slain.` : `A ${MONSTERS[m.t].name.toLowerCase()} in ${cname(cid)} is slain.`);
     await fx(s, { k: 'monsterDie', cid, t: m.t });
-    addVP(s, att, (monsterVP(m) + (MONSTERS[m.t].hunt && att === 'vagabond' && m.t === 'rider' ? 1 : 0)) * slain, MONSTERS[m.t].hunt ? 'the Wild Hunt' : 'monster slain'); // the Witcher takes 2 for a Red Rider
+    if (s.opts.contractOnly && !MONSTERS[m.t].hunt) {
+      // New campaigns (Dec 2026): a monster scores only for a witcher under contract; without one he takes coin.
+      if (!settleMonsterContract(s, cid, att, monsterVP(m) * slain) && att === 'vagabond') witcherCoin(s, slain);
+    } else {
+      addVP(s, att, (monsterVP(m) + (MONSTERS[m.t].hunt && att === 'vagabond' && m.t === 'rider' ? 1 : 0)) * slain, MONSTERS[m.t].hunt ? 'the Wild Hunt' : 'monster slain'); // the Witcher takes 2 for a Red Rider
+      settleMonsterContract(s, cid, att);
+    }
     if (m.t === 'eredin' && gone) await huntHook.eredinFalls(s);
-    settleMonsterContract(s, cid, att);
   } else if (aHits) log(s, `The ${name} ${monsterN(m) > 1 ? 'are' : 'is'} wounded.`);
   if (mHits > 0) { const before = att === 'vagabond' ? 0 : warriors(s, cid, att); await applyHits(s, att, cid, mHits, null); if (att !== 'vagabond') await spawnFromMonsterKills(s, cid, before - warriors(s, cid, att)); }
   await step(s);

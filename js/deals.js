@@ -301,22 +301,23 @@ export const commissionBonus = (s, att, def, cid) => (att === 'alliance' && comm
 
 /** A monster in cid has died. If the Witcher killed it, any contract on it pays: the cards and
  *  1 VP on top of the kill. If someone else did, the payment goes back to whoever posted it. */
-export function settleMonsterContract(s, cid, killer) {
-  if (!dealsOn(s)) return;
+export function settleMonsterContract(s, cid, killer, vp = 0) {
+  if (!dealsOn(s)) return false;
   const d = D(s);
   const hit = d.bounties.filter((b) => b.target === 'monster' && b.cid === cid);
-  if (!hit.length) return;
-  d.bounties = d.bounties.filter((b) => !hit.includes(b));
+  if (!hit.length) return false;
+  d.bounties = d.bounties.filter((b) => !hit.includes(b)); let paid = false;
   for (const b of hit) {
     if (killer === 'vagabond') {
       P(s, 'vagabond').hand.push(...b.cards);
       log(s, `The Witcher collects ${fname(b.by)}'s contract on the ${b.what}.`);
-      addVP(s, 'vagabond', s.opts.contractBonus ?? 1, 'bounty');
+      addVP(s, 'vagabond', (s.opts.contractBonus ?? 1) + (paid ? 0 : vp), 'bounty'); paid = true;
     } else {
       P(s, b.by).hand.push(...b.cards);
       log(s, `The ${b.what} is dead before the Witcher came; ${fname(b.by)} take back the payment.`);
     }
   }
+  return paid;
 }
 
 // ---------- Bots ----------

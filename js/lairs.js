@@ -12,7 +12,7 @@
 // Options: opts.lairs (true in new Witcher games; off when missing so older saves and replays are
 // unchanged), lairShare (0.4 of the wilds), seaLairs (3), lairRespawn (false stops new ones).
 
-import { MONSTERS, monsterHP, monsterVP, monsterPower } from './monsters.js';
+import { MONSTERS, monsterHP, monsterVP, monsterPower , witcherCoin } from './monsters.js';
 import { hasUp } from './treasury.js';
 import { FORESTS } from './data.js';
 import { log, cname, forestName, rint, addVP, fx, step, undamaged, damageItems, chron } from './engine.js';
@@ -97,7 +97,7 @@ export async function fightLair(s, id) {
   if (slain) {
     s.lairKills = (s.lairKills || 0) + slain; chron(s, 'slay', { f: 'vagabond', t: L.t, n: slain });
     log(s, slain > 1 ? `${slain} ${MONSTERS[L.t].plural.toLowerCase()} are slain.` : `A ${MONSTERS[L.t].name.toLowerCase()} is slain.`);
-    addVP(s, 'vagabond', monsterVP(L) * slain, 'monster lair');
+    if (s.opts.contractOnly) witcherCoin(s, slain); else addVP(s, 'vagabond', monsterVP(L) * slain, 'monster lair');
     if (L.n <= 0) { s.lairs = s.lairs.filter((x) => x !== L); log(s, `The lair in ${lairWhere(L)} is cleared.`); }
   } else if (aHits) log(s, `The ${name} ${L.n > 1 ? 'are' : 'is'} wounded.`);
   if (mHits > 0) await damageItems(s, mHits, null);
