@@ -1,3 +1,4 @@
+import { applyCursors } from './cursor.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
@@ -312,7 +313,7 @@ function mountContinent() {
 }
 const setSeasonArt = (name, ms) => (CONT() ? (WORLD ? WORLD.setSeason(name) : Promise.resolve()) : setWitcherSeason(name, ms));
 const seasonArt = () => (CONT() ? (WORLD ? WORLD.currentSeason() : null) : getWitcherSeason());
-function useTheme(id, map, cmap) { applyTheme(id, map, cmap); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); document.body.classList.toggle('cont', CONT()); setSoundTheme(THEME.id);
+function useTheme(id, map, cmap) { applyTheme(id, map, cmap); applyCursors(id === 'witcher' ? 'witcher' : 'root'); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); document.body.classList.toggle('cont', CONT()); setSoundTheme(THEME.id);
   $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
   for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
@@ -565,7 +566,7 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
       const p = ptrs.get(e.pointerId); const dx = p[0] - g.start[0]; const dy = p[1] - g.start[1];
       if (!g.moved && Math.hypot(dx, dy) < 9) return;
       if (cam.z <= 1) return;
-      g.moved = true; swallow = true;
+      g.moved = true; swallow = true; document.body.classList.add('panning');
       const { sc } = mapBox();
       cam = { z: cam.z, cx: g.cx - dx / (cam.z * sc), cy: g.cy - dy / (cam.z * sc) };
       camAuto = false; camApply(0);
@@ -574,7 +575,7 @@ $('camReset').addEventListener('click', (e) => { e.stopPropagation(); camHome(30
   const up = (e) => {
     if (!ptrs.delete(e.pointerId)) return;
     if (ptrs.size === 1 && g && g.k === 'pinch') { const p = [...ptrs.values()][0]; g = { k: 'pan', start: p, cx: cam.cx, cy: cam.cy, moved: true }; }
-    else if (!ptrs.size) { g = null; setTimeout(() => { swallow = false; }, 0); }
+    else if (!ptrs.size) { g = null; document.body.classList.remove('panning'); setTimeout(() => { swallow = false; }, 0); }
   };
   wrap.addEventListener('pointerup', up); wrap.addEventListener('pointercancel', up); wrap.addEventListener('pointerleave', up);
   wrap.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
