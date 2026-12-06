@@ -7,6 +7,8 @@ import {
   seeded, voiceScope, voiceVolume, setVoiceVolume,
 } from '../js/voices.js';
 import { sigil } from '../js/sigils.js';
+import { LINES } from '../js/voicelines.js';
+import { render as labRender, wav as labWav } from './lab.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'woodland-voice-tuning';
@@ -154,9 +156,9 @@ function play(fn, useShipped = false) {
 function doMoment(kind) {
   lastPlay = () => doMoment(kind);
   if (group === 'beasts') { play((a, B) => beastAs(a, B, kind)); $('cap').textContent = ''; return; }
-  play((a, P) => sayAs(a, P, kind));
-  const lines = SCRIPT[id] && SCRIPT[id][kind];
-  $('cap').textContent = lines && lines.length ? `“${lines[seed % lines.length]}”` : '';
+  const line = lineFor(kind);
+  play((a, P) => sayAs(a, P, kind, { text: line ?? undefined }));
+  $('cap').textContent = line ? `“${line}”` : '';
 }
 function doSay(text) {
   lastPlay = () => doSay(text);
@@ -174,20 +176,17 @@ function playLastWith(useShipped) {
   const kind = lastKind; const text = lastText;
   if (text != null) return play((a, P) => { stopNarr = narrateAs(a, P, text); return stopNarr.dur; }, useShipped);
   if (group === 'beasts') return play((a, B) => beastAs(a, B, kind), useShipped);
-  return play((a, P) => sayAs(a, P, kind), useShipped);
+  return play((a, P) => sayAs(a, P, kind, { text: lineFor(kind) ?? undefined }), useShipped);
+}
+// The script line a moment says (the same one each time while "Same line" is on).
+function lineFor(kind) {
+  const lines = LINES[id] && LINES[id][kind]; if (!lines || !lines.length) return null;
+  return lines[seed % lines.length];
 }
 let lastKind = 'select'; let lastText = null;
 
-// ---------------- The script (lines from docs/voices.md, shown as captions) ----------------
-const SCRIPT = {};
-fetch('../docs/voices.md').then((r) => r.text()).then((md) => {
-  let f = null;
-  for (const line of md.split('\n')) {
-    const h = line.match(/^###\s.*\((\w+)\)/); if (h) { f = h[1]; SCRIPT[f] = SCRIPT[f] || {}; continue; }
-    const m = line.match(/^-\s*(\w+):\s*(.*)$/);
-    if (f && m) SCRIPT[f][m[1]] = [...m[2].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
-  }
-}).catch(() => {});
+// ---------------- The script: js/voicelines.js (built from docs/voices.md) ----------------
+const SCRIPT = LINES;
 
 // ---------------- Drawing the page ----------------
 function chipFor(g, i) {
@@ -355,6 +354,16 @@ $('nudge').addEventListener('click', () => {
 $('newLine').addEventListener('click', () => { seed = 1 + Math.floor(Math.random() * 1e9); if (lastPlay) lastPlay(); });
 $('again').addEventListener('click', () => { if (lastPlay) lastPlay(); });
 $('ab').addEventListener('click', doAB);
+$('wavBtn').addEventListener('click', async () => {
+  if (!lastPlay) { toast('Play something first'); return; }
+  const spec = { group, id, seed: $('sameLine').checked ? seed : 1 + Math.floor(Math.random() * 1e9), profile: voiceNow(false) };
+  if (lastText != null) spec.text = lastText; else { spec.kind = lastKind; if (group === 'voices') spec.text = lineFor(lastKind) ?? undefined; }
+  toast('Rendering...');
+  const r = await labRender(spec);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(labWav(r));
+  a.download = `${nameFor(group, id).replace(/[^A-Za-z0-9]+/g, '-')}-${lastText != null ? 'line' : lastKind}.wav`; a.click();
+  toast('WAV downloaded');
+});
 $('vol').value = voiceVolume();
 $('vol').addEventListener('input', () => setVoiceVolume(+$('vol').value));
 $('resetOne').addEventListener('click', () => {

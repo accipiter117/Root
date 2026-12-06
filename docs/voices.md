@@ -35,6 +35,16 @@ Open it from the game menu (Voice Forge) or at `voice/`. Pick a voice (any facti
 
 Tuning saves in your browser and the game uses it straight away (untick "Hear my tuning in the game" to hear the shipped voices again). To make it permanent for everyone, press "Copy all for Claude" and paste the result to Claude, who folds it into `js/voices.js`.
 
+## Lines follow the words
+
+The babble isn't random syllables any more. Each moment picks a line from the script below and babbles it with the line's own rhythm: the right number of syllables, stress on the first syllable of each word (little words like "the" stay light), vowels and consonants suggested by the letters (bent towards each voice's accent), and pauses at commas and full stops. A squad shouting together says the same words. Jaskier follows his caption's words too.
+
+The game reads the script from `js/voicelines.js`. After editing the script below, run `node tools/voice/lines.mjs` (or ask Claude to) so the game picks up the changes.
+
+## The voice lab
+
+`voice/lab.html` renders every voice and moment without playing it, measures each one (length, syllables a second, pitch and range, brightness, hiss, chest, pauses, level) and lets you play or download any as a WAV. Claude runs the same thing headlessly with `tools/voice/lab.py` to compare versions by numbers and keeps baselines in `tools/voice/runs/`.
+
 ## Adding real recordings later
 
 1. Record or generate each line as a short mono clip, ideally under 2 seconds. Save it as `.m4a` (AAC), the same format as the music copies.

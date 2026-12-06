@@ -1,0 +1,2117 @@
+{
+ "voices:marquise:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.66,
+   "sylps": 3.9,
+   "f0": 116,
+   "range": 5.2,
+   "centroid": 203.33,
+   "hiss": 0,
+   "chest": 79.77,
+   "voiced": 100,
+   "pause": 5.97,
+   "rms": -27.67
+  }
+ },
+ "voices:marquise:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 1.62,
+   "sylps": 5.1,
+   "f0": 132.67,
+   "range": 2.1,
+   "centroid": 218.67,
+   "hiss": 0,
+   "chest": 80.73,
+   "voiced": 100,
+   "pause": 6.6,
+   "rms": -25.3
+  }
+ },
+ "voices:marquise:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.02,
+   "sylps": 3.9,
+   "f0": 109,
+   "range": 5.13,
+   "centroid": 177.67,
+   "hiss": 0,
+   "chest": 85.03,
+   "voiced": 100,
+   "pause": 9.2,
+   "rms": -26.7
+  }
+ },
+ "voices:marquise:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.37,
+   "sylps": 9.23,
+   "f0": 132,
+   "range": 3.3,
+   "centroid": 207.67,
+   "hiss": 0,
+   "chest": 81.23,
+   "voiced": 100,
+   "pause": 1.23,
+   "rms": -21.57
+  }
+ },
+ "voices:marquise:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 0.73,
+   "sylps": 5.87,
+   "f0": 119,
+   "range": 4.93,
+   "centroid": 188,
+   "hiss": 0,
+   "chest": 84.6,
+   "voiced": 100,
+   "pause": 1.37,
+   "rms": -25.0
+  }
+ },
+ "voices:marquise:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.05,
+   "sylps": 3.8,
+   "f0": 104.33,
+   "range": 3.57,
+   "centroid": 171.67,
+   "hiss": 0,
+   "chest": 85.37,
+   "voiced": 100,
+   "pause": 8.27,
+   "rms": -27.63
+  }
+ },
+ "voices:marquise:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.04,
+   "sylps": 7.3,
+   "f0": 119.33,
+   "range": 3.0,
+   "centroid": 197,
+   "hiss": 0,
+   "chest": 82.03,
+   "voiced": 99.23,
+   "pause": 2.83,
+   "rms": -26.33
+  }
+ },
+ "voices:marquise:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 0.72,
+   "sylps": 3.2,
+   "f0": 110.67,
+   "range": 5.4,
+   "centroid": 190.67,
+   "hiss": 0,
+   "chest": 81.9,
+   "voiced": 100,
+   "pause": 5.43,
+   "rms": -28.23
+  }
+ },
+ "voices:marquise:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 0.85,
+   "sylps": 4.27,
+   "f0": 143.33,
+   "range": 3.43,
+   "centroid": 237.33,
+   "hiss": 0,
+   "chest": 73.6,
+   "voiced": 100,
+   "pause": 5.33,
+   "rms": -25.67
+  }
+ },
+ "voices:marquise:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.59,
+   "sylps": 4.17,
+   "f0": 103.33,
+   "range": 8.83,
+   "centroid": 171.33,
+   "hiss": 0,
+   "chest": 87.57,
+   "voiced": 100,
+   "pause": 4.47,
+   "rms": -21.6
+  }
+ },
+ "voices:eyrie:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.75,
+   "sylps": 3.13,
+   "f0": 100.33,
+   "range": 5.1,
+   "centroid": 172.33,
+   "hiss": 0,
+   "chest": 84.4,
+   "voiced": 100,
+   "pause": 6.3,
+   "rms": -27.07
+  }
+ },
+ "voices:eyrie:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 1.87,
+   "sylps": 4.57,
+   "f0": 113.33,
+   "range": 2.3,
+   "centroid": 190.67,
+   "hiss": 0,
+   "chest": 82.57,
+   "voiced": 100,
+   "pause": 6.13,
+   "rms": -24.8
+  }
+ },
+ "voices:eyrie:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.14,
+   "sylps": 4.07,
+   "f0": 93,
+   "range": 4.93,
+   "centroid": 152,
+   "hiss": 0,
+   "chest": 87.63,
+   "voiced": 100,
+   "pause": 6.6,
+   "rms": -26.03
+  }
+ },
+ "voices:eyrie:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.57,
+   "sylps": 7.83,
+   "f0": 113.33,
+   "range": 3.07,
+   "centroid": 189.33,
+   "hiss": 0,
+   "chest": 82.53,
+   "voiced": 95.97,
+   "pause": 0.83,
+   "rms": -22.0
+  }
+ },
+ "voices:eyrie:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 0.83,
+   "sylps": 6.27,
+   "f0": 101.67,
+   "range": 4.1,
+   "centroid": 170,
+   "hiss": 0,
+   "chest": 84.37,
+   "voiced": 100,
+   "pause": 2.63,
+   "rms": -24.53
+  }
+ },
+ "voices:eyrie:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.2,
+   "sylps": 3.77,
+   "f0": 89,
+   "range": 3.27,
+   "centroid": 146.33,
+   "hiss": 0,
+   "chest": 88.83,
+   "voiced": 100,
+   "pause": 7.37,
+   "rms": -26.83
+  }
+ },
+ "voices:eyrie:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.17,
+   "sylps": 6.8,
+   "f0": 101,
+   "range": 2.77,
+   "centroid": 167.67,
+   "hiss": 0,
+   "chest": 84.47,
+   "voiced": 98.1,
+   "pause": 2.03,
+   "rms": -25.83
+  }
+ },
+ "voices:eyrie:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 0.81,
+   "sylps": 3.37,
+   "f0": 94.67,
+   "range": 5.23,
+   "centroid": 169.67,
+   "hiss": 0,
+   "chest": 84.5,
+   "voiced": 100,
+   "pause": 5.23,
+   "rms": -27.6
+  }
+ },
+ "voices:eyrie:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 0.97,
+   "sylps": 4.1,
+   "f0": 122.33,
+   "range": 3.3,
+   "centroid": 199.67,
+   "hiss": 0,
+   "chest": 81.9,
+   "voiced": 100,
+   "pause": 4.93,
+   "rms": -25.0
+  }
+ },
+ "voices:eyrie:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.69,
+   "sylps": 4.8,
+   "f0": 93.67,
+   "range": 17.33,
+   "centroid": 149.67,
+   "hiss": 0,
+   "chest": 89.2,
+   "voiced": 100,
+   "pause": 7.4,
+   "rms": -20.8
+  }
+ },
+ "voices:alliance:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.96,
+   "sylps": 3.37,
+   "f0": 159.33,
+   "range": 5.37,
+   "centroid": 264.67,
+   "hiss": 0,
+   "chest": 71.77,
+   "voiced": 100,
+   "pause": 6.5,
+   "rms": -25.93
+  }
+ },
+ "voices:alliance:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 2.19,
+   "sylps": 5.03,
+   "f0": 181,
+   "range": 2.87,
+   "centroid": 295.67,
+   "hiss": 0,
+   "chest": 67.97,
+   "voiced": 100,
+   "pause": 4.9,
+   "rms": -24.2
+  }
+ },
+ "voices:alliance:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.32,
+   "sylps": 3.9,
+   "f0": 146,
+   "range": 4.23,
+   "centroid": 239.67,
+   "hiss": 0,
+   "chest": 75.37,
+   "voiced": 100,
+   "pause": 8.5,
+   "rms": -25.33
+  }
+ },
+ "voices:alliance:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.82,
+   "sylps": 8.43,
+   "f0": 176,
+   "range": 3.37,
+   "centroid": 287.33,
+   "hiss": 0,
+   "chest": 69.63,
+   "voiced": 97.5,
+   "pause": 1.33,
+   "rms": -21.27
+  }
+ },
+ "voices:alliance:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 1.15,
+   "sylps": 7.27,
+   "f0": 157,
+   "range": 4.57,
+   "centroid": 262,
+   "hiss": 0,
+   "chest": 70.63,
+   "voiced": 100,
+   "pause": 3.03,
+   "rms": -23.57
+  }
+ },
+ "voices:alliance:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.37,
+   "sylps": 3.77,
+   "f0": 140.33,
+   "range": 3.1,
+   "centroid": 227,
+   "hiss": 0,
+   "chest": 78.87,
+   "voiced": 100,
+   "pause": 8.3,
+   "rms": -26.23
+  }
+ },
+ "voices:alliance:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.31,
+   "sylps": 7.03,
+   "f0": 155.33,
+   "range": 3.77,
+   "centroid": 255.33,
+   "hiss": 0,
+   "chest": 72.0,
+   "voiced": 99.5,
+   "pause": 3.43,
+   "rms": -24.57
+  }
+ },
+ "voices:alliance:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 1.08,
+   "sylps": 4.1,
+   "f0": 152,
+   "range": 5.2,
+   "centroid": 252.67,
+   "hiss": 0,
+   "chest": 74.63,
+   "voiced": 100,
+   "pause": 5.53,
+   "rms": -26.7
+  }
+ },
+ "voices:alliance:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 1.19,
+   "sylps": 3.57,
+   "f0": 188.33,
+   "range": 3.23,
+   "centroid": 300.67,
+   "hiss": 0.03,
+   "chest": 67.3,
+   "voiced": 100,
+   "pause": 7.33,
+   "rms": -24.3
+  }
+ },
+ "voices:alliance:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.72,
+   "sylps": 4.3,
+   "f0": 138.33,
+   "range": 8.93,
+   "centroid": 238.67,
+   "hiss": 0,
+   "chest": 78.53,
+   "voiced": 100,
+   "pause": 2.8,
+   "rms": -20.37
+  }
+ },
+ "voices:vagabond:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.77,
+   "sylps": 3.27,
+   "f0": 90.67,
+   "range": 4.6,
+   "centroid": 163,
+   "hiss": 0,
+   "chest": 82.83,
+   "voiced": 100,
+   "pause": 3.8,
+   "rms": -26.23
+  }
+ },
+ "voices:vagabond:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 1.74,
+   "sylps": 3.63,
+   "f0": 98.67,
+   "range": 1.7,
+   "centroid": 162,
+   "hiss": 0,
+   "chest": 86.53,
+   "voiced": 100,
+   "pause": 4.97,
+   "rms": -24.4
+  }
+ },
+ "voices:vagabond:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.05,
+   "sylps": 4.1,
+   "f0": 84.67,
+   "range": 5.0,
+   "centroid": 136.33,
+   "hiss": 0,
+   "chest": 89.5,
+   "voiced": 100,
+   "pause": 3.77,
+   "rms": -25.53
+  }
+ },
+ "voices:vagabond:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.65,
+   "sylps": 7.87,
+   "f0": 95.33,
+   "range": 3.3,
+   "centroid": 167,
+   "hiss": 0,
+   "chest": 84.97,
+   "voiced": 94.47,
+   "pause": 0.83,
+   "rms": -22.03
+  }
+ },
+ "voices:vagabond:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 0.94,
+   "sylps": 7.03,
+   "f0": 91,
+   "range": 4.57,
+   "centroid": 162.33,
+   "hiss": 0,
+   "chest": 83.83,
+   "voiced": 99.4,
+   "pause": 2.63,
+   "rms": -24.4
+  }
+ },
+ "voices:vagabond:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.09,
+   "sylps": 4.73,
+   "f0": 80.67,
+   "range": 3.57,
+   "centroid": 130.33,
+   "hiss": 0,
+   "chest": 90.07,
+   "voiced": 100,
+   "pause": 5.27,
+   "rms": -26.4
+  }
+ },
+ "voices:vagabond:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 0.96,
+   "sylps": 6.0,
+   "f0": 88.33,
+   "range": 4.23,
+   "centroid": 143,
+   "hiss": 0,
+   "chest": 88.67,
+   "voiced": 98.63,
+   "pause": 0.93,
+   "rms": -24.9
+  }
+ },
+ "voices:vagabond:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 0.86,
+   "sylps": 4.6,
+   "f0": 86.33,
+   "range": 4.73,
+   "centroid": 149.33,
+   "hiss": 0,
+   "chest": 85.97,
+   "voiced": 100,
+   "pause": 4.13,
+   "rms": -26.97
+  }
+ },
+ "voices:vagabond:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 0.86,
+   "sylps": 3.0,
+   "f0": 106,
+   "range": 3.27,
+   "centroid": 177,
+   "hiss": 0,
+   "chest": 82.37,
+   "voiced": 100,
+   "pause": 5.6,
+   "rms": -24.77
+  }
+ },
+ "voices:vagabond:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.83,
+   "sylps": 5.9,
+   "f0": 85.33,
+   "range": 17.5,
+   "centroid": 136,
+   "hiss": 0,
+   "chest": 89.9,
+   "voiced": 100,
+   "pause": 7.17,
+   "rms": -20.1
+  }
+ },
+ "voices:guilds:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.94,
+   "sylps": 4.27,
+   "f0": 137,
+   "range": 6.03,
+   "centroid": 236.67,
+   "hiss": 0,
+   "chest": 78.0,
+   "voiced": 100,
+   "pause": 7.4,
+   "rms": -27.57
+  }
+ },
+ "voices:guilds:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 2.13,
+   "sylps": 6.37,
+   "f0": 159.67,
+   "range": 2.63,
+   "centroid": 263.33,
+   "hiss": 0,
+   "chest": 70.4,
+   "voiced": 100,
+   "pause": 7.17,
+   "rms": -25.43
+  }
+ },
+ "voices:guilds:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.27,
+   "sylps": 4.7,
+   "f0": 123.33,
+   "range": 4.87,
+   "centroid": 203.67,
+   "hiss": 0,
+   "chest": 83.8,
+   "voiced": 100,
+   "pause": 6.93,
+   "rms": -26.87
+  }
+ },
+ "voices:guilds:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.85,
+   "sylps": 7.2,
+   "f0": 148.67,
+   "range": 4.53,
+   "centroid": 248,
+   "hiss": 0,
+   "chest": 74.7,
+   "voiced": 94.87,
+   "pause": 3.63,
+   "rms": -22.53
+  }
+ },
+ "voices:guilds:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 1.04,
+   "sylps": 7.33,
+   "f0": 138.67,
+   "range": 4.7,
+   "centroid": 225,
+   "hiss": 0,
+   "chest": 77.47,
+   "voiced": 99.37,
+   "pause": 0.63,
+   "rms": -25.1
+  }
+ },
+ "voices:guilds:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.3,
+   "sylps": 4.57,
+   "f0": 121,
+   "range": 3.43,
+   "centroid": 199,
+   "hiss": 0,
+   "chest": 84.73,
+   "voiced": 100,
+   "pause": 8.17,
+   "rms": -27.7
+  }
+ },
+ "voices:guilds:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.14,
+   "sylps": 7.83,
+   "f0": 134.33,
+   "range": 4.6,
+   "centroid": 230.67,
+   "hiss": 0,
+   "chest": 78.03,
+   "voiced": 98.83,
+   "pause": 2.63,
+   "rms": -26.03
+  }
+ },
+ "voices:guilds:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 1.03,
+   "sylps": 3.87,
+   "f0": 130.33,
+   "range": 6.3,
+   "centroid": 222.67,
+   "hiss": 0,
+   "chest": 80.93,
+   "voiced": 100,
+   "pause": 5.43,
+   "rms": -28.1
+  }
+ },
+ "voices:guilds:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 1.09,
+   "sylps": 5.27,
+   "f0": 165.67,
+   "range": 3.47,
+   "centroid": 269.67,
+   "hiss": 0,
+   "chest": 69.0,
+   "voiced": 100,
+   "pause": 7.13,
+   "rms": -25.87
+  }
+ },
+ "voices:guilds:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.53,
+   "sylps": 2.87,
+   "f0": 118.33,
+   "range": 9.63,
+   "centroid": 198.67,
+   "hiss": 0,
+   "chest": 84.73,
+   "voiced": 100,
+   "pause": 7.93,
+   "rms": -22.27
+  }
+ },
+ "voices:church:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.85,
+   "sylps": 4.77,
+   "f0": 129.67,
+   "range": 4.67,
+   "centroid": 217.67,
+   "hiss": 0,
+   "chest": 76.93,
+   "voiced": 100,
+   "pause": 3.73,
+   "rms": -25.7
+  }
+ },
+ "voices:church:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 2.23,
+   "sylps": 3.97,
+   "f0": 139,
+   "range": 1.97,
+   "centroid": 226.67,
+   "hiss": 0,
+   "chest": 79.33,
+   "voiced": 100,
+   "pause": 4.6,
+   "rms": -23.63
+  }
+ },
+ "voices:church:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.31,
+   "sylps": 2.93,
+   "f0": 117.33,
+   "range": 4.47,
+   "centroid": 189.33,
+   "hiss": 0,
+   "chest": 83.8,
+   "voiced": 100,
+   "pause": 5.43,
+   "rms": -24.77
+  }
+ },
+ "voices:church:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 2.03,
+   "sylps": 8.57,
+   "f0": 136,
+   "range": 3.2,
+   "centroid": 225,
+   "hiss": 0,
+   "chest": 78.6,
+   "voiced": 100,
+   "pause": 0.5,
+   "rms": -20.8
+  }
+ },
+ "voices:church:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 1.04,
+   "sylps": 7.37,
+   "f0": 127.67,
+   "range": 4.17,
+   "centroid": 214.33,
+   "hiss": 0,
+   "chest": 78.7,
+   "voiced": 100,
+   "pause": 1.07,
+   "rms": -23.0
+  }
+ },
+ "voices:church:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.35,
+   "sylps": 3.8,
+   "f0": 110.33,
+   "range": 3.27,
+   "centroid": 183,
+   "hiss": 0,
+   "chest": 84.13,
+   "voiced": 100,
+   "pause": 5.77,
+   "rms": -25.67
+  }
+ },
+ "voices:church:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.28,
+   "sylps": 6.73,
+   "f0": 125.67,
+   "range": 3.33,
+   "centroid": 218,
+   "hiss": 0,
+   "chest": 79.1,
+   "voiced": 99.57,
+   "pause": 2.03,
+   "rms": -24.87
+  }
+ },
+ "voices:church:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 0.96,
+   "sylps": 3.77,
+   "f0": 122.67,
+   "range": 4.6,
+   "centroid": 206,
+   "hiss": 0,
+   "chest": 79.33,
+   "voiced": 100,
+   "pause": 3.2,
+   "rms": -26.3
+  }
+ },
+ "voices:church:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 1.17,
+   "sylps": 5.07,
+   "f0": 150.33,
+   "range": 3.6,
+   "centroid": 247.33,
+   "hiss": 0,
+   "chest": 71.67,
+   "voiced": 100,
+   "pause": 5.0,
+   "rms": -23.7
+  }
+ },
+ "voices:church:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.93,
+   "sylps": 5.97,
+   "f0": 111.67,
+   "range": 8.13,
+   "centroid": 192,
+   "hiss": 0,
+   "chest": 84.6,
+   "voiced": 100,
+   "pause": 4.03,
+   "rms": -19.53
+  }
+ },
+ "voices:mahakam:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.85,
+   "sylps": 3.9,
+   "f0": 95.67,
+   "range": 5.33,
+   "centroid": 158.33,
+   "hiss": 0,
+   "chest": 86.9,
+   "voiced": 100,
+   "pause": 6.23,
+   "rms": -27.97
+  }
+ },
+ "voices:mahakam:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 2.0,
+   "sylps": 5.83,
+   "f0": 108.33,
+   "range": 2.37,
+   "centroid": 180,
+   "hiss": 0,
+   "chest": 82.63,
+   "voiced": 99.53,
+   "pause": 6.43,
+   "rms": -25.6
+  }
+ },
+ "voices:mahakam:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.17,
+   "sylps": 4.5,
+   "f0": 86.33,
+   "range": 5.43,
+   "centroid": 139.67,
+   "hiss": 0,
+   "chest": 89.13,
+   "voiced": 100,
+   "pause": 7.4,
+   "rms": -26.8
+  }
+ },
+ "voices:mahakam:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.62,
+   "sylps": 7.4,
+   "f0": 104.67,
+   "range": 4.37,
+   "centroid": 174.33,
+   "hiss": 0,
+   "chest": 84.07,
+   "voiced": 96.67,
+   "pause": 0.87,
+   "rms": -22.63
+  }
+ },
+ "voices:mahakam:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 0.97,
+   "sylps": 6.9,
+   "f0": 91.33,
+   "range": 4.8,
+   "centroid": 155.33,
+   "hiss": 0,
+   "chest": 85.73,
+   "voiced": 100,
+   "pause": 1.67,
+   "rms": -25.47
+  }
+ },
+ "voices:mahakam:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.22,
+   "sylps": 4.93,
+   "f0": 84,
+   "range": 3.87,
+   "centroid": 135.67,
+   "hiss": 0,
+   "chest": 89.97,
+   "voiced": 100,
+   "pause": 7.3,
+   "rms": -27.77
+  }
+ },
+ "voices:mahakam:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.08,
+   "sylps": 7.3,
+   "f0": 93.33,
+   "range": 4.07,
+   "centroid": 159,
+   "hiss": 0,
+   "chest": 85.7,
+   "voiced": 97.67,
+   "pause": 0.27,
+   "rms": -26.1
+  }
+ },
+ "voices:mahakam:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 0.93,
+   "sylps": 3.53,
+   "f0": 90.67,
+   "range": 5.47,
+   "centroid": 155,
+   "hiss": 0,
+   "chest": 86.3,
+   "voiced": 100,
+   "pause": 8.4,
+   "rms": -28.33
+  }
+ },
+ "voices:mahakam:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 1.06,
+   "sylps": 4.8,
+   "f0": 112.67,
+   "range": 3.53,
+   "centroid": 186,
+   "hiss": 0,
+   "chest": 83.37,
+   "voiced": 100,
+   "pause": 5.63,
+   "rms": -25.93
+  }
+ },
+ "voices:mahakam:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.55,
+   "sylps": 3.97,
+   "f0": 87.33,
+   "range": 17.97,
+   "centroid": 134.67,
+   "hiss": 0,
+   "chest": 90.27,
+   "voiced": 100,
+   "pause": 9.13,
+   "rms": -22.07
+  }
+ },
+ "voices:skellige:select": {
+  "text": null,
+  "metrics": {
+   "dur": 0.97,
+   "sylps": 3.63,
+   "f0": 110.33,
+   "range": 5.53,
+   "centroid": 181.33,
+   "hiss": 0,
+   "chest": 83.83,
+   "voiced": 100,
+   "pause": 5.33,
+   "rms": -26.33
+  }
+ },
+ "voices:skellige:annoyed": {
+  "text": null,
+  "metrics": {
+   "dur": 2.2,
+   "sylps": 4.33,
+   "f0": 127,
+   "range": 3.2,
+   "centroid": 209.67,
+   "hiss": 0,
+   "chest": 80.37,
+   "voiced": 100,
+   "pause": 6.17,
+   "rms": -24.43
+  }
+ },
+ "voices:skellige:march": {
+  "text": null,
+  "metrics": {
+   "dur": 1.31,
+   "sylps": 3.3,
+   "f0": 101.67,
+   "range": 4.27,
+   "centroid": 163.33,
+   "hiss": 0,
+   "chest": 86.3,
+   "voiced": 100,
+   "pause": 7.2,
+   "rms": -25.53
+  }
+ },
+ "voices:skellige:attack": {
+  "text": null,
+  "metrics": {
+   "dur": 1.81,
+   "sylps": 9.03,
+   "f0": 121,
+   "range": 3.37,
+   "centroid": 202.67,
+   "hiss": 0,
+   "chest": 80.33,
+   "voiced": 96.7,
+   "pause": 0.73,
+   "rms": -21.1
+  }
+ },
+ "voices:skellige:defend": {
+  "text": null,
+  "metrics": {
+   "dur": 1.14,
+   "sylps": 7.67,
+   "f0": 109,
+   "range": 4.37,
+   "centroid": 178.33,
+   "hiss": 0,
+   "chest": 84.57,
+   "voiced": 98.37,
+   "pause": 2.23,
+   "rms": -23.93
+  }
+ },
+ "voices:skellige:build": {
+  "text": null,
+  "metrics": {
+   "dur": 1.36,
+   "sylps": 3.8,
+   "f0": 97,
+   "range": 2.93,
+   "centroid": 155,
+   "hiss": 0,
+   "chest": 87.93,
+   "voiced": 100,
+   "pause": 7.37,
+   "rms": -26.5
+  }
+ },
+ "voices:skellige:recruit": {
+  "text": null,
+  "metrics": {
+   "dur": 1.31,
+   "sylps": 6.07,
+   "f0": 106,
+   "range": 3.63,
+   "centroid": 178.67,
+   "hiss": 0,
+   "chest": 83.7,
+   "voiced": 96.77,
+   "pause": 2.83,
+   "rms": -24.9
+  }
+ },
+ "voices:skellige:explore": {
+  "text": null,
+  "metrics": {
+   "dur": 1.09,
+   "sylps": 2.97,
+   "f0": 104.67,
+   "range": 5.27,
+   "centroid": 174,
+   "hiss": 0,
+   "chest": 84.93,
+   "voiced": 100,
+   "pause": 5.2,
+   "rms": -26.9
+  }
+ },
+ "voices:skellige:alarm": {
+  "text": null,
+  "metrics": {
+   "dur": 1.18,
+   "sylps": 3.87,
+   "f0": 127.67,
+   "range": 3.47,
+   "centroid": 213.67,
+   "hiss": 0,
+   "chest": 79.83,
+   "voiced": 100,
+   "pause": 6.53,
+   "rms": -24.6
+  }
+ },
+ "voices:skellige:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.73,
+   "sylps": 3.97,
+   "f0": 93.33,
+   "range": 8.77,
+   "centroid": 160,
+   "hiss": 0,
+   "chest": 88.53,
+   "voiced": 100,
+   "pause": 3.67,
+   "rms": -20.53
+  }
+ },
+ "narrator:narrator:text": {
+  "text": "Gather round, friends, and fill my cup. You want the tale of the war?",
+  "metrics": {
+   "dur": 7.59,
+   "sylps": 3.03,
+   "f0": 100.67,
+   "range": 4.43,
+   "centroid": 165.33,
+   "hiss": 0,
+   "chest": 85.83,
+   "voiced": 100,
+   "pause": 22.03,
+   "rms": -24.4
+  }
+ },
+ "beasts:nekker:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.59,
+   "sylps": 7.93,
+   "f0": 217.33,
+   "range": 4.33,
+   "centroid": 586.67,
+   "hiss": 2.83,
+   "chest": 57.8,
+   "voiced": 100,
+   "pause": 4.6,
+   "rms": -23.27
+  }
+ },
+ "beasts:nekker:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.4,
+   "sylps": 7.47,
+   "f0": 195.67,
+   "range": 4.47,
+   "centroid": 541,
+   "hiss": 2.6,
+   "chest": 58.27,
+   "voiced": 100,
+   "pause": 4.1,
+   "rms": -27.43
+  }
+ },
+ "beasts:nekker:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.34,
+   "sylps": 7.8,
+   "f0": 249,
+   "range": 4.3,
+   "centroid": 626.67,
+   "hiss": 2.93,
+   "chest": 54.23,
+   "voiced": 100,
+   "pause": 1.87,
+   "rms": -25.1
+  }
+ },
+ "beasts:nekker:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.2,
+   "sylps": 8.13,
+   "f0": 294.67,
+   "range": 4.57,
+   "centroid": 687.33,
+   "hiss": 3.37,
+   "chest": 26.83,
+   "voiced": 100,
+   "pause": 1.67,
+   "rms": -28.7
+  }
+ },
+ "beasts:nekker:die": {
+  "text": null,
+  "metrics": {
+   "dur": 0.65,
+   "sylps": 8.23,
+   "f0": 183,
+   "range": 11.53,
+   "centroid": 542,
+   "hiss": 2.6,
+   "chest": 59.23,
+   "voiced": 100,
+   "pause": 5.27,
+   "rms": -23.5
+  }
+ },
+ "beasts:ghoul:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.95,
+   "sylps": 7.4,
+   "f0": 82.33,
+   "range": 3.63,
+   "centroid": 227.67,
+   "hiss": 0,
+   "chest": 80.2,
+   "voiced": 100,
+   "pause": 4.77,
+   "rms": -22.3
+  }
+ },
+ "beasts:ghoul:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.6,
+   "sylps": 7.73,
+   "f0": 73.67,
+   "range": 3.67,
+   "centroid": 212,
+   "hiss": 0,
+   "chest": 81.6,
+   "voiced": 100,
+   "pause": 2.23,
+   "rms": -26.2
+  }
+ },
+ "beasts:ghoul:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.55,
+   "sylps": 7.27,
+   "f0": 95,
+   "range": 3.5,
+   "centroid": 249.33,
+   "hiss": 0,
+   "chest": 77.43,
+   "voiced": 100,
+   "pause": 3.7,
+   "rms": -23.53
+  }
+ },
+ "beasts:ghoul:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.33,
+   "sylps": 8.03,
+   "f0": 111.33,
+   "range": 3.53,
+   "centroid": 279.33,
+   "hiss": 0,
+   "chest": 73.57,
+   "voiced": 100,
+   "pause": 5.0,
+   "rms": -26.4
+  }
+ },
+ "beasts:ghoul:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.03,
+   "sylps": 7.1,
+   "f0": 73.33,
+   "range": 20.5,
+   "centroid": 208.67,
+   "hiss": 0,
+   "chest": 82.03,
+   "voiced": 94.67,
+   "pause": 8.07,
+   "rms": -22.57
+  }
+ },
+ "beasts:drowner:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.97,
+   "sylps": 7.93,
+   "f0": 102,
+   "range": 4.13,
+   "centroid": 194,
+   "hiss": 0,
+   "chest": 82.27,
+   "voiced": 100,
+   "pause": 7.57,
+   "rms": -17.4
+  }
+ },
+ "beasts:drowner:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.64,
+   "sylps": 7.9,
+   "f0": 91.67,
+   "range": 3.93,
+   "centroid": 177.67,
+   "hiss": 0,
+   "chest": 86.53,
+   "voiced": 100,
+   "pause": 7.63,
+   "rms": -21.1
+  }
+ },
+ "beasts:drowner:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.54,
+   "sylps": 8.7,
+   "f0": 117,
+   "range": 3.77,
+   "centroid": 212.67,
+   "hiss": 0,
+   "chest": 80.57,
+   "voiced": 100,
+   "pause": 4.2,
+   "rms": -18.53
+  }
+ },
+ "beasts:drowner:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.33,
+   "sylps": 7.2,
+   "f0": 137.67,
+   "range": 4.17,
+   "centroid": 239,
+   "hiss": 0,
+   "chest": 80.3,
+   "voiced": 100,
+   "pause": 5.8,
+   "rms": -21.47
+  }
+ },
+ "beasts:drowner:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.03,
+   "sylps": 8.43,
+   "f0": 85,
+   "range": 11.17,
+   "centroid": 176,
+   "hiss": 0,
+   "chest": 85.7,
+   "voiced": 100,
+   "pause": 6.17,
+   "rms": -17.67
+  }
+ },
+ "beasts:hag:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.05,
+   "sylps": 6.7,
+   "f0": 147.33,
+   "range": 26.57,
+   "centroid": 841.67,
+   "hiss": 5.47,
+   "chest": 1.0,
+   "voiced": 100,
+   "pause": 0.97,
+   "rms": -22.13
+  }
+ },
+ "beasts:hag:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.68,
+   "sylps": 6.87,
+   "f0": 144.33,
+   "range": 30.67,
+   "centroid": 810.67,
+   "hiss": 4.67,
+   "chest": 12.43,
+   "voiced": 96.63,
+   "pause": 1.53,
+   "rms": -25.9
+  }
+ },
+ "beasts:hag:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.62,
+   "sylps": 7.03,
+   "f0": 178.33,
+   "range": 29.37,
+   "centroid": 939,
+   "hiss": 5.23,
+   "chest": 0.03,
+   "voiced": 100,
+   "pause": 5.27,
+   "rms": -23.47
+  }
+ },
+ "beasts:hag:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.37,
+   "sylps": 6.3,
+   "f0": 198.67,
+   "range": 21.4,
+   "centroid": 1013.33,
+   "hiss": 6.47,
+   "chest": 0.03,
+   "voiced": 100,
+   "pause": 4.3,
+   "rms": -26.07
+  }
+ },
+ "beasts:hag:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.17,
+   "sylps": 6.0,
+   "f0": 197,
+   "range": 29.5,
+   "centroid": 737,
+   "hiss": 4.27,
+   "chest": 0.47,
+   "voiced": 99.3,
+   "pause": 6.6,
+   "rms": -22.33
+  }
+ },
+ "beasts:fleder:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.73,
+   "sylps": 5.03,
+   "f0": 450,
+   "range": 9.73,
+   "centroid": 1236.33,
+   "hiss": 11.3,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.7,
+   "rms": -23.33
+  }
+ },
+ "beasts:fleder:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.49,
+   "sylps": 4.07,
+   "f0": 443,
+   "range": 9.37,
+   "centroid": 1150.67,
+   "hiss": 10.43,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.43,
+   "rms": -27.43
+  }
+ },
+ "beasts:fleder:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.43,
+   "sylps": 4.67,
+   "f0": 450.33,
+   "range": 9.9,
+   "centroid": 1328,
+   "hiss": 12.4,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 1.53,
+   "rms": -25.0
+  }
+ },
+ "beasts:fleder:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.25,
+   "sylps": 4.0,
+   "f0": 451.33,
+   "range": 8.97,
+   "centroid": 1459.33,
+   "hiss": 14.53,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 2.73,
+   "rms": -28.23
+  }
+ },
+ "beasts:fleder:die": {
+  "text": null,
+  "metrics": {
+   "dur": 0.79,
+   "sylps": 5.5,
+   "f0": 402,
+   "range": 9.83,
+   "centroid": 1139,
+   "hiss": 10.33,
+   "chest": 0.33,
+   "voiced": 100,
+   "pause": 3.37,
+   "rms": -23.53
+  }
+ },
+ "beasts:harpy:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.66,
+   "sylps": 9.13,
+   "f0": 483.33,
+   "range": 5.23,
+   "centroid": 1295.33,
+   "hiss": 11.4,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 6.0,
+   "rms": -18.77
+  }
+ },
+ "beasts:harpy:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.44,
+   "sylps": 7.5,
+   "f0": 438.67,
+   "range": 5.57,
+   "centroid": 1193,
+   "hiss": 9.93,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.03,
+   "rms": -22.97
+  }
+ },
+ "beasts:harpy:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.37,
+   "sylps": 9.0,
+   "f0": 501.67,
+   "range": 5.93,
+   "centroid": 1420,
+   "hiss": 10.6,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 1.73,
+   "rms": -20.53
+  }
+ },
+ "beasts:harpy:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.23,
+   "sylps": 7.3,
+   "f0": 521,
+   "range": 5.67,
+   "centroid": 1579.33,
+   "hiss": 9.0,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 1.33,
+   "rms": -24.1
+  }
+ },
+ "beasts:harpy:die": {
+  "text": null,
+  "metrics": {
+   "dur": 0.71,
+   "sylps": 8.83,
+   "f0": 486.67,
+   "range": 9.43,
+   "centroid": 1174.33,
+   "hiss": 8.73,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 4.57,
+   "rms": -19.0
+  }
+ },
+ "beasts:griffin:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.21,
+   "sylps": 6.57,
+   "f0": 377,
+   "range": 11.63,
+   "centroid": 977.67,
+   "hiss": 7.77,
+   "chest": 1.27,
+   "voiced": 100,
+   "pause": 2.73,
+   "rms": -22.23
+  }
+ },
+ "beasts:griffin:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.8,
+   "sylps": 5.4,
+   "f0": 367,
+   "range": 13.0,
+   "centroid": 909,
+   "hiss": 7.37,
+   "chest": 5.27,
+   "voiced": 100,
+   "pause": 3.37,
+   "rms": -25.87
+  }
+ },
+ "beasts:griffin:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.71,
+   "sylps": 4.7,
+   "f0": 395,
+   "range": 10.07,
+   "centroid": 1050.67,
+   "hiss": 8.6,
+   "chest": 0.13,
+   "voiced": 100,
+   "pause": 2.77,
+   "rms": -23.3
+  }
+ },
+ "beasts:griffin:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.41,
+   "sylps": 4.0,
+   "f0": 416,
+   "range": 9.13,
+   "centroid": 1135,
+   "hiss": 9.47,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 4.0,
+   "rms": -25.97
+  }
+ },
+ "beasts:griffin:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.31,
+   "sylps": 6.37,
+   "f0": 327.67,
+   "range": 17.97,
+   "centroid": 920.67,
+   "hiss": 7.6,
+   "chest": 12.93,
+   "voiced": 100,
+   "pause": 2.57,
+   "rms": -22.57
+  }
+ },
+ "beasts:wyvern:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.09,
+   "sylps": 6.1,
+   "f0": 338.67,
+   "range": 11.37,
+   "centroid": 821,
+   "hiss": 5.4,
+   "chest": 9.73,
+   "voiced": 100,
+   "pause": 3.37,
+   "rms": -22.33
+  }
+ },
+ "beasts:wyvern:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.73,
+   "sylps": 4.6,
+   "f0": 302.67,
+   "range": 11.13,
+   "centroid": 756.33,
+   "hiss": 4.8,
+   "chest": 18.3,
+   "voiced": 100,
+   "pause": 3.23,
+   "rms": -26.07
+  }
+ },
+ "beasts:wyvern:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.64,
+   "sylps": 4.63,
+   "f0": 381.67,
+   "range": 11.47,
+   "centroid": 880,
+   "hiss": 5.87,
+   "chest": 2.27,
+   "voiced": 100,
+   "pause": 4.13,
+   "rms": -23.43
+  }
+ },
+ "beasts:wyvern:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.37,
+   "sylps": 3.53,
+   "f0": 424.67,
+   "range": 10.27,
+   "centroid": 951.67,
+   "hiss": 6.4,
+   "chest": 0.1,
+   "voiced": 100,
+   "pause": 2.7,
+   "rms": -26.2
+  }
+ },
+ "beasts:wyvern:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.18,
+   "sylps": 6.17,
+   "f0": 281,
+   "range": 19.03,
+   "centroid": 763.33,
+   "hiss": 4.9,
+   "chest": 22.23,
+   "voiced": 100,
+   "pause": 3.1,
+   "rms": -22.63
+  }
+ },
+ "beasts:serpent:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.51,
+   "sylps": 5.77,
+   "f0": 37.33,
+   "range": 0.57,
+   "centroid": 378.33,
+   "hiss": 0,
+   "chest": 49.7,
+   "voiced": 10.6,
+   "pause": 3.93,
+   "rms": -26.8
+  }
+ },
+ "beasts:serpent:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 1.0,
+   "sylps": 6.03,
+   "f0": 18.33,
+   "range": 0,
+   "centroid": 366.67,
+   "hiss": 0,
+   "chest": 51.7,
+   "voiced": 0.83,
+   "pause": 4.37,
+   "rms": -30.37
+  }
+ },
+ "beasts:serpent:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.87,
+   "sylps": 6.13,
+   "f0": 58.67,
+   "range": 1.83,
+   "centroid": 384.33,
+   "hiss": 0,
+   "chest": 50.07,
+   "voiced": 56.33,
+   "pause": 2.97,
+   "rms": -27.73
+  }
+ },
+ "beasts:serpent:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.5,
+   "sylps": 5.4,
+   "f0": 67.67,
+   "range": 1.9,
+   "centroid": 393,
+   "hiss": 0,
+   "chest": 48.47,
+   "voiced": 62.97,
+   "pause": 1.93,
+   "rms": -30.13
+  }
+ },
+ "beasts:serpent:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.65,
+   "sylps": 6.03,
+   "f0": 56.67,
+   "range": 1.23,
+   "centroid": 380.67,
+   "hiss": 0,
+   "chest": 49.73,
+   "voiced": 11.17,
+   "pause": 7.13,
+   "rms": -27.17
+  }
+ },
+ "beasts:siren:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.65,
+   "sylps": 5.27,
+   "f0": 375.33,
+   "range": 4.33,
+   "centroid": 764.67,
+   "hiss": 0.1,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.67,
+   "rms": -18.33
+  }
+ },
+ "beasts:siren:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 1.06,
+   "sylps": 5.63,
+   "f0": 363.67,
+   "range": 8.4,
+   "centroid": 692.33,
+   "hiss": 0.1,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 0.97,
+   "rms": -21.83
+  }
+ },
+ "beasts:siren:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.94,
+   "sylps": 5.67,
+   "f0": 428.33,
+   "range": 4.27,
+   "centroid": 886,
+   "hiss": 0.1,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.47,
+   "rms": -19.07
+  }
+ },
+ "beasts:siren:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.53,
+   "sylps": 6.27,
+   "f0": 501.67,
+   "range": 4.23,
+   "centroid": 1052.33,
+   "hiss": 0.1,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 3.1,
+   "rms": -21.3
+  }
+ },
+ "beasts:siren:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.77,
+   "sylps": 5.3,
+   "f0": 419.67,
+   "range": 11.23,
+   "centroid": 609.67,
+   "hiss": 0.1,
+   "chest": 0,
+   "voiced": 100,
+   "pause": 2.97,
+   "rms": -18.67
+  }
+ },
+ "beasts:rider:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 0.86,
+   "sylps": 3.57,
+   "f0": 101.33,
+   "range": 4.8,
+   "centroid": 283.33,
+   "hiss": 0.17,
+   "chest": 75.03,
+   "voiced": 100,
+   "pause": 2.7,
+   "rms": -22.83
+  }
+ },
+ "beasts:rider:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.57,
+   "sylps": 4.7,
+   "f0": 92,
+   "range": 1.8,
+   "centroid": 261,
+   "hiss": 0.1,
+   "chest": 79.67,
+   "voiced": 100,
+   "pause": 2.3,
+   "rms": -26.8
+  }
+ },
+ "beasts:rider:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.49,
+   "sylps": 6.2,
+   "f0": 115.67,
+   "range": 12.5,
+   "centroid": 316,
+   "hiss": 0.2,
+   "chest": 73.5,
+   "voiced": 100,
+   "pause": 1.37,
+   "rms": -24.4
+  }
+ },
+ "beasts:rider:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.29,
+   "sylps": 7.03,
+   "f0": 138.67,
+   "range": 5.63,
+   "centroid": 342,
+   "hiss": 0.2,
+   "chest": 71.83,
+   "voiced": 100,
+   "pause": 0,
+   "rms": -27.27
+  }
+ },
+ "beasts:rider:die": {
+  "text": null,
+  "metrics": {
+   "dur": 0.93,
+   "sylps": 6.1,
+   "f0": 84.67,
+   "range": 9.5,
+   "centroid": 259.33,
+   "hiss": 0.1,
+   "chest": 78.83,
+   "voiced": 100,
+   "pause": 4.27,
+   "rms": -23.13
+  }
+ },
+ "beasts:eredin:appear": {
+  "text": null,
+  "metrics": {
+   "dur": 1.33,
+   "sylps": 8.03,
+   "f0": 74.67,
+   "range": 1.6,
+   "centroid": 220,
+   "hiss": 0,
+   "chest": 81.53,
+   "voiced": 100,
+   "pause": 3.2,
+   "rms": -22.13
+  }
+ },
+ "beasts:eredin:growl": {
+  "text": null,
+  "metrics": {
+   "dur": 0.87,
+   "sylps": 7.6,
+   "f0": 67.33,
+   "range": 1.57,
+   "centroid": 199,
+   "hiss": 0,
+   "chest": 84.33,
+   "voiced": 100,
+   "pause": 3.4,
+   "rms": -25.6
+  }
+ },
+ "beasts:eredin:strike": {
+  "text": null,
+  "metrics": {
+   "dur": 0.77,
+   "sylps": 6.0,
+   "f0": 85.67,
+   "range": 1.57,
+   "centroid": 239.67,
+   "hiss": 0.1,
+   "chest": 80.4,
+   "voiced": 100,
+   "pause": 1.73,
+   "rms": -23.1
+  }
+ },
+ "beasts:eredin:hurt": {
+  "text": null,
+  "metrics": {
+   "dur": 0.46,
+   "sylps": 3.57,
+   "f0": 101.33,
+   "range": 1.7,
+   "centroid": 267,
+   "hiss": 0.1,
+   "chest": 75.43,
+   "voiced": 100,
+   "pause": 4.3,
+   "rms": -25.47
+  }
+ },
+ "beasts:eredin:die": {
+  "text": null,
+  "metrics": {
+   "dur": 1.46,
+   "sylps": 9.6,
+   "f0": 68.67,
+   "range": 30.0,
+   "centroid": 200.33,
+   "hiss": 0,
+   "chest": 83.9,
+   "voiced": 90.83,
+   "pause": 7.33,
+   "rms": -22.4
+  }
+ }
+}

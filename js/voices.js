@@ -4,6 +4,8 @@
 // shaped per faction (pitch, speed, rasp, lilt). Real clips can replace it one faction and moment at
 // a time: list them in CLIPS (see docs/voices.md) and drop the files in audio/voices/.
 //
+import { LINES } from './voicelines.js';
+
 // Presentation only: nothing here touches the game state, and it uses its own random numbers.
 
 // Each faction's voice. pitch: Hz; syl: seconds a syllable; rough: rasp (0 to 1); vib: vibrato depth;
@@ -110,9 +112,84 @@ function glottal() {
   for (let n = 1; n < N; n++) im[n] = 1 / Math.pow(n, 1.55); // about -9 dB an octave: a voice, not a buzz
   GLOTTAL = ctx.createPeriodicWave(re, im); GLOTTAL_CTX = ctx; return GLOTTAL;
 }
-function utter(P0, K, at, pan, level, shift, dest = out) {
-  const P = { ...VOICE_DEFAULTS, ...P0 };
+// ---------------- What a line says: a plan of syllables ----------------
+// A plan is a list of syllables, each { v: vowel (index into VOWEL3), c: the consonant before it
+// ('stop', 'hum', 'glide' or null), w: first syllable of a word, e: last syllable of a word, s: stressed,
+// p: a pause after it (s) }. randomPlan() makes babble of the length a moment asks for; textPlan() reads
+// it from real words, so a line carries their rhythm: one syllable per vowel group, stress on the
+// first syllable of a word (little words like "the" and "of" left light), the vowels and consonants
+// taken from the letters, and pauses at commas and full stops.
+const LIGHT = new Set(['a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'and', 'or', 'but', 'for', 'as', 'is', 'it', 'by', 'my', 'your', 'our', 'their', 'his', 'her', 'its', 'with', 'from', 'be', 'are', 'was', 'were', 'i', 'we', 'you', 'he', 'she', 'they', 'em', "'em", 'up', 'so', 'if', 'not', 'no', 'me', 'us', 'them', 'that', 'this', 'than', 'then', 'into', 'own']);
+function letterVowel(g) { // which of VOWEL_NAMES a written vowel group sounds most like
+  if (/^(oo|ou|u)$/.test(g) && g !== 'u') return 4; // oh (put, could)
+  if (/ee|ea|ie|ei|i|y/.test(g) && !/ai|ay/.test(g)) return 2; // ih
+  if (/ai|ay|e/.test(g)) return 1; // eh
+  if (/au|aw|o/.test(g)) return 3; // aw
+  if (/u/.test(g)) return 5; // uh
+  return rand() < 0.5 ? 0 : 6; // ah or a
+}
+function onsetKind(cl) { // the consonant before a vowel, by the sound class of its letters
+  if (!cl) return null;
+  const c = cl[cl.length - 1];
+  if ('mn'.includes(c)) return 'hum';
+  if ('lrwy'.includes(c)) return 'glide';
+  return 'stop'; // p t k b d g c q j x, and the hissing ones (s f h z v th sh) as soft stops: no hiss
+}
+function wordSyllables(w) {
+  const x = w.toLowerCase().replace(/[^a-z']/g, '').replace(/'/g, '');
+  if (!x) return [];
+  let body = x;
+  if (body.length > 3 && /[^aeiouy]e$/.test(body) && !/le$/.test(body)) body = body.slice(0, -1); // silent e
+  if (/[^aeiouy]ed$/.test(body) && !/[td]ed$/.test(body)) body = body.slice(0, -2) + 'd'; // marched
+  const parts = []; const re = /([^aeiouy]*)([aeiouy]+)/g; let m;
+  while ((m = re.exec(body))) {
+    let g = m[2]; let on = m[1];
+    if (g === 'er' || (g === 'e' && body[re.lastIndex] === 'r')) g = 'er';
+    parts.push({ on, g });
+  }
+  if (!parts.length) parts.push({ on: body, g: 'uh' });
+  return parts;
+}
+function textPlan(text, P) {
+  const plan = [];
+  const toks = text.replace(/[“”"]/g, '').split(/\s+/).filter(Boolean);
+  toks.forEach((tok) => {
+    const syl = wordSyllables(tok); if (!syl.length) return;
+    const light = LIGHT.has(tok.toLowerCase().replace(/[^a-z']/g, ''));
+    syl.forEach((q, i) => {
+      // the letters suggest a vowel; the voice's accent weights pull it towards its own sounds
+      const lv = q.g === 'er' ? 7 : letterVowel(q.g);
+      const acc = P.vowels; const mean = (acc.reduce((a2, b2) => a2 + Math.max(0, b2), 0) / acc.length) || 1;
+      const v = rand() < 0.75 * Math.min(1, Math.max(0, acc[lv]) / mean) ? lv : pickW(acc);
+      plan.push({ v, c: onsetKind(q.on), w: i === 0, e: i === syl.length - 1, s: i === 0 && !light && syl.length >= 1, p: 0 });
+    });
+    const last = plan[plan.length - 1];
+    if (/[,;:]$/.test(tok)) last.p = 0.16; else if (/[.!?]$/.test(tok)) last.p = 0.3; else if (/[—–-]$/.test(tok)) last.p = 0.12;
+  });
+  return plan;
+}
+function randomPlan(P, K) {
   const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1] + 0.99) * (K.grunt ? 1 : P.say) - 0.49));
+  const wmax = Math.max(1, Math.round(P.word)); const plan = [];
+  let inWord = 0; let wordLen = 1 + Math.floor(rand() * wmax);
+  for (let i = 0; i < n; i++) {
+    const c = P.cons; const ct = Math.max(0.0001, c[0] + c[1] + c[2] + c[3]); const r = rand() * ct;
+    const kind = r < c[0] ? 'stop' : r < c[0] + c[1] ? 'hum' : r < c[0] + c[1] + c[2] ? 'glide' : null;
+    const e = inWord + 1 >= wordLen || i === n - 1;
+    plan.push({ v: pickW(P.vowels), c: kind, w: inWord === 0, e, s: inWord === 0, p: 0 });
+    inWord++; if (e) { inWord = 0; wordLen = 1 + Math.floor(rand() * wmax); }
+  }
+  return plan;
+}
+/** How many syllables a piece of text comes to (tests and the lab). */
+export function syllablesIn(text) { return textPlan(text, VOICE_DEFAULTS).length; }
+
+// One speaker saying one line. plan: syllables (see above), or null for babble of the moment's length.
+// Returns how long it lasts, in seconds.
+function utter(P0, K, at, pan, level, shift, dest = out, plan0 = null) {
+  const P = { ...VOICE_DEFAULTS, ...P0 };
+  const plan = plan0 || randomPlan(P, K);
+  const n = plan.length;
   const kUp = 1 + (K.up - 1) * P.range; const kDown = 1 + (K.down - 1) * P.range;
   const sylLen = (P.syl * 1.45) / K.fast;
   const f0 = P.pitch * shift; const form = P.form;
@@ -146,27 +223,25 @@ function utter(P0, K, at, pan, level, shift, dest = out) {
 
   const setV = (v, t, tc) => { F.forEach((f, i) => f.frequency.setTargetAtTime(v[i] * form, t, tc)); };
   setV(VOWEL3[5], at, 0.01);
-  let t = at; let inWord = 0; const wmax = Math.max(1, Math.round(P.word)); let wordLen = 1 + Math.floor(rand() * wmax);
+  let t = at;
   const total = n * sylLen;
   for (let i = 0; i < n; i++) {
-    const last1 = i === n - 1;
-    const len = sylLen * rnd(0.8, 1.25) * (last1 && K.long ? K.long : 1) * (last1 ? P.drawl : 1) * (K.grunt ? 1.8 : 1);
+    const sy = plan[i]; const last1 = i === n - 1;
+    const len = sylLen * rnd(0.8, 1.25) * (sy.s ? 1.08 : 0.94) * (last1 && K.long ? K.long : 1) * (last1 ? P.drawl : 1) * (K.grunt ? 1.8 : 1);
     const k = Math.min(1, (t - at) / Math.max(0.01, total)); // how far through the line
-    const stress = inWord === 0 ? P.stress : 1 - (P.stress - 1) * 0.6; // a word leans on its first syllable
+    const stress = sy.s ? P.stress : 1 - (P.stress - 1) * 0.6; // stressed syllables lift
     let p = f0 * (kUp + (kDown - kUp) * k) * stress * (1 + rnd(-P.lilt, P.lilt) * 0.35);
     if (K.q && last1) p *= 1.1;
-    const v = VOWEL3[pickW(P.vowels)];
-    const peak = (inWord === 0 ? 0.2 : 0.16) * rnd(0.9, 1.08);
-    if (!K.grunt) { // a consonant before the vowel, of one of four kinds
-      const c = P.cons; const ct = Math.max(0.0001, c[0] + c[1] + c[2] + c[3]); const r = rand() * ct;
-      if (r < c[0]) { // a stop: p, t, k, b, d, g (just a short silence; the noise bursts and hisses are gone, they read as scuffing)
+    const v = VOWEL3[sy.v];
+    const peak = (sy.s ? 0.2 : 0.16) * rnd(0.9, 1.08);
+    if (!K.grunt && sy.c) { // the consonant before the vowel
+      if (sy.c === 'stop') { // p, t, k, b, d, g (a short silence; noise bursts and hisses read as scuffing)
         env.gain.setTargetAtTime(0.0, t, 0.008);
         t += rnd(0.03, 0.05);
-      } else if (r < c[0] + c[1]) { // a hum: m, n (low and closed)
-        const cl = rnd(0.045, 0.07);
+      } else if (sy.c === 'hum') { // m, n (low and closed)
         setV([260, 1000, 2300], t, 0.015); env.gain.setTargetAtTime(peak * 0.38, t, 0.02);
-        t += cl;
-      } else if (r < c[0] + c[1] + c[2]) { // a glide: l, r, w, y (the formants slide into the vowel)
+        t += rnd(0.045, 0.07);
+      } else { // l, r, w, y (the formants slide into the vowel)
         setV([380, rand() < 0.5 ? 1100 : 1300, 2000], t, 0.015);
         t += rnd(0.03, 0.05);
       }
@@ -176,15 +251,12 @@ function utter(P0, K, at, pan, level, shift, dest = out) {
     osc.frequency.setTargetAtTime(p, t, P.glide);
     if (K.grunt) osc.frequency.setTargetAtTime(p * 0.65, t + len * 0.3, len * 0.4);
     else if (last1 && K.q) osc.frequency.setTargetAtTime(p * 1.16, t + len * 0.35, len * 0.35);
-    else if (last1) osc.frequency.setTargetAtTime(p * 0.9, t + len * 0.4, len * 0.5); // lines settle at the end
+    else if (last1 || sy.p >= 0.3) osc.frequency.setTargetAtTime(p * 0.9, t + len * 0.4, len * 0.5); // lines settle at the end
     env.gain.setTargetAtTime(peak, t, 0.035);
     env.gain.setTargetAtTime(peak * 0.7, t + len * 0.5, 0.08);
-    inWord++;
-    const wordEnd = inWord >= wordLen || last1;
-    if (wordEnd) { // between words the voice nearly stops; inside a word it only dips
+    if (sy.e || last1) { // between words the voice nearly stops; inside a word it only dips
       env.gain.setTargetAtTime(0, t + len * 0.85, last1 ? 0.07 : 0.03);
-      t += len + rnd(0.03, 0.08) * (K.fast > 1.15 ? 0.5 : 1) * P.gap;
-      inWord = 0; wordLen = 1 + Math.floor(rand() * wmax);
+      t += len + rnd(0.03, 0.08) * (K.fast > 1.15 ? 0.5 : 1) * P.gap + (sy.p || 0) * (P.gap * 0.5 + 0.5);
     } else {
       env.gain.setTargetAtTime(peak * 0.35, t + len * 0.85, 0.03);
       t += len;
@@ -222,22 +294,30 @@ export function say(ac, f, kind, o = {}) {
   last[f] = now; spoken[kind] = (spoken[kind] || 0) + 1;
   if (playClip(o.rule || 'witcher', f, kind, o.pan || 0)) return;
   const P = o.rule === 'root' && ROOT_K[f] ? rootVoice(P0, f) : P0;
-  const dur = sayAs(ac, P, kind, o);
+  const dur = sayAs(ac, P, kind, { ...o, faction: f });
   busy++; setTimeout(() => { busy--; }, dur * 1000);
 }
 /** Root's animal version of a voice. */
 export function rootVoice(P0, f) { return { ...P0, pitch: P0.pitch * (ROOT_K[f] || 1), form: P0.form * 1.3 }; }
 /** One line in voice P for moment kind, with no turn-taking (the game's say() and the Voice Forge). Returns its length (s). */
+// o.text: the words to follow; else a line from the script for o.faction and the moment (LINES); else
+// babble of the moment's length. o.at: when to start (default now). Returns the line's length (s).
 export function sayAs(ac, P, kind, o = {}) {
-  const K = KINDS[kind]; if (!ac || !P || !K) return 0;
+  const K0 = KINDS[kind]; if (!ac || !P || !K0) return 0;
   setup(ac);
+  const pool = o.faction && LINES[o.faction] && LINES[o.faction][kind];
+  const text = o.text != null ? o.text : pool && pool.length ? pool[Math.floor(rand() * pool.length)] : null;
+  const K = text && /\?\s*$/.test(text) ? { ...K0, q: true } : K0;
+  const Pf = { ...VOICE_DEFAULTS, ...P };
+  const planFor = () => (text ? textPlan(text, Pf) : null);
   const level = o.quiet ? 0.55 : 1;
-  const at = ac.currentTime + 0.03; const pan = o.pan || 0;
-  let dur = utter(P, K, at, pan, level, rnd(0.95, 1.05));
-  for (let i = 0; i < (K.crowd || 0); i++) { // others in the squad join the shout
+  const at = (o.at ?? ac.currentTime) + 0.03; const pan = o.pan || 0;
+  let dur = utter(P, K, at, pan, level, rnd(0.95, 1.05), o.dest || out, planFor());
+  for (let i = 0; i < (K.crowd || 0); i++) { // others in the squad join the shout, saying the same words
     const d = rnd(0.04, 0.18);
-    dur = Math.max(dur, d + utter(P, K, at + d, pan + rnd(-0.15, 0.15), level * 0.6, rnd(0.85, 1.15)));
+    dur = Math.max(dur, d + utter(P, K, at + d, pan + rnd(-0.15, 0.15), level * 0.6, rnd(0.85, 1.15), o.dest || out, planFor()));
   }
+  sayAs.lastText = text;
   return dur;
 }
 
@@ -260,12 +340,13 @@ export function narrateAs(ac, P, text) {
   const parts = text.match(/[^,.;:?!]+[,.;:?!]*/g) || [text];
   let t = ac.currentTime + 0.12;
   parts.forEach((ph, i) => {
-    const words = ph.trim().split(/\s+/).filter(Boolean).length; if (!words) return;
-    const syl = Math.max(2, Math.round(words * 1.25));
+    const plan = textPlan(ph, { ...VOICE_DEFAULTS, ...P }); if (!plan.length) return;
+    plan[plan.length - 1].p = 0; // the breath between phrases is added below
+    const syl = plan.length;
     const end = /[.!]\s*$/.test(ph) || i === parts.length - 1; const q = /\?\s*$/.test(ph);
     // The phrase's arch: up through the middle, down at the end; a whole sentence also falls a touch.
     const K = { n: [syl, syl], up: 1.06 - i * 0.012, down: end ? 0.82 : q ? 1.12 : 0.96, loud: 0.8, fast: 0.98, long: end ? 1.5 : 1.15, q };
-    const dur = utter(P, K, t, 0, 1, rnd(0.98, 1.02), bus);
+    const dur = utter(P, K, t, 0, 1, rnd(0.98, 1.02), bus, plan);
     t += dur - 0.2 + (end ? 0.5 : 0.22); // a breath between phrases, a longer one after a full stop
   });
   const stop = () => { try { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); } catch (_) { /* ignore */ } };
