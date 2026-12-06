@@ -7,7 +7,7 @@
 //   Portals ('portal' tokens, up to 5) and Naglfar (p.wh.nag, a ship that can't be destroyed).
 //   On the map a settlement's Hunt units are c.w.wildhunt; p.wh.mix[cid] says how many of them are Hounds
 //   and Slaves (by faction) and whether Ciri is among them. The rest are true Red Riders.
-//   Dawn: Naglfar takes a captive; in winter every Slave in reserve rides out at a
+//   Dawn: Naglfar takes a captive from every faction where it lies; in winter every Slave in reserve rides out at a
 //   Portal; Ciri escapes after 2 rounds; when winter ends every Slave and Ciri go home.
 //   Day: 3 actions (4 in winter): open a Portal (2 cards of the settlement's type, 3 where any faction
 //   has 3 or more soldiers), deploy 2 Riders at a Portal or Naglfar, march (one step, or Portal to Portal;
@@ -17,7 +17,7 @@
 import { WILDHUNT, FORESTS, ADJ } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, battle, draw, discardDown, endAction, suitOf, addVP, fx, step,
-  matches, cardLabel, spend, enemiesIn, removePieceAt, rand, fell, afterRemoval, pawns, usePawn, forestName, has,
+  matches, cardLabel, spend, enemiesIn, removePieceAt, rand, fell, afterRemoval, pawns, usePawn, forestName, has, applyHits, attackable,
 } from './engine.js';
 import { seasonOf } from './monsters.js';
 import { THEME } from './theme.js';
@@ -208,11 +208,14 @@ export async function turn(s) {
     if (h.nag.crew) h.nag.crew.ciri = false;
     await freeCiri(s);
   }
-  // Naglfar takes a captive.
+  // Naglfar's chains: one captive from every faction with soldiers where it lies (up to the slave cap).
   if (h.nag.k === 'c') {
     const cid = h.nag.id;
-    const vic = s.players.filter((o) => o.f !== F && o.f !== 'vagabond' && warriors(s, cid, o.f) > 0 && slavesOf(s, o.f) < WILDHUNT.slaveCap).sort((a, b) => warriors(s, cid, b.f) - warriors(s, cid, a.f))[0];
-    if (vic) { C(s, vic.f === F ? 0 : cid).w[vic.f]--; takeSlaves(s, vic.f, 1); log(s, `Naglfar's chains take a ${fname(vic.f)} soldier in ${cname(cid)}.`); await fx(s, { k: 'hit', cid, f: vic.f, w: 1 }); }
+    for (const vic of s.players.filter((o) => o.f !== F && o.f !== 'vagabond' && warriors(s, cid, o.f) > 0 && slavesOf(s, o.f) < WILDHUNT.slaveCap)) {
+      C(s, cid).w[vic.f]--; takeSlaves(s, vic.f, 1);
+      log(s, `Naglfar's chains take a ${fname(vic.f)} soldier in ${cname(cid)}.`);
+      await fx(s, { k: 'hit', cid, f: vic.f, w: 1 });
+    }
   }
   // Winter: the slaves ride out.
   if (wnt && (Object.values(h.reserve).some((n) => n > 0) || (h.ciri && !h.ciri.out))) await deploySlaves(s);
@@ -353,6 +356,14 @@ async function sail(s, a) {
   h.sailed = s.turn;
   log(s, `Naglfar sails from ${wildLabel(from)} to ${wildLabel(n)}.`);
   await fx(s, { k: 'naglfar', from, to: { k: n.k, id: n.id, a: n.a, b: n.b } });
+  // Dread arrival: sailing into a settlement, Naglfar lands 1 hit on every enemy there (2 in winter).
+  // Soldiers it kills are dragged aboard as slaves, like any the Hunt kills.
+  if (n.k === 'c') {
+    const k = winter(s) ? WILDHUNT.dreadWinter : WILDHUNT.dread;
+    const foes = s.players.filter((o) => o.f !== F && attackable(s, n.id, o.f)).map((o) => o.f);
+    if (foes.length) { log(s, `Naglfar looms out of the frost over ${cname(n.id)}, and its arrows fall on everyone there.`); await fx(s, { k: 'dread', cid: n.id }); }
+    for (const f of foes) await applyHits(s, f, n.id, k, F);
+  }
   // Making land: the crew goes ashore.
   if (n.k === 'c' && n.crew) {
     const cr = n.crew; const m = mixAt(s, n.id); const c = C(s, n.id);
@@ -396,7 +407,8 @@ function huntValue(s, a) {
   if (a.type === 'sail') {
     if (a.to.k !== 'c') return h.nag.k === 'c' && ridersAt(s, h.nag.id) === 0 ? 0.2 : -0.4;
     const em = enemyMax(a.to.id);
-    return 0.4 + Math.min(em, 5) * 0.3 + (a.carry || 0) * 0.15 - (a.card ? 0.5 : 0) + (ci === a.to.id && a.carry === 4 ? 3 : 0);
+    const foes = s.players.filter((o) => o.f !== F && o.f !== 'vagabond' && warriors(s, a.to.id, o.f) > 0).length; // dread arrival and the chains hit each of them
+    return 0.4 + foes * 1.1 + Math.min(em, 5) * 0.3 + (a.carry || 0) * 0.15 - (a.card ? 0.5 : 0) + (ci === a.to.id && a.carry === 4 ? 3 : 0);
   }
   return -1;
 }

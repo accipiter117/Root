@@ -1377,7 +1377,7 @@ const PHASE_HINT = {
   guilds: ['Takings become coin; dividends if you own a trading house.', 'Craft, then spend coin: move (rivers too), battle, recruit by water, draw, or open a trading house.', 'Set your card price, draw, discard down to 5.'],
   church: ['Name the Heresy, then run conspiracies in its regions with witch hunters.', 'Craft, then rituals: reveal cards to build temples or recruit, spend them to score or ordain hunters. Two pilgrimages.', 'Revealed cards come back; draw, discard down to 5.'],
   mahakam: ['Dwarves muster in the Deep Halls.', 'Craft, two assembly actions (move, rise, battle, recruit, build, dig), then each elder\'s action.', 'Win over an elder, draw, discard down to 5.'],
-  wildhunt: ['Naglfar takes a captive; in winter your slaves ride out at a Portal.', 'Three actions (four in winter): open a Portal, deploy Riders, march, Hounds run, battle, sail Naglfar.', 'Draw 1, plus 1 for every Portal open (and 1 more in winter), then discard down to 5.'],
+  wildhunt: ['Naglfar takes a captive from every faction where it lies; in winter your slaves ride out at a Portal.', 'Three actions (four in winter): open a Portal, deploy Riders, march, Hounds run, battle, sail Naglfar.', 'Draw 1, plus 1 for every Portal open (and 1 more in winter), then discard down to 5.'],
   skellige: ['Choose the clans\' mood, fires spread, recruit at longhalls.', 'Craft, clan actions (move, battle, longhall, recruit, fire, Raiders), then the Jarl\'s advance.', 'Tribute for regions you hold alone, draw, discard down to 5.'],
 };
 const PHASE_SHORT = { marquise: 'actions', eyrie: null, alliance: null, vagabond: null };
@@ -2540,6 +2540,7 @@ async function fxBody(s, e, sc) {
     }
     floatWord(x, y - 220, 'Naglfar', '#bfe4ff'); render(); return;
   }
+  if (e.k === 'dread') { const c = CLEARINGS[e.cid]; play('drum'); floatWord(c.x, c.y - 140, 'Dread arrival', '#bfe4ff'); await sleep(ms(700)); return; } // Naglfar's arrows fall on everyone there
   if (e.k === 'recruit' && e.nag) { const n = S.players.find((p) => p.f === 'wildhunt'); if (n && n.wh) { const [x, y] = naglfarXY(n.wh.nag); await nagPlay('deploy', x, y, Math.max(800, ms(1200))); } }
   if (e.k === 'ciriTaken') { // Eredin seizes Ciri: the camera goes to her, whoever's turn it is
     const c = CLEARINGS[e.cid]; await camTo([[c.x, c.y]], Math.max(400, ms(700)), 2.2);
