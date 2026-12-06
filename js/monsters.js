@@ -13,7 +13,7 @@ import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
 import { SEA_PATHS } from '../campaign/map-data.js';
-import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell, chron } from './engine.js';
+import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell, chron, usePawnAt } from './engine.js';
 
 export const MONSTERS = {
   nekker: { plural: 'Nekkers', name: 'Nekker', rare: false },
@@ -148,6 +148,7 @@ export async function monstersTurnStart(s, f) {
     const cid = +k;
     const here = f === 'vagabond' ? vbAt(s, cid) : warriors(s, cid, f) > 0;
     if (!here) continue;
+    if (f === 'vagabond') usePawnAt(s, cid);
     let n = monsterPower(m) - shield(f);
     if (f !== 'vagabond') n = Math.min(n, warriors(s, cid, f)); // monsters kill soldiers, not buildings
     if (f === 'vagabond') n = Math.min(n, undamaged(s).length);
@@ -169,7 +170,7 @@ export async function monstersTurnStart(s, f) {
 }
 
 // hunt.js fills this in (monsters.js can't import it: hunt.js imports monsters.js).
-export const huntHook = { eredinFalls: async () => {} };
+export const huntHook = { eredinFalls: async () => {}, ciri: async () => {} }; // ciri: set by vagabond.js
 
 /** A faction attacks the monster in a settlement, through its normal battle action. */
 export async function fightMonster(s, att, cid) {

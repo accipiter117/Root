@@ -1,4 +1,4 @@
-import { monsterTarget, monsterAt, monsterPower } from './monsters.js';
+import { monsterTarget, monsterAt, monsterPower, huntHook, witcherCoin } from './monsters.js';
 import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
@@ -7,9 +7,10 @@ import { lairsOn, lairsIn, seaLairsAt, lairName, fightLair, lairValue } from './
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
   applyCommon, birdsongCommon, commandWarren, draw, discardDown, endAction, cardLabel, matches, suitOf, step, takeFromHand,
-  addVP, shuffle, rint, ready, undamaged, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies, seaPath, seaCrossing, noteScore, TRACE,
+  addVP, shuffle, rint, ready, undamaged, pawns, usePawn, trio, vbItems, applyHits, hasPieces, forestName, outrage, tokensOf, has, fx, vbAllies, seaPath, seaCrossing, noteScore, TRACE,
 } from './engine.js';
 import { genericAnswer, battleValue, cardValue, lowestCard } from './aiutil.js';
+import { K as CK, ORIGIN as CO } from '../campaign/map-data.js';
 
 const TRACK = VAGABOND.trackItems;
 const loc = (s) => P(s, 'vagabond').vb.loc;
@@ -27,6 +28,7 @@ export async function setup(s, opts = {}) {
   // quests
   s.questDeck = shuffle(s, QUESTS.map((q, i) => ({ id: i, suit: q[0], name: q[1], req: q[2] })));
   p.vb.quests = s.questDeck.splice(0, 3);
+  if (s.opts && s.opts.trio && s.opts.map === 'continent') { trioSetup(s, p); return; }
   if (s.opts && s.opts.ruleset === 'witcher') { // the Witcher sets out from Kaer Morhen
     const home = THEME.start ? THEME.start.witcher : 1;
     p.vb.loc = { k: 'c', id: home };
@@ -94,7 +96,9 @@ function daylightActions(s) {
       const cost = 1 + (hostileWarriorsAt(s, to) ? 1 : 0);
       if (boots >= cost) acts.push({ type: 'move', to, cost, path: [{ v: 'Move', label: 'Move (boot)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (2 boots)' : ''}`, clearing: to }] });
       // The Witcher ruleset: Roach carries him one step a turn for free.
-      if (s.opts && s.opts.ruleset === 'witcher' && (s.ts.roach || 0) < (s.opts.roachMoves ?? 1) + (hasUp(s, 'vagabond', 'roach') ? 1 : 0) && boots >= cost - 1) acts.push({ type: 'move', to, cost: cost - 1, roach: true, path: [{ v: 'Roach', label: 'Ride Roach (a free move)' }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (1 boot)' : ''}`, clearing: to }] });
+      // Three witchers: Geralt rides Roach and Ciri Blinks, one free move each; Vesemir walks.
+      const free = !p.team ? 'Ride Roach (a free move)' : v.char === 'ranger' ? 'Ride Roach (a free move)' : v.char === 'thief' ? 'Blink (a free move)' : null;
+      if (free && s.opts && s.opts.ruleset === 'witcher' && (s.ts[roachKey(s)] || 0) < (s.opts.roachMoves ?? 1) + (hasUp(s, 'vagabond', 'roach') ? 1 : 0) && boots >= cost - 1) acts.push({ type: 'move', to, cost: cost - 1, roach: true, path: [{ v: 'Roach', label: free }, { v: 't' + to, label: `${cname(to)}${cost > 1 ? ' (1 boot)' : ''}`, clearing: to }] });
     }
     // Battle
     if (ready(s, 'sword').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'battle', cid, def: d, path: [{ v: 'Battle', label: 'Battle (sword)' }, { v: d, label: `Attack ${fname(d)}` }] });
@@ -147,9 +151,10 @@ function daylightActions(s) {
 async function moveTo(s, l) {
   const from = P(s, 'vagabond').vb.loc;
   P(s, 'vagabond').vb.loc = l;
-  await fx(s, { k: 'vbmove', from, to: l });
+  await fx(s, { k: 'vbmove', from, to: l, w: P(s, 'vagabond').vb.who });
   log(s, `The Vagabond moves to ${locLabel(l)}.`);
   // Outrage is only for warriors moving in; the Vagabond's pawn isn't a warrior (Law 8.2.6).
+  await crowdCheck(s);
 }
 
 async function aid(s, a) {
@@ -174,11 +179,29 @@ async function aid(s, a) {
 }
 
 export async function turn(s) {
-  const p = P(s, 'vagabond'); const v = p.vb;
+  if (P(s, 'vagabond').team) return trioTurn(s);
+  const p = P(s, 'vagabond');
   s.ts.phase = 'Birdsong';
   await birdsongCommon(s, 'vagabond');
-  // Refresh
-  let n = 3 + 2 * undamaged(s, 'tea').length;
+  await refreshItems(s, 3);
+  await slipStep(s, 'Vagabond Birdsong: slip to an adjacent clearing or forest?');
+  s.ts.phase = 'Daylight';
+  await commandWarren(s, 'vagabond');
+  for (let g = 0; g < 40; g++) {
+    const acts = daylightActions(s);
+    const a = await chooseAction(s, 'vagabond', acts, 'Vagabond Daylight', {});
+    if (!a || a.type === 'end') break;
+    if (await applyCommon(s, 'vagabond', a)) continue;
+    await doAction(s, a);
+    await step(s);
+    if (a.type === 'hideout') break;
+  }
+  await evening(s);
+}
+
+async function refreshItems(s, base) {
+  const p = P(s, 'vagabond');
+  let n = base + 2 * undamaged(s, 'tea').length;
   const order = ['torch', 'sword', 'boot', 'crossbow', 'hammer', 'bag', 'tea', 'coin'];
   const ex = vbItems(s).filter((i) => i.x).sort((a, b) => order.indexOf(a.t) - order.indexOf(b.t));
   if (p.human && ex.length > n) {
@@ -190,25 +213,26 @@ export async function turn(s) {
       left.find((i) => i.t === t).x = false; n--;
     }
   } else for (const it of ex) { if (n-- <= 0) break; it.x = false; }
-  // Slip
-  const targets = slipTargets(s);
-  const opts = targets.map((l) => ({ id: `${l.k}${l.id}`, label: `Slip to ${locLabel(l)}`, clearing: l.k === 'c' ? l.id : undefined, forest: l.k === 'f' ? l.id : undefined }));
+}
+
+async function slipStep(s, text) {
+  // Three witchers: a bot never slips into the other two; you're warned.
+  const human = P(s, 'vagabond').human;
+  const targets = slipTargets(s).filter((l) => human || !crowds(s, l));
+  const opts = targets.map((l) => ({ id: `${l.k}${l.id}`, label: `Slip to ${locLabel(l)}${crowds(s, l) ? ' (Vesemir would fall)' : ''}`, clearing: l.k === 'c' ? l.id : undefined, forest: l.k === 'f' ? l.id : undefined }));
   opts.push({ id: 'stay', label: 'Stay' });
-  const sl = await ask(s, 'vagabond', { type: 'slip', text: 'Vagabond Birdsong: slip to an adjacent clearing or forest?', options: opts });
+  const sl = await ask(s, 'vagabond', { type: 'slip', text: text, options: opts });
   if (sl !== 'stay') await moveTo(s, { k: sl[0], id: +sl.slice(1) });
   await step(s);
-  s.ts.phase = 'Daylight';
-  await commandWarren(s, 'vagabond');
-  for (let g = 0; g < 40; g++) {
-    const acts = daylightActions(s);
-    const a = await chooseAction(s, 'vagabond', acts, 'Vagabond Daylight', {});
-    if (!a || a.type === 'end') break;
-    if (await applyCommon(s, 'vagabond', a)) continue;
+}
+
+async function doAction(s, a) {
+  const p = P(s, 'vagabond'); const v = p.vb;
     const cid = here(s);
     switch (a.type) {
       case 'move': {
         exhaust(s, 'boot', a.cost);
-        if (a.roach) { s.ts.roach = (s.ts.roach || 0) + 1; log(s, 'The Vagabond rides Roach.'); }
+        if (a.roach) { s.ts[roachKey(s)] = (s.ts[roachKey(s)] || 0) + 1; log(s, p.team && v.char === 'thief' ? 'Ciri blinks.' : p.team ? 'Geralt rides Roach.' : 'The Vagabond rides Roach.'); }
         // Allied warriors may march with him.
         const from = cid; const bring = [];
         for (const g of vbAllies(s, from)) {
@@ -243,7 +267,7 @@ export async function turn(s) {
         v.items.push({ t: it, x: false, d: false });
         log(s, `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
         await fx(s, { k: 'place', f: 'vagabond', cid });
-        addVP(s, 'vagabond', 1, 'exploring');
+        if (p.team && s.opts.trioExploreVP !== true) witcherCoin(s, 1); else addVP(s, 'vagabond', 1, 'exploring'); // three witchers: ruins pay coin, not points
         break;
       }
       case 'aid': await aid(s, a); break;
@@ -286,9 +310,10 @@ export async function turn(s) {
       case 'craft': await doCraft(s, 'vagabond', a.card); break;
       default: break;
     }
-    await step(s);
-    if (a.type === 'hideout') break;
-  }
+}
+
+async function evening(s) {
+  const p = P(s, 'vagabond');
   s.ts.phase = 'Evening';
   if (loc(s).k === 'f') { for (const it of vbItems(s)) it.d = false; log(s, 'The Vagabond rests in the forest and repairs everything.'); }
   draw(s, 'vagabond', 1 + undamaged(s, 'coin').length);
@@ -298,6 +323,104 @@ export async function turn(s) {
     const t = await ask(s, 'vagabond', { type: 'dropItem', text: 'Too many items: remove one.', options: [...new Set(items.map((i) => i.t))].map((x) => ({ id: x, label: x })) });
     const i = vbItems(s).findIndex((x) => x.t === t && !TRACK.includes(x.t));
     vbItems(s).splice(i, 1);
+  }
+}
+
+// ---------------- Three witchers (campaign, opts.trio; docs/three-witchers.md) ----------------
+// Geralt (the Ranger) and Vesemir (the Tinker) set out together; Ciri (the Thief) steps out of the first
+// rift. Team order is fixed: 0 Geralt, 1 Vesemir, 2 Ciri (spriteset.js draws them in that order).
+const roachKey = (s) => { const v = P(s, 'vagabond'); return v.team ? 'roach' + v.vb.who : 'roach'; };
+export const TRIO = [
+  { char: 'ranger', items: ['sword', 'sword', 'boot', 'torch'] },
+  { char: 'tinker', items: ['hammer', 'torch', 'sword', 'bag'] },
+  { char: 'thief', items: ['sword', 'boot', 'torch'] },
+];
+export const pawnName = (ch) => (VAGABOND.characters[ch] && VAGABOND.characters[ch].name) || ch;
+const WHITE_ORCHARD = [835, 587]; // art pixels on the world map (world/world-data.js)
+function trioSetup(s, p) {
+  let start;
+  if (s.opts.witcherStart === 'orchard') { // the wild nearest White Orchard
+    const x = (WHITE_ORCHARD[0] - CO.x) * CK; const y = (WHITE_ORCHARD[1] - CO.y) * CK;
+    const f = FORESTS.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    start = { k: 'f', id: f.id };
+  } else start = { k: 'c', id: THEME.start ? THEME.start.witcher : 1 };
+  p.team = TRIO.map((t, i) => ({ char: t.char, items: t.items.map((x) => ({ t: x, x: false, d: false })), loc: i < 2 ? { ...start } : null, dead: false }));
+  Object.assign(p.vb, { char: p.team[0].char, items: p.team[0].items, loc: p.team[0].loc, who: 0 });
+  log(s, `Geralt and Vesemir set out from ${start.k === 'c' ? cname(start.id) : forestName(start.id)}.`);
+}
+/** Ciri steps out of the first rift (called by hunt.js). */
+export async function ciriArrives(s, cid) {
+  const p = P(s, 'vagabond'); if (!p || !p.team || p.team[2].loc || p.team[2].dead) return;
+  p.team[2].loc = { k: 'c', id: cid };
+  log(s, `Ciri steps out of the rift over ${cname(cid)}. The Wild Hunt will follow.`);
+  await fx(s, { k: 'vbmove', from: null, to: p.team[2].loc, w: 2 });
+  await crowdCheck(s);
+}
+huntHook.ciri = (s, cid) => ciriArrives(s, cid);
+/** No more than two witchers in one place: if all three stand together, Vesemir dies (for good). */
+export async function crowdCheck(s) {
+  const p = P(s, 'vagabond'); if (!p || !p.team) return;
+  const live = pawns(s); if (live.length < 3) return;
+  const key = (l) => l.k + l.id;
+  if (!live.every((w) => key(w.loc) === key(live[0].loc))) return;
+  const ves = live.find((w) => w.char === 'tinker'); if (!ves) return;
+  const at = ves.loc;
+  if (p.vb.who === ves.i) usePawn(s, live.find((w) => w.i !== ves.i).i);
+  p.team[ves.i].dead = true; p.team[ves.i].loc = null;
+  log(s, `Three witchers crowd ${at.k === 'c' ? cname(at.id) : forestName(at.id)}, and in the press Vesemir falls. The old wolf will not return.`);
+  await fx(s, { k: 'witcherDies', w: ves.i, at });
+}
+/** Where a move would leave all three witchers together. */
+function crowds(s, to) {
+  if (!P(s, 'vagabond').team) return false;
+  const others = pawns(s).filter((w) => w.i !== P(s, 'vagabond').vb.who);
+  return others.length === 2 && others.every((w) => w.loc.k === to.k && w.loc.id === to.id);
+}
+async function trioTurn(s) {
+  const p = P(s, 'vagabond'); const v = p.vb;
+  s.ts.phase = 'Birdsong';
+  await birdsongCommon(s, 'vagabond');
+  const live = () => pawns(s).map((w) => w.i);
+  const alive = (i) => pawns(s).some((w) => w.i === i); // Vesemir may fall mid-turn
+  for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); await refreshItems(s, 2); }
+  for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); await slipStep(s, `${pawnName(v.char)}: slip to a neighbouring settlement or wild?`); }
+  s.ts.phase = 'Daylight';
+  const order = live(); if (!order.length) { await evening(s); return; }
+  usePawn(s, order[0]);
+  await commandWarren(s, 'vagabond');
+  const done = new Set();
+  for (let g = 0; g < 150; g++) {
+    if (!pawns(s).some((w) => w.i === v.who)) { const nx = live().find((i) => !done.has(i)); if (nx === undefined) break; usePawn(s, nx); }
+    let acts = daylightActions(s);
+    for (const a of acts) if (a.type === 'move' || a.type === 'leave' || (a.type === 'lair' && a.fid !== undefined && loc(s).k === 'c')) { const to = a.type === 'lair' ? { k: 'f', id: a.fid } : { k: 'c', id: a.to }; if (crowds(s, to)) { a.crowd = true; a.path[a.path.length - 1].label += ' (Vesemir would fall)'; } }
+    if (p.human) {
+      for (const w of pawns(s)) if (w.i !== v.who) acts.splice(acts.length - 1, 0, { type: 'pawn', i: w.i, at: w.loc.k === 'c' ? [w.loc.id] : undefined, path: [{ v: 'W' + w.i, label: pawnName(w.char), clearing: w.loc.k === 'c' ? w.loc.id : undefined }] });
+    } else acts = acts.filter((a) => !a.crowd);
+    const a = await chooseAction(s, 'vagabond', acts, `${pawnName(v.char)}'s Daylight`, {});
+    if (a && a.type === 'pawn') { usePawn(s, a.i); continue; }
+    if (!a || a.type === 'end' || a.type === 'hideout') {
+      if (a && a.type === 'hideout') { await doAction(s, a); await step(s); }
+      if (p.human && (!a || a.type === 'end')) break;
+      done.add(v.who);
+      const nx = live().find((i) => !done.has(i)); if (nx === undefined) break;
+      usePawn(s, nx); continue;
+    }
+    if (await applyCommon(s, 'vagabond', a)) continue;
+    await doAction(s, a);
+    await step(s);
+  }
+  // Evening: each witcher in the wilds rests; the faction draws once (coins on any witcher count).
+  s.ts.phase = 'Evening';
+  for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); if (loc(s).k === 'f' && vbItems(s).some((it) => it.d)) { for (const it of vbItems(s)) it.d = false; log(s, `${pawnName(v.char)} rests in the wilds and mends his kit.`); } }
+  const coins = pawns(s).reduce((t, w) => t + w.items.filter((it) => it.t === 'coin' && !it.d).length, 0);
+  draw(s, 'vagabond', 1 + coins);
+  await discardDown(s, 'vagabond');
+  for (const i of live()) {
+    if (!alive(i)) continue; usePawn(s, i);
+    while (satchel(s).length > capacity(s)) {
+      const t = await ask(s, 'vagabond', { type: 'dropItem', text: `${pawnName(v.char)} carries too much: remove one.`, options: [...new Set(satchel(s).map((x) => x.t))].map((x) => ({ id: x, label: x })) });
+      vbItems(s).splice(vbItems(s).findIndex((x) => x.t === t && !TRACK.includes(x.t)), 1);
+    }
   }
 }
 

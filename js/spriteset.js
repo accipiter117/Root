@@ -53,6 +53,8 @@ const ARMY = {
 // The Witcher's figure matches the chosen witcher: Geralt the veteran, Ciri the young, Vesemir the elder.
 const WITCHER_FIG = { ranger: 'veteran', thief: 'young', tinker: 'elder' };
 export function setWitcherChar(ch) { ARMY.vagabond[1] = [WITCHER_FIG[ch] || 'veteran']; }
+// Three witchers (campaign): unit 0 Geralt, 1 Vesemir, 2 Ciri, matching the team order in vagabond.js.
+export function setWitcherTrio() { ARMY.vagabond[1] = ['veteran', 'elder', 'young']; }
 const witcher = () => THEME.id === 'witcher';
 function pick(f, u = 0) {
   if (!witcher()) return [ROOT, f];

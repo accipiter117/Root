@@ -108,9 +108,9 @@ export function visibleTo(s, f) {
   const near = !(s.opts && s.opts.fog === 'tight');
   const own = (c) => (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((t) => t.f === f);
   for (const c of s.board) if (own(c)) { vis.add(c.id); if (near) for (const n of ADJ[c.id]) vis.add(n); }
-  if (p && p.vb && p.vb.loc) {
-    if (p.vb.loc.k === 'c') { vis.add(p.vb.loc.id); if (near) for (const n of ADJ[p.vb.loc.id]) vis.add(n); }
-    else if (near) for (const n of FORESTS[p.vb.loc.id].clearings) vis.add(n);
+  if (f === 'vagabond') for (const w of pawns(s)) {
+    if (w.loc.k === 'c') { vis.add(w.loc.id); if (near) for (const n of ADJ[w.loc.id]) vis.add(n); }
+    else if (near) for (const n of FORESTS[w.loc.id].clearings) vis.add(n);
   }
   return vis;
 }
@@ -309,7 +309,24 @@ export function buildingsOf(s, cid, f) { return C(s, cid).b.filter((b) => b && b
 export function openSlots(s, cid) { return C(s, cid).b.filter((b) => b === null).length; }
 export function warriors(s, cid, f) { return C(s, cid).w[f] || 0; }
 export function tokensOf(s, cid, f, t) { return C(s, cid).tok.filter((k) => k.f === f && (!t || k.t === t)); }
-export function vbAt(s, cid) { const v = P(s, 'vagabond'); return !!v && v.vb.loc.k === 'c' && v.vb.loc.id === cid; }
+export function vbAt(s, cid) { return pawns(s).some((w) => w.loc && w.loc.k === 'c' && w.loc.id === cid); }
+// Three witchers (campaign, opts.trio, docs/three-witchers.md): the Witcher faction has up to three pawns
+// in p.team ({ char, items, loc, dead }). p.vb always holds the one acting (its char, items and loc) plus
+// what the faction shares (reputation, quests); usePawn() swaps another in, writing the old one back.
+// With one witcher, p.team is absent and pawns() is just p.vb.
+export const trio = (s) => { const v = P(s, 'vagabond'); return !!(v && v.team); };
+export function pawns(s) {
+  const v = P(s, 'vagabond'); if (!v || !v.vb) return [];
+  if (!v.team) return v.vb.loc ? [{ i: 0, char: v.vb.char, items: v.vb.items, loc: v.vb.loc }] : [];
+  return v.team.map((t, i) => (i === v.vb.who ? { i, char: v.vb.char, items: v.vb.items, loc: v.vb.loc, dead: t.dead } : { i, ...t })).filter((t) => t.loc && !t.dead);
+}
+export function usePawn(s, i) {
+  const v = P(s, 'vagabond'); if (!v || !v.team || i === v.vb.who || !v.team[i]) return;
+  const old = v.team[v.vb.who]; old.char = v.vb.char; old.items = v.vb.items; old.loc = v.vb.loc;
+  const t = v.team[i]; v.vb.char = t.char; v.vb.items = t.items; v.vb.loc = t.loc; v.vb.who = i;
+}
+/** Make the witcher standing in cid the acting one (for a battle or a monster's strike there). */
+export function usePawnAt(s, cid) { const w = pawns(s).find((t) => t.loc.k === 'c' && t.loc.id === cid); if (w) usePawn(s, w.i); }
 // Vizima's Imperial Palace (the Keep, Witcher games from Dec 2026: opts.palaceFixed) is part of the city:
 // nothing can destroy it, so it can't take hits and doesn't by itself make Nilfgaard a target.
 // Mahakam's Great Gate (the 'hold' token at the Mahakam Mountains, campaign games from Dec 2026:
@@ -625,7 +642,8 @@ export async function afterRemoval(s, f, cid, w, other, by, ctx = {}) {
     const v = P(s, 'vagabond');
     const wasHostile = ctx.hostileBefore ?? v.vb.rel[f] === 'hostile';
     const contract = (s.opts.bountyOnSoldiers ? w + other : other) > 0 && claimBounty(s, f, cid); // a paid contract doesn't make enemies
-    if (wasHostile) { if (w + other) addVP(s, 'vagabond', w + other, 'infamy'); } else if (other) addVP(s, 'vagabond', other, 'removed pieces');
+    // Three witchers (campaign): witchers aren't conquerors; they score from armies only through bounties.
+    if (s.opts.trioNoBattleVP === false || !trio(s)) { if (wasHostile) { if (w + other) addVP(s, 'vagabond', w + other, 'infamy'); } else if (other) addVP(s, 'vagabond', other, 'removed pieces'); }
     if (w && !contract && v.vb.rel[f] !== 'hostile') { v.vb.rel[f] = 'hostile'; log(s, `The ${fname(f)} are now hostile to the Vagabond.`); }
   } else if (by && other) {
     let pts = other;
@@ -680,6 +698,7 @@ export function canBeAttacked(s, cid, def) { return attackable(s, cid, def); }
 export async function battle(s, att, def, cid) {
   if (def === 'monster') return fightMonster(s, att, cid);
   if (allied(s, att, def)) { log(s, `${fname(att)} will not attack their allies, ${fname(def)}.`); return; }
+  if (att === 'vagabond' || def === 'vagabond') usePawnAt(s, cid); // three witchers: the one standing here fights
   const suit = suitOf(cid);
   let fallen = 0; // soldiers lost in a battle between armies may leave a monster behind (Witcher ruleset)
   const A = P(s, att); const D = P(s, def);

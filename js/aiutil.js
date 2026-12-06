@@ -5,7 +5,7 @@ import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS, GUILDS } from './data.js';
 import { THEME } from './theme.js';
 import { battleBonus } from './treasury.js';
 import { pactBetween, commissionBonus } from './deals.js';
-import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, countOnMap, seaPath, sailsFree, seaCards, palaceFixed } from './engine.js';
+import { P, C, warriors, hasPieces, rules, ruler, undamaged, suitOf, enemiesIn, crafted, vbAt, pawns, countOnMap, seaPath, sailsFree, seaCards, palaceFixed } from './engine.js';
 import { goalMove, goalBattle } from './goals.js';
 import { allied } from './relations.js';
 
@@ -28,7 +28,8 @@ export function lowestCard(s, f, cards) {
 }
 
 export function strength(s, cid, f) {
-  return f === 'vagabond' ? (vbAt(s, cid) ? undamaged(s, 'sword').length : 0) : warriors(s, cid, f);
+  if (f === 'vagabond') { const w = pawns(s).find((x) => x.loc.k === 'c' && x.loc.id === cid); return w ? w.items.filter((i) => i.t === 'sword' && !i.d).length : 0; }
+  return warriors(s, cid, f);
 }
 
 // Expected value of attacking `def` in cid as `att` (rough).

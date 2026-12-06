@@ -3,7 +3,7 @@ import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMu
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
-import { ctl, Restart, warriors, vbAt, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
+import { ctl, Restart, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { loadPieces, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
@@ -27,7 +27,7 @@ import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
 import { say, selectVoice, voiceVolume, setVoiceVolume, beast, narrate } from './voices.js';
-import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
+import { buildSprites, setWitcherChar, setWitcherTrio, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
 import { prologueScenes, playPrologue } from './prologue.js';
@@ -628,10 +628,11 @@ function squad(x, y, f, n, opts = {}) {
   figSpots(n).forEach(([dx, dy], i) => {
     // The art canvas has room round the body for swings and jabs; line the body up where it always stood,
     // so the feet land in the same spot whatever the unit's size (the 3D units each have their own box).
-    const D = dims(f, i + u0);
+    const U = opts.us ? opts.us[i] : i + u0; // opts.us: each figure's unit (the three witchers)
+    const D = dims(f, U);
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
-    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, i + u0)) || walkHref(f, frame + (i % 2) * 2, i + u0)}" ${pos} class="px"/>`;
-    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${i + u0}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), i + u0)}" ${pos}/>`; }
+    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, U)) || walkHref(f, frame + (i % 2) * 2, U)}" ${pos} class="px"/>`;
+    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
@@ -838,12 +839,17 @@ function lairsHTML() {
   const vl = vbLoc();
   return S.lairs.map((L) => {
     const [x, y] = lairXY(L);
-    const near = vl && vl.k === 'f' && L.at.k === 'f' && vl.id === L.at.id; // the Witcher is in there with them: they turn on him
+    const near = L.at.k === 'f' && pawns(S).some((w) => w.loc.k === 'f' && w.loc.id === L.at.id); // the Witcher is in there with them: they turn on him
     return `<g class="lair" data-pc="lair:${L.id}" data-lair="${L.id}">${monsterFig(x, y, 'L' + L.id, L, near ? -1 : 1)}</g>`;
   }).join('');
 }
-function vbPawn(x, y) { return squad(x, y + 60, 'vagabond', 1, { scale: figK() }); }
+function vbPawn(x, y, us) { return squad(x, y + 60, 'vagabond', us ? us.length : 1, { scale: figK(), us }); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
+// The witchers standing at a place (three witchers: their team indices; one witcher: [0]), less one walking.
+function witchersAt(k, id) {
+  const ws = pawns(S).filter((w) => w.loc.k === k && w.loc.id === id && !(hold && hold.vb && (hold.w === undefined || hold.w === w.i)));
+  return ws.map((w) => w.i);
+}
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
 
 // Witcher map pieces: detailed buildings or symbol tokens (saved as woodland-pieces).
@@ -974,7 +980,7 @@ function renderMapSeen() {
     // Pieces still walking here aren't drawn at their destination until they arrive.
     const shown = (f) => (st.w[f] || 0) - (hold && hold.cid === c.id && hold.f === f ? hold.n : 0);
     const units = ORDER.filter((f) => shown(f) > 0).map((f) => ({ f, n: shown(f) }));
-    const vbHere = vl && vl.k === 'c' && vl.id === c.id && !(hold && hold.vb);
+    const vbUs = witchersAt('c', c.id); const vbHere = vbUs.length > 0;
     const count = units.length + (vbHere ? 1 : 0);
     const K = figK();
     h += fallenHTML(c, W2 ? core : R);
@@ -982,7 +988,7 @@ function renderMapSeen() {
     const mon = monsterAt(S, c.id);
     const fight = fightAt[c.id];
     const here = units.map((u) => ({ f: u.f, n: u.n }));
-    if (vbHere) here.push({ f: 'vagabond', n: 1 });
+    if (vbHere) here.push({ f: 'vagabond', n: vbUs.length, us: trio(S) ? vbUs : undefined });
     let monX = c.x + (W2 ? core * 0.72 : R * 0.5); let monY = W2 ? c.y + core * 0.28 : c.y + 20;
     if (W2) {
       // Witcher maps: each army gathers at a spot of its own, spread round the settlement: by one of its
@@ -1007,7 +1013,7 @@ function renderMapSeen() {
       let tx = null;
       if (fight && (u.f === fight.a || u.f === fight.d)) tx = xOf(u.f === fight.a ? fight.d : fight.a);
       if (tx === null) { const o = here.filter((v) => v !== u).map((v) => v.x).concat(mon ? [monX] : []); if (o.length) tx = o.reduce((a, b) => a + b, 0) / o.length; }
-      fh += squad(u.x, u.y, u.f, u.n, { scale: (u.sc || 1) * K, cid: c.id, flip: tx !== null && tx < u.x - 1 });
+      fh += squad(u.x, u.y, u.f, u.n, { scale: (u.sc || 1) * K, cid: c.id, flip: tx !== null && tx < u.x - 1, us: u.us });
     }
     if (mon) fh += monsterFig(monX, monY, c.id, mon, here.length ? (here.reduce((a, u) => a + u.x, 0) / here.length < monX ? -1 : 1) : 1); // a monster turns on whoever is there
     const toks = {};
@@ -1058,7 +1064,7 @@ function renderMapSeen() {
   // Figures stand over every building, token and marker, the nearer (further south) in front.
   h += figs.sort((a, b) => a[0] - b[0]).map((f) => f[1]).join('');
   h += lairsHTML();
-  if (vl && vl.k === 'f' && !(hold && hold.vb)) { const f = FORESTS[vl.id]; h += vbPawn(f.x, f.y); }
+  for (const f of FORESTS) { const us = witchersAt('f', f.id); if (us.length) h += vbPawn(f.x, f.y, trio(S) ? us : undefined); }
   $('dyn').innerHTML = h;
   if (P3()) diffPieces(seen3);
   syncRoads();
@@ -1133,7 +1139,12 @@ function detailHTML(p) {
     h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/${ALLIANCE.tokens} · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
-    h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${p.vb.loc ? (p.vb.loc.k === 'f' ? forestName(p.vb.loc.id) : cname(p.vb.loc.id)) : ''} · ${p.vb.items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#e6dcc0', 15)}</span>`).join('')}</div>`;
+    const itemsH = (items) => items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#e6dcc0', 15)}</span>`).join('');
+    const where = (l) => (l ? (l.k === 'f' ? forestName(l.id) : cname(l.id)) : '');
+    if (p.team) { // three witchers: one row each, and who's yet to come or has fallen
+      const live = pawns(S);
+      p.team.forEach((t, i) => { const w = live.find((x) => x.i === i); h += `<div class="row"><b>${VAGABOND.characters[t.char].name}</b> · ${w ? `${where(w.loc)} · ${itemsH(w.items)}` : t.dead ? 'fallen' : 'not yet come'}</div>`; });
+    } else h += `<div class="row"><b>${VAGABOND.characters[p.vb.char].name}</b> · ${where(p.vb.loc)} · ${itemsH(p.vb.items)}</div>`;
     h += `<div class="row">${Object.entries(p.vb.rel).map(([f, r]) => `${FACTIONS[f].short} <b>${relLabel(r)}</b>`).join(' · ')}</div>`;
     h += `<div class="row">Quests ${p.vb.quests.map((q) => `<span class="pill">${suitIc(q.suit, 12)} ${q.req.map((t) => ic(t, '#e6dcc0', 12)).join('')}</span>`).join('')} · done ${p.vb.done.length}</div>`;
   }
@@ -1232,7 +1243,7 @@ function renderMe() {
   if (p.f === 'marquise') bits.push(`<b>${MARQUISE.warriors - countOnMap(S, 'marquise', 'warrior')}</b> warriors`, `<b>${countOnMap(S, 'marquise', 'wood')}</b> wood`);
   if (p.f === 'eyrie' && p.ey) { const L = EYRIE.leaders[p.ey.leader]; if (L) bits.push(L.name); bits.push(`<b>${EYRIE.warriors - countOnMap(S, 'eyrie', 'warrior')}</b> warriors`); }
   if (p.f === 'alliance' && p.al) bits.push(`<b>${p.al.supporters.length}</b> supporters`, `<b>${p.al.officers}</b> officers`);
-  if (p.f === 'vagabond' && p.vb) bits.push(p.vb.items.map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
+  if (p.f === 'vagabond' && p.vb) bits.push((p.team ? pawns(S).flatMap((w) => w.items) : p.vb.items).map((i) => `<span class="it ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}">${ic(i.t, '#efe4c6', 14)}</span>`).join(''));
   if (ours) bits.push(`draw <b>${drawCount(p)}</b>`); else bits.push(`${p.hand.length} cards`);
   const who = ours ? FACTIONS[p.f].name : `${FACTIONS[p.f].short}'s turn`;
   let h = `<button class="crest" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}">${sigil(p.f, FACTIONS[p.f].color, 34, THEME.id === 'witcher')}</button>
@@ -1609,7 +1620,7 @@ function clearingTipSeen(cid) {
   rows.push(`<div class="tip-h">${suitIc(c.suit, 16)} ${cap1(cname(cid))} ${THEME.names ? `<span class="muted">${SUITNAME[c.suit]}</span>` : 'clearing'}</div>`);
   rows.push(`<div>Ruled by <b style="color:${r ? onDark(r) : 'inherit'}">${r ? FACTIONS[r].short : 'nobody'}</b></div>`);
   const ws = ORDER.filter((f) => st.w[f]).map((f) => `<span style="color:${onDark(f)}">${FACTIONS[f].short} ${st.w[f]}</span>`);
-  const vl = vbLoc(); if (vl && vl.k === 'c' && vl.id === cid) ws.push('<span>Vagabond</span>');
+  for (const w of pawns(S)) if (w.loc.k === 'c' && w.loc.id === cid) ws.push(`<span>${trio(S) ? VAGABOND.characters[w.char].name : 'Vagabond'}</span>`);
   rows.push(`<div>Warriors: ${ws.join(' · ') || 'none'}</div>`);
   const bl = st.b.map((b) => (b ? (b.t === 'ruin' ? 'ruin' : `${FACTIONS[b.f].short} ${b.t === 'base' ? `${b.suit} base` : b.t}`) : null)).filter(Boolean);
   const open = st.b.filter((b) => b === null).length;
@@ -1993,7 +2004,7 @@ function ensureArmies() {
 let RENDERS = 0; // counted for tests (window.__woodland.renders)
 function render() {
   RENDERS++;
-  { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.vb) setWitcherChar(v.vb.char); }
+  { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.team) setWitcherTrio(); else if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
   ensureArmies();
   document.body.classList.toggle('spectate', !S.players.some(mine));
@@ -2049,7 +2060,7 @@ function shipHref(f, left, up) {
   if (!SHIPS[k]) { let c = shipSprite(f === 'skellige' ? 'longship' : f === 'vagabond' ? 'carrack' : 'cog', f === 'vagabond' ? '#d8d0bc' : FACTIONS[f].color, up); if (left) c = mirror(c); SHIPS[k] = c.toDataURL(); }
   return SHIPS[k];
 }
-async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false) {
+async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = false, uFix = null) {
   { const pts0 = route && route.length > 1 ? route : [[x1, y1], [x2, y2]]; let d = 0; for (let i = 1; i < pts0.length; i++) d += Math.hypot(pts0[i][0] - pts0[i - 1][0], pts0[i][1] - pts0[i - 1][1]); ms = walkTime(d, ms); }
   if (ship) return sailSquad(f, n, route && route.length > 1 ? route : [[x1, y1], [x2, y2]], ms);
   if (!hasSprite(f)) { await flyPiece(meeple(x1, y1, f, n), [x1, y1], [x2, y2], ms); return; }
@@ -2072,7 +2083,7 @@ async function walkSquad(f, n, [x1, y1], [x2, y2], ms, route = null, ship = fals
     if (Math.abs(dx) > 4) flip = dx < 0;
     if (Math.hypot(dx, dy) > 4) dir = directionFor(dx, dy); // the 3D units face the way they walk
     const turned = dir >= 0 && !!dirHref(f, 'walk', dir, 0);
-    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: near.id * 5, badge: n > 3 ? n : undefined, scale: figK() }); // the badge counts the whole column, not the three drawn
+    g.innerHTML = squad(x, y, f, Math.min(n, 3), { walking: true, frame, flip: turned ? false : flip, dir: turned ? dir : -1, u0: uFix ?? near.id * 5, badge: n > 3 ? n : undefined, scale: figK() }); // the badge counts the whole column, not the three drawn
   });
   g.remove();
 }
@@ -2284,7 +2295,7 @@ ctl.fx = async (s, e) => {
       if (at.length && !at.some((c) => vis.has(c))) return;
     }
   }
-  hold = e.k === 'move' ? { cid: e.to, f: e.f, n: e.n } : e.k === 'vbmove' && e.from ? { vb: true } : null;
+  hold = e.k === 'move' ? { cid: e.to, f: e.f, n: e.n } : e.k === 'vbmove' && e.from ? { vb: true, w: e.w } : null;
   try { await fxBody(s, e, sc); } finally { if (hold) { hold = null; render(); } }
 }
 let hold = null; // a squad on its way somewhere, hidden at the destination until it gets there
@@ -2424,6 +2435,16 @@ async function fxBody(s, e, sc) {
   }
   floatFor(e); // moves pop up over the soldiers as they set off
   voiceFor(e, sc);
+  if (e.k === 'witcherDies') { // three witchers crowded together: Vesemir falls, and the camera goes to him, whoever's turn it is
+    const [x, y] = locXY(e.at);
+    await camTo([[x, y]], Math.max(400, ms(700)), 2.2);
+    play('drum'); floatWord(x, y - 60, 'Vesemir falls', '#d8c9a3');
+    const el = document.createElement('div'); el.className = 'season-banner s-winter';
+    el.innerHTML = `<div class="sb-t">Vesemir has fallen</div><div class="sb-s">Three witchers crowded one place, and the old wolf paid for it. He will not return.</div>`;
+    ($('mapWrap') || document.body).appendChild(el);
+    await sleep(Math.max(1800, 3200 * sc)); el.classList.add('out'); await sleep(600); el.remove();
+    return;
+  }
   switch (e.k) {
     case 'move': {
       play('move');
@@ -2443,7 +2464,7 @@ async function fxBody(s, e, sc) {
       // Between two settlements the Witcher takes the road too (or a ship across the sea).
       const cc = e.from.k === 'c' && e.to.k === 'c'; const sea = cc && seaPath(e.from.id, e.to.id); const dy = sea ? 0 : 110;
       const route = cc ? pathBetween(e.from.id, e.to.id) : null;
-      await walkSquad('vagabond', 1, [p1[0], p1[1] + dy], [p2[0], p2[1] + dy], ms(650), route && route.map(([x, y]) => [x, y + dy]), sea);
+      await walkSquad('vagabond', 1, [p1[0], p1[1] + dy], [p2[0], p2[1] + dy], ms(650), route && route.map(([x, y]) => [x, y + dy]), sea, e.w ?? null); // e.w: which of the three witchers
       break;
     }
     case 'battle': {
@@ -2996,7 +3017,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -3007,6 +3028,9 @@ try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { p
 // Where the Scoia'tael rise in the campaign: Dol Blathanna, Brokilon or either at random (opts.scoiaHome, a settlement id).
 const SCOIA_HOMES = [['Dol Blathanna', 'Dol Blathanna', 'the Valley of Flowers, east'], ['Brokilon', 'Brokilon', 'the dryad forest, south west'], ['random', 'Random', 'either']];
 try { pick.home = localStorage.getItem('woodland-scoiahome') || 'Dol Blathanna'; } catch (_) { pick.home = 'Dol Blathanna'; }
+// Where Geralt and Vesemir set out in a campaign (Ciri comes later, out of the first rift).
+const WITCHER_STARTS = [['kaer', 'Kaer Morhen', 'the witchers\' keep'], ['orchard', 'White Orchard', 'the wilds by Vizima']];
+try { pick.wstart = localStorage.getItem('woodland-witcherstart') || 'kaer'; } catch (_) { pick.wstart = 'kaer'; }
 function scoiaHomeId() {
   const homes = (THEME.start && THEME.start.scoiatael) || []; if (!homes.length) return undefined;
   const named = homes.find((c) => CLEARINGS[c] && THEME.names && THEME.names[c] === pick.home);
@@ -3032,8 +3056,10 @@ function drawSetup() {
   $('treasRow').classList.toggle('hidden', pick.rules !== 'witcher');
   $('pickHome').innerHTML = SCOIA_HOMES.map(([v, n, d]) => `<button data-v="${esc(v)}" class="${pick.home === v ? 'on' : ''}">${esc(n)} <small>${esc(d)}</small></button>`).join('');
   $('homeRow').classList.toggle('hidden', pick.rules !== 'campaign');
+  $('pickWStart').innerHTML = WITCHER_STARTS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.wstart === v ? 'on' : ''}">${n} <small>${esc(d)}</small></button>`).join('');
+  $('wstartRow').classList.toggle('hidden', pick.rules !== 'campaign');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
-  $('vbRow').classList.toggle('hidden', !vbIn);
+  $('vbRow').classList.toggle('hidden', !vbIn || pick.rules === 'campaign'); // the campaign has all three witchers
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
   $('btnStart').textContent = pick.me === 'spectate' ? 'Start watching' : 'Start game';
 }
@@ -3049,6 +3075,7 @@ $('pickRules').addEventListener('click', (e) => {
   useTheme(...RULE(pick.rules)); drawSetup();
 });
 $('pickTreas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.treas = b.dataset.v === '1'; try { localStorage.setItem('woodland-treasury', b.dataset.v); } catch (_) { /* ignore */ } drawSetup(); });
+$('pickWStart').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.wstart = b.dataset.v; try { localStorage.setItem('woodland-witcherstart', pick.wstart); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickHome').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.home = b.dataset.v; try { localStorage.setItem('woodland-scoiahome', pick.home); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });

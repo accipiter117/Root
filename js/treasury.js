@@ -9,7 +9,7 @@
 //   Upgrades (6, then 9, then 12): three per faction, each bought once (UPGRADES below).
 // State: p.tr = { c: coin, ups: [keys], levy } (the Guilds keep their coin in p.gu.coin).
 // opts.treasury: false turns it off; bots choose in treasuryPick().
-import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP, countOnMap } from './engine.js';
+import { P, C, log, fname, cname, warriors, supplyOf, ruler, draw, hasPieces, addVP, countOnMap, pawns } from './engine.js';
 import { THEME } from './theme.js';
 import { divCap } from './guilds.js';
 
@@ -136,7 +136,7 @@ export async function applyTreasury(s, f, a) {
     done.fort = true; C(s, a.cid).tok.push({ t: 'fort', f });
     log(s, `${fname(f)} build a ${FORT[f]} in ${cname(a.cid)} (${a.cost} ${COIN[f]}).`);
   } else if (a.type === 'trRepair') {
-    done.re = true; let k = 2; for (const i of p.vb.items) if (k && i.d) { i.d = false; k--; } k = 2; for (const i of p.vb.items) if (k && i.x) { i.x = false; k--; }
+    done.re = true; const kit = pawns(s).flatMap((w) => w.items); let k = 2; for (const i of kit) if (k && i.d) { i.d = false; k--; } k = 2; for (const i of kit) if (k && i.x) { i.x = false; k--; } // three witchers: any of them
     log(s, `The Witcher pays a blacksmith ${a.cost} ${COIN[f]} to mend his gear.`);
   }
   return true;

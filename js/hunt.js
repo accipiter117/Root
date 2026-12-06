@@ -14,15 +14,17 @@
 // attack them, a Red Rider scores 1 VP (the Witcher 2), Eredin 4, and the Hunt withdraws when he falls.
 // Expose a rift (a deal, deals.js): spend a card of its region's type and name it; right closes it
 // for 1 VP, wrong loses the card.
-import { log, cname, fname, rand, rint, fx, applyHits, warriors, P, C, discard, fell, addVP, suitOf, cardLabel } from './engine.js';
+import { log, cname, fname, rand, rint, fx, applyHits, warriors, P, C, discard, fell, addVP, suitOf, cardLabel, pawns } from './engine.js';
 import { ADJ } from './data.js';
 import { seasonOf, huntHook, MONSTERS } from './monsters.js';
 
 export const RIFTS = { raid: 'Raid', frost: 'White Frost', abduction: 'Abduction', naglfar: 'Naglfar' };
 const KINDS = Object.keys(RIFTS);
 export const huntOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.map === 'continent' && s.opts.hunt !== false);
-const ciri = (s) => s.players.some((p) => p.f === 'vagabond' && p.vb && p.vb.char === 'thief');
-const witcherAt = (s) => { const v = s.players.find((p) => p.f === 'vagabond'); if (!v || !v.vb || !v.vb.loc) return null; return v.vb.loc.k === 'c' ? v.vb.loc.id : null; };
+const ciri = (s) => s.players.some((p) => p.f === 'vagabond' && (p.team ? !p.team[2].dead : p.vb && p.vb.char === 'thief'));
+// Who the Hunt rides for: Ciri if she's on the map (three witchers), otherwise the Witcher.
+const quarry = (s) => { const w = pawns(s); return w.find((x) => x.char === 'thief') || w[0] || null; };
+const witcherAt = (s) => { const q = quarry(s); return q && q.loc.k === 'c' ? q.loc.id : null; };
 const len = (s) => s.opts.seasonLen ?? 2;
 function dist(from) { const d = new Map([[from, 0]]); const q = [from]; while (q.length) { const x = q.shift(); for (const n of ADJ[x]) if (!d.has(n)) { d.set(n, d.get(x) + 1); q.push(n); } } return d; }
 
@@ -97,7 +99,12 @@ export async function huntRoundStart(s) {
   if (season === 'autumn' && inSeason === len(s) - 1) { // Omens
     Object.assign(H, { rifts: [], opened: 0, eredin: false, over: false });
     log(s, 'Omens: the sky over the North darkens. The Wild Hunt is coming.');
-    for (let i = 0; i < (ciri(s) ? 4 : 3); i++) placeRift(s);
+    // Three witchers: the first rift tears open over Spikeroog, and Ciri steps out of it.
+    const v = P(s, 'vagabond'); const sp = s.board.findIndex((c) => cname(c.id) === 'Spikeroog');
+    const ciriIn = v && v.team && !v.team[2].loc && !v.team[2].dead && sp >= 0;
+    if (ciriIn) { H.rifts.push({ cid: sp, kind: KINDS[rint(s, KINDS.length)], at: s.round }); log(s, `A rift shimmers over ${cname(sp)}.`); }
+    for (let i = ciriIn ? 1 : 0; i < (ciri(s) ? 4 : 3); i++) placeRift(s);
+    if (ciriIn) await huntHook.ciri(s, sp);
     return;
   }
   if (season === 'winter' && !H.over) {
