@@ -159,7 +159,7 @@ function drawGround() {
   let h = '';
   for (const c of CLEARINGS) {
     const rr = nameRadius(c.id);
-    h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/><text class="wname"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${esc(THEME.names[c.id])}</textPath></text>`;
+    h += `<path id="arc${c.id}" d="M ${c.x - rr} ${c.y} A ${rr} ${rr} 0 0 1 ${c.x + rr} ${c.y}" fill="none"/><text class="wname" data-c="${c.id}"><textPath href="#arc${c.id}" startOffset="50%" text-anchor="middle">${esc(THEME.names[c.id])}</textPath></text>`;
   }
   $('names').innerHTML = h; // above the pieces, so nothing hides a name
   drawSigns();
@@ -276,7 +276,7 @@ function drawSigns() {
     if (!L) L = (THEME.names[c.id] || '').length * fs * 0.62;
     const r = rr + fs * 0.34; const a = -Math.PI / 2 - L / 2 / rr - (fs * 0.95) / r; // just before the first letter
     const bx = c.x + Math.cos(a) * r; const by = c.y + Math.sin(a) * r; const k = CONT() ? 1.05 : 1;
-    h += `<g class="sign" transform="translate(${bx.toFixed(0)},${by.toFixed(0)})"><g class="bsc"><circle cx="0" cy="0" r="${66 * k}" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="${12 * k}"/>${useIcon(c.suit, 0, 0, 84 * k, '#efe4c6')}</g></g>`;
+    h += `<g class="sign" data-c="${c.id}" transform="translate(${bx.toFixed(0)},${by.toFixed(0)})"><g class="bsc"><circle cx="0" cy="0" r="${66 * k}" fill="${SUITC[c.suit]}" stroke="#1a140d" stroke-width="${12 * k}"/>${useIcon(c.suit, 0, 0, 84 * k, '#efe4c6')}</g></g>`;
   }
   $('signs').innerHTML = h;
 }
@@ -2113,6 +2113,34 @@ function dieSVG(v, edge, size = 185) {
 // turn and nudge, land one after the other with a settle, then each slides to the side
 // that keeps it and the hits appear.
 const MONSTER_C = '#7a1f1a';
+// The duel: while a fight plays out (on Watch, your own turn, replays), everything but the fight steps
+// back. The HUD fades, a shadow falls over the map round the fight (an SVG layer under the dice and the
+// pop-up words, so they stay bright), and every other settlement's name and type badge fades. It lifts
+// at the next event elsewhere, at any decision asked of you (an ambush card, which piece to lose) and
+// after 12 seconds at most.
+let duel = null;
+function duelOn(cid, x, y, r) {
+  if (animScale() < 1) return; // Fast and Instant: no flicker
+  duelOff();
+  const g = $('duel'); if (!g) return;
+  const r0 = Math.max(520, r); const r1 = r0 * 2.7;
+  g.innerHTML = `<defs><radialGradient id="duelG" gradientUnits="userSpaceOnUse" cx="${x}" cy="${y}" r="${r1}"><stop offset="${(r0 / r1).toFixed(3)}" stop-color="#070504" stop-opacity="0"/><stop offset="0.62" stop-color="#070504" stop-opacity=".34"/><stop offset="1" stop-color="#070504" stop-opacity=".58"/></radialGradient></defs><rect x="-40000" y="-40000" width="80000" height="80000" fill="url(#duelG)"/>`;
+  $('duelCss').textContent = cid === null ? 'body.duel #names .wname, body.duel #signs .sign { opacity: .22; }'
+    : `body.duel #names .wname:not([data-c="${cid}"]), body.duel #signs .sign:not([data-c="${cid}"]) { opacity: .22; }`;
+  duel = { cid, t: setTimeout(duelOff, 12000) };
+  requestAnimationFrame(() => { g.classList.add('on'); document.body.classList.add('duel'); });
+}
+function duelOff() {
+  if (!duel) return;
+  clearTimeout(duel.t); duel = null;
+  const g = $('duel'); if (g) g.classList.remove('on');
+  document.body.classList.remove('duel');
+}
+function duelAt(cid) {
+  const c0 = CLEARINGS[cid]; if (!c0) return;
+  const W2 = THEME.id === 'witcher'; const core = W2 ? (ISLANDS[c0.id] ? ISLANDS[c0.id] : coreOf(c0.id) * 8) : R;
+  duelOn(cid, c0.x, c0.y + core * 0.35, core * 1.25 + 260); // a little low, so the dice under the settlement stay in the light
+}
 async function battleFx(e, ms) {
   // The dice roll just below the settlement (under the soldiers), so the fight itself stays in view.
   const c0 = CLEARINGS[e.cid]; const W2 = THEME.id === 'witcher';
@@ -2188,6 +2216,7 @@ async function lairFightFx(e, sc) {
   if (!at && !g) return;
   const [x, y] = at || [0, 0];
   if (at && !mine(S.players[S.cur])) await camTo([[x, y]], Math.max(260, 520 * sc));
+  if (at) duelOn(null, x, y, 600);
   if (L) mvoice(L.t, 'growl', [x, y]); await sleep(350 * Math.max(0.4, sc));
   play('clash'); act('L' + e.id, 'monster', 'attack', 200);
   floatWord(x, y - 250, `${e.hi} and ${e.lo}: ${e.aHits} hit${e.aHits === 1 ? '' : 's'}`, '#f3ead7');
@@ -2223,6 +2252,7 @@ async function monsterDeath(e) {
 }
 ctl.fx = async (s, e) => {
   await drainCards();
+  if (duel && !(['hit', 'monster', 'monsterDie', 'ambush', 'battle', 'lairFight'].includes(e.k) && (e.cid === duel.cid || e.k === 'lairFight'))) duelOff(); // the fight is over
   // Attackers who went over to fight walk back once the fight (its hits and any deaths) is done.
   if (visit && !(['hit', 'monster', 'monsterDie', 'ambush'].includes(e.k) && e.cid === visit.cid)) await comeBack();
   if (e.k === 'season') {
@@ -2420,6 +2450,7 @@ async function fxBody(s, e, sc) {
       // The dice roll first; with the hits known, both sides swing (the defender a beat later), and the
       // hits that follow resolve it. The dice stay up during the fight, then fade.
       if (e.def === 'monster') { const mm = monsterAt(S, e.cid); mvoice(mm ? mm.t : 'ghoul', 'growl', e.cid); mvoice(mm ? mm.t : 'ghoul', 'hurt', e.cid, 1900 * sc); await sleep(ms(450)); } else if (THEME.id === 'witcher') { play('drum'); await sleep(ms(700)); }
+      duelAt(e.cid);
       fightAt[e.cid] = { a: e.att, d: e.def }; render();
       await goFight(e, sc); // the attackers walk over to who they're attacking
       const dice = await battleFx(e, ms(1500));
@@ -2872,6 +2903,7 @@ async function askLocal(s, f, prompt) {
   }
   queuedTop = null;
   await drainCards();
+  duelOff(); // a decision of yours: the HUD comes back
   if (visit) await comeBack();
   await humanCam(prompt);
   return new Promise((resolve, reject) => {
@@ -3046,12 +3078,14 @@ $('mPro').addEventListener('click', (e) => {
   drawMenuPro();
 });
 async function proFrame(at, zMax, ms) {
+  const vig = $('plVig'); if (vig) { vig.classList.toggle('none', !at || !at.length); vig.classList.toggle('wide', !!at && at.length > 1); }
   if (!at || !at.length) cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
   else {
     const pad = at.length > 1 ? 480 : 300; const xs = at.map((c) => CLEARINGS[c].x); const ys = at.map((c) => CLEARINGS[c].y);
     const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad; const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
     const { ch, sc, vw } = mapBox();
-    const z = Math.max(1, Math.min(zMax, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+    let z = Math.max(1, Math.min(zMax, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+    if (at.length === 1) z = Math.min(MAX_ZOOM(), z * 1.15); // one place: 15% closer, so it's clear what to look at
     cam = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 + 140 / z }; // a little low, so the caption doesn't cover the place
   }
   camAuto = true; camApply(ms); if (ms) await sleep(ms);
@@ -3066,10 +3100,25 @@ async function maybePrologue() {
   const real = S; const view = JSON.parse(JSON.stringify(S)); view.players.forEach((p) => { p.human = false; });
   const hooks = { fx: ctl.fx, note: ctl.note }; ctl.fx = null; ctl.note = null;
   try { await runSetup(view); } catch (e) { console.error(e); } finally { ctl.fx = hooks.fx; ctl.note = hooks.note; }
+  view.season = 'winter'; // the pieces wear snow while the map does
   PREV3 = null; S = view; render();
   const scenes = prologueScenes(view, proGet('woodland-prologue-len', 'full') !== 'short');
-  const ready = async () => { const t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150); };
-  try { await playPrologue(scenes, { frame: proFrame, ready, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
+  // The tale opens in winter and thaws to spring by its end (round 1 is spring): the winter map is painted
+  // behind the title card, then spring is held underneath and shows through scene by scene.
+  seasonTurning = true; let thawing = false;
+  const ready = async () => {
+    let t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150);
+    if (WORLD && WORLD.artSeason) { WORLD.setSeason('winter'); t0 = Date.now(); while (WORLD && WORLD.artSeason() !== 'winter' && Date.now() - t0 < 16000) await sleep(150); }
+  };
+  const onScene = (i, n) => {
+    if (!WORLD || !WORLD.seasonHold) return;
+    if (!thawing) { thawing = true; WORLD.seasonHold('spring'); }
+    const t = n > 1 ? i / (n - 1) : 1;
+    WORLD.seasonMix(t, 0.03); // slow: each step thaws over a few seconds
+    if (t >= 0.5 && view.season === 'winter') setTimeout(() => { if (S === view) { view.season = 'spring'; PREV3 = null; render(); } }, 3500); // the snow leaves the roofs about when the map turns
+  };
+  const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
+  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
   drawMenuPro();
 }
 // The campaign's epilogue: Jaskier tells how the realm ended up, over a tour of the final board, before

@@ -67,9 +67,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Run the prologue. `frame(at, z, ms)` moves the camera (main.js); `ready()` resolves once the map has
- * drawn. Click or Space shows the whole caption, then moves on; Escape or Skip ends it.
+ * drawn. Click or Space brings in the next line (and on the last, the next scene); Escape or Skip ends it.
+ * `onScene(i, n)` is told as each scene starts and `onEnd()` once the tale is told (the season fade).
  */
-export async function playPrologue(scenes, { frame, ready, swap, speak, title }) {
+export async function playPrologue(scenes, { frame, ready, swap, speak, title, onScene, onEnd }) {
   const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
   // The title card: the prologue's by default; the epilogue passes its own (and has nothing to load).
   const T = title || { year: 'The Continent, 1272', by: 'as told by Jaskier, poet and troubadour', load: 'Drawing the Continent…' };
@@ -93,27 +94,31 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title })
   if (scenes.length) await frame(scenes[0].at, scenes[0].z, 0);
   black.classList.add('gone');
   await wait(900);
-  for (const sc of scenes) {
+  for (const [i, sc] of scenes.entries()) {
     if (skip) break;
+    if (onScene) onScene(i, scenes.length);
     cap.classList.add('out'); await wait(450); cap.innerHTML = ''; cap.classList.remove('out');
     await frame(sc.at, sc.z, sc === scenes[0] ? 0 : 2600);
     if (skip) break;
-    // Lines fade in one at a time; a click shows the rest, a second click moves on.
+    // Lines fade in one at a time, each spoken; Space or a click brings in the next line at once (cutting
+    // Jaskier off and starting him on it), and on the last line moves to the next scene.
     const els = sc.lines.map((t) => { const p = document.createElement('p'); p.textContent = t; cap.appendChild(p); return p; });
-    let hurry = false;
+    let pushed = false;
     for (const p of els) {
       if (skip) break;
       p.classList.add('in');
-      if (!hurry) talk(p.textContent);
+      talk(p.textContent);
       const ms = Math.max(900 + p.textContent.split(' ').length * 260, ((hush.dur || 0) * 1000) - 300); // reading time, or as long as Jaskier takes
-      if (!hurry) await new Promise((r) => { next = () => { hurry = true; r(); }; setTimeout(r, ms); });
+      pushed = false;
+      await new Promise((r) => { next = () => { pushed = true; r(); }; setTimeout(r, ms); });
     }
     els.forEach((p) => p.classList.add('in'));
-    if (hurry) hush(); // skipped ahead: don't let him ramble on over the next scene
-    if (!skip) await new Promise((r) => { next = () => { hush(); r(); }; setTimeout(r, hurry ? 400 : 2200); });
+    if (pushed) hush(); // moved on from the last line: on to the next scene
+    else if (!skip) await new Promise((r) => { next = () => { hush(); r(); }; setTimeout(r, 2200); });
     next = null;
   }
   hush();
+  if (onEnd) onEnd();
   cap.classList.add('out');
   black.classList.remove('gone');
   await wait(700);

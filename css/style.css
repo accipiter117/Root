@@ -1113,6 +1113,11 @@ body.mapwait #mapWait { display: block; position: fixed; left: 50%; bottom: 7vh;
 /* ---- The campaign's prologue (js/prologue.js) ---- */
 body.prologue #hud, body.prologue #stones, body.prologue #camReset, body.prologue #floats { visibility: hidden !important; }
 #prologue { position: fixed; inset: 0; z-index: 60; cursor: pointer; font-family: 'Fell SC', 'IM Fell English', Georgia, serif; color: #efe4c6; }
+/* The vignette: darkens the edges so the eye goes to the place Jaskier is talking about (a little above
+   the middle, where proFrame puts it); wider for a scene about several places. */
+#plVig { position: absolute; inset: 0; pointer-events: none; transition: opacity 1.2s ease; background: radial-gradient(ellipse 34% 38% at 50% 41%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .18) 45%, rgba(6, 5, 4, .62) 100%); }
+#plVig.wide { background: radial-gradient(ellipse 52% 50% at 50% 42%, rgba(6, 5, 4, 0) 0%, rgba(6, 5, 4, .12) 55%, rgba(6, 5, 4, .5) 100%); }
+#plVig.none { opacity: 0; }
 #plBlack { position: absolute; inset: 0; background: #0b0907; display: flex; align-items: center; justify-content: center; transition: opacity 1.2s ease; }
 #plBlack.gone { opacity: 0; pointer-events: none; }
 .pl-title { text-align: center; }
@@ -1152,3 +1157,12 @@ body.m #fsPop { left: 128px; top: 10px; font-size: 13px; padding: 4px 12px; }
 #hand .fan-wait { position: absolute; right: 0; bottom: calc(100% + 6px); white-space: nowrap; font: 15px 'Fell SC', Georgia, serif; color: #f1e6c8; background: rgba(20,18,14,.85); border: 1px solid #8a7446; border-radius: 6px; padding: 3px 10px; pointer-events: none; }
 #hand.up .fan-cap span { color: #eadfc4; }
 body.prologue .turn-banner { visibility: hidden !important; }
+
+/* The duel (duelOn() in main.js): a shadow round the fight, the HUD and the other names stepping back. */
+#cam #map { overflow: visible; }
+#duel { opacity: 0; transition: opacity .5s ease; pointer-events: none; }
+#duel.on { opacity: 1; }
+#hud { transition: opacity .5s ease; }
+#names .wname, #signs .sign { transition: opacity .5s ease; }
+body.duel #hud, body.duel .turn-banner, body.duel #fsPop, body.duel #camReset, body.duel #toast { opacity: .14; transition: opacity .5s ease; }
+body.duel #hud * { pointer-events: none !important; }

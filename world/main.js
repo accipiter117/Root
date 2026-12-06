@@ -24,6 +24,9 @@ import * as A_SKE from '../witcher/sprites/skellige.js';
 let view = null; let ctx = null; let HOST = null; let raf = 0;
 let art = null; // the painted season on screen (a canvas or a decoded image)
 let prevArt = null; let fadeT0 = 0; // the season fading out
+// A held crossfade (the prologue's winter to spring): the old season stays over the new one at 1 - mixT,
+// and mixT eases towards mixTo as the story goes on (seasonHold, seasonMix, seasonMixEnd).
+let mixT = null; let mixTo = 0; let mixRate = 0.12; let holdMix = false; let mixLast = 0;
 let status = { hidden: true, textContent: '' };
 let live = null; // smoke, banners, mills, forges, ships from the painter
 let season = 'summer';
@@ -120,7 +123,8 @@ async function choose(name) {
 function swapArt(rec) {
   const old = shown;
   prevArt = art; fadeT0 = performance.now();
-  art = rec.bitmap; shown = rec; season = rec.name; live = rec.live; status.hidden = true;
+  const held = holdMix && prevArt; holdMix = false; mixT = held ? 0 : null; mixLast = performance.now();
+  art = rec.bitmap; shown = rec; if (!held) season = rec.name; live = rec.live; status.hidden = true; // held: the weather turns half way
   if (HOST && HOST.onReady) { const f = HOST.onReady; HOST.onReady = null; f(); } // the game hides its board until the map is there
   if (old && old !== rec) { old.ground = null; if (!KEEP) old.bitmap = null; }
   TILES.clear(); gusts.length = 0;
@@ -362,7 +366,12 @@ function draw(now) {
   g.imageSmoothingEnabled = cam.s * dpr < D * 0.9;
   g.setTransform(k / D, 0, 0, k / D, -cam.x * k, -cam.y * k);
   g.drawImage(art, 0, 0); wind(g, now);
-  if (prevArt) { const f = (now - fadeT0) / 700; if (f >= 1) prevArt = null; else { g.globalAlpha = 1 - f; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; } }
+  if (prevArt && mixT !== null) {
+    const dt = Math.min(0.1, (now - mixLast) / 1000); mixLast = now;
+    mixT = mixT < mixTo ? Math.min(mixTo, mixT + dt * mixRate) : mixT;
+    if (mixT >= 0.5 && shown && season !== shown.name) { season = shown.name; makeClouds(); }
+    if (mixT >= 1) { prevArt = null; mixT = null; } else { g.globalAlpha = 1 - mixT; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; }
+  } else if (prevArt) { const f = (now - fadeT0) / 700; if (f >= 1) prevArt = null; else { g.globalAlpha = 1 - f; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; } }
   edgeFade(g);
   g.imageSmoothingEnabled = false;
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
@@ -802,6 +811,14 @@ export function init(cfg) {
 /** Change season (the art crossfades). Returns when the new season is on screen or being painted. */
 export const setSeason = (name) => choose(name);
 export const currentSeason = () => season;
+/** Show season name under the one on screen, held: it only shows through as seasonMix(t) raises it. */
+export const seasonHold = (name) => { holdMix = true; mixTo = 0; mixRate = 0.12; return choose(name); };
+/** Ease the held crossfade towards t (0 old season, 1 new), at rate t per second. */
+export const seasonMix = (t, rate = 0.12) => { mixTo = Math.max(mixTo, Math.min(1, t)); mixRate = rate; };
+/** Finish a held crossfade quickly (or cancel one still waiting for its paint). */
+export const seasonMixEnd = () => { holdMix = false; if (mixT !== null) { mixTo = 1; mixRate = 1.4; } };
+/** The season the art shows, even before the weather turns in a held crossfade. */
+export const artSeason = () => (shown ? shown.name : season);
 export function stop() { cancelAnimationFrame(raf); raf = 0; HOST = null; }
 export { REGS };
 export { isSea }; // for the game: where open water is (art pixels)

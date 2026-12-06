@@ -101,6 +101,9 @@ function setup(ac) {
 // word; gap: pause between words; drawl: last syllable's length; range: how far a line rises and falls;
 // glide: how slowly the pitch slides (s); stress: lean on a word's first syllable; vowels: weights for
 // the eight vowels (VOWEL_NAMES); cons: shares of stops, hums, glides and open (no consonant).
+// Overall speed of every voice (Matthew, Dec 2026: a little brisker everywhere). Syllables, the pauses
+// between words (which follow the syllable length) and the narrator's breaths are all this much quicker.
+export const CADENCE = 1.15;
 export const VOICE_DEFAULTS = { level: 1, breath: 0.1, chest: 0.22, bright: 1, vibRate: 5.4, jitter: 0.06, word: 3, gap: 1, drawl: 1, range: 1, glide: 0.07, stress: 1.05, vowels: [1, 1, 1, 1, 1, 1, 1, 1], cons: [0.35, 0.25, 0.22, 0.18] };
 export const VOWEL_NAMES = ['ah', 'eh', 'ih', 'aw', 'oh', 'uh', 'a', 'er'];
 const pickW = (w) => { let tot = 0; for (const x of w) tot += Math.max(0, x); if (tot <= 0) return Math.floor(rand() * w.length); let r = rand() * tot; for (let i = 0; i < w.length; i++) { r -= Math.max(0, w[i]); if (r < 0) return i; } return w.length - 1; };
@@ -191,7 +194,7 @@ function utter(P0, K, at, pan, level, shift, dest = out, plan0 = null) {
   const plan = plan0 || randomPlan(P, K);
   const n = plan.length;
   const kUp = 1 + (K.up - 1) * P.range; const kDown = 1 + (K.down - 1) * P.range;
-  const sylLen = (P.syl * 1.45) / K.fast;
+  const sylLen = (P.syl * 1.45) / (K.fast * CADENCE);
   const f0 = P.pitch * shift; const form = P.form;
   const breath = P.breath + P.rough * 0.22; // how airy the voice is
   // The voice source: a glottal tone with a slow tremble (vibrato) and an uneven wobble (jitter).
@@ -347,7 +350,7 @@ export function narrateAs(ac, P, text) {
     // The phrase's arch: up through the middle, down at the end; a whole sentence also falls a touch.
     const K = { n: [syl, syl], up: 1.06 - i * 0.012, down: end ? 0.82 : q ? 1.12 : 0.96, loud: 0.8, fast: 0.98, long: end ? 1.5 : 1.15, q };
     const dur = utter(P, K, t, 0, 1, rnd(0.98, 1.02), bus, plan);
-    t += dur - 0.2 + (end ? 0.5 : 0.22); // a breath between phrases, a longer one after a full stop
+    t += dur - 0.2 + (end ? 0.5 : 0.22) / CADENCE; // a breath between phrases, a longer one after a full stop
   });
   const stop = () => { try { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); } catch (_) { /* ignore */ } };
   stop.dur = t - ac.currentTime; // seconds until he's done, so the caption can wait for him
