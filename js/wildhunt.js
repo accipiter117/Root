@@ -1,19 +1,21 @@
-// The Wild Hunt (Matthew, Dec 2026; the campaign's ninth faction, docs/wild-hunt.md). Few but deadly
-// riders from another world: they open Portals anywhere, take the soldiers they kill as Slaves, and Eredin
-// hunts Ciri. They hold no land and are not built to win yet.
+// The Wild Hunt (Matthew, Dec 2026; the campaign's ninth faction). Few but deadly riders from another
+// world: Naglfar is their one moving base, their Navigator opens Portals to send riders anywhere, they take
+// the soldiers they kill as Slaves, and Eredin hunts Ciri. They hold no land and are not built to win yet.
 //   Pieces: Red Riders (WILDHUNT.riders; each counts as 2 in battle), Eredin (an 'eredin' token: counts as 3,
 //   takes the last 3 hits and routes to Naglfar, never dies), Hounds (born when a Rider dies, 1 each),
-//   Slaves (enemy soldiers they kill, up to 5 per faction; Riders for the Hunt in winter, 1 each),
-//   Portals ('portal' tokens, up to 5) and Naglfar (p.wh.nag, a ship that can't be destroyed).
+//   Slaves (enemy soldiers they kill, up to 5 per faction, held hidden aboard Naglfar; in winter the
+//   Navigator can send them out to fight as Riders, 1 each) and Naglfar (p.wh.nag, a ship that can't be destroyed).
 //   On the map a settlement's Hunt units are c.w.wildhunt; p.wh.mix[cid] says how many of them are Hounds
-//   and Slaves (by faction) and whether Ciri is among them. The rest are true Red Riders.
-//   Dawn: Naglfar takes a captive from every faction where it lies; in winter every Slave in reserve rides out at a
-//   Portal; Ciri escapes after 2 rounds; when winter ends every Slave and Ciri go home.
-//   Day: 3 actions (4 in winter): open a Portal (2 cards of the settlement's type, 3 where any faction
-//   has 3 or more soldiers), deploy 2 Riders at a Portal or Naglfar, march (one step, or Portal to Portal;
-//   rule never matters), Hounds run (two steps), battle, sail Naglfar (once).
-//   Dusk: draw 1, plus 1 per Portal open (plus 1 in winter), then discard down to 5.
-//   They never rule, never deal, and monsters and the Hunt ignore each other.
+//   and Slaves (by faction). The rest are true Red Riders.
+//   Dawn: Naglfar takes a captive from every faction where it lies; Ciri escapes after 2 rounds; when winter
+//   ends every Slave goes home.
+//   Day: 4 actions (6 in winter): deploy 2 Riders at Naglfar (ashore, or aboard at sea or in the wilds),
+//   march (one step, rule never matters), Hounds run (two steps), battle, sail Naglfar (once), or the
+//   Navigator's Portal: one card of the destination's type sends a group from a settlement or from Naglfar
+//   (its crew, Eredin, and in winter its slaves) to any settlement.
+//   Dusk: draw 1 (2 in winter), then discard down to 5.
+//   They never rule, never deal, and monsters and the Hunt ignore each other. Portal tokens from games saved
+//   before the Navigator are still drawn and can be hit, but score nothing and open no more.
 import { WILDHUNT, FORESTS, ADJ } from './data.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, battle, draw, discardDown, endAction, suitOf, addVP, fx, step,
@@ -40,7 +42,8 @@ export const portals = (s) => s.board.filter((c) => portalAt(s, c.id)).map((c) =
 const nag = (s) => W(s).nag;
 export const nagAt = (s, cid) => { const n = s.players.some((p) => p.f === F) && nag(s); return !!(n && n.k === 'c' && n.id === cid); };
 /** Where Riders can be deployed: Portals, and Naglfar when it lies in a settlement. */
-const gates = (s) => [...new Set([...portals(s), ...(nag(s).k === 'c' ? [nag(s).id] : [])])];
+const crewN = (cr) => (cr ? cr.r + cr.h + Object.values(cr.sl).reduce((t, x) => t + x, 0) : 0);
+const reserveN = (s) => Object.values(W(s).reserve).reduce((t, x) => t + x, 0);
 const ridersOnMap = (s) => s.board.reduce((t, c) => t + ridersAt(s, c.id), 0) + (nag(s).crew ? nag(s).crew.r : 0);
 const houndsOnMap = (s) => s.board.reduce((t, c) => t + houndsAt(s, c.id), 0) + (nag(s).crew ? nag(s).crew.h : 0);
 export const riderSupply = (s) => WILDHUNT.riders - ridersOnMap(s);
@@ -74,9 +77,9 @@ export async function setup(s) {
   const lane = lanes().find(([a, b]) => a === home || b === home);
   p.wh = { mix: {}, reserve: {}, ciri: null, ehp: 3, nag: lane ? { k: 'sea', a: home, b: lane[0] === home ? lane[1] : lane[0], crew: null } : { k: 'c', id: home, crew: null }, wasWinter: false, sailed: -1 };
   const c = C(s, home);
-  c.tok.push({ t: 'portal', f: F }, { t: 'eredin', f: F });
+  c.tok.push({ t: 'eredin', f: F });
   c.w[F] = (c.w[F] || 0) + 2;
-  log(s, `A Portal tears open over ${cname(home)}. Eredin and his Red Riders ride out after Ciri.`);
+  log(s, `Naglfar comes out of the frost off ${cname(home)}. Eredin and his Red Riders ride ashore after Ciri.`);
 }
 
 // ---------------- Hits on the Hunt (from applyHits) ----------------
@@ -96,7 +99,7 @@ export async function hitHunt(s, cid, n, by) {
     lose(k); fell(s, cid, F, k, undefined, by); log(s, `${k} Red Rider${k > 1 ? 's' : ''} fall in ${cname(cid)}.`);
     for (let i = 0; i < k; i++) if (houndsOnMap(s) < WILDHUNT.hounds && rand(s) < WILDHUNT.houndChance) { m.h++; c.w[F]++; log(s, 'A Hound of the Hunt bursts from the fallen Rider\'s shadow.'); }
   }
-  if (left > 0 && portalAt(s, cid)) { const i = c.tok.findIndex((t) => t.f === F && t.t === 'portal'); await removePieceAt(s, cid, 't', i, by); left--; other++; }
+  if (left > 0 && portalAt(s, cid)) { const i = c.tok.findIndex((t) => t.f === F && t.t === 'portal'); await removePieceAt(s, cid, 't', i, null); left--; } // an old Portal token: gone, for no points
   if (left > 0 && nagAt(s, cid)) { left--; await routNaglfar(s, cid, by); }
   if (left > 0 && eredinAt(s) === cid) {
     const d = Math.min(left, p.wh.ehp); p.wh.ehp -= d; left -= d;
@@ -205,9 +208,10 @@ async function moveUnits(s, from, to, n, e, k = 'move') {
   const moved = n - left;
   ca.w[F] -= moved; cb.w[F] = (cb.w[F] || 0) + moved;
   if (e && eredinAt(s) === from) { ca.tok.splice(ca.tok.findIndex((t) => t.t === 'eredin'), 1); cb.tok.push({ t: 'eredin', f: F }); }
-  log(s, `The Wild Hunt ride${k === 'portal' ? ' through the Portals' : ''} from ${cname(from)} to ${cname(to)}${e ? ', Eredin at their head' : ''}.`);
+  log(s, k === 'jump' ? `The Navigator opens a Portal: the Wild Hunt step from ${cname(from)} into ${cname(to)}${e ? ', Eredin at their head' : ''}.` : `The Wild Hunt ride from ${cname(from)} to ${cname(to)}${e ? ', Eredin at their head' : ''}.`);
   if (s.ts) (s.ts.moved ||= []).push(`${F}:${from}>${to}`);
-  if (moved) await fx(s, { k: 'move', f: F, from, to, n: moved, ...(k === 'portal' ? { portal: true } : {}) });
+  if (k === 'jump') await fx(s, { k: 'jump', f: F, from, to, n: moved, e });
+  else if (moved) await fx(s, { k: 'move', f: F, from, to, n: moved, ...(k === 'portal' ? { portal: true } : {}) });
 }
 function distFrom(from, max) { const d = new Map([[from, 0]]); const q = [from]; while (q.length) { const x = q.shift(); if (d.get(x) >= max) continue; for (const n of ADJ[x]) if (!d.has(n)) { d.set(n, d.get(x) + 1); q.push(n); } } return d; }
 
@@ -236,8 +240,6 @@ export async function turn(s) {
       await fx(s, { k: 'hit', cid, f: vic.f, w: 1 });
     }
   }
-  // Winter: the slaves ride out.
-  if (wnt && (Object.values(h.reserve).some((n) => n > 0) || (h.ciri && !h.ciri.out))) await deploySlaves(s);
   s.ts.phase = 'Daylight';
   let left = wnt ? WILDHUNT.winterActions : WILDHUNT.actions;
   for (let k = 0; k < 40 && left > 0; k++) {
@@ -250,43 +252,41 @@ export async function turn(s) {
     await step(s);
   }
   s.ts.phase = 'Evening';
-  draw(s, F, huntDraw(s)); // 1, plus 1 for every Portal open (and 1 more in winter)
+  draw(s, F, huntDraw(s)); // 1 (2 in winter)
   await discardDown(s, F, 5);
 }
 
-async function deploySlaves(s) {
-  const h = W(s); const g = gates(s); if (!g.length) return;
-  const total = Object.values(h.reserve).reduce((t, n) => t + n, 0) + (h.ciri && !h.ciri.out ? 1 : 0);
-  const at = g.length === 1 ? g[0] : +(await ask(s, F, { type: 'whSlaves', text: `Winter: ${total} slave${total > 1 ? 's' : ''} ride out. Choose a Portal.`, options: g.map((c) => ({ id: String(c), label: cname(c), clearing: c })) }));
-  const m = mixAt(s, at);
-  for (const [f, n] of Object.entries(h.reserve)) if (n) { m.sl[f] = (m.sl[f] || 0) + n; C(s, at).w[F] = (C(s, at).w[F] || 0) + n; }
-  h.reserve = {};
-  if (h.ciri && !h.ciri.out) { m.ciri = true; h.ciri.out = true; C(s, at).w[F] = (C(s, at).w[F] || 0) + 1; }
-  log(s, `Winter: the Hunt's slaves ride out of the Portal at ${cname(at)} as Red Riders.`);
-  await fx(s, { k: 'recruit', f: F, cids: [at] });
-}
-
-/** Cards the Hunt draws at Dusk: 1, plus 1 for every Portal it has open, plus 1 in winter. */
-export const huntDraw = (s) => WILDHUNT.draw + portals(s).length + (winter(s) ? WILDHUNT.winterDraw - WILDHUNT.draw : 0);
-function portalCost(s, cid) { return s.players.some((o) => o.f !== F && warriors(s, cid, o.f) >= 3) ? 3 : 2; }
+/** Cards the Hunt draws at Dusk: 1, or 2 in winter. */
+export const huntDraw = (s) => (winter(s) ? WILDHUNT.winterDraw : WILDHUNT.draw);
 
 function dayActions(s) {
   const p = P(s, F); const h = p.wh; const acts = [];
   const pa = (v, label) => ({ v, label });
   const cl = (cid, lbl) => ({ v: 'c' + cid, label: lbl || cname(cid), clearing: cid });
-  // Open a Portal: no rule, no road, no building space; just the cards.
-  if (portals(s).length < WILDHUNT.portals) for (const c of s.board) {
-    if (portalAt(s, c.id)) continue;
-    const need = portalCost(s, c.id);
-    if (p.hand.filter((k) => matches(k, suitOf(c.id))).length >= need) acts.push({ type: 'portal', cid: c.id, need, path: [pa('Portal', 'Open a Portal'), cl(c.id, `${cname(c.id)} (${need} cards)`)] });
+  // Deploy two Riders at Naglfar: ashore where it lies in a settlement, otherwise aboard (up to its crew of 3).
+  const n0 = nag(s);
+  if (riderSupply(s) > 0) {
+    if (n0.k === 'c') acts.push({ type: 'deploy', cid: n0.id, path: [pa('Deploy', 'Deploy Riders'), cl(n0.id, `At Naglfar in ${cname(n0.id)}`)] });
+    else if (crewN(n0.crew) < WILDHUNT.crewMax) acts.push({ type: 'deploy', cid: null, path: [pa('Deploy', 'Deploy Riders'), { v: 'ship', label: 'Aboard Naglfar' }] });
   }
-  // Deploy two Riders at a Portal or Naglfar.
-  if (riderSupply(s) > 0) for (const g of gates(s)) acts.push({ type: 'deploy', cid: g, path: [pa('Deploy', 'Deploy Riders'), cl(g)] });
+  // The Navigator's Portal: one card of the destination's type sends a group anywhere.
+  const suitsHeld = (cid) => p.hand.some((k) => matches(k, suitOf(cid)));
+  const jumps = (from, n, e, label, at) => {
+    for (const t of s.board) {
+      if (t.id === from || !suitsHeld(t.id)) continue;
+      for (let k = n; k >= 0; k--) for (const withE of e ? [true, false] : [false]) {
+        if (!k && !withE) continue;
+        acts.push({ type: 'jump', from, to: t.id, n: k, e: withE, path: [pa('Portal', 'Portal'), { v: 'f' + from, label, ...(at !== null ? { clearing: at } : {}) }, { v: 't' + t.id, label: `To ${cname(t.id)}`, clearing: t.id }, { v: `n${k}${withE ? 'e' : ''}`, label: `${k ? `${k} unit${k > 1 ? 's' : ''}` : 'Eredin alone'}${withE && k ? ' with Eredin' : ''}` }] });
+      }
+    }
+  };
+  { const cr = n0.crew; const aboard = crewN(cr) + (winter(s) ? reserveN(s) : 0); const e = !!(cr && cr.e);
+    if (aboard || e) jumps('ship', aboard, e, winter(s) && reserveN(s) ? 'From Naglfar (crew and slaves)' : 'From Naglfar', n0.k === 'c' ? n0.id : null); }
   for (const c of s.board) {
     const n = warriors(s, c.id, F); const e = eredinAt(s) === c.id;
     if (!n && !e) continue;
     // March: one step by road or sea lane, or from Portal to Portal.
-    const dest = [...ADJ[c.id].map((t) => ({ t, k: 'move' })), ...(portalAt(s, c.id) ? portals(s).filter((t) => t !== c.id && !ADJ[c.id].includes(t)).map((t) => ({ t, k: 'portal' })) : [])];
+    const dest = ADJ[c.id].map((t) => ({ t, k: 'move' }));
     for (const d of dest) {
       for (let k = n; k >= 0; k--) for (const withE of e ? [true, false] : [false]) {
         if (!k && !withE) continue;
@@ -297,6 +297,7 @@ function dayActions(s) {
     const hh = houndsAt(s, c.id);
     if (hh) for (const [t, d] of distFrom(c.id, 2)) if (d > 0) acts.push({ type: 'hounds', from: c.id, to: t, n: hh, path: [pa('Hounds', 'Hounds run'), { v: 'f' + c.id, label: `From ${cname(c.id)}`, clearing: c.id }, { v: 't' + t, label: `To ${cname(t)}`, clearing: t }] });
     // Battle anyone here (never monsters: they ignore each other).
+    jumps(c.id, n, e, `From ${cname(c.id)}`, c.id);
     for (const d of enemiesIn(s, c.id, F)) acts.push({ type: 'battle', cid: c.id, def: d, path: [pa('Battle', 'Battle'), cl(c.id), { v: d, label: `Attack ${fname(d)}` }] });
   }
   // Sail Naglfar, once a Day.
@@ -331,22 +332,18 @@ function sailOptions(s) {
 
 async function doAction(s, a) {
   const p = P(s, F); const h = p.wh;
-  if (a.type === 'portal') {
-    const cards = [];
-    for (let i = 0; i < a.need; i++) {
-      const opts = p.hand.filter((k) => matches(k, suitOf(a.cid)) && !cards.includes(k.id));
-      const id = opts.length === 1 ? opts[0].id : await ask(s, F, { type: 'whPortalCard', bySuit: true, text: `Open a Portal in ${cname(a.cid)}: spend card ${i + 1} of ${a.need}.`, options: opts.map((k) => ({ id: k.id, label: cardLabel(k), card: k.id })) });
-      cards.push(id);
+  if (a.type === 'jump') await jump(s, a);
+  else if (a.type === 'deploy') {
+    if (a.cid === null) { // aboard, at sea or in the wilds
+      const cr = (h.nag.crew ||= newCrew()); const k = Math.min(WILDHUNT.deploy, riderSupply(s), WILDHUNT.crewMax - crewN(cr));
+      cr.r += k; log(s, `${k} Red Rider${k > 1 ? 's' : ''} muster aboard Naglfar.`);
+      await fx(s, { k: 'nagDeploy', f: F });
+    } else {
+      const k = Math.min(WILDHUNT.deploy, riderSupply(s));
+      C(s, a.cid).w[F] = (C(s, a.cid).w[F] || 0) + k;
+      log(s, `${k} Red Rider${k > 1 ? 's' : ''} ride out of Naglfar at ${cname(a.cid)}.`);
+      await fx(s, { k: 'recruit', f: F, cids: [a.cid], nag: true }); // the gangway comes down
     }
-    for (const id of cards) spend(s, F, id);
-    C(s, a.cid).tok.push({ t: 'portal', f: F });
-    log(s, `A Portal tears open over ${cname(a.cid)}.`);
-    await fx(s, { k: 'place', f: F, cid: a.cid });
-  } else if (a.type === 'deploy') {
-    const k = Math.min(WILDHUNT.deploy, riderSupply(s));
-    C(s, a.cid).w[F] = (C(s, a.cid).w[F] || 0) + k;
-    log(s, `${k} Red Rider${k > 1 ? 's' : ''} ride out at ${cname(a.cid)}.`);
-    await fx(s, { k: 'recruit', f: F, cids: [a.cid], nag: nagAt(s, a.cid) }); // at Naglfar: the gangway comes down
   } else if (a.type === 'march') await moveUnits(s, a.from, a.to, a.n, a.e, a.via);
   else if (a.type === 'hounds') {
     const m = mixAt(s, a.from); const b = mixAt(s, a.to); const k = Math.min(a.n, m.h);
@@ -355,6 +352,30 @@ async function doAction(s, a) {
     await fx(s, { k: 'move', f: F, from: a.from, to: a.to, n: k });
   } else if (a.type === 'battle') await battle(s, F, a.def, a.cid);
   else if (a.type === 'sail') await sail(s, a);
+}
+
+/** The Navigator's Portal: pay a card of the destination's type, then send the group through. */
+async function jump(s, a) {
+  const p = P(s, F); const h = p.wh;
+  const opts = p.hand.filter((k) => matches(k, suitOf(a.to)));
+  if (!opts.length) return;
+  const id = opts.length === 1 ? opts[0].id : await ask(s, F, { type: 'whJumpCard', bySuit: true, text: `The Navigator opens a Portal to ${cname(a.to)}: pay a card.`, options: opts.map((k) => ({ id: k.id, label: cardLabel(k), card: k.id })) });
+  spend(s, F, id);
+  if (a.from !== 'ship') { await moveUnits(s, a.from, a.to, a.n, a.e, 'jump'); return; }
+  // From Naglfar: its crew first, then (in winter) the slaves held below.
+  const cr = h.nag.crew || newCrew(); const m = mixAt(s, a.to); const c = C(s, a.to);
+  let left = a.n; const before = left;
+  let x = Math.min(left, cr.r); cr.r -= x; left -= x;
+  for (const f of Object.keys(cr.sl)) { x = Math.min(left, cr.sl[f]); if (!x) continue; cr.sl[f] -= x; if (!cr.sl[f]) delete cr.sl[f]; m.sl[f] = (m.sl[f] || 0) + x; left -= x; }
+  const hh = Math.min(left, cr.h); cr.h -= hh; m.h += hh; left -= hh;
+  let freed = 0;
+  if (winter(s)) for (const f of Object.keys(h.reserve)) { x = Math.min(left, h.reserve[f]); if (!x) continue; h.reserve[f] -= x; if (!h.reserve[f]) delete h.reserve[f]; m.sl[f] = (m.sl[f] || 0) + x; left -= x; freed += x; }
+  const moved = before - left;
+  c.w[F] = (c.w[F] || 0) + moved;
+  if (a.e && cr.e) { cr.e = false; c.tok.push({ t: 'eredin', f: F }); }
+  if (!crewN(cr) && !cr.e && !cr.ciri) h.nag.crew = null;
+  log(s, `The Navigator opens a Portal from Naglfar into ${cname(a.to)}${freed ? `, and ${freed} slave${freed > 1 ? 's' : ''} ride out as Red Riders` : ''}${a.e ? ', Eredin at their head' : ''}.`);
+  await fx(s, { k: 'jump', f: F, from: null, to: a.to, n: moved, e: !!a.e });
 }
 
 async function sail(s, a) {
@@ -401,11 +422,18 @@ function huntValue(s, a) {
   const ci = ciriAt();
   const enemyMax = (cid) => Math.max(0, ...s.players.filter((o) => o.f !== F).map((o) => (o.f === 'vagabond' ? 0 : warriors(s, cid, o.f))));
   const enemyNear = (cid) => [cid, ...ADJ[cid]].reduce((t, n) => t + s.players.filter((o) => o.f !== F && o.f !== 'vagabond').reduce((u, o) => u + warriors(s, n, o.f), 0), 0);
-  if (a.type === 'portal') {
-    const spread = portals(s).length ? Math.min(...portals(s).map((x) => (distFrom(x, 6).get(a.cid) ?? 7))) : 4;
-    return 1.2 + Math.min(3, spread) * 0.4 + Math.min(6, enemyNear(a.cid)) * 0.15 - enemyMax(a.cid) * 0.25 + (ci !== null && (distFrom(ci, 2).get(a.cid) ?? 9) <= 2 ? 1.5 : 0) - (a.need - 2) * 0.8;
+  if (a.type === 'jump') {
+    const str = a.from === 'ship' ? a.n : ridersAt(s, a.from) * 2 + (a.e ? 3 : 0); // from the ship: crew and slaves, about 1 each
+    let v = -0.9; // the card
+    if (ci !== null && a.e && a.to === ci) v += 4;
+    const em = enemyMax(a.to);
+    if (em && a.n) v += em <= str + a.n ? 0.9 + Math.min(em, 4) * 0.3 : -1.5;
+    else if (!em) v -= 0.6;
+    if (a.from === 'ship' && winter(s)) v += Math.min(a.n, 4) * 0.35; // slaves only fight in winter: get them out
+    if (a.from !== 'ship' && enemyMax(a.from) && !a.e) v -= 0.4; // don't run from a fight already joined
+    return v + a.n * 0.05;
   }
-  if (a.type === 'deploy') return 1.6 + (winter(s) ? 0.5 : 0) + Math.min(4, enemyNear(a.cid)) * 0.1;
+  if (a.type === 'deploy') return a.cid === null ? 1.2 : 1.6 + (winter(s) ? 0.5 : 0) + Math.min(4, enemyNear(a.cid)) * 0.1;
   if (a.type === 'battle') {
     let v = battleValue(s, F, a.def, a.cid);
     if (a.def === 'vagabond') v = ci === a.cid && eredinAt(s) === a.cid ? 6 : -1;
@@ -436,7 +464,7 @@ export const ai = {
   answer(s, prompt) {
     const f = F;
     const opts = prompt.options || [];
-    if (prompt.type === 'whPortalCard' || prompt.bySuit) { const p = P(s, f); const c = opts.map((o) => [o, p.hand.find((k) => k.id === (o.card ?? o.id))]).filter(([, k]) => k).sort((x, y) => cardValue(s, f, x[1]) - cardValue(s, f, y[1]))[0]; if (c) return c[0].id; }
+    if (prompt.type === 'whJumpCard' || prompt.bySuit) { const p = P(s, f); const c = opts.map((o) => [o, p.hand.find((k) => k.id === (o.card ?? o.id))]).filter(([, k]) => k).sort((x, y) => cardValue(s, f, x[1]) - cardValue(s, f, y[1]))[0]; if (c) return c[0].id; }
     if (prompt.type === 'whSlaves') { const best = opts.map((o) => [o, (+o.id >= 0 ? [+o.id, ...ADJ[+o.id]] : []).reduce((t, n) => t + s.players.filter((x) => x.f !== F && x.f !== 'vagabond').reduce((u, x) => u + warriors(s, n, x.f), 0), 0)]).sort((x, y) => y[1] - x[1])[0]; return best ? best[0].id : opts[0].id; }
     if (prompt.type === 'ambush') return opts.find((o) => o.id !== 'no') ? opts.find((o) => o.id !== 'no').id : 'no';
     if (prompt.type === 'discard') { const p = P(s, f); const c = opts.map((o) => [o, p.hand.find((k) => k.id === (o.card ?? o.id))]).filter(([, k]) => k).sort((x, y) => cardValue(s, f, x[1]) - cardValue(s, f, y[1]))[0]; return c ? c[0].id : opts[0].id; }

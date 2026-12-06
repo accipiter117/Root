@@ -58,8 +58,8 @@ export function prologueScenes(s, full) {
       { at: ids('Novigrad'), z: 3.2, short: true, act: 'ciri', lines: [
         'She took a boat and made for Novigrad, the one city big enough to lose a girl in.'] },
       { at: ids('Spikeroog'), z: 3.4, short: true, act: 'hunt', lines: [
-        'Behind her the Portal blazed again, and out rode Eredin, King of the Wild Hunt, with his Red Riders at his back.',
-        'Naglfar, their ship of dead men\'s nails, rose from the frozen sea. The Hunt had come for Ciri, and woe to anyone who stood in their way.'] },
+        'Then the sky over Spikeroog split once more, and out of the light came Naglfar, the ship of dead men\'s nails.',
+        'Eredin, King of the Wild Hunt, rode ashore with his Red Riders at his back. They had come for Ciri, and woe to anyone who stood in their way.'] },
     ] : [{ at: ids('Kaer Morhen', 'Ard Carraigh', 'Tretogor'), z: 1.3, lines: [
       'And over all of it, the sky was turning cold. Riders in black armour were seen on the winter wind.',
       'The Wild Hunt was coming. When the frost came, every army in the North would have to decide what it feared more.'] }]),
