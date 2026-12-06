@@ -1136,3 +1136,13 @@ body.m #plHint { display: none; }
 #hud #rbar, #hud #opps { pointer-events: none; }
 #hud #rbar > *:not(#opps), #hud #opps > * { pointer-events: auto; }
 body.hudIdle #hud #rbar > *, body.hudIdle #hud #opps > * { pointer-events: none; }
+/* The menu button stays reachable through the prologue (and later the epilogue), above its overlay. */
+body.prologue #hud { z-index: 61; }
+body.prologue #hud #hudTL { visibility: visible !important; }
+body.prologue #hud #btnUndo, body.prologue #hud #btnRestart { visibility: hidden !important; }
+body.prologue #menuPop { z-index: 62; }
+#mNar { display: flex; gap: 3px; justify-content: flex-end; }
+#mNar .spb { flex: 1; }
+#fsPop { position: fixed; left: 150px; top: 18px; z-index: 70; font: 14px 'Fell SC', Georgia, serif; color: #f1e6c8; background: rgba(20, 18, 14, .82); border: 1px solid #8a7446; border-radius: 6px; padding: 5px 16px; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+#fsPop:hover { background: rgba(40, 34, 24, .92); }
+body.m #fsPop { left: 128px; top: 10px; font-size: 13px; padding: 4px 12px; }

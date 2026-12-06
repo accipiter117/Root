@@ -3020,6 +3020,13 @@ function drawMenuPro() {
   $('mPro').innerHTML = `<button class="spb ${on ? 'on' : ''}" data-pro="on">On</button><button class="spb ${on ? '' : 'on'}" data-pro="off">Off</button>`
     + (on ? `<button class="spb ${len === 'full' ? 'on' : ''}" data-plen="full" data-tip="b" data-n="Full intro" data-t="All eight factions and the Wild Hunt, about two minutes.">Full</button><button class="spb ${len === 'short' ? 'on' : ''}" data-plen="short" data-tip="b" data-n="Short intro" data-t="Nilfgaard, Redania, the Scoia'tael and the Witcher, about a minute.">Short</button>` : '');
 }
+function drawMenuNar() {
+  const row = $('mNarRow'); if (!row) return;
+  row.classList.toggle('hidden', !CONT());
+  const on = proGet('woodland-narrator', 'on') !== 'off';
+  $('mNar').innerHTML = `<button class="spb ${on ? 'on' : ''}" data-nar="on">On</button><button class="spb ${on ? '' : 'on'}" data-nar="off">Off</button>`;
+}
+$('mNar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !b.dataset.nar) return; proSet('woodland-narrator', b.dataset.nar); drawMenuNar(); });
 $('mPro').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.pro) proSet('woodland-prologue', b.dataset.pro);
@@ -3050,7 +3057,7 @@ async function maybePrologue() {
   PREV3 = null; S = view; render();
   const scenes = prologueScenes(view, proGet('woodland-prologue-len', 'full') !== 'short');
   const ready = async () => { const t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150); };
-  try { await playPrologue(scenes, { frame: proFrame, ready, speak: (t) => narrate(audioCtx(), t), swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
+  try { await playPrologue(scenes, { frame: proFrame, ready, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
   drawMenuPro();
 }
 async function host(fresh) {
@@ -3270,7 +3277,7 @@ function applyLayout() {
   fitWoods();
 }
 // The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
+function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); drawMenuNar(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
 const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 $('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
 $('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');
@@ -3290,6 +3297,13 @@ if (document.fullscreenEnabled) {
     } catch (_) { /* ignore */ }
     menuOpen(false);
   });
+  // A small Full screen button that shows whenever the game isn't full screen, and goes when it is.
+  const fsSync = () => { $('fsPop').classList.toggle('hidden', !!document.fullscreenElement); $('btnFull').textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; };
+  $('fsPop').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    try { await document.documentElement.requestFullscreen(); if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (_) { /* ignore */ }
+  });
+  document.addEventListener('fullscreenchange', fsSync); fsSync();
 }
 window.addEventListener('resize', applyLayout);
 window.addEventListener('orientationchange', () => setTimeout(applyLayout, 120));
