@@ -1055,8 +1055,8 @@ function renderMapSeen() {
     if (bnt.length) {
       const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
-      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke="${bnt[0].for ? FACTIONS.alliance.color : '#fff'}" stroke-width="${bnt[0].for ? 14 : 8}"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
-      else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
+      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke="${bnt[0].for ? FACTIONS.alliance.color : '#fff'}" stroke-width="${bnt[0].for ? 14 : 8}"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
+      else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
