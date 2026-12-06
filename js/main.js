@@ -13,7 +13,7 @@ import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
 import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
 import { coreOf as wCoreOf, slotSpots as wSlotSpots, ISLANDS as W_ISLANDS, nameRadius as wNameRadius, BADGE_ANGLE } from '../witcher/map.js';
-import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS, CROAD_VIA } from '../campaign/map-data.js';
+import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS, CROAD_VIA, onCampaignMap } from '../campaign/map-data.js';
 import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
@@ -312,7 +312,7 @@ function mountContinent() {
 }
 const setSeasonArt = (name, ms) => (CONT() ? (WORLD ? WORLD.setSeason(name) : Promise.resolve()) : setWitcherSeason(name, ms));
 const seasonArt = () => (CONT() ? (WORLD ? WORLD.currentSeason() : null) : getWitcherSeason());
-function useTheme(id, map) { applyTheme(id, map); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); document.body.classList.toggle('cont', CONT()); setSoundTheme(THEME.id);
+function useTheme(id, map, cmap) { applyTheme(id, map, cmap); setCardNames(Object.values(CARD_INFO).map((c) => c.name)); drawIconDefs(); mountScenery(); document.body.classList.toggle('witcher', THEME.id === 'witcher'); document.body.classList.toggle('cont', CONT()); setSoundTheme(THEME.id);
   $('btnAmb').title = THEME.id === 'witcher' ? 'Ambience (crows and distant bells) on or off' : 'Woodland ambience (birdsong) on or off';
   for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
@@ -375,6 +375,7 @@ const pathBetween = (a, b) => (CONT() ? roadPoints(a, b) : THEME.id === 'witcher
 // The campaign: the points along the drawn road (or sea lane) from a to b, centre to centre, so
 // soldiers walk the same winding road you see. Sampled from the road's curve once and kept.
 const ROUTES = new Map();
+onCampaignMap(() => ROUTES.clear());
 function roadPoints(a, b) {
   const key = Math.min(a, b) + ',' + Math.max(a, b);
   if (!ROUTES.has(key)) {
@@ -781,6 +782,7 @@ async function comeBack() {
 // coast) found by searching rings round the settlement on the world map's sea mask, leaning towards
 // its sea lane. A sea beast never stands on land. Cached per settlement once the world map is loaded.
 const SEA_SPOT = {};
+onCampaignMap(() => { for (const k of Object.keys(SEA_SPOT)) delete SEA_SPOT[k]; }); // positions differ between campaign maps
 function seaSpot(c, core, toward) {
   const dx0 = toward.x - c.x; const dy0 = toward.y - c.y; const a0 = Math.atan2(dy0, dx0);
   const along = [c.x + (dx0 / (Math.hypot(dx0, dy0) || 1)) * (core + 330), c.y + (dy0 / (Math.hypot(dx0, dy0) || 1)) * (core + 330) + 80];
@@ -2823,7 +2825,7 @@ function startReplay(r) {
   $('endgame').classList.add('hidden'); $('setup').classList.add('hidden'); $('replayBar').classList.remove('hidden');
   gameMusic();
   const opts = JSON.parse(JSON.stringify(r.opts));
-  useTheme(opts.ruleset || 'root', opts.map);
+  useTheme(opts.ruleset || 'root', opts.map, opts.cmap || 1);
   S = createGame(opts); recap = null; lastVP = {}; turnAnswers = []; turnSnap = null;
   render(); camHome(0); fitWoods(); host(true);
 }
@@ -2960,7 +2962,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -3153,7 +3155,7 @@ async function host(fresh) {
   else $('btnAgain').addEventListener('click', () => {
     const opts = { ...S.opts, seed: (Math.random() * 2 ** 31) | 0 };
     $('endgame').classList.add('hidden');
-    useTheme(opts.ruleset || 'root', opts.map);
+    useTheme(opts.ruleset || 'root', opts.map, opts.cmap || 1);
     S = createGame(opts); recap = null; lastVP = {}; turnAnswers = []; newRecord(); gameMusic();
     render(); camHome(0); host(true);
   });
@@ -3203,7 +3205,7 @@ function joinByCode(code) {
 }
 async function openLobby(be, game) {
   if (lobby) { lobby.unsub(); clearInterval(lobby.poll); }
-  useTheme(game.ruleset, game.opts && game.opts.map);
+  useTheme(game.ruleset, game.opts && game.opts.map, (game.opts && game.opts.cmap) || 1);
   lobby = { be, game, seats: await be.seats(game.id) };
   const refresh = async () => {
     const l0 = lobby; let g; let st;
@@ -3250,7 +3252,7 @@ function drawLobby() {
   });
 }
 async function startOnline(be, game, seats) {
-  useTheme(game.ruleset, game.opts && game.opts.map);
+  useTheme(game.ruleset, game.opts && game.opts.map, (game.opts && game.opts.cmap) || 1);
   MINE = new Set(seats.filter((s) => s.user_id === be.uid).map((s) => s.faction));
   const moves = await be.moves(game.id);
   ONLINE = { be, game, seats, seq: 0, inbox: new Map(moves.map((m) => [m.seq, m])), known: moves.length, wake: null, waiting: null };
@@ -3281,7 +3283,7 @@ if (QS0.get('join')) setTimeout(() => joinByCode(QS0.get('join').toUpperCase()),
 $('btnResume').addEventListener('click', () => {
   S = JSON.parse(localStorage.getItem(SAVE));
   try { const r = JSON.parse(localStorage.getItem(RECORD)); rec = r && !r.done && r.opts && r.opts.seed === S.opts.seed ? r : null; } catch (_) { rec = null; } // its record, for the replay
-  useTheme((S.opts && S.opts.ruleset) || 'root', S.opts && S.opts.map);
+  useTheme((S.opts && S.opts.ruleset) || 'root', S.opts && S.opts.map, (S.opts && S.opts.cmap) || 1);
   $('setup').classList.add('hidden');
   render(); camHome(0); fitWoods();
   host(false);

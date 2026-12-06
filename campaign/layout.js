@@ -4,7 +4,7 @@
 // from world/regions.js), nudged apart so the squares never overlap; any spaces beyond those (a
 // ruin, or a region with no nearby places) go round the hub, clear of the roads, the suit badge
 // (due west) and the name (over the top).
-import { CPLACES, CPATHS } from './map-data.js';
+import { CPLACES, CPATHS, onCampaignMap } from './map-data.js';
 
 const CORE = { rabbit: 9, fox: 11, mouse: 14 }; // art pixels (8 map units each)
 export const cCoreOf = (id) => CORE[CPLACES[id].suit] || 10;
@@ -16,6 +16,7 @@ const cache = new Map();
 // (Ellander and Flotsam used to stack). The biggest settlements choose first.
 const taken = [];
 let laid = false;
+onCampaignMap(() => { laid = false; cache.clear(); taken.length = 0; });
 function layAll() {
   laid = true;
   const order = CPLACES.map((c) => c.id).sort((a, b) => cCoreOf(b) - cCoreOf(a) || a - b);

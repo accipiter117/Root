@@ -8,7 +8,7 @@
 
 import { isSea, regionAt, W as ART_W, H as ART_H } from '../world/paint.js';
 import { PLACES as WORLD_PLACES } from '../world/world-data.js';
-import { buildRegions, ROAD_VIA, ROADS_LATE } from '../world/regions.js';
+import { buildRegions, ROAD_VIA } from '../world/regions.js';
 
 export const K = 8; // map units per art pixel
 export const ORIGIN = { x: 206, y: 71 }; // the board's top left on the world map, in art pixels
@@ -24,7 +24,7 @@ export const idOf = (hub) => byHub[hub];
 
 // Ruins: old battlefields, abandoned keeps and wild country, mostly in unclaimed regions. Each takes
 // a build space of its own (as on the Northern Realms map) and holds an item for the Witcher.
-export const RUINS = ['Daevon', 'Ban Ard', 'Ban Glean', 'Loc Muinne', 'Eysenlaan', 'Lyria', 'Rivia', 'Flotsam', 'Pontaria', "Crow's Perch", 'Thanedd', 'Aldersberg', 'Mayena', 'Nastrog'];
+export const RUINS = ['Daevon', 'Ban Ard', 'Ban Glean', 'Loc Muinne', 'Eysenlaan', 'Lyria', 'Rivia', 'Flotsam', 'Pontaria', 'Bremervoord', 'Thanedd', 'Aldersberg', 'Mayena', 'Nastrog'];
 
 export const CPLACES = REGS.map((r) => {
   const [x, y] = toMap(r.x, r.y);
@@ -54,9 +54,17 @@ export const CROAD_VIA = (() => {
   }
   return out;
 })();
-const LATE = new Set(ROADS_LATE.map(([a, b]) => Math.min(idOf(a), idOf(b)) + '-' + Math.max(idOf(a), idOf(b))));
+// The first map (map-data-v1.js, frozen) left late and bending roads out of the wilds so old saves kept
+// theirs. This builds the second map, so every land road counts, unless its straight line would cross
+// another road (a road bending round mountains), which would break the face walk.
+const crosses = (e, all) => {
+  const P = CPLACES; const [a, b] = [P[e[0]], P[e[1]]];
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return all.some((f) => f !== e && !f.includes(e[0]) && !f.includes(e[1]) && side(a, b, P[f[0]]) * side(a, b, P[f[1]]) < 0 && side(P[f[0]], P[f[1]], a) * side(P[f[0]], P[f[1]], b) < 0);
+};
 export const CFORESTS = (() => {
-  const P = CPLACES; const land = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]) && !CROAD_VIA[e[0] + '-' + e[1]] && !LATE.has(e[0] + '-' + e[1]));
+  const P = CPLACES; const roads = CPATHS.filter((e) => !SEA_PATHS.some((q) => q[0] === e[0] && q[1] === e[1]));
+  const land = roads.filter((e) => !(CROAD_VIA[e[0] + '-' + e[1]] && crosses(e, roads)));
   const nb = P.map((c) => land.filter((e) => e.includes(c.id)).map((e) => (e[0] === c.id ? e[1] : e[0]))
     .sort((a, b) => Math.atan2(P[a].y - c.y, P[a].x - c.x) - Math.atan2(P[b].y - c.y, P[b].x - c.x)));
   const used = new Set(); const faces = [];
@@ -77,14 +85,25 @@ export const CFORESTS = (() => {
     if (area(f) <= 0) continue; // the outer edge winds the other way
     const cx = f.reduce((t, id) => t + P[id].x, 0) / f.length; const cy = f.reduce((t, id) => t + P[id].y, 0) / f.length;
     if (isSea(cx / K + ORIGIN.x, cy / K + ORIGIN.y)) continue;
-    out.push({ id: out.length, x: Math.round(cx), y: Math.round(cy), clearings: [...new Set(f)] });
+    out.push({ id: out.length, x: Math.round(cx), y: Math.round(cy), clearings: [...new Set(f)], ring: f });
   }
   return out;
 })();
+const RINGS = CFORESTS.map((f) => f.ring); for (const f of CFORESTS) delete f.ring; // kept out of the data file
+// Wilds with names of their own, found by a point inside them (art pixels): Velen, the old settlement's
+// country, lies between Temple Isle, Gors Velen, Vizima and Pontaria, round Crow's Perch (Dec 2026).
+const NAMED_WILDS = [['Velen', 655, 597]];
+const inside = (f, x, y) => {
+  const pts = RINGS[f.id].map((id) => CPLACES[id]); const X = (x - ORIGIN.x) * K; const Y = (y - ORIGIN.y) * K; let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i]; const b = pts[j]; if ((a.y > Y) !== (b.y > Y) && X < ((b.x - a.x) * (Y - a.y)) / (b.y - a.y) + a.x) c = !c; }
+  return c;
+};
+export const NAMED_WILD_IDS = Object.fromEntries(NAMED_WILDS.map(([n, x, y]) => [n, CFORESTS.findIndex((f) => inside(f, x, y))]));
 // Each wild is named for the kingdom it lies in and a settlement on its edge no other wild uses.
 export const CFOREST_NAMES = (() => {
   const taken = new Set();
   return CFORESTS.map((f) => {
+    const own = Object.entries(NAMED_WILD_IDS).find(([, id]) => id === f.id); if (own) return own[0];
     const by = f.clearings.map((c) => CPLACES[c].name).find((n) => !taken.has(n)) || CPLACES[f.clearings[0]].name; taken.add(by);
     return `${regionAt(f.x / K + ORIGIN.x, f.y / K + ORIGIN.y) || 'Northern'} wilds by ${by}`;
   });

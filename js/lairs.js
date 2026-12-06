@@ -16,7 +16,7 @@ import { MONSTERS, monsterHP, monsterVP, monsterPower } from './monsters.js';
 import { hasUp } from './treasury.js';
 import { FORESTS } from './data.js';
 import { log, cname, forestName, rint, addVP, fx, step, undamaged, damageItems, chron } from './engine.js';
-import { SEA_PATHS } from '../campaign/map-data.js';
+import { SEA_PATHS, CFOREST_HAB, CLAIR_KEEP } from '../campaign/map-data.js';
 
 // What lives where, and how many to a lair [kind, fewest, most].
 const KINDS = {
@@ -35,7 +35,8 @@ const CAMPAIGN_HAB = ['forest', 'forest', 'wet', 'forest', 'wet', 'forest', 'wet
 const REALMS_HAB = ['wet', 'forest', 'wet', 'forest', 'forest', 'mountain', 'forest', 'forest', 'forest', 'wet', 'forest', 'forest', 'mountain'];
 
 export const lairsOn = (s) => s.opts?.ruleset === 'witcher' && s.opts.lairs === true && s.opts.monsters !== false;
-const habitat = (s, fid) => ((s.opts.map === 'continent' ? CAMPAIGN_HAB : REALMS_HAB)[fid] || 'forest');
+// The second campaign map carries its own grounds (CFOREST_HAB); the first uses the hand list above.
+const habitat = (s, fid) => ((s.opts.map === 'continent' ? (CFOREST_HAB.length ? CFOREST_HAB : CAMPAIGN_HAB) : REALMS_HAB)[fid] || 'forest');
 export const lairName = (L) => (L.n > 1 ? `${L.n} ${MONSTERS[L.t].plural}` : MONSTERS[L.t].name);
 export const lairWhere = (L) => (L.at.k === 'f' ? forestName(L.at.id) : `the sea off ${cname(L.at.a)}`);
 export const lairsIn = (s, fid) => (s.lairs || []).filter((L) => L.at.k === 'f' && L.at.id === fid);
@@ -53,7 +54,9 @@ function make(s, at, hab, r) {
 export function placeLairs(s) {
   if (!lairsOn(s)) return;
   const r = stream((s.opts.seed ?? 1) + 7919);
-  const ids = FORESTS.map((f) => f.id).sort(() => r() - 0.5);
+  let ids = FORESTS.map((f) => f.id).sort(() => r() - 0.5);
+  // Some wilds always have a lair (Velen's bogs on the second campaign map).
+  if (s.opts.map === 'continent' && CLAIR_KEEP.length) ids = [...CLAIR_KEEP, ...ids.filter((i) => !CLAIR_KEEP.includes(i))];
   const n = Math.round(FORESTS.length * (s.opts.lairShare ?? 0.4));
   s.lairs = ids.slice(0, n).map((fid) => make(s, { k: 'f', id: fid }, habitat(s, fid), r));
   if (s.opts.map === 'continent') {

@@ -66,12 +66,12 @@ export const REGIONS = [
   { hub: 'Brugge', owner: 'nilfgaard', troops: 1 },
   { hub: 'Flotsam', owner: null },
   { hub: 'Pontaria', owner: null },
-  { hub: "Crow's Perch", owner: null, label: 'Velen' },
   { hub: 'Mount Carbon', owner: 'mahakam', troops: 3, label: 'Mahakam', build: { hub: 'forge' } },
   { hub: 'Thanedd', owner: null },
   // the west coast and the south
   { hub: 'Cidaris', owner: null },
   { hub: 'Kerack', owner: null },
+  { hub: 'Bremervoord', owner: null }, // Dec 2026, replacing Velen (now a wild)
   { hub: 'Duén Canell', owner: null, label: 'Brokilon', start: 'scoiatael' },
   { hub: 'Nastrog', owner: 'nilfgaard', troops: 1, label: 'Verden' },
   { hub: 'Cintra', owner: 'nilfgaard', troops: 2 },
@@ -87,15 +87,19 @@ export const REGIONS = [
 // Novigrad and Temple Isle (Matthew's call: they needn't touch) and Eysenlaan to Ellander over the
 // Mahakam range. Without the last two cuts the map can't be split into villages, towns and cities
 // with no two neighbours alike while Oxenfurt, Vengerberg, Brokilon and Dol Blathanna are cities.
-export const ROADS_CUT = [['Lan Exeter', 'Pont Vanis'], ['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander']];
+export const ROADS_CUT = [['Lan Exeter', 'Pont Vanis'], ['Tretogor', 'Vizima'], ['Carreras', 'Mount Carbon'], ['Novigrad', 'Oxenfurt'], ['Temple Isle', 'Oxenfurt'], ['Eysenlaan', 'Ellander'],
+  // Dec 2026, with Gors Velen moved inland: it keeps Vizima, Temple Isle, Thanedd, Kerack and Brokilon, not a hub of eight
+  ['Gors Velen', 'Pontaria'], ['Gors Velen', 'Maribor'], ['Gors Velen', 'Novigrad'], ['Temple Isle', 'Kerack']];
 // Roads that bend round something on the way (art pixels, in order from the first hub to the second).
 // Hengfors to Daevon runs north round the mountains through the green pass by the white tower.
-export const ROAD_VIA = { 'Hengfors|Daevon': [[833, 121], [924, 115], [973, 136], [1012, 183], [1071, 201]] };
+export const ROAD_VIA = { 'Hengfors|Daevon': [[833, 121], [924, 115], [973, 136], [1012, 183], [1071, 201]],
+  // Vizima south-west to Gors Velen on its new inland site, as Matthew drew it (Dec 2026)
+  'Vizima|Gors Velen': [[770, 586], [749, 610], [724, 634], [703, 645], [685, 647]] };
 // Roads added after the wilds were settled (Dec 2026: Tretogor and Vizima joined up with their own
 // lands, never with each other). campaign/build.js leaves them out of the wilds, so the wilds and lairs
 // in saved games stay put. Tretogor to Oxenfurt joins two cities, the one break in the no-neighbours-alike rule.
-export const ROADS_LATE = [['Tretogor', 'Oxenfurt'], ['Vizima', 'Brugge']]; // Vizima to Gors Velen was tried: it opened Vizima to the west coast and Nilfgaard's bot fell from 14% to 5%
-export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Novigrad', "Crow's Perch"], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon'], ...ROADS_LATE];
+export const ROADS_LATE = [['Tretogor', 'Oxenfurt'], ['Vizima', 'Brugge'], ['Vizima', 'Gors Velen']]; // Vizima to Gors Velen was tried on the first map and dropped (Nilfgaard's bot 14% to 5%); back on the second map, with Gors Velen moved inland
+export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon'], ['Bremervoord', 'Cidaris'], ...ROADS_LATE];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast
 // (several steps in one move), but Skellige can stop any ship: pay them a card, or they attack.
@@ -184,11 +188,11 @@ export const SUITS = {
   'Brugge': 'town',
   'Flotsam': 'town',
   'Pontaria': 'town',
-  "Crow's Perch": 'village',
   'Mount Carbon': 'town',
   'Thanedd': 'village',
   'Cidaris': 'town',
   'Kerack': 'village',
+  'Bremervoord': 'city',
   'Duén Canell': 'city',
   'Nastrog': 'town',
   'Cintra': 'city',

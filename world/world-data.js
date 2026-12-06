@@ -21,7 +21,7 @@ export const PLACES = [
   {"n": "Harbinger's Fang", "x": 925, "y": 121, "k": "tower", "r": "hengfors"},
   {"n": "Tretogor", "x": 749, "y": 405, "k": "capital", "r": "redania"},
   {"n": "Novigrad", "x": 556, "y": 528, "k": "capital", "r": "novigrad"},
-  {"n": "Temple Isle", "x": 616, "y": 537, "k": "temple", "r": "novigrad"},
+  {"n": "Temple Isle", "x": 610, "y": 571, "k": "temple", "r": "novigrad"},
   {"n": "Oxenfurt", "x": 651, "y": 528, "k": "city", "r": "redania"},
   {"n": "Blaviken", "x": 651, "y": 252, "k": "village", "r": "redania"},
   {"n": "Drakenborg", "x": 861, "y": 346, "k": "prison", "r": "redania"},
@@ -64,7 +64,8 @@ export const PLACES = [
   {"n": "Maribor", "x": 870, "y": 690, "k": "city", "r": "temeria"},
   {"n": "Ellander", "x": 934, "y": 458, "k": "city", "r": "temeria"},
   {"n": "Carreras", "x": 943, "y": 593, "k": "town", "r": "temeria"},
-  {"n": "Gors Velen", "x": 623, "y": 631, "k": "city", "r": "temeria"},
+  {"n": "Gors Velen", "x": 663, "y": 643, "k": "city", "r": "temeria"},
+  {"n": "Gors Velen Harbour", "x": 624, "y": 632, "k": "town", "r": "temeria"}, // the old port on the coast, the city having grown inland (Dec 2026)
   {"n": "Mayena", "x": 844, "y": 755, "k": "fort", "r": "temeria"},
   {"n": "Brenna", "x": 828, "y": 724, "k": "village", "r": "temeria"},
   {"n": "Dorian", "x": 696, "y": 590, "k": "town", "r": "temeria"},
@@ -86,7 +87,7 @@ export const PLACES = [
   {"n": "Chippira", "x": 710, "y": 551, "k": "village", "r": "temeria"},
   {"n": "Acorn Bay", "x": 625, "y": 551, "k": "village", "r": "temeria"},
   {"n": "Tegmond", "x": 654, "y": 561, "k": "village", "r": "temeria"},
-  {"n": "Crow's Perch", "x": 590, "y": 571, "k": "castle", "r": "velen"},
+  {"n": "Crow's Perch", "x": 655, "y": 597, "k": "castle", "r": "velen"},
   {"n": "Petrelsteyn", "x": 693, "y": 663, "k": "fort", "r": "temeria"},
   {"n": "Napeys", "x": 737, "y": 666, "k": "village", "r": "temeria"},
   {"n": "Rissberg", "x": 668, "y": 676, "k": "fort", "r": "temeria"},
@@ -305,14 +306,17 @@ export const HOME = { x0: 520, y0: 150, x1: 1440, y1: 880 };
 export const WATER_EDITS = [
   { sea: true, e: [575, 536, 60, 30] }, // the widened mouth
   { sea: false, e: [556, 528, 22, 11], city: 'castle' }, // Novigrad: the castle island
-  { sea: false, e: [592, 518, 12, 8], city: 'cathedral' }, // Novigrad: the eastern island
+  { sea: false, e: [592, 518, 12, 8], city: 'houses' }, // Novigrad: the eastern island
   { sea: false, e: [578, 553, 26, 7.5], city: 'harbour' }, // Novigrad: the southern island
-  { sea: false, e: [616, 536, 7, 5] }, // Temple Isle
+  // Dec 2026: the city spreads over more of the mouth, where Velen's coast was, so Temple Isle has an island of its own
+  { sea: true, e: [585, 568, 42, 17] }, // the mouth widened southwards
+  { sea: false, e: [565, 572, 13, 5.5], city: 'houses' }, // Novigrad: the south-western island
+  { sea: false, e: [610, 571, 14, 6.5], city: 'cathedral' }, // Temple Isle: the Great Temple of the Eternal Fire
 ];
 export const RIVER_EXTRA = [
   { w: 3.4, pts: [[640, 539], [638, 527], [645, 518], [657, 517], [664, 522], [668, 527]] }, // Oxenfurt's northern arm
 ];
 export const BRIDGES_EXTRA = [
-  [556, 517, 556, 506], [592, 510, 592, 505], [578, 523, 581, 521], [566, 539, 566, 546], [578, 561, 578, 568], [603, 522, 610, 533], [623, 537, 635, 537],
+  [556, 517, 556, 506], [592, 510, 592, 505], [578, 523, 581, 521], [566, 539, 566, 546], [571, 560, 571, 567], [600, 557, 606, 565], [623, 571, 631, 571], 
   [651, 520, 651, 513], [641, 524, 635, 524], [656, 533, 659, 539],
 ]

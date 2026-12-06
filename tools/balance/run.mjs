@@ -1,6 +1,6 @@
 // Usage: node run.mjs START N  (env T tables JSON, O opts JSON) -> JSON stats on stdout
 import { applyTheme } from '../../js/theme.js';
-applyTheme('witcher', 'continent');
+applyTheme('witcher', 'continent', JSON.parse(process.env.O || '{}').cmap || 2); // O='{"cmap":1}' plays the first map
 const D = await import('../../js/data.js'); const T = JSON.parse(process.env.T || '{}');
 for (const [k, v] of Object.entries(T)) Object.assign(D[k], v);
 const { createGame, runSetup, playLoop } = await import('../../js/game.js');
@@ -10,7 +10,7 @@ const FS = (process.env.F || 'marquise,eyrie,alliance,vagabond,guilds,church,mah
 const O = JSON.parse(process.env.O || '{}');
 const out = { n: 0, wins: {}, fin: {}, src: {}, rounds: 0, rule: {}, war: {}, bld: {}, vpR: {}, err: 0 };
 for (let i = START; i < START + N; i++) {
-  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, scoiaHome: i % 2 ? 38 : 21, ...O }); // as a new campaign from the setup screen
+  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, cmap: 2, scoiaHome: i % 2 ? 38 : 21, ...O }); // as a new campaign from the setup screen
   let w;
   try { await runSetup(s); w = await playLoop(s); } catch (e) { out.err++; console.error(e.stack); continue; }
   out.n++; out.wins[w] = (out.wins[w] || 0) + 1; out.rounds += s.round;

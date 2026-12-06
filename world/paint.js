@@ -534,7 +534,7 @@ function buildingSprites(rand) {
         const id = p.k === 'palace' ? 'palace' : big ? (NORTH_STONE.has(p.r) ? 'capital-north' : p.r === 'temeria' || p.r === 'novigrad' || p.r === 'cintra' ? 'capital-red' : 'capital') : (hash(p.x, p.y, 3) < 0.5 ? 'city' : 'city-red');
         const set = p.k === 'palace' ? ['townhouse-blue', 'villa'] : NORTH_STONE.has(p.r) ? ['house-slate', 'townhouse', 'house-slate'] : ['house', 'townhouse', 'townhouse-blue', 'house'];
         const R = (big ? 17 : 13) + (p.n === 'Novigrad' ? 12 : p.n === 'Oxenfurt' ? 3 : 0);
-        if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 580, y: 573 }, rand, houses(8, set), 16, [], snow, flag, true)); break; }
+        if (p.n === 'Novigrad') { out.push(...novigrad(rand), ...clusterSpots({ x: 575, y: 499 }, rand, houses(10, set), 18, [], snow, flag, true), ...clusterSpots({ x: 606, y: 592 }, rand, houses(6, set), 11, [], snow, flag, true)); break; }
         // with the smaller castles, tall townhouses close to the keep become low houses so the keep stands above them
         const lowNear = SMALL_KEEPS ? (k, x, y) => ((k === 'townhouse' || k === 'townhouse-blue') && Math.hypot(x - p.x, (y - p.y) / 0.8) < R * 1.05 ? (NORTH_STONE.has(p.r) ? 'house-slate' : hash(x, y, 81) < 0.5 ? 'house' : 'house-slate') : k) : null;
         const first = clusterSpots(p, rand, [...houses(big ? 14 : 9, set), 'temple'], R, [footOf(id, 2)], snow, flag, false, lowNear); out.push(...first);
@@ -567,7 +567,8 @@ function buildingSprites(rand) {
       case 'fort': one('fort'); break;
       case 'tower': case 'elftower': one('mage-tower'); break;
       case 'aretuza': one('mage-tower'); one('mage-tower', 4, 2); break;
-      case 'temple': one('temple'); out.push(...clusterSpots({ x: p.x, y: p.y + 4 }, rand, ['cottage'], 7, [footOf('temple')], snow, flag)); break;
+      case 'temple': if (p.n === 'Temple Isle') break; one('temple'); // Temple Isle's temple is the Great Temple on its island (novigrad())
+         out.push(...clusterSpots({ x: p.x, y: p.y + 4 }, rand, ['cottage'], 7, [footOf('temple')], snow, flag)); break;
       case 'ruin': one(p.r === 'brokilon' || p.r === 'kaedwen' || p.r === 'magturga' ? 'elven-ruins' : 'ruins'); break;
       case 'prison': one('prison'); break;
       case 'witcher': one('witcher-keep'); break;
@@ -621,7 +622,7 @@ function novigrad(rand) {
   for (const { e, city } of NOVI) {
     const [cx, cy, rx, ry] = e;
     // the landmark's ground, kept clear of houses (art pixels: centre x, base y, half width, depth)
-    const keep = city === 'castle' ? (SMALL_KEEPS ? [cx + 2, cy + 4, 11, 4] : [cx + 2, cy + 4, 22, 8]) : city === 'cathedral' ? (SMALL_KEEPS ? [cx + 2, cy + 3, 8, 4] : [cx + 2, cy + 3, 11, 6]) : [cx + 9, cy + 2, 13, 4];
+    const keep = city === 'houses' ? [-99, -99, 0, 0] : city === 'castle' ? (SMALL_KEEPS ? [cx + 2, cy + 4, 11, 4] : [cx + 2, cy + 4, 22, 8]) : city === 'cathedral' ? (SMALL_KEEPS ? [cx + 2, cy + 3, 8, 4] : [cx + 2, cy + 3, 11, 6]) : [cx + 9, cy + 2, 13, 4];
     const draw = () => {
       for (let a = 0; a < Math.PI * 2; a += 0.012) { // quay walls all round the shore
         const X = (cx + Math.cos(a) * (rx - 0.7)) * D; const Y = (cy + Math.sin(a) * (ry - 0.7)) * D;
@@ -637,6 +638,7 @@ function novigrad(rand) {
         }
       }
       const landmark = () => {
+        if (city === 'houses') return; // a district of houses, no landmark
         // the Sprite Forge pieces when they're there (the keep carries Novigrad's banner)
         const lm = XP(SN, city === 'castle' ? 'novigrad-keep' : city === 'cathedral' ? 'novigrad-cathedral' : 'novigrad-harbour', snow);
         if (lm) { const [X0, Y0] = blit(lm, keep[0], keep[1]); liveBits(lm, X0, Y0, flag); return; }

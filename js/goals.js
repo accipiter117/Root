@@ -23,6 +23,7 @@ const GOALS = {
 // Early spread for Nilfgaard (to round EARLY), only into regions nobody else holds.
 const EARLY = 5;
 const SOUTH_WEST = ['Gors Velen', 'Velen', 'Brugge', 'Thanedd'];
+const SOUTH_WEST2 = ['Gors Velen', 'Temple Isle', 'Brugge', 'Thanedd']; // the second campaign map, where Velen is a wild
 const SOUTH_EAST = ['Carreras', 'Maribor', 'Mayena', 'Ellander'];
 // Grudges: a little more keen to attack them anywhere.
 const HATE = { eyrie: { guilds: 0.8 }, marquise: { eyrie: 0.5 } };
@@ -43,7 +44,7 @@ export function goalsOf(s, f) {
   }
   if (f === 'marquise' && s.round <= EARLY) {
     const home = s.scoiaHome ?? s.opts.scoiaHome; const brok = idOf('Brokilon');
-    for (const name of home === brok ? SOUTH_EAST : SOUTH_WEST) {
+    for (const name of home === brok ? SOUTH_EAST : idOf('Velen') < 0 ? SOUTH_WEST2 : SOUTH_WEST) {
       const cid = idOf(name); if (cid < 0) continue;
       if (s.players.some((p) => p.f !== f && p.f !== 'vagabond' && warriors(s, cid, p.f) > 0)) continue; // uncontested only
       out.push({ cid, w: 0.8, share: [] });

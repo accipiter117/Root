@@ -1,13 +1,13 @@
 // VP by reason, per faction: node tools/balance/why.mjs N [faction]  (env O options JSON)
 import { applyTheme } from '../../js/theme.js';
-applyTheme('witcher', 'continent');
+applyTheme('witcher', 'continent', JSON.parse(process.env.O || '{}').cmap || 2); // O='{"cmap":1}' plays the first map
 const { createGame, runSetup, playLoop } = await import('../../js/game.js');
 const E = await import('../../js/engine.js');
 const N = +process.argv[2] || 20; const ONLY = process.argv[3]; const O = JSON.parse(process.env.O || '{}');
 const FS = 'marquise,eyrie,alliance,vagabond,guilds,church,mahakam,skellige'.split(',');
 const tally = {}; let games = 0;
 for (let i = 0; i < N; i++) {
-  const s = createGame({ factions: FS.map((f) => ({ f, human: false })), seed: 9100 + i, ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, scoiaHome: i % 2 ? 38 : 21, ...O });
+  const s = createGame({ factions: FS.map((f) => ({ f, human: false })), seed: 9100 + i, ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, cmap: 2, scoiaHome: i % 2 ? 38 : 21, ...O });
   E.ctl.onLog = (m) => { const x = /^(.+?) (scores|loses) (\d+) VP \((.+)\)\.$/.exec(m); if (!x) return; const k = `${x[1]}|${x[4].replace(/\d+/g, '#')}`; tally[k] = (tally[k] || 0) + (x[2] === 'scores' ? +x[3] : -x[3]); };
   try { await runSetup(s); await playLoop(s); games++; } catch (e) { console.error(e.message); }
 }

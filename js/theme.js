@@ -6,7 +6,7 @@
 
 import { CLEARINGS, FORESTS, PATHS, ADJ, FACTIONS, CARD_INFO, EYRIE, VAGABOND, QUESTS, MARQUISE, ALLIANCE, RULES, setMapSize } from './data.js';
 import { PLACES, WPATHS, WFORESTS, SUIT_NAMES, FOREST_NAMES, PALACE, NILF_START, REDANIA_GARRISON } from '../witcher/map.js';
-import { CPLACES, CPATHS, CFORESTS, CFOREST_NAMES, CMAP_W, CMAP_H, CSTART, CWATER, SEA_PATHS, RIVER_PATHS } from '../campaign/map-data.js';
+import { CPLACES, CPATHS, CFORESTS, CFOREST_NAMES, CMAP_W, CMAP_H, CSTART, CWATER, SEA_PATHS, RIVER_PATHS, useCampaignMap } from '../campaign/map-data.js';
 import { CARD_NAMES, CARD_TEXT, LEADERS, CHARACTERS, CONTRACTS, TERMS, KINDS, TITLE } from '../witcher/text.js';
 
 const ROOT_SUITS = { fox: 'Fox', rabbit: 'Rabbit', mouse: 'Mouse', bird: 'Bird' };
@@ -40,7 +40,8 @@ const ORIG = {
   quests: QUESTS.map((q) => q[1]),
 };
 
-export function applyTheme(id = 'root', map = 'realms') {
+export function applyTheme(id = 'root', map = 'realms', cmap = 2) {
+  if (map === 'continent') useCampaignMap(cmap); // the campaign map this game was started on (v1: 44 settlements)
   THEME.id = id === 'witcher' ? 'witcher' : 'root';
   THEME.map = THEME.id === 'witcher' ? (map === 'continent' ? 'continent' : 'realms') : 'root';
   THEME.start = null; THEME.sea = null; THEME.river = null;
