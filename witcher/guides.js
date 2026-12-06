@@ -59,7 +59,7 @@ export const GUIDES = {
     ],
     rules: [
       ['Crown\'s Authority', 'You win ties for rule wherever you have pieces.'],
-      ['Wartime Exports', 'Cheap Nilfgaardian goods flood the markets and undercut Redanian craft: your crafted items score only 2 VP each (King Vizimir excepted).'],
+      ['Wartime Exports', 'Cheap Nilfgaardian goods flood the markets and undercut Redanian craft: your crafted items score only 1 VP each (King Vizimir excepted).'],
       ['A New Seat', 'If you have no outposts at Dawn, place one with 3 soldiers in the settlement with the fewest pieces.'],
     ],
     turn: {

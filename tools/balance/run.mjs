@@ -10,7 +10,7 @@ const FS = (process.env.F || 'marquise,eyrie,alliance,vagabond,guilds,church,mah
 const O = JSON.parse(process.env.O || '{}');
 const out = { n: 0, wins: {}, fin: {}, src: {}, rounds: 0, rule: {}, war: {}, bld: {}, vpR: {}, err: 0 };
 for (let i = START; i < START + N; i++) {
-  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, cmap: 2, noFavors: true, deckCopies: 2, itemK: 2, scoiaHome: i % 2 ? 38 : 21, ...O }); // as a new campaign from the setup screen
+  const s = createGame({ factions: FS.map(f => ({ f, human: false })), seed: 9100 + i, vbChar: ['thief', 'tinker', 'ranger'][i % 3], ruleset: 'witcher', map: 'continent', lairs: true, palaceFixed: true, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, cmap: 2, exportsVP: 1, noFavors: true, deckCopies: 2, itemK: 2, scoiaHome: i % 2 ? 38 : 21, ...O }); // as a new campaign from the setup screen
   let w;
   try { await runSetup(s); w = await playLoop(s); } catch (e) { out.err++; console.error(e.stack); continue; }
   out.n++; out.wins[w] = (out.wins[w] || 0) + 1; out.rounds += s.round;

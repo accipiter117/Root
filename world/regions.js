@@ -65,7 +65,7 @@ export const REGIONS = [
   { hub: 'Mayena', owner: 'nilfgaard', troops: 1 },
   { hub: 'Brugge', owner: 'nilfgaard', troops: 1 },
   { hub: 'Flotsam', owner: null },
-  { hub: 'Pontaria', owner: null },
+  { hub: 'Pontaria', owner: 'nilfgaard', troops: 3 }, // Dec 2026, Matthew: Nilfgaard's army faces Redania's across the Pontar
   { hub: 'Mount Carbon', owner: 'mahakam', troops: 3, label: 'Mahakam', build: { hub: 'forge' } },
   { hub: 'Thanedd', owner: null },
   // the west coast and the south
