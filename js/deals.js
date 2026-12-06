@@ -21,7 +21,7 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed, discard, chron,
+  P, C, pawns, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed, discard, chron,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
@@ -29,10 +29,27 @@ import { ADJ } from './data.js';
 import { scoreMove, threat } from './aiutil.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
 import { swornEnemies, swornAllies, alliesOn, allyOf, allied, ALLY_BREAK, ALLY_SHARE } from './relations.js';
-const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : fname(b.target));
+const tname = (s, b) => (b.target === 'monster' ? `the ${b.what || 'monster'}` : b.target === 'ruin' ? 'the ruin' : fname(b.target));
 
 export const dealsOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.deals !== false);
 const D = (s) => (s.deals ||= { pacts: [], bounties: [], n: 0 });
+// A witcher's job: a contract on a monster or (three witchers) on a ruin.
+export const isJob = (b) => b.target === 'monster' || b.target === 'ruin';
+export const jobName = (b) => (b.target === 'ruin' ? 'the ruin' : `the ${b.what || 'monster'}`);
+/** Jobs open to the witchers (three witchers): unclaimed contracts, and the ones they've claimed. */
+export const openJobs = (s) => (dealsOn(s) ? D(s).bounties.filter((b) => isJob(b)) : []);
+/** Claim a job (three witchers): it must be done within 3 Witcher turns. */
+export function claimJob(s, id) { const b = D(s).bounties.find((x) => x.id === id); if (!b || b.claimed) return; b.claimed = { turns: 0 }; log(s, `The witchers take ${fname(b.by)}'s contract on ${jobName(b)} in ${cname(b.cid)}.`); }
+/** A ruin cleared by a witcher: a claimed contract on it pays the card and 1 VP. */
+export function settleRuinContract(s, cid) {
+  if (!dealsOn(s)) return;
+  const d = D(s); const hit = d.bounties.filter((b) => b.target === 'ruin' && b.cid === cid);
+  for (const b of hit) {
+    d.bounties.splice(d.bounties.indexOf(b), 1);
+    if (b.claimed) { P(s, 'vagabond').hand.push(...b.cards); addVP(s, 'vagabond', s.opts.contractBonus ?? 1, 'bounty'); log(s, `The witchers collect ${fname(b.by)}'s contract on the ruin in ${cname(cid)}.`); }
+    else { P(s, b.by).hand.push(...b.cards); log(s, `The ruin in ${cname(cid)} is cleared before anyone took the contract; ${fname(b.by)} take back the payment.`); }
+  }
+}
 const vbHere = (s) => { const v = P(s, 'vagabond'); return v && v.vb && v.vb.loc && v.vb.loc.k === 'c' ? v.vb.loc.id : null; };
 const piecesAt = (s, cid, f) => hasPieces(s, cid, f);
 
@@ -59,7 +76,18 @@ export function dealsTurnStart(s, f) {
     if (p.by === f && p.made < s.turn) { log(s, `The pact between ${fname(p.a)} and ${fname(p.b)} ends.`); return false; }
     return true;
   });
+  // Three witchers (campaign, opts.trio): contracts on monsters and ruins stay posted until a witcher
+  // claims one; a claimed contract must be done within 3 of the Witcher's turns, or the Witcher loses 1 VP
+  // and the payment goes back.
+  if (s.opts.trio && f === 'vagabond') d.bounties = d.bounties.filter((b) => {
+    if (!isJob(b) || !b.claimed) return true;
+    if (++b.claimed.turns <= 3) return true;
+    P(s, b.by).hand.push(...b.cards); addVP(s, 'vagabond', -1, 'lost: a broken contract');
+    log(s, `The witchers fail ${fname(b.by)}'s contract on ${jobName(b)} in ${cname(b.cid)}; the payment goes back.`);
+    return false;
+  });
   d.bounties = d.bounties.filter((b) => {
+    if (s.opts.trio && isJob(b)) return true; // jobs wait to be claimed (above)
     if (b.seen >= 1) {
       P(s, b.by).hand.push(...b.cards);
       log(s, `The ${isComm(b) ? "Emperor's gold" : b.target === 'monster' ? 'contract' : 'bounty'} on ${tname(s, b)} in ${cname(b.cid)} goes unclaimed; ${fname(b.by)} take back the payment.`);
@@ -105,7 +133,14 @@ export function dealActions(s, f) {
     }
     // Post a bounty.
     // Post a contract on a monster: one open at a time, once per Day.
-    if (!s.opts.noContract && v && monstersOn(s) && !done.contract && p.hand.length && !D(s).bounties.some((b) => b.by === f && b.target === 'monster')) {
+    const mine = D(s).bounties.filter((b) => b.by === f && isJob(b)).length;
+    if (!s.opts.noContract && v && s.opts.trio && !done.contract && p.hand.length && mine < 2) { // three witchers: a ruin can be contracted too
+      for (const c0 of s.board) {
+        if (!c0.b.some((b) => b && b.t === 'ruin') || D(s).bounties.some((b) => b.target === 'ruin' && b.cid === c0.id)) continue;
+        for (const c of p.hand) acts.push({ type: 'dealContract', target: 'ruin', cid: c0.id, card: c.id, path: [{ v: 'Deal', label: 'Deals' }, { v: 'contract', label: 'Post a contract' }, { v: 'r' + c0.id, label: `The ruin in ${cname(c0.id)}`, clearing: c0.id }, { v: 'k' + c.id, label: `Pay ${cardLabel(c)}`, card: c.id }] });
+      }
+    }
+    if (!s.opts.noContract && v && monstersOn(s) && !done.contract && p.hand.length && (s.opts.trio ? mine < 2 : !D(s).bounties.some((b) => b.by === f && b.target === 'monster'))) {
       for (const [k, m] of Object.entries(s.monsters || {})) {
         const cid = +k;
         if (D(s).bounties.some((b) => b.target === 'monster' && b.cid === cid)) continue;
@@ -196,9 +231,10 @@ export async function applyDeal(s, f, a) {
     done.contract = true;
     const m = monsterAt(s, a.cid);
     const card = takeFromHand(s, f, a.card);
-    d.bounties.push({ id: ++d.n, by: f, target: 'monster', what: m ? monsterName(m).toLowerCase() : 'monster', cid: a.cid, cards: [card], seen: 0 });
+    const ruin = a.target === 'ruin';
+    d.bounties.push({ id: ++d.n, by: f, target: ruin ? 'ruin' : 'monster', what: ruin ? 'ruin' : m ? monsterName(m).toLowerCase() : 'monster', cid: a.cid, cards: [card], seen: 0 });
     note(s, { k: 'play', f, card: cardCopy(card), verb: 'contract' });
-    log(s, `${fname(f)} post a contract on the ${m ? monsterName(m).toLowerCase() : 'monster'} in ${cname(a.cid)}.`);
+    log(s, `${fname(f)} post a contract on the ${ruin ? 'ruin' : m ? monsterName(m).toLowerCase() : 'monster'} in ${cname(a.cid)}.`);
     return true;
   }
   if (a.type === 'dealExpose') { done.expose = true; applyExpose(s, f, a); return true; }
@@ -308,10 +344,14 @@ export function settleMonsterContract(s, cid, killer, vp = 0) {
   if (!hit.length) return false;
   d.bounties = d.bounties.filter((b) => !hit.includes(b)); let paid = false;
   for (const b of hit) {
+    if (s.opts.trio && killer === 'vagabond' && !b.claimed) { // an unclaimed job pays nothing; it stays up while the pack lives
+      if (monsterAt(s, cid)) { d.bounties.push(b); continue; }
+      P(s, b.by).hand.push(...b.cards); log(s, `The ${b.what} is slain, though no witcher had taken the contract; ${fname(b.by)} take back the payment.`); continue;
+    }
     if (killer === 'vagabond') {
       P(s, 'vagabond').hand.push(...b.cards);
       log(s, `The Witcher collects ${fname(b.by)}'s contract on the ${b.what}.`);
-      addVP(s, 'vagabond', (s.opts.contractBonus ?? 1) + (paid ? 0 : vp), 'bounty'); paid = true;
+      addVP(s, 'vagabond', (s.opts.trio ? (s.opts.trioBonus ?? 0) : (s.opts.contractBonus ?? 1)) + (paid ? 0 : vp), 'bounty'); paid = true; // three witchers: the monster's worth, no bonus
     } else {
       P(s, b.by).hand.push(...b.cards);
       log(s, `The ${b.what} is dead before the Witcher came; ${fname(b.by)} take back the payment.`);
@@ -366,6 +406,14 @@ export function dealPick(s, f, actions, cv) {
     }
     const loan = acts.find((a) => a.type === 'guildLoan');
     if (loan && p.hand.length === 0 && s.round > 2) return loan;
+  }
+  // Three witchers: hire them for a monster on or next to our soldiers or buildings, or to clear a ruin
+  // where we hold ground, when a witcher is within three steps of it.
+  if (s.opts.trio && v && p.hand.length >= 2) {
+    const near = (cid) => pawns(s).some((w) => w.loc.k === 'c' && (w.loc.id === cid || ADJ[w.loc.id].includes(cid) || ADJ[w.loc.id].some((n) => ADJ[n].includes(cid) || ADJ[n].some((m) => ADJ[m].includes(cid)))));
+    const ours = (cid) => warriors(s, cid, f) > 0 || C(s, cid).b.some((b) => b && b.f === f);
+    const cs = acts.filter((a) => a.type === 'dealContract' && near(a.cid) && (a.target === 'ruin' ? ours(a.cid) : ours(a.cid) || ADJ[a.cid].some((n) => C(s, n).b.some((b) => b && b.f === f))));
+    if (cs.length) return cheapest(s, f, cs, cv);
   }
   // Hire the Witcher for a monster sitting on our soldiers that we'd rather not fight ourselves.
   const vcm = vbHere(s);

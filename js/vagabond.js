@@ -1,5 +1,5 @@
 import { monsterTarget, monsterAt, monsterPower, huntHook, witcherCoin } from './monsters.js';
-import { setWorkedFor, bountiesAt, pactBetween } from './deals.js';
+import { setWorkedFor, bountiesAt, pactBetween, openJobs, claimJob, jobName, settleRuinContract } from './deals.js';
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
 import { hasUp } from './treasury.js';
@@ -270,7 +270,7 @@ async function doAction(s, a) {
         if (it) v.items.push({ t: it, x: false, d: false });
         log(s, p.team ? `${pawnName(v.char)} clears the ruin in ${cname(cid)}${it ? ` and finds a ${it}` : ''}.` : `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
         await fx(s, { k: 'place', f: 'vagabond', cid });
-        if (p.team && s.opts.trioExploreVP !== true) witcherCoin(s, 1); else addVP(s, 'vagabond', 1, 'exploring'); // three witchers: ruins pay coin, not points
+        if (p.team && s.opts.trioExploreVP !== true) { witcherCoin(s, 1); settleRuinContract(s, cid); } else addVP(s, 'vagabond', 1, 'exploring'); // three witchers: ruins pay coin, not points, or a contract
         break;
       }
       case 'aid': await aid(s, a); break;
@@ -396,11 +396,14 @@ async function trioTurn(s) {
     if (!pawns(s).some((w) => w.i === v.who)) { const nx = live().find((i) => !done.has(i)); if (nx === undefined) break; usePawn(s, nx); }
     let acts = daylightActions(s);
     for (const a of acts) if (a.type === 'move' || a.type === 'leave' || (a.type === 'lair' && a.fid !== undefined && loc(s).k === 'c')) { const to = a.type === 'lair' ? { k: 'f', id: a.fid } : { k: 'c', id: a.to }; if (crowds(s, to)) { a.crowd = true; a.path[a.path.length - 1].label += ' (Vesemir would fall)'; } }
+    // Contracts posted by the factions (monsters and ruins): take one on, and it must be done in 3 turns.
+    for (const b of openJobs(s)) if (!b.claimed) acts.splice(acts.length - 1, 0, { type: 'claim', id: b.id, cid: b.cid, path: [{ v: 'Claim', label: 'Take a contract' }, { v: 'j' + b.id, label: `${jobName(b)} in ${cname(b.cid)} (${fname(b.by)})`, clearing: b.cid }] });
     if (p.human) {
       for (const w of pawns(s)) if (w.i !== v.who) acts.splice(acts.length - 1, 0, { type: 'pawn', i: w.i, at: w.loc.k === 'c' ? [w.loc.id] : undefined, path: [{ v: 'W' + w.i, label: pawnName(w.char), clearing: w.loc.k === 'c' ? w.loc.id : undefined }] });
     } else acts = acts.filter((a) => !a.crowd);
     const a = await chooseAction(s, 'vagabond', acts, `${pawnName(v.char)}'s Daylight`, {});
     if (a && a.type === 'pawn') { usePawn(s, a.i); continue; }
+    if (a && a.type === 'claim') { claimJob(s, a.id); continue; }
     if (!a || a.type === 'end' || a.type === 'hideout') {
       if (a && a.type === 'hideout') { await doAction(s, a); await step(s); }
       if (p.human && (!a || a.type === 'end')) break;
@@ -428,11 +431,28 @@ async function trioTurn(s) {
 }
 
 // ---------------- AI ----------------
+// Three witchers: take on a contract when a witcher is within two steps of it and can do the job, and
+// no more than three at once (a broken contract costs a point).
+function stepsFrom(from) { const d = new Map([[from, 0]]); const q = [from]; while (q.length) { const x = q.shift(); if (d.get(x) >= 3) continue; for (const n of ADJ[x]) if (!d.has(n)) { d.set(n, d.get(x) + 1); q.push(n); } } return d; }
+function jobValue(s, a) {
+  const jobs = openJobs(s); if (jobs.filter((b) => b.claimed).length >= 3) return -1;
+  const b = jobs.find((x) => x.id === a.id); if (!b) return -1;
+  let best = 9;
+  for (const w of pawns(s)) {
+    if (w.loc.k !== 'c') continue;
+    const d = stepsFrom(w.loc.id).get(b.cid); if (d === undefined) continue;
+    const swords = w.items.filter((i) => i.t === 'sword' && !i.d).length; const m = monsterAt(s, b.cid);
+    const able = b.target === 'ruin' ? (w.char === 'tinker' || w.items.some((i) => i.t === 'torch' && !i.d)) && (!m || swords >= 2) : swords >= Math.min(3, (m ? m.hp : 1));
+    if (able) best = Math.min(best, d);
+  }
+  return best <= 2 ? 3.6 - best * 0.6 + b.cards.length * 0.3 : -1;
+}
 function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;
   let g = 0;
   if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
-  for (const b of bountiesAt(s, cid)) if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
+  for (const b of openJobs(s)) if (b.claimed && b.cid === cid) g += b.target === 'ruin' ? 4 : 3; // three witchers: a job we took on
+  for (const b of bountiesAt(s, cid)) if (b.target === 'ruin') continue; else if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
   if (v.quests.some((q) => q.suit === suitOf(cid))) g += 1.2;
   for (const o of s.players) {
     if (o.f === 'vagabond' || !hasPieces(s, cid, o.f)) continue;
@@ -497,7 +517,8 @@ export const ai = {
     for (const a of actions) {
       let val = -1;
       switch (a.type) {
-        case 'explore': val = 4; break;
+        case 'explore': val = 4 + (openJobs(s).some((b) => b.target === 'ruin' && b.cid === a.cid && b.claimed) ? 2 : 0); break;
+        case 'claim': val = jobValue(s, a); break;
         case 'quest': val = 3.2; break;
         case 'craft': { const c = p.hand.find((k) => k.id === a.card); const info = CARD_INFO[c.key]; val = info.kind === 'item' ? 1.5 + info.vp : 1; break; }
         case 'repair': val = ['sword', 'boot', 'torch'].includes(a.t) ? 2.2 : 1; break;

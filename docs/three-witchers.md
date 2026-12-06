@@ -98,7 +98,7 @@ Run 300 campaign bot games after each step and compare against today:
   - how often Ciri is caught (aim for once or twice a game)
 - **Vesemir:** deaths per game (should be near zero for bots).
 
-## 5. Build order
+## 5. Build order (steps 1 to 4 built, Dec 2026)
 1. Scoring: no monster VP outside contracts, and the Hunt left out of it. Measured with one witcher.
 2. Three pawns moving and acting (`pawns(s)`, the swap of `p.vb` while each acts, the bot playing each), with:
    - Ciri arriving from the first rift

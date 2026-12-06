@@ -1635,7 +1635,7 @@ function clearingTipSeen(cid) {
   if (rift) rows.push(`<div style="color:#9fd8ff"><b>A rift</b>${rift.known ? `: ${RIFTS[rift.kind]} (revealed)` : ' (what it holds is hidden)'}. Expose it under Deals.</div>`);
   const fort = st.tok.find((t) => t.t === 'fort');
   if (fort) rows.push(`<div><b>${FORT[fort.f]}</b> (${FACTIONS[fort.f].short}): its defenders deal one hit more.</div>`);
-  for (const b of bountiesAt(S, cid, true)) if (b.for) rows.push(`<div><b>Emperor's gold</b> on ${FACTIONS[b.target].short}: Nilfgaard pay the Scoia'tael ${b.cards.length} card${b.cards.length > 1 ? 's' : ''} and 1 VP to strike here</div>`); else rows.push(`<div><b>${b.target === 'monster' ? 'Contract' : 'Bounty'}</b> on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})</div>`);
+  for (const b of bountiesAt(S, cid, true)) if (b.for) rows.push(`<div><b>Emperor's gold</b> on ${FACTIONS[b.target].short}: Nilfgaard pay the Scoia'tael ${b.cards.length} card${b.cards.length > 1 ? 's' : ''} and 1 VP to strike here</div>`); else { const job = b.target === 'monster' || b.target === 'ruin'; rows.push(`<div><b>${job ? 'Contract' : 'Bounty'}</b> on ${job ? `the ${b.what}` : FACTIONS[b.target].short}, posted by ${FACTIONS[b.by].short} (${b.cards.length} card${b.cards.length > 1 ? 's' : ''})${b.claimed ? `, taken by the witchers (${Math.max(0, 3 - b.claimed.turns)} turn${3 - b.claimed.turns === 1 ? '' : 's'} left)` : ''}</div>`); }
   return rows.join('');
 }
 // ---- Tooltips and pop-outs ----
@@ -1823,7 +1823,7 @@ function stoneRows(p) {
 function bountyRows(f) {
   const bs = ((S.deals && S.deals.bounties) || []).filter((b) => b.by === f || b.target === f);
   const al = f === 'alliance' ? ((S.deals && S.deals.bounties) || []).filter((b) => b.for) : [];
-  return al.map((b) => `<div class="row">Nilfgaard pay to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}</div>`).join('') + bs.map((b) => b.for ? `<div class="row">${b.by === f ? `Paid the Scoia'tael to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}` : `Nilfgaard paid the Scoia'tael to strike them in ${cname(b.cid)}`}</div>` : `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' ? 'contract' : 'bounty'} on ${b.target === 'monster' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
+  return al.map((b) => `<div class="row">Nilfgaard pay to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}</div>`).join('') + bs.map((b) => b.for ? `<div class="row">${b.by === f ? `Paid the Scoia'tael to strike ${FACTIONS[b.target].short} in ${cname(b.cid)}` : `Nilfgaard paid the Scoia'tael to strike them in ${cname(b.cid)}`}</div>` : `<div class="row">${b.by === f ? `Posted a ${b.target === 'monster' || b.target === 'ruin' ? 'contract' : 'bounty'} on ${b.target === 'monster' || b.target === 'ruin' ? `the ${b.what}` : FACTIONS[b.target].short} in ${cname(b.cid)}${b.claimed ? ' (taken)' : ''}` : `${FACTIONS[b.by].short} put a bounty on them in ${cname(b.cid)}`}</div>`).join('');
 }
 // What a faction has left to put on the map, all public: so you can see the end of a track coming.
 function piecesHTML(p) {
