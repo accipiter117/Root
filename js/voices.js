@@ -84,8 +84,8 @@ function setup(ac) {
 // pulse (harmonics falling away steeply, not a raw sawtooth) with breath mixed in, through three
 // vowel formants and a warm low path; the pitch glides through the phrase with a little jitter
 // instead of stepping per syllable; syllables swell and fade and run together within a word; the
-// consonants are soft hisses, stops (a short silence and a tiny burst), hums (m, n) and glides
-// (l, r); and the whole voice sits in a small warm room (voiceRoom()).
+// consonants are stops (a short silence), hums (m, n) and glides (l, r), with no hissing (it
+// sounded like scuffing); and the whole voice sits in a small warm room (voiceRoom()).
 const VOWEL3 = [[730, 1090, 2440], [530, 1840, 2480], [390, 1990, 2550], [570, 840, 2410], [440, 1020, 2240], [500, 1500, 2500], [660, 1700, 2400], [490, 1350, 1690]];
 let GLOTTAL = null; let GLOTTAL_CTX = null;
 function glottal() {
@@ -121,14 +121,9 @@ function utter(P, K, at, pan, level, shift, dest = out) {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600 * form; lp.Q.value = 0.4;
   const env = ctx.createGain(); env.gain.value = 0;
   mix.connect(lp).connect(env);
-  // Consonant hiss: filtered noise with its own envelope.
-  const cons = ctx.createBufferSource(); cons.buffer = noise; cons.loop = true; cons.loopStart = Math.random() * 0.5;
-  const cf = ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.Q.value = 1.6;
-  const cenv = ctx.createGain(); cenv.gain.value = 0;
-  cons.connect(cf).connect(cenv);
   const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
   const tail = ctx.createGain(); tail.gain.value = level * K.loud * 11 * (K.grunt ? 1.6 : 1);
-  env.connect(tail); cenv.connect(tail);
+  env.connect(tail);
   if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner).connect(dest); } else tail.connect(dest);
 
   const setV = (v, t, tc) => { F.forEach((f, i) => f.frequency.setTargetAtTime(v[i] * form, t, tc)); };
@@ -146,23 +141,14 @@ function utter(P, K, at, pan, level, shift, dest = out) {
     const peak = (inWord === 0 ? 0.2 : 0.16) * rnd(0.9, 1.08);
     if (!K.grunt) { // a consonant before the vowel, of one of four kinds
       const r = Math.random();
-      if (r < 0.32) { // a hiss: s, sh, f, th
-        const cl = rnd(0.05, 0.085); const band = [5600, 3000, 1900, 4200][Math.floor(Math.random() * 4)];
-        cf.frequency.setValueAtTime(band, t);
-        env.gain.setTargetAtTime(0.03, t, 0.02);
-        cenv.gain.setTargetAtTime(rnd(0.012, 0.028), t, 0.012); cenv.gain.setTargetAtTime(0, t + cl * 0.7, 0.015);
-        t += cl;
-      } else if (r < 0.58) { // a stop: p, t, k, b, d, g (a little silence, then a tiny burst)
-        const cl = rnd(0.03, 0.05);
+      if (r < 0.35) { // a stop: p, t, k, b, d, g (just a short silence; the noise bursts and hisses are gone, they read as scuffing)
         env.gain.setTargetAtTime(0.0, t, 0.008);
-        cf.frequency.setValueAtTime(rnd(1500, 4000), t + cl);
-        cenv.gain.setValueAtTime(0, t + cl); cenv.gain.linearRampToValueAtTime(rnd(0.012, 0.022), t + cl + 0.006); cenv.gain.linearRampToValueAtTime(0, t + cl + 0.02);
-        t += cl + 0.012;
-      } else if (r < 0.74) { // a hum: m, n (low and closed)
+        t += rnd(0.03, 0.05);
+      } else if (r < 0.6) { // a hum: m, n (low and closed)
         const cl = rnd(0.045, 0.07);
         setV([260, 1000, 2300], t, 0.015); env.gain.setTargetAtTime(peak * 0.38, t, 0.02);
         t += cl;
-      } else if (r < 0.88) { // a glide: l, r, w, y (the formants slide into the vowel)
+      } else if (r < 0.82) { // a glide: l, r, w, y (the formants slide into the vowel)
         setV([380, Math.random() < 0.5 ? 1100 : 1300, 2000], t, 0.015);
         t += rnd(0.03, 0.05);
       }
@@ -187,7 +173,7 @@ function utter(P, K, at, pan, level, shift, dest = out) {
     }
   }
   const end = t + 0.35;
-  for (const node of [osc, vib, jit, air, cons]) { node.start(at); node.stop(end); }
+  for (const node of [osc, vib, jit, air]) { node.start(at); node.stop(end); }
   return end - at;
 }
 
