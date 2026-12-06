@@ -3285,6 +3285,7 @@ $('btnRestart').innerHTML = SVG('<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8
 $('btnMenu').addEventListener('click', (e) => { e.stopPropagation(); menuOpen($('menuPop').classList.contains('hidden')); });
 document.addEventListener('click', (e) => { if (!e.target.closest('#menuPop, #btnMenu')) menuOpen(false); });
 $('btnLog').addEventListener('click', () => menuOpen(false));
+$('btnForge').addEventListener('click', () => { menuOpen(false); window.open('voice/', '_blank'); });
 $('btnNew').addEventListener('click', () => menuOpen(false));
 // Tapping the map puts a raised hand away.
 $('mapWrap').addEventListener('click', () => { if (fanUp) { fanUp = false; render(); } }, true);

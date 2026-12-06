@@ -29,6 +29,12 @@ Each moment has its own shape in `KINDS`:
 - Attacks are loud, with the squad joining in.
 - Hits are a single grunt.
 
+## Tuning voices: the Voice Forge
+
+Open it from the game menu (Voice Forge) or at `voice/`. Pick a voice (any faction, Jaskier, or a monster), press a moment or type a line, and move the sliders: when you let go you hear the change, with the same babble each time so only your change differs. "Shipped, then mine" plays the original and then yours. Starting points push a voice towards a type (old gentleman, brute, noble drawl, clipped officer, elven, and so on).
+
+Tuning saves in your browser and the game uses it straight away (untick "Hear my tuning in the game" to hear the shipped voices again). To make it permanent for everyone, press "Copy all for Claude" and paste the result to Claude, who folds it into `js/voices.js`.
+
 ## Adding real recordings later
 
 1. Record or generate each line as a short mono clip, ideally under 2 seconds. Save it as `.m4a` (AAC), the same format as the music copies.

@@ -42,11 +42,18 @@ export const CLIPS = {};
 
 const VOWELS = [[730, 1090], [530, 1840], [300, 2290], [570, 840], [300, 870], [500, 1500], [660, 1700]];
 
-let ctx = null; let out = null; let noise = null;
+let ctx = null; let out = null; let noise = null; let master = null;
 let vol = (() => { try { const v = parseFloat(localStorage.getItem('woodland-voicevol')); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8; } catch (_) { return 0.8; } })();
 export const spoken = {}; // lines said, by kind (for tests)
 const last = {}; let busy = 0; let tapAt = -1; let taps = 0; let tapT = 0;
-const rnd = (a, b) => a + Math.random() * (b - a);
+let rand = Math.random; // swapped for a seeded stream by seeded(), so the Voice Forge can replay the same line
+const rnd = (a, b) => a + rand() * (b - a);
+/** Run fn with a seeded random stream, so a line can be heard again exactly (the Voice Forge's A/B). */
+export function seeded(seed, fn) {
+  let a = (seed >>> 0) || 1; const old = rand;
+  rand = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { return fn(); } finally { rand = old; }
+}
 
 export function voiceVolume() { return vol; }
 export function setVoiceVolume(v) {
@@ -74,7 +81,7 @@ function setup(ac) {
   const room = ctx.createConvolver(); room.buffer = voiceRoom(ctx);
   const wet = ctx.createGain(); wet.gain.value = 0.16; const dry = ctx.createGain(); dry.gain.value = 0.92;
   out.connect(soft); soft.connect(dry).connect(comp); soft.connect(room).connect(wet).connect(comp);
-  comp.connect(ctx.destination);
+  comp.connect(ctx.destination); master = comp;
   const len = ctx.sampleRate; noise = ctx.createBuffer(1, len, ctx.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 }
@@ -86,6 +93,15 @@ function setup(ac) {
 // instead of stepping per syllable; syllables swell and fade and run together within a word; the
 // consonants are stops (a short silence), hums (m, n) and glides (l, r), with no hissing (it
 // sounded like scuffing); and the whole voice sits in a small warm room (voiceRoom()).
+// Settings every voice can tune in the Voice Forge (voice/). The defaults are how every voice sounded
+// before the Forge, so a profile that leaves them out is unchanged. chest: the warm low path; bright:
+// the upper formants; vibRate: tremble speed (Hz); jitter: uneven wobble; word: most syllables in a
+// word; gap: pause between words; drawl: last syllable's length; range: how far a line rises and falls;
+// glide: how slowly the pitch slides (s); stress: lean on a word's first syllable; vowels: weights for
+// the eight vowels (VOWEL_NAMES); cons: shares of stops, hums, glides and open (no consonant).
+export const VOICE_DEFAULTS = { breath: 0.1, chest: 0.22, bright: 1, vibRate: 5.4, jitter: 0.06, word: 3, gap: 1, drawl: 1, range: 1, glide: 0.07, stress: 1.05, vowels: [1, 1, 1, 1, 1, 1, 1, 1], cons: [0.35, 0.25, 0.22, 0.18] };
+export const VOWEL_NAMES = ['ah', 'eh', 'ih', 'aw', 'oh', 'uh', 'a', 'er'];
+const pickW = (w) => { let tot = 0; for (const x of w) tot += Math.max(0, x); if (tot <= 0) return Math.floor(rand() * w.length); let r = rand() * tot; for (let i = 0; i < w.length; i++) { r -= Math.max(0, w[i]); if (r < 0) return i; } return w.length - 1; };
 const VOWEL3 = [[730, 1090, 2440], [530, 1840, 2480], [390, 1990, 2550], [570, 840, 2410], [440, 1020, 2240], [500, 1500, 2500], [660, 1700, 2400], [490, 1350, 1690]];
 let GLOTTAL = null; let GLOTTAL_CTX = null;
 function glottal() {
@@ -94,27 +110,29 @@ function glottal() {
   for (let n = 1; n < N; n++) im[n] = 1 / Math.pow(n, 1.55); // about -9 dB an octave: a voice, not a buzz
   GLOTTAL = ctx.createPeriodicWave(re, im); GLOTTAL_CTX = ctx; return GLOTTAL;
 }
-function utter(P, K, at, pan, level, shift, dest = out) {
+function utter(P0, K, at, pan, level, shift, dest = out) {
+  const P = { ...VOICE_DEFAULTS, ...P0 };
   const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1] + 0.99) * (K.grunt ? 1 : P.say) - 0.49));
+  const kUp = 1 + (K.up - 1) * P.range; const kDown = 1 + (K.down - 1) * P.range;
   const sylLen = (P.syl * 1.45) / K.fast;
   const f0 = P.pitch * shift; const form = P.form;
-  const breath = (P.breath ?? 0.1) + P.rough * 0.22; // how airy the voice is
+  const breath = P.breath + P.rough * 0.22; // how airy the voice is
   // The voice source: a glottal tone with a slow tremble (vibrato) and an uneven wobble (jitter).
-  const osc = ctx.createOscillator(); osc.setPeriodicWave(glottal()); osc.frequency.value = f0 * K.up;
-  const vib = ctx.createOscillator(); vib.frequency.value = rnd(4.6, 6.2);
+  const osc = ctx.createOscillator(); osc.setPeriodicWave(glottal()); osc.frequency.value = f0 * kUp;
+  const vib = ctx.createOscillator(); vib.frequency.value = P.vibRate * rnd(0.85, 1.15);
   const vibAmt = ctx.createGain(); vibAmt.gain.value = f0 * P.vib * 0.7; vib.connect(vibAmt).connect(osc.frequency);
-  const jit = ctx.createBufferSource(); jit.buffer = noise; jit.loop = true; jit.loopStart = Math.random() * 0.5;
+  const jit = ctx.createBufferSource(); jit.buffer = noise; jit.loop = true; jit.loopStart = rand() * 0.5;
   const jitLp = ctx.createBiquadFilter(); jitLp.type = 'lowpass'; jitLp.frequency.value = 18;
-  const jitAmt = ctx.createGain(); jitAmt.gain.value = f0 * 0.06; jit.connect(jitLp).connect(jitAmt).connect(osc.frequency);
+  const jitAmt = ctx.createGain(); jitAmt.gain.value = f0 * P.jitter; jit.connect(jitLp).connect(jitAmt).connect(osc.frequency);
   const voiced = ctx.createGain(); voiced.gain.value = 0.55; osc.connect(voiced);
-  const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true; air.loopStart = Math.random() * 0.5;
+  const air = ctx.createBufferSource(); air.buffer = noise; air.loop = true; air.loopStart = rand() * 0.5;
   const airAmt = ctx.createGain(); airAmt.gain.value = breath * 0.5; air.connect(airAmt);
   const src = ctx.createGain(); voiced.connect(src); airAmt.connect(src);
   // Three formants in parallel, plus a warm low path so the voice has a chest, not just a nose.
   const F = [6, 11, 14].map((q) => { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; return f; });
-  const FG = [1, 0.55, 0.22].map((g) => { const x = ctx.createGain(); x.gain.value = g; return x; });
+  const FG = [1, 0.55 * P.bright, 0.22 * P.bright].map((g) => { const x = ctx.createGain(); x.gain.value = g; return x; });
   const warm = ctx.createBiquadFilter(); warm.type = 'lowpass'; warm.frequency.value = 420 * form; warm.Q.value = 0.5;
-  const warmG = ctx.createGain(); warmG.gain.value = 0.22;
+  const warmG = ctx.createGain(); warmG.gain.value = P.chest;
   const mix = ctx.createGain();
   F.forEach((f, i) => { src.connect(f).connect(FG[i]).connect(mix); });
   src.connect(warm).connect(warmG).connect(mix);
@@ -128,34 +146,34 @@ function utter(P, K, at, pan, level, shift, dest = out) {
 
   const setV = (v, t, tc) => { F.forEach((f, i) => f.frequency.setTargetAtTime(v[i] * form, t, tc)); };
   setV(VOWEL3[5], at, 0.01);
-  let t = at; let inWord = 0; let wordLen = 1 + Math.floor(Math.random() * 3);
+  let t = at; let inWord = 0; const wmax = Math.max(1, Math.round(P.word)); let wordLen = 1 + Math.floor(rand() * wmax);
   const total = n * sylLen;
   for (let i = 0; i < n; i++) {
     const last1 = i === n - 1;
-    const len = sylLen * rnd(0.8, 1.25) * (last1 && K.long ? K.long : 1) * (K.grunt ? 1.8 : 1);
+    const len = sylLen * rnd(0.8, 1.25) * (last1 && K.long ? K.long : 1) * (last1 ? P.drawl : 1) * (K.grunt ? 1.8 : 1);
     const k = Math.min(1, (t - at) / Math.max(0.01, total)); // how far through the line
-    const stress = inWord === 0 ? 1.05 : 0.97; // a word leans on its first syllable
-    let p = f0 * (K.up + (K.down - K.up) * k) * stress * (1 + rnd(-P.lilt, P.lilt) * 0.35);
+    const stress = inWord === 0 ? P.stress : 1 - (P.stress - 1) * 0.6; // a word leans on its first syllable
+    let p = f0 * (kUp + (kDown - kUp) * k) * stress * (1 + rnd(-P.lilt, P.lilt) * 0.35);
     if (K.q && last1) p *= 1.1;
-    const v = VOWEL3[Math.floor(Math.random() * VOWEL3.length)];
+    const v = VOWEL3[pickW(P.vowels)];
     const peak = (inWord === 0 ? 0.2 : 0.16) * rnd(0.9, 1.08);
     if (!K.grunt) { // a consonant before the vowel, of one of four kinds
-      const r = Math.random();
-      if (r < 0.35) { // a stop: p, t, k, b, d, g (just a short silence; the noise bursts and hisses are gone, they read as scuffing)
+      const c = P.cons; const ct = Math.max(0.0001, c[0] + c[1] + c[2] + c[3]); const r = rand() * ct;
+      if (r < c[0]) { // a stop: p, t, k, b, d, g (just a short silence; the noise bursts and hisses are gone, they read as scuffing)
         env.gain.setTargetAtTime(0.0, t, 0.008);
         t += rnd(0.03, 0.05);
-      } else if (r < 0.6) { // a hum: m, n (low and closed)
+      } else if (r < c[0] + c[1]) { // a hum: m, n (low and closed)
         const cl = rnd(0.045, 0.07);
         setV([260, 1000, 2300], t, 0.015); env.gain.setTargetAtTime(peak * 0.38, t, 0.02);
         t += cl;
-      } else if (r < 0.82) { // a glide: l, r, w, y (the formants slide into the vowel)
-        setV([380, Math.random() < 0.5 ? 1100 : 1300, 2000], t, 0.015);
+      } else if (r < c[0] + c[1] + c[2]) { // a glide: l, r, w, y (the formants slide into the vowel)
+        setV([380, rand() < 0.5 ? 1100 : 1300, 2000], t, 0.015);
         t += rnd(0.03, 0.05);
       }
     }
     // The vowel: formants glide into place, the voice swells and eases off; the pitch glides there too.
     setV(v, t, 0.035);
-    osc.frequency.setTargetAtTime(p, t, 0.07);
+    osc.frequency.setTargetAtTime(p, t, P.glide);
     if (K.grunt) osc.frequency.setTargetAtTime(p * 0.65, t + len * 0.3, len * 0.4);
     else if (last1 && K.q) osc.frequency.setTargetAtTime(p * 1.16, t + len * 0.35, len * 0.35);
     else if (last1) osc.frequency.setTargetAtTime(p * 0.9, t + len * 0.4, len * 0.5); // lines settle at the end
@@ -165,8 +183,8 @@ function utter(P, K, at, pan, level, shift, dest = out) {
     const wordEnd = inWord >= wordLen || last1;
     if (wordEnd) { // between words the voice nearly stops; inside a word it only dips
       env.gain.setTargetAtTime(0, t + len * 0.85, last1 ? 0.07 : 0.03);
-      t += len + rnd(0.03, 0.08) * (K.fast > 1.15 ? 0.5 : 1);
-      inWord = 0; wordLen = 1 + Math.floor(Math.random() * 3);
+      t += len + rnd(0.03, 0.08) * (K.fast > 1.15 ? 0.5 : 1) * P.gap;
+      inWord = 0; wordLen = 1 + Math.floor(rand() * wmax);
     } else {
       env.gain.setTargetAtTime(peak * 0.35, t + len * 0.85, 0.03);
       t += len;
@@ -203,16 +221,24 @@ export function say(ac, f, kind, o = {}) {
   if (busy >= 3) return;
   last[f] = now; spoken[kind] = (spoken[kind] || 0) + 1;
   if (playClip(o.rule || 'witcher', f, kind, o.pan || 0)) return;
+  const P = o.rule === 'root' && ROOT_K[f] ? rootVoice(P0, f) : P0;
+  const dur = sayAs(ac, P, kind, o);
+  busy++; setTimeout(() => { busy--; }, dur * 1000);
+}
+/** Root's animal version of a voice. */
+export function rootVoice(P0, f) { return { ...P0, pitch: P0.pitch * (ROOT_K[f] || 1), form: P0.form * 1.3 }; }
+/** One line in voice P for moment kind, with no turn-taking (the game's say() and the Voice Forge). Returns its length (s). */
+export function sayAs(ac, P, kind, o = {}) {
+  const K = KINDS[kind]; if (!ac || !P || !K) return 0;
   setup(ac);
-  const P = o.rule === 'root' && ROOT_K[f] ? { ...P0, pitch: P0.pitch * ROOT_K[f], form: P0.form * 1.3 } : P0;
   const level = o.quiet ? 0.55 : 1;
-  const at = now + 0.03; const pan = o.pan || 0;
+  const at = ac.currentTime + 0.03; const pan = o.pan || 0;
   let dur = utter(P, K, at, pan, level, rnd(0.95, 1.05));
   for (let i = 0; i < (K.crowd || 0); i++) { // others in the squad join the shout
     const d = rnd(0.04, 0.18);
     dur = Math.max(dur, d + utter(P, K, at + d, pan + rnd(-0.15, 0.15), level * 0.6, rnd(0.85, 1.15)));
   }
-  busy++; setTimeout(() => { busy--; }, dur * 1000);
+  return dur;
 }
 
 // ---------------- The narrator: Jaskier telling the tale (the campaign prologue) ----------------
@@ -225,7 +251,9 @@ export const NARRATOR = { pitch: 104, syl: 0.15, rough: 0.12, breath: 0.16, vib:
  * stops, with pauses between). Lasts about as long as the line takes to read. Returns a function that
  * fades the line out at once (when the player skips ahead); its .dur is how long the line runs.
  */
-export function narrate(ac, text) {
+export function narrate(ac, text) { return narrateAs(ac, NARRATOR, text); }
+/** narrate() in any voice: babbles text phrase by phrase. The Voice Forge uses it for "Say this". */
+export function narrateAs(ac, P, text) {
   if (!ac || vol <= 0 || !text) return () => {};
   setup(ac);
   const bus = ctx.createGain(); bus.gain.value = 1.15; bus.connect(out);
@@ -237,7 +265,7 @@ export function narrate(ac, text) {
     const end = /[.!]\s*$/.test(ph) || i === parts.length - 1; const q = /\?\s*$/.test(ph);
     // The phrase's arch: up through the middle, down at the end; a whole sentence also falls a touch.
     const K = { n: [syl, syl], up: 1.06 - i * 0.012, down: end ? 0.82 : q ? 1.12 : 0.96, loud: 0.8, fast: 0.98, long: end ? 1.5 : 1.15, q };
-    const dur = utter(NARRATOR, K, t, 0, 1, rnd(0.98, 1.02), bus);
+    const dur = utter(P, K, t, 0, 1, rnd(0.98, 1.02), bus);
     t += dur - 0.2 + (end ? 0.5 : 0.22); // a breath between phrases, a longer one after a full stop
   });
   const stop = () => { try { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); } catch (_) { /* ignore */ } };
@@ -289,8 +317,14 @@ export function beast(ac, t, moment, o = {}) {
   const now = ac.currentTime;
   if (lastBeast[t] !== undefined && now - lastBeast[t] < 0.35) return;
   lastBeast[t] = now; spoken['beast:' + moment] = (spoken['beast:' + moment] || 0) + 1;
+  beastAs(ac, B, moment, o);
+}
+/** A monster's voice from throat B, with no turn-taking (also the Voice Forge). Returns its length (s). */
+export function beastAs(ac, B, moment, o = {}) {
+  const M = BEAST_MOMENTS[moment] || BEAST_MOMENTS.growl;
+  if (!ac || !B) return 0;
   setup(ac);
-  const at = now + 0.02; const dur = B.len * M.len * rnd(0.9, 1.15); const end = at + dur;
+  const at = ac.currentTime + 0.02; const dur = B.len * M.len * rnd(0.9, 1.15); const end = at + dur;
   const f0 = B.f0 * M.up * rnd(0.92, 1.08); const f1 = B.f1 * (M.fall ? 0.55 : 1) * M.up;
   const osc = ctx.createOscillator(); osc.type = B.wave;
   osc.frequency.setValueAtTime(f0, at);
@@ -299,7 +333,7 @@ export function beast(ac, t, moment, o = {}) {
   else osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), end);
   const tone = ctx.createGain(); tone.gain.value = B.hiss ? 0.35 : 0.9;
   osc.connect(tone);
-  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true; hiss.loopStart = Math.random() * 0.5;
+  const hiss = ctx.createBufferSource(); hiss.buffer = noise; hiss.loop = true; hiss.loopStart = rand() * 0.5;
   const band = ctx.createBiquadFilter(); band.type = 'bandpass'; band.frequency.value = B.band; band.Q.value = B.hiss ? 0.7 : 1.4;
   const raspG = ctx.createGain(); raspG.gain.value = B.rasp * (B.hiss ? 1.4 : 0.9);
   hiss.connect(band).connect(raspG);
@@ -318,4 +352,28 @@ export function beast(ac, t, moment, o = {}) {
   if (panner) { panner.pan.value = Math.max(-1, Math.min(1, o.pan || 0)); env.connect(panner).connect(out); } else env.connect(out);
   const stopAt = end + 0.4;
   for (const n of [osc, hiss, lfo].filter(Boolean)) { n.start(at); n.stop(stopAt); }
+  return dur;
 }
+
+// ---------------- Tuning (the Voice Forge, voice/index.html) ----------------
+// The Forge saves its changes as { voices: { faction: {...} }, narrator: {...}, beasts: { kind: {...} } }
+// under woodland-voice-tuning. While woodland-voice-live isn't 'off', they're laid over the shipped
+// voices here, so the game in this browser speaks with them straight away.
+const clone = (o) => JSON.parse(JSON.stringify(o));
+export const SHIPPED = { voices: clone(PROFILES), narrator: clone(NARRATOR), beasts: clone(BEASTS) };
+export const TABLES = { voices: PROFILES, narrator: NARRATOR, beasts: BEASTS, kinds: KINDS, moments: BEAST_MOMENTS, rootK: ROOT_K };
+/** Put the shipped voices back, then lay tuning t over them. */
+export function applyTuning(t) {
+  for (const f of Object.keys(PROFILES)) PROFILES[f] = clone(SHIPPED.voices[f]);
+  for (const k of Object.keys(NARRATOR)) delete NARRATOR[k]; Object.assign(NARRATOR, clone(SHIPPED.narrator));
+  for (const b of Object.keys(BEASTS)) BEASTS[b] = clone(SHIPPED.beasts[b]);
+  if (!t) return;
+  for (const [f, v] of Object.entries(t.voices || {})) if (PROFILES[f]) Object.assign(PROFILES[f], v);
+  if (t.narrator) Object.assign(NARRATOR, t.narrator);
+  for (const [b, v] of Object.entries(t.beasts || {})) if (BEASTS[b]) Object.assign(BEASTS[b], v);
+}
+try {
+  if (localStorage.getItem('woodland-voice-live') !== 'off') applyTuning(JSON.parse(localStorage.getItem('woodland-voice-tuning') || 'null'));
+} catch (_) { /* ignore */ }
+/** An analyser on everything the voices play (the Forge's scope). */
+export function voiceScope(ac) { setup(ac); const a = ac.createAnalyser(); a.fftSize = 2048; master.connect(a); return a; }
