@@ -26,6 +26,15 @@ export function epilogueScenes(s, full = true) {
   const pick = (key, arr) => arr[hash(`${s.seed}:${key}`) % arr.length];
   const ch = s.chron || {};
   const P = (f) => s.players.find((p) => p.f === f);
+  // Who ruled Redania at the end, for the story: Dijkstra (the Charismatic leader) or Radovid (the
+  // Despot), whichever Redania had on the throne most recently; Radovid if it never had either.
+  const RED_LORD = (() => {
+    const e = P('eyrie') && P('eyrie').ey; if (!e) return 'radovid';
+    const seq = [...(e.usedLeaders || [])]; if (e.leader) seq.push(e.leader);
+    for (let i = seq.length - 1; i >= 0; i--) { if (seq[i] === 'charismatic') return 'dijkstra'; if (seq[i] === 'despot') return 'radovid'; }
+    return 'radovid';
+  })();
+  const DJ = RED_LORD === 'dijkstra';
   const has = (f) => !!P(f);
   const ruled = (f) => s.board.filter((c) => ruler(s, c.id) === f).map((c) => c.id);
   const firstRuled = (f) => Object.entries(ch.first || {}).filter(([, r]) => r === f).length;
@@ -56,7 +65,8 @@ export function epilogueScenes(s, full = true) {
   // ---- The crown ----
   const WIN = {
     marquise: ['In the end it was the Golden Sun. Emperor Emhyr took the North the way he took everything: patiently, and then all at once.', 'Nilfgaard won, of course. Empires usually do. It is the one thing they are truly good at.'],
-    eyrie: ['It was Radovid who won it. The mad king, the clever king; by the end nobody dared call him anything but king.', 'Redania held the North, and Radovid held Redania by the throat. A victory, I suppose, if you were not standing too near the pyres.'],
+    eyrie: DJ ? ['It was Redania that won it, and Sigismund Dijkstra who sat behind the throne. He never wore the crown. He never needed to.', 'Redania held the North, and Dijkstra held Redania, by its purse strings and its secrets. The spymaster outlasted every king who ever doubted him.']
+      : ['It was Radovid who won it. The mad king, the clever king; by the end nobody dared call him anything but king.', 'Redania held the North, and Radovid held Redania by the throat. A victory, I suppose, if you were not standing too near the pyres.'],
     alliance: ['And then the impossible happened. The Scoia\'tael won. The elves who had nothing took everything, and the humans were left to learn what it is to be the ones hiding in the woods.',
       'The elves won. I know, I know. Nobody believes me either, until they travel north and find the signposts written in Elder Speech.'],
     vagabond: [`Would you believe it? The war was won by a witcher. ${wName} wanted no part of it, and so of course it all fell to ${him}.`,
@@ -127,15 +137,22 @@ export function epilogueScenes(s, full = true) {
     eyrie() {
       const t = id('Tretogor'); const tr = t >= 0 ? ruler(s, t) : 'eyrie';
       if (tr && tr !== 'eyrie') return [pick('tret', [`Tretogor fell to ${nm(tr)}. I watched Redanian banners burn in its square, and I am not ashamed to say I wept a little, mostly for the wine cellars.`,
-        `Tretogor itself was taken by ${nm(tr)}. Radovid fled the city by a passage only he knew about. Or so he claims; I suspect his servants knew too.`])];
-      if ((ch.coups || 0) >= 2) return [pick('coups', ['Radovid lost the war at his own court. Coup after coup, plot after plot; by the end his own nobles feared him more than they feared Nilfgaard.',
+        DJ ? `Tretogor itself was taken by ${nm(tr)}. Dijkstra was gone a day before the gates broke, along with the treasury. Nobody was surprised; least of all, I suspect, the treasury.`
+          : `Tretogor itself was taken by ${nm(tr)}. Radovid fled the city by a passage only he knew about. Or so he claims; I suspect his servants knew too.`])];
+      if ((ch.coups || 0) >= 2) return [pick('coups', DJ ? ['Dijkstra lost the war at court, which is a strange thing to say of a spymaster. Plot followed plot; for once, the man who knew every secret could not keep up with them.',
+        'Redania could have won, had its nobles stopped scheming long enough. Dijkstra unpicked every coup in the end, but each one cost him a season, and he ran out of seasons.']
+        : ['Radovid lost the war at his own court. Coup after coup, plot after plot; by the end his own nobles feared him more than they feared Nilfgaard.',
         'Redania could have won, if Radovid had spent less time hanging his own advisors. Every coup cost him a season, and he had more coups than seasons.'])];
       const r = ruled('eyrie').length / (firstRuled('eyrie') || 1);
-      return [r >= 1 ? pick('red+', ['Redania did not take the crown, but it gave ground to no one. Radovid called it a victory, and had anyone who disagreed hanged.',
+      return [r >= 1 ? pick('red+', DJ ? ['Redania did not take the crown, but it gave ground to no one. Dijkstra called it good business, and sent the bill to everyone else.',
+        'Redania came out of it bloodied but whole, and larger than before. Dijkstra went back to Tretogor, counted his coin and his informers, and found both had grown.']
+        : ['Redania did not take the crown, but it gave ground to no one. Radovid called it a victory, and had anyone who disagreed hanged.',
         'Redania came out of it bloodied but whole, and larger than before. Radovid went back to Tretogor and started planning the next war.'])
-        : pick('red-', ['Redania was pushed back towards its own heartland, snarling all the way. Radovid never forgave the North for it.',
+        : pick('red-', DJ ? ['Redania was pushed back towards its own heartland. Dijkstra let it go without a fight he could not afford; he always knew the price of things.',
+          'The Redanian army limped home with fewer banners than it set out with. Dijkstra already knew whose fault it was, and had the letters to prove it.']
+          : ['Redania was pushed back towards its own heartland, snarling all the way. Radovid never forgave the North for it.',
           'The Redanian army limped home with fewer banners than it set out with. Radovid blamed his generals, then the Church, then the weather.']),
-      heldAll('Tretogor', 'eyrie') ? 'Tretogor never fell, though. Not once. Whatever else you say about Radovid, his walls were good.' : null];
+      heldAll('Tretogor', 'eyrie') ? `Tretogor never fell, though. Not once. Whatever else you say about ${DJ ? 'Dijkstra' : 'Radovid'}, ${DJ ? 'he knew every plot against those walls before its plotters did' : 'his walls were good'}.` : null];
     },
     alliance() {
       const home = s.scoiaHome ?? id('Dol Blathanna'); const held = ruler(s, home) === 'alliance';
