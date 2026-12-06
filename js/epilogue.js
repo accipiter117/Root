@@ -49,28 +49,36 @@ export function epilogueScenes(s, full = true) {
       'So. Twenty years gone, and the bards still get it wrong. All but one. Fill my cup, and I will tell it properly.',
       'You want the end of the story? Everyone wants the end. Very well, but you will hear it the way it happened, not the way the victors paint it.',
     ]),
-    s.round <= 11 ? 'It was over quicker than anyone dared hope, which is to say it still took far too long.'
-      : s.round >= 16 ? 'It dragged on through more winters than any of us had boots for.' : null,
+    s.round <= 11 ? pick('short', ['It was over quicker than anyone dared hope, which is to say it still took far too long.', 'It was a short war, as wars go. Tell that to the widows.'])
+      : s.round >= 16 ? pick('long', ['It dragged on through more winters than any of us had boots for.', 'It went on so long that children born in its first spring were carrying spears by its last.']) : null,
   ], true);
 
   // ---- The crown ----
   const WIN = {
     marquise: ['In the end it was the Golden Sun. Emperor Emhyr took the North the way he took everything: patiently, and then all at once.', 'Nilfgaard won, of course. Empires usually do. It is the one thing they are truly good at.'],
     eyrie: ['It was Radovid who won it. The mad king, the clever king; by the end nobody dared call him anything but king.', 'Redania held the North, and Radovid held Redania by the throat. A victory, I suppose, if you were not standing too near the pyres.'],
-    alliance: ['And then the impossible happened. The Scoia\'tael won. The elves who had nothing took everything, and the humans were left to learn what it is to be the ones hiding in the woods.'],
-    vagabond: [`Would you believe it? The war was won by a witcher. ${wName} wanted no part of it, and so of course it all fell to ${him}.`],
-    guilds: ['Novigrad won. Not with swords, mind you. With ledgers. When the smoke cleared, every crown in the North owed the guilds money, and a crown in debt is a crown that does as it is told.'],
-    church: ['The Eternal Fire won, and the North burned bright for it. I will say no more about that, for I have friends who were not so lucky.'],
-    mahakam: ['The dwarves won. Nobody saw it coming except the dwarves, who had been saying so for three hundred years.'],
-    skellige: ['Skellige won the war, which surprised everyone, Skellige included. The islanders came for plunder and stayed for the crown.'],
+    alliance: ['And then the impossible happened. The Scoia\'tael won. The elves who had nothing took everything, and the humans were left to learn what it is to be the ones hiding in the woods.',
+      'The elves won. I know, I know. Nobody believes me either, until they travel north and find the signposts written in Elder Speech.'],
+    vagabond: [`Would you believe it? The war was won by a witcher. ${wName} wanted no part of it, and so of course it all fell to ${him}.`,
+      `The kings fought, the priests preached, the merchants counted, and in the end a witcher outlasted the lot of them. ${wName} still insists it was an accident.`],
+    guilds: ['Novigrad won. Not with swords, mind you. With ledgers. When the smoke cleared, every crown in the North owed the guilds money, and a crown in debt is a crown that does as it is told.',
+      'The guilds won the war without ever quite fighting it. They simply waited until everyone else was bankrupt, and then bought what was left.'],
+    church: ['The Eternal Fire won, and the North burned bright for it. I will say no more about that, for I have friends who were not so lucky.',
+      'The Church of the Eternal Fire came out on top. The priests called it a miracle. The mages, the few left, called it something else, quietly.'],
+    mahakam: ['The dwarves won. Nobody saw it coming except the dwarves, who had been saying so for three hundred years.',
+      'Mahakam won the war, and the dwarves have not let anyone forget it since. Every tavern from Vergen to Novigrad has a dwarf who will tell you how, at length.'],
+    skellige: ['Skellige won the war, which surprised everyone, Skellige included. The islanders came for plunder and stayed for the crown.',
+      'The islanders won it. They came over the sea for silver and found a whole kingdom lying about unguarded, so they took that too.'],
   };
   const co = (s.coWinners || (s.coWinner ? [s.coWinner] : [])).filter((f) => f !== W);
   add(W ? frameOf(W) : null, 2.2, [
     W ? pick('win', WIN[W] || [`${cap(nm(W))} won the war.`]) : 'Nobody won, in the end. They simply ran out of soldiers.',
-    lateSteal ? `And the cheek of it! ${cap(nm(ledMost[0]))} had led for most of the war, and ${nm(W)} snatched it away at the very end.`
-      : second && margin <= 8 ? `It was a near thing. ${cap(nm(second.f))} came within a whisker of it, and ${second.f === 'vagabond' ? 'has been insufferable about it' : 'have been bitter about it'} ever since.`
-        : margin >= 30 ? 'It was not close. By the end the others were not fighting for victory, only for whatever scraps they could keep.' : null,
-    co.length ? `${cap(co.map(nm).join(' and '))} shared in the spoils, as allies do when the winning side remembers them.` : null,
+    lateSteal ? pick('steal', [`And the cheek of it! ${cap(nm(ledMost[0]))} had led for most of the war, and ${nm(W)} snatched it away at the very end.`,
+      `${cap(nm(ledMost[0]))} had all but measured the throne for a cushion. Then ${nm(W)} came from behind and took the chair.`])
+      : second && margin <= 8 ? pick('close', [`It was a near thing. ${cap(nm(second.f))} came within a whisker of it, and ${second.f === 'vagabond' ? 'has been insufferable about it' : vb3(second.f, 'has been bitter about it', 'have been bitter about it')} ever since.`,
+        `Mind you, it was close. Had ${nm(second.f)} marched a day sooner, I would be singing a different song tonight.`])
+        : margin >= 30 ? pick('rout', ['It was not close. By the end the others were not fighting for victory, only for whatever scraps they could keep.', 'It was no contest. The others spent the last years of the war arguing over who would come second.']) : null,
+    co.length ? pick('co', [`${cap(co.map(nm).join(' and '))} shared in the spoils, as allies do when the winning side remembers them.`, `And ${co.map(nm).join(' and ')}, who had stood beside them through it all, got a seat at the victory feast and a share of the plate.`]) : null,
     s.allyMissed ? `${cap(nm(s.allyMissed))} had been their ally, but stood too far behind when the reckoning came, and got a handshake and nothing else.` : null,
   ], true);
 
@@ -93,32 +101,51 @@ export function epilogueScenes(s, full = true) {
   if (dead.length && dead[0][1] >= 8 && (!flipped.length || dead[0][0] !== flipped[0][0])) {
     const c = dead[0][0];
     add([c], 2.8, [
-      `But if you want to know where the war was truly fought, go to ${place(c)}. Every spring the ploughs still turn up bones there.`,
+      pick('blood', [`But if you want to know where the war was truly fought, go to ${place(c)}. Every spring the ploughs still turn up bones there.`,
+        `The worst of it was at ${place(c)}. They say the crows there grew so fat they forgot how to fly.`,
+        `If you ever pass through ${place(c)}, raise a cup. More men died there than anywhere else in that war, and few of them knew why.`]),
       killers.length ? `${cap(nm(killers[0][0]))} did the most killing in that war, and ${killers[0][0] === 'vagabond' ? 'never speaks of it' : vb3(killers[0][0], 'still sings about it', 'still sing about it')}.` : null,
     ], true);
   }
 
   // ---- Each faction's own ending ----
+  const rounds = (ch.lead || []).length || 1;
+  const heldAll = (name, f) => { const c = id(name); return c >= 0 && ruler(s, c) === f && (((ch.held || {})[c] || {})[f] || 0) >= rounds; };
   const ending = {
     marquise() {
       const now = ruled('marquise').length; const was = firstRuled('marquise') || 1; const r = now / was;
-      return r >= 1.2 ? 'Nilfgaard did not win, but the Golden Sun still flies over more of the North than when we began. The Emperor calls it a draw. Nobody argues with him.'
-        : r >= 0.6 ? 'Nilfgaard kept what it held, near enough. The palace in Vizima still stands, and the black and gold still parade through it, if a little more quietly.'
-          : 'And Nilfgaard? Beaten back, region by region, until the palace in Vizima stood alone, a golden island in a hostile sea. It stands still. Palaces are good at that.';
+      return [r >= 1.2 ? pick('nil+', ['Nilfgaard did not win, but the Golden Sun still flies over more of the North than when we began. The Emperor calls it a draw. Nobody argues with him.',
+        'Nilfgaard lost the war and somehow ended it with more land than it started with. Only an empire could manage that and still call it a defeat.'])
+        : r >= 0.6 ? pick('nil=', ['Nilfgaard kept what it held, near enough. The palace in Vizima still stands, and the black and gold still parade through it, if a little more quietly.',
+          'The Empire held its ground, no more, no less. Temeria still pays its taxes to the south, and still grumbles about it in the taverns.'])
+          : now > 2 ? pick('nil~', ['Nilfgaard gave back much of what it had taken, though it kept enough to sulk about. The Emperor still calls the North his, on paper.',
+            'The Empire shrank, province by province, and its governors learned to pack light. It holds a corner of the North still, and resents every mile of the rest.'])
+          : pick('nil-', ['And Nilfgaard? Beaten back, region by region, until the palace in Vizima stood alone, a golden island in a hostile sea. It stands still. Palaces are good at that.',
+            'Nilfgaard was driven back until only Vizima flew the Golden Sun. The Emperor sent letters north demanding an explanation. Nobody has answered them yet.']),
+      heldAll('Vizima', 'marquise') && r >= 0.6 ? 'In all those years not one enemy soldier set foot in Vizima. Emhyr likes to mention that.' : null];
     },
     eyrie() {
       const t = id('Tretogor'); const tr = t >= 0 ? ruler(s, t) : 'eyrie';
-      if (tr && tr !== 'eyrie') return [`Tretogor fell to ${nm(tr)}. I watched Redanian banners burn in its square, and I am not ashamed to say I wept a little, mostly for the wine cellars.`];
-      if ((ch.coups || 0) >= 2) return ['Radovid lost the war at his own court. Coup after coup, plot after plot; by the end his own nobles feared him more than they feared Nilfgaard.'];
+      if (tr && tr !== 'eyrie') return [pick('tret', [`Tretogor fell to ${nm(tr)}. I watched Redanian banners burn in its square, and I am not ashamed to say I wept a little, mostly for the wine cellars.`,
+        `Tretogor itself was taken by ${nm(tr)}. Radovid fled the city by a passage only he knew about. Or so he claims; I suspect his servants knew too.`])];
+      if ((ch.coups || 0) >= 2) return [pick('coups', ['Radovid lost the war at his own court. Coup after coup, plot after plot; by the end his own nobles feared him more than they feared Nilfgaard.',
+        'Redania could have won, if Radovid had spent less time hanging his own advisors. Every coup cost him a season, and he had more coups than seasons.'])];
       const r = ruled('eyrie').length / (firstRuled('eyrie') || 1);
-      return [r >= 1 ? 'Redania did not take the crown, but it gave ground to no one. Radovid called it a victory, and had anyone who disagreed hanged.' : 'Redania was pushed back towards its own heartland, snarling all the way. Radovid never forgave the North for it.'];
+      return [r >= 1 ? pick('red+', ['Redania did not take the crown, but it gave ground to no one. Radovid called it a victory, and had anyone who disagreed hanged.',
+        'Redania came out of it bloodied but whole, and larger than before. Radovid went back to Tretogor and started planning the next war.'])
+        : pick('red-', ['Redania was pushed back towards its own heartland, snarling all the way. Radovid never forgave the North for it.',
+          'The Redanian army limped home with fewer banners than it set out with. Radovid blamed his generals, then the Church, then the weather.']),
+      heldAll('Tretogor', 'eyrie') ? 'Tretogor never fell, though. Not once. Whatever else you say about Radovid, his walls were good.' : null];
     },
     alliance() {
       const home = s.scoiaHome ?? id('Dol Blathanna'); const held = ruler(s, home) === 'alliance';
       const symp = countOnMap(s, 'alliance', 'symp');
-      const out = [held && symp >= 4 ? `The Scoia'tael kept ${place(home)}. Not a kingdom, not quite, but a place where an elf can walk without looking over her shoulder. That is more than their grandfathers had.`
-        : held ? `${place(home)} stayed in elven hands, though the rest of the North learned to hunt the commandos down. The valley is quiet now. Too quiet, some say.`
-          : symp > 0 ? `They lost ${place(home)}, but you cannot kill a grudge. To this day there are villages where the bread goes missing and an arrow turns up in its place.`
+      const out = [held && symp >= 4 ? pick('sco++', [`The Scoia'tael kept ${place(home)}. Not a kingdom, not quite, but a place where an elf can walk without looking over her shoulder. That is more than their grandfathers had.`,
+        `${place(home)} is elven land again, and the uprisings spread far beyond it. There are humans in the North now who lock their doors at the sound of a bird call.`])
+        : held ? pick('sco+', [`${place(home)} stayed in elven hands, though the rest of the North learned to hunt the commandos down. The valley is quiet now. Too quiet, some say.`,
+          `The elves held on to ${place(home)} and very little else. They call it a homeland. Their neighbours call it a hornets' nest.`])
+          : symp > 0 ? pick('sco-', [`They lost ${place(home)}, but you cannot kill a grudge. To this day there are villages where the bread goes missing and an arrow turns up in its place.`,
+            `${place(home)} fell, and the commandos scattered. But scattered is not gone, and the roads through the forests are still not safe after dark.`])
             : 'The Scoia\'tael were broken. I will not dress it up. The last of the commandos went into the mountains, and every song about them is a lament.'];
       const pair = (x) => [x.a, x.b].includes('alliance') && [x.a, x.b].includes('marquise');
       const withNilf = (ch.allies || []).some(pair);
@@ -133,39 +160,51 @@ export function epilogueScenes(s, full = true) {
       const out = [ch.eredin === 'vagabond' ? pick('eredin', [`${wName} met Eredin, King of the Hunt, on the ice, and walked away. Eredin did not. That is the whole song; the rest is just rhymes.`,
         `It was ${wName} who put an end to Eredin. I wrote a ballad about it, forty verses long. ${cap(he)} has asked me never to sing it in ${him === 'her' ? 'her' : 'his'} presence.`,
         `When the Wild Hunt came, it was ${wName} who rode out to meet it, and ${wName} who rode back. The King of the Hunt was not so lucky.`])
-        : n >= 15 ? `As for ${wName}: the monsters of the North learned to fear the sound of hooves. I lost count of the contracts. So did ${he}, I suspect.`
-          : n >= 5 ? `${wName} kept to the work: a drowner here, a ghoul there, coin enough for a bath and a bottle. Witchers do not change the world. They just make it a little safer to walk through.`
+        : n >= 15 ? pick('wit++', [`As for ${wName}: the monsters of the North learned to fear the sound of hooves. I lost count of the contracts. So did ${he}, I suspect.`,
+          `${wName} cut a path through every horror the war threw up. There are villages that still keep a bed made up, in case ${he} passes through.`])
+          : n >= 5 ? pick('wit+', [`${wName} kept to the work: a drowner here, a ghoul there, coin enough for a bath and a bottle. Witchers do not change the world. They just make it a little safer to walk through.`,
+            `${wName} took the contracts nobody else would, and was paid less than promised for most of them. Some things never change.`])
             : `${wName} kept mostly out of it, which in a war like that is a kind of wisdom.`];
+      const side = (vb && vb.coalition) || (((s.deals && s.deals.alliances) || []).find((x) => x.a === 'vagabond' || x.b === 'vagabond') || {}); // still standing at the end
+      const sideF = typeof side === 'string' ? side : side.a === 'vagabond' ? side.b : side.b === 'vagabond' ? side.a : null;
+      if (sideF) out.push(`And for once a witcher took a side: ${nm(sideF)}. ${wName === 'Vesemir' ? 'At his age, he said, he had earned an opinion.' : 'Vesemir would have had words. Witchers are not supposed to care who wins.'}`);
       const rel = (vb && vb.vb && vb.vb.rel) || {};
       const hostile = Object.entries(rel).filter(([, r]) => r === 'hostile').map(([f]) => f).filter(has);
       const friends = Object.entries(rel).filter(([, r]) => typeof r === 'number' && r >= 2).map(([f]) => f).filter(has);
       if (hostile.length) out.push(`${cap(hostile.map(nm).join(' and '))} still ${hostile.length > 1 || PLURAL.has(hostile[0]) ? 'put' : 'puts'} a price on ${him === 'her' ? 'her' : 'his'} head, which ${wName} considers flattering.`);
       else if (friends.length) out.push(`${cap(nm(friends[0]))} remembered ${him} kindly, and paid well.`);
-      return out;
+      return out.slice(0, 2);
     },
     guilds() {
       const n = id('Novigrad'); const r = n >= 0 ? ruler(s, n) : 'guilds'; const houses = countOnMap(s, 'guilds', 'trade');
       return [!r ? 'Novigrad ended the war belonging to no one at all, which the guilds insist is the same thing as belonging to them.'
-        : r === 'guilds' ? 'Novigrad stayed free. Free, of course, meaning it belonged to the guilds instead of a king, and the guilds made sure everyone knew the difference cost extra.'
-        : `Novigrad fell to ${nm(r)}, and the guildmasters discovered that a conqueror's taxes are much like their own, only collected with spears.`,
+        : r === 'guilds' ? pick('gu+', ['Novigrad stayed free. Free, of course, meaning it belonged to the guilds instead of a king, and the guilds made sure everyone knew the difference cost extra.',
+          'Novigrad bowed to no one, as ever. The guildmasters raised a statue to themselves in the main square, and sent the bill to the city.'])
+        : pick('gu-', [`Novigrad fell to ${nm(r)}, and the guildmasters discovered that a conqueror's taxes are much like their own, only collected with spears.`,
+          `${cap(nm(r))} took Novigrad, and the guilds did what guilds do: they congratulated the new masters warmly, and doubled the price of everything.`]),
       houses >= 4 ? 'Their trading houses stood in half the towns of the North, and every one of them kept two sets of books.' : null];
     },
     church() {
       const ti = id('Temple Isle'); const r = ti >= 0 ? ruler(s, ti) : 'church'; const temples = countOnMap(s, 'church', 'temple');
-      return [temples >= 4 ? 'The Eternal Fire burned in temples across the North. Some found comfort in it. Others found it pressed against their feet.'
+      return [temples >= 4 ? pick('ch+', ['The Eternal Fire burned in temples across the North. Some found comfort in it. Others found it pressed against their feet.',
+        'The Church spread its temples from the coast to the mountains. Every village has its pyre now, and every pyre has its regulars.'])
         : r && r !== 'church' ? 'Temple Isle was taken from the Church, and the Hierarch\'s sermons grew very short and very angry.'
-          : 'The Church of the Eternal Fire preached loudly and achieved little. A familiar story, if you ask me, which nobody ever does.'];
+          : pick('ch-', ['The Church of the Eternal Fire preached loudly and achieved little. A familiar story, if you ask me, which nobody ever does.',
+            'The Eternal Fire flickered through the war but never quite caught. The priests blame the damp.'])];
     },
     mahakam() {
       const v = id('Vergen'); const r = v >= 0 ? ruler(s, v) : 'mahakam'; const halls = countOnMap(s, 'mahakam', 'citadel') + countOnMap(s, 'mahakam', 'market');
-      return [r === 'mahakam' && halls >= 3 ? 'Mahakam kept its gate shut and its forges lit. Vergen stayed dwarven, and every army that passed paid dwarven prices for its steel.'
+      return [r === 'mahakam' && halls >= 3 ? pick('ma+', ['Mahakam kept its gate shut and its forges lit. Vergen stayed dwarven, and every army that passed paid dwarven prices for its steel.',
+        'The dwarves came out of it richer, prouder and more insufferable than ever. Vergen is theirs, and their halls ring with hammers night and day.'])
         : r && r !== 'mahakam' ? `The dwarves lost Vergen to ${nm(r)}, but not Mahakam. The Great Gate never opened to anyone they had not invited. It never will.`
-          : 'The dwarves did what dwarves do: they mined, they traded, they grumbled, and they came out of the war richer than they went in.'];
+          : pick('ma=', ['The dwarves did what dwarves do: they mined, they traded, they grumbled, and they came out of the war richer than they went in.',
+            'Mahakam sat out the worst of it behind the Great Gate, and sold axes to both sides. Dwarves call that neutrality.'])];
     },
     skellige() {
       const plunder = ((s.vpSrc || {}).skellige || {})['Tribute and plunder'] || 0; const halls = countOnMap(s, 'skellige', 'longhall');
-      return [plunder >= 40 ? 'The Skelligers went home with their ships so low in the water it is a wonder they floated. To this day the coastal towns ring their bells at the sight of a red sail.'
-        : 'Skellige raided, drank, quarrelled and sailed home. Much like any other year, really.',
+      return [plunder >= 40 ? pick('sk+', ['The Skelligers went home with their ships so low in the water it is a wonder they floated. To this day the coastal towns ring their bells at the sight of a red sail.',
+        'Skellige plundered the coast from Cidaris to Novigrad. The skalds are still composing songs about it, and every one runs for hours.'])
+        : pick('sk=', ['Skellige raided, drank, quarrelled and sailed home. Much like any other year, really.', 'The islanders came, took what they could carry, and went home to argue about who had carried the most.']),
       halls >= 2 ? 'Some of them did not go home at all. There are longhalls on the mainland now, and the locals have learned to like mead.' : null];
     },
   };
@@ -175,7 +214,12 @@ export function epilogueScenes(s, full = true) {
     const lines = [].concat(ending[f]());
     add(frameOf(f), f === 'vagabond' ? 3 : 2.4, lines, ['marquise', 'eyrie', 'alliance', 'vagabond'].includes(f));
   }
-  // Oaths broken, if any were
+  // Alliances kept to the end, and oaths broken
+  const kept = ((s.deals && s.deals.alliances) || []).filter((x) => x.made !== undefined && rounds - x.made >= 4 && !co.includes(x.a) && !co.includes(x.b) && x.a !== 'vagabond' && x.b !== 'vagabond');
+  if (kept.length && !(ch.broken || []).length) {
+    const k = kept[0];
+    add(null, 1, [`Not every oath was broken, mind. ${cap(nm(k.a))} and ${nm(k.b)} kept faith with each other to the very end, which in that war was rarer than a sober dwarf.`]);
+  }
   if ((ch.broken || []).length) {
     const b = ch.broken[ch.broken.length - 1];
     add(null, 1, [`Oaths were broken, too. ${cap(nm(b.f))} turned on ${nm(b.w)} when it suited them, and paid for it in ways no ledger shows.`]);
@@ -187,7 +231,8 @@ export function epilogueScenes(s, full = true) {
     const rifts = (s.hunt && s.hunt.rifts && s.hunt.rifts.length) || 0;
     add(ids('Kaer Morhen', 'Ard Carraigh', 'Tretogor'), 1.3, [
       ch.eredin && ch.eredin !== 'vagabond' ? `${cap(nm(ch.eredin))} brought down Eredin himself. The Hunt fled back through its rifts, and the winters have been milder since.`
-        : ch.eredin ? null : 'The Wild Hunt came with the frost and went with the thaw. It took its share, as it always does, and left the North to finish killing itself.',
+        : ch.eredin ? null : pick('hunt', ['The Wild Hunt came with the frost and went with the thaw. It took its share, as it always does, and left the North to finish killing itself.',
+          'The Wild Hunt rode through every winter of that war, and nobody ever managed to stop it. It simply grew bored, or full, and went home.']),
       rifts ? 'And some of the rifts never closed. On cold nights you can still hear hooves in the sky.' : null,
     ]);
   }
@@ -197,12 +242,13 @@ export function epilogueScenes(s, full = true) {
   const worstName = worst && MONSTERS[worst[0]] ? MONSTERS[worst[0]].plural.toLowerCase() : null;
   const monsterAt = packs.length ? Object.keys(s.monsters).map(Number) : null;
   add(monsterAt, 1.4, [
-    left >= 12 ? `And the monsters. Gods, the monsters. The war fed them well, and they are still out there, fat on the dead${worstName ? `, ${worstName} worst of all` : ''}.`
-      : 'The monsters had a good war too, though plenty of them never lived to enjoy the peace.',
+    left >= 12 ? pick('mon+', [`And the monsters. Gods, the monsters. The war fed them well, and they are still out there, fat on the dead${worstName ? `, ${worstName} worst of all` : ''}.`,
+      `The war ended, but nobody told the monsters. ${worstName ? cap(worstName) + ' still' : 'They still'} haunt the old battlefields, and a witcher can make a fine living there to this day.`])
+      : pick('mon-', ['The monsters had a good war too, though plenty of them never lived to enjoy the peace.', 'As for the monsters, most of them were hunted down in the end. Most.']),
   ]);
   const lost = Object.values(ch.lost || {}).reduce((a, n) => a + n, 0); const eaten = Object.values(ch.eaten || {}).reduce((a, n) => a + n, 0);
   add(null, 1, [
-    lost ? 'So many dead. Soldiers of every banner, and the ordinary folk nobody bothered to count at all.' : null,
+    lost ? pick('dead', ['So many dead. Soldiers of every banner, and the ordinary folk nobody bothered to count at all.', 'And the dead. Every banner buried its own, and nobody buried the peasants. I sing for them too, when I remember.']) : null,
     lost && eaten / lost > 0.2 ? 'And not all of them were killed by men. The war fed the monsters, and the monsters fed on the war.' : null,
   ]);
 
