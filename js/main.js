@@ -26,7 +26,7 @@ import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
 import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
-import { say, selectVoice, voiceVolume, setVoiceVolume, beast } from './voices.js';
+import { say, selectVoice, voiceVolume, setVoiceVolume, beast, narrate } from './voices.js';
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
@@ -3035,7 +3035,7 @@ async function maybePrologue() {
   PREV3 = null; S = view; render();
   const scenes = prologueScenes(view, proGet('woodland-prologue-len', 'full') !== 'short');
   const ready = async () => { const t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150); };
-  try { await playPrologue(scenes, { frame: proFrame, ready, swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
+  try { await playPrologue(scenes, { frame: proFrame, ready, speak: (t) => narrate(audioCtx(), t), swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
   drawMenuPro();
 }
 async function host(fresh) {

@@ -65,7 +65,7 @@ function setup(ac) {
 }
 
 // One speaker saying one line. Returns how long it lasts, in seconds.
-function utter(P, K, at, pan, level, shift) {
+function utter(P, K, at, pan, level, shift, dest = out) {
   const n = Math.max(1, Math.round(rnd(K.n[0], K.n[1] + 0.99) * (K.grunt ? 1 : P.say) - 0.49));
   const sylLen = (P.syl * 1.45) / K.fast; // drawn out a little, so the words carry
   const f0 = P.pitch * shift;
@@ -91,7 +91,7 @@ function utter(P, K, at, pan, level, shift) {
   const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
   const tail = ctx.createGain(); tail.gain.value = level * K.loud * 8 * (K.grunt ? 1.8 : 1);
   env.connect(tail); cenv.connect(tail);
-  if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner).connect(out); } else tail.connect(out);
+  if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner).connect(dest); } else tail.connect(dest);
 
   let t = at;
   for (let i = 0; i < n; i++) {
@@ -157,6 +157,36 @@ export function say(ac, f, kind, o = {}) {
     dur = Math.max(dur, d + utter(P, K, at + d, pan + rnd(-0.15, 0.15), level * 0.6, rnd(0.85, 1.15)));
   }
   busy++; setTimeout(() => { busy--; }, dur * 1000);
+}
+
+// ---------------- The narrator: Jaskier telling the tale (the campaign prologue) ----------------
+// A lofty old gentleman: low and unhurried, a slight tremble in the voice, a rounded, open throat
+// (formants a little lower), and a genteel lilt: each phrase rises to its middle and settles at its
+// end, the last of a sentence settling lowest, a question lifting.
+export const NARRATOR = { pitch: 98, syl: 0.155, rough: 0.16, vib: 0.045, form: 0.9, lilt: 0.1, say: 1 };
+/**
+ * Babble a line of text in the narrator's voice, phrase by phrase (split at commas, colons and full
+ * stops, with pauses between). Lasts about as long as the line takes to read. Returns a function that
+ * fades the line out at once (when the player skips ahead); its .dur is how long the line runs.
+ */
+export function narrate(ac, text) {
+  if (!ac || vol <= 0 || !text) return () => {};
+  setup(ac);
+  const bus = ctx.createGain(); bus.gain.value = 1.15; bus.connect(out);
+  const parts = text.match(/[^,.;:?!]+[,.;:?!]*/g) || [text];
+  let t = ac.currentTime + 0.12;
+  parts.forEach((ph, i) => {
+    const words = ph.trim().split(/\s+/).filter(Boolean).length; if (!words) return;
+    const syl = Math.max(2, Math.round(words * 1.25));
+    const end = /[.!]\s*$/.test(ph) || i === parts.length - 1; const q = /\?\s*$/.test(ph);
+    // The phrase's arch: up through the middle, down at the end; a whole sentence also falls a touch.
+    const K = { n: [syl, syl], up: 1.06 - i * 0.012, down: end ? 0.82 : q ? 1.12 : 0.96, loud: 0.8, fast: 0.98, long: end ? 1.5 : 1.15, q };
+    const dur = utter(NARRATOR, K, t, 0, 1, rnd(0.98, 1.02), bus);
+    t += dur - 0.2 + (end ? 0.5 : 0.22); // a breath between phrases, a longer one after a full stop
+  });
+  const stop = () => { try { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); } catch (_) { /* ignore */ } };
+  stop.dur = t - ac.currentTime; // seconds until he's done, so the caption can wait for him
+  return stop;
 }
 
 /** Tapping your own soldiers: they answer, and get short with you if you keep poking them. */

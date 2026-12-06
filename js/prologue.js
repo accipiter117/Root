@@ -69,9 +69,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Run the prologue. `frame(at, z, ms)` moves the camera (main.js); `ready()` resolves once the map has
  * drawn. Click or Space shows the whole caption, then moves on; Escape or Skip ends it.
  */
-export async function playPrologue(scenes, { frame, ready, swap }) {
+export async function playPrologue(scenes, { frame, ready, swap, speak }) {
   const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
   let skip = false; let next = null; // next(): hurry the current scene along
+  let hush = () => {}; // stops the narrator's current line
+  const talk = (t) => { hush(); hush = speak ? speak(t) : () => {}; };
   const onKey = (e) => {
     if (e.key === 'Escape') { skip = true; if (next) next(); }
     else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { if (next) next(); } else return;
@@ -98,12 +100,16 @@ export async function playPrologue(scenes, { frame, ready, swap }) {
     for (const p of els) {
       if (skip) break;
       p.classList.add('in');
-      if (!hurry) await new Promise((r) => { next = () => { hurry = true; r(); }; setTimeout(r, 900 + p.textContent.split(' ').length * 260); });
+      if (!hurry) talk(p.textContent);
+      const ms = Math.max(900 + p.textContent.split(' ').length * 260, ((hush.dur || 0) * 1000) - 300); // reading time, or as long as Jaskier takes
+      if (!hurry) await new Promise((r) => { next = () => { hurry = true; r(); }; setTimeout(r, ms); });
     }
     els.forEach((p) => p.classList.add('in'));
-    if (!skip) await new Promise((r) => { next = r; setTimeout(r, hurry ? 400 : 2200); });
+    if (hurry) hush(); // skipped ahead: don't let him ramble on over the next scene
+    if (!skip) await new Promise((r) => { next = () => { hush(); r(); }; setTimeout(r, hurry ? 400 : 2200); });
     next = null;
   }
+  hush();
   cap.classList.add('out');
   black.classList.remove('gone');
   await wait(700);
