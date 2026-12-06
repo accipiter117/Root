@@ -181,7 +181,7 @@ export async function fightMonster(s, att, cid) {
   const d1 = rint(s, 4); const d2 = rint(s, 4);
   const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
   const str = att === 'vagabond' ? undamaged(s, 'sword').length : warriors(s, cid, att);
-  const aHits = Math.min(hi, str) + (hasUp(s, att, 'mon1') ? 1 : 0) + (att === 'vagabond' && hi > 0 ? MONSTERS[m.t].witcherHits || 0 : 0); // Mutagens (treasury.js); the Witcher knows how to kill a sea serpent
+  const aHits = Math.min(hi, str) + (hasUp(s, att, 'mon1') ? 1 : 0) + (att === 'vagabond' && hi > 0 ? (MONSTERS[m.t].witcherHits || 0) + (s.opts.trio ? 1 : 0) : 0); // three witchers: +1 against monsters and the Hunt. Mutagens (treasury.js); the Witcher knows how to kill a sea serpent
   const power = monsterPower(m);
   let mHits = Math.min(lo, power);
   const blocked = Math.min(mHits, shield(att));

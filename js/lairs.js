@@ -86,7 +86,7 @@ export async function fightLair(s, id) {
   const name = lairName(L).toLowerCase();
   log(s, `The Witcher hunts the ${name} in ${lairWhere(L)}.`);
   const d1 = rint(s, 4); const d2 = rint(s, 4); const hi = Math.max(d1, d2); const lo = Math.min(d1, d2);
-  const aHits = Math.min(hi, undamaged(s, 'sword').length) + (hasUp(s, 'vagabond', 'mon1') ? 1 : 0);
+  const aHits = Math.min(hi, undamaged(s, 'sword').length) + (hasUp(s, 'vagabond', 'mon1') ? 1 : 0) + (s.opts.trio && hi > 0 ? 1 : 0); // three witchers: +1 against monsters
   const mHits = Math.max(0, Math.min(lo, monsterPower(L)) - 1); // the Witcher dodges one
   // Work the hits out first, so the fight plays on the lair as it stood, then apply them.
   let left = aHits; let slain = 0; let n = L.n; let hp = L.hp;

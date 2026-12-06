@@ -111,7 +111,10 @@ function daylightActions(s) {
     // Strike
     if (ready(s, 'crossbow').length) for (const d of enemiesIn(s, cid, 'vagabond')) acts.push({ type: 'strike', cid, def: d, path: [{ v: 'Strike', label: 'Strike (crossbow)' }, { v: d, label: `Strike ${fname(d)}` }] });
     // Explore
-    if (ready(s, 'torch').length && s.ruinItems[cid]?.length) acts.push({ type: 'explore', cid, path: [{ v: 'Explore', label: 'Explore the ruin (torch)' }] });
+    // Three witchers: any ruin can be cleared (opening the building space) once no monster lurks there;
+    // Vesemir needs no torch.
+    if (p.team) { if (C(s, cid).b.some((b) => b && b.t === 'ruin') && !monsterAt(s, cid) && (v.char === 'tinker' || ready(s, 'torch').length)) acts.push({ type: 'explore', cid, path: [{ v: 'Explore', label: v.char === 'tinker' ? 'Clear the ruin' : 'Clear the ruin (torch)' }] }); }
+    else if (ready(s, 'torch').length && s.ruinItems[cid]?.length) acts.push({ type: 'explore', cid, path: [{ v: 'Explore', label: 'Explore the ruin (torch)' }] });
     // Aid
     if (ready(s).length) {
       for (const d of enemiesIn(s, cid, 'vagabond')) {
@@ -261,11 +264,11 @@ async function doAction(s, a) {
         break;
       }
       case 'explore': {
-        exhaust(s, 'torch');
-        const it = s.ruinItems[cid].pop();
+        if (!(p.team && v.char === 'tinker')) exhaust(s, 'torch');
+        const it = s.ruinItems[cid] && s.ruinItems[cid].length ? s.ruinItems[cid].pop() : null;
         const c = C(s, cid); c.b[c.b.findIndex((b) => b && b.t === 'ruin')] = null;
-        v.items.push({ t: it, x: false, d: false });
-        log(s, `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
+        if (it) v.items.push({ t: it, x: false, d: false });
+        log(s, p.team ? `${pawnName(v.char)} clears the ruin in ${cname(cid)}${it ? ` and finds a ${it}` : ''}.` : `The Vagabond explores the ruin in ${cname(cid)} and finds a ${it}.`);
         await fx(s, { k: 'place', f: 'vagabond', cid });
         if (p.team && s.opts.trioExploreVP !== true) witcherCoin(s, 1); else addVP(s, 'vagabond', 1, 'exploring'); // three witchers: ruins pay coin, not points
         break;
