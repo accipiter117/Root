@@ -855,10 +855,10 @@ let NAG_HREF = null;
 function naglfarXY(n) {
   if (n.k === 'c') { const c = CLEARINGS[n.id]; const lane = SEA_PATHS.find(([a, b]) => a === n.id || b === n.id); return lane ? seaSpot(c, ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8, CLEARINGS[lane[0] === n.id ? lane[1] : lane[0]]) : [c.x + 320, c.y - 160]; }
   if (n.k === 'f') return [FORESTS[n.id].x, FORESTS[n.id].y];
-  const a = CLEARINGS[n.a]; const b = CLEARINGS[n.b]; return seaSpot(a, ISLANDS[a.id] ? ISLANDS[a.id] : coreOf(a.id) * 8, b); // out on the water off the first port
+  const a = CLEARINGS[n.a]; const b = CLEARINGS[n.b]; const [x, y] = seaSpot(a, ISLANDS[a.id] ? ISLANDS[a.id] : coreOf(a.id) * 8, b); const d = Math.hypot(x - a.x, y - a.y) || 1; return [x + ((x - a.x) / d) * 420, y + ((y - a.y) / d) * 420]; // well out on the water off the first port
 }
 function naglfarHTML() {
-  const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag) return '';
+  const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag || (proHide && proHide.hunt)) return '';
   if (!NAG_HREF) { try { NAG_HREF = shipSprite('carrack', '#c9e6ff', true).toDataURL(); } catch (_) { return ''; } }
   const [x, y] = naglfarXY(p.wh.nag); const w = 36 * 8; const h = 30 * 8;
   const crew = p.wh.nag.crew; const n = crew ? crew.r + crew.h + Object.values(crew.sl).reduce((t, k) => t + k, 0) + (crew.e ? 1 : 0) : 0;
@@ -868,7 +868,7 @@ function vbPawn(x, y, us) { return squad(x, y + 60, 'vagabond', us ? us.length :
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
 // The witchers standing at a place (three witchers: their team indices; one witcher: [0]), less one walking.
 function witchersAt(k, id) {
-  const ws = pawns(S).filter((w) => w.loc.k === k && w.loc.id === id && !(hold && hold.vb && (hold.w === undefined || hold.w === w.i)));
+  const ws = pawns(S).filter((w) => w.loc.k === k && w.loc.id === id && !(hold && hold.vb && (hold.w === undefined || hold.w === w.i)) && !(proHide && proHide.ciri && w.char === 'thief'));
   return ws.map((w) => w.i);
 }
 const locXY = (l) => (l.k === 'c' ? [CLEARINGS[l.id].x, CLEARINGS[l.id].y] : [FORESTS[l.id].x, FORESTS[l.id].y]);
@@ -1000,7 +1000,7 @@ function renderMapSeen() {
     });
     // Pieces still walking here aren't drawn at their destination until they arrive.
     const shown = (f) => (st.w[f] || 0) - (hold && hold.cid === c.id && hold.f === f ? hold.n : 0);
-    const units = ORDER.filter((f) => shown(f) > 0).map((f) => ({ f, n: shown(f) }));
+    const units = ORDER.filter((f) => shown(f) > 0 && !(proHide && proHide.hunt && f === 'wildhunt')).map((f) => ({ f, n: shown(f) }));
     const vbUs = witchersAt('c', c.id); const vbHere = vbUs.length > 0;
     const count = units.length + (vbHere ? 1 : 0);
     const K = figK();
@@ -1051,6 +1051,7 @@ function renderMapSeen() {
         if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
         return;
       }
+      if (t === 'eredin' && proHide && proHide.hunt) return;
       if (t === 'eredin' && hasSprite('eredin')) { const wa = ANCHORS[c.id] && ANCHORS[c.id].wildhunt; fh += squad(wa ? wa[0] + 150 : x, wa ? wa[1] - 40 : y + 60, 'eredin', 1, { scale: figK() * 1.2, cid: c.id }); return; } // Eredin rides as his own figure
       if (t === 'jarl' && hasSprite('jarl')) { fh += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
       const own0 = st.tok.find((q) => q.t === t);
@@ -2049,11 +2050,24 @@ function ensureArmies() {
   loadPieces().then((ok) => { if (ok && S) render(); }); // the 3D buildings, tokens and flags (both Witcher maps)
 }
 let RENDERS = 0; // counted for tests (window.__woodland.renders)
+// Local winter round the Wild Hunt (campaign): every settlement with its riders, and Naglfar, turns to
+// winter on the world map (world/main.js frostSpots) until they leave.
+function syncFrost() {
+  if (!CONT() || !WORLD || !WORLD.frostSpots) return;
+  const h = S.players.find((p) => p.f === 'wildhunt' && p.wh); const out = [];
+  const at = (x, y, r) => out.push({ x: C_ORIGIN.x + x / C_K, y: C_ORIGIN.y + y / C_K, r: r / C_K });
+  if (h) {
+    for (const c of S.board) if ((c.w.wildhunt || 0) > 0 || c.tok.some((t) => t.f === 'wildhunt' && t.t === 'eredin')) { const k = CLEARINGS[c.id]; at(k.x, k.y, (ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8) + 320); }
+    const [nx, ny] = naglfarXY(h.wh.nag); at(nx, ny, 420);
+  }
+  WORLD.frostSpots(out);
+}
 function render() {
   RENDERS++;
   { const v = S && S.players && S.players.find((p) => p.f === 'vagabond'); if (v && v.team) setWitcherTrio(); else if (v && v.vb) setWitcherChar(v.vb.char); }
   if (!S) return;
   ensureArmies();
+  syncFrost();
   document.body.classList.toggle('spectate', !S.players.some(mine));
   syncHudIdle();
   syncSeason();
@@ -3175,6 +3189,23 @@ async function proFrame(at, zMax, ms) {
   }
   camAuto = true; camApply(ms); if (ms) await sleep(ms);
 }
+// The Wild Hunt's arrival in the prologue: the Portal opens on Spikeroog and Ciri sails for Novigrad,
+// then Eredin and his riders follow her out. Until their scene they are kept off the preview board.
+let proHide = null;
+async function proAct(act, view) {
+  const spk = THEME.start && THEME.start.huntHome; const nov = THEME.start && THEME.start.novigrad;
+  if (spk === undefined) return;
+  const c = CLEARINGS[spk];
+  if (act === 'portal') {
+    await sleep(900); play('drum'); floatWord(c.x, c.y - 120, 'A Portal opens', '#bfe4ff');
+    await sleep(1200);
+    if (nov !== undefined) { const n = CLEARINGS[nov]; const dx = n.x - c.x; const dy = n.y - c.y; const d = Math.hypot(dx, dy) || 1; sailSquad('vagabond', 1, [[c.x + 150, c.y + 100], [c.x + (dx / d) * 1400, c.y + (dy / d) * 1400]], 2400); }
+  } else if (act === 'ciri') { if (proHide) { proHide.ciri = false; PREV3 = null; render(); } }
+  else if (act === 'hunt') {
+    await sleep(900); play('drum'); floatWord(c.x, c.y - 120, 'The Wild Hunt', '#bfe4ff');
+    if (proHide) { proHide.hunt = false; PREV3 = null; render(); }
+  }
+}
 async function maybePrologue() {
   if (!CONT() || ONLINE || REPLAY) return;
   const mode = proGet('woodland-prologue', 'first'); if (mode === 'off') return;
@@ -3195,7 +3226,10 @@ async function maybePrologue() {
     let t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150);
     if (WORLD && WORLD.artSeason) { WORLD.setSeason('winter'); t0 = Date.now(); while (WORLD && WORLD.artSeason() !== 'winter' && Date.now() - t0 < 16000) await sleep(150); }
   };
-  const onScene = (i, n) => {
+  const hasHunt = view.players.some((p) => p.f === 'wildhunt');
+  if (hasHunt) { proHide = { hunt: true, ciri: true }; render(); }
+  const onScene = (i, n, sc) => {
+    if (sc && sc.act) proAct(sc.act, view);
     if (!WORLD || !WORLD.seasonHold) return;
     if (!thawing) { thawing = true; WORLD.seasonHold('spring'); }
     const t = n > 1 ? i / (n - 1) : 1;
@@ -3203,7 +3237,7 @@ async function maybePrologue() {
     if (t >= 0.5 && view.season === 'winter') setTimeout(() => { if (S === view) { view.season = 'spring'; PREV3 = null; render(); } }, 3500); // the snow leaves the roofs about when the map turns
   };
   const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
-  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
+  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
   drawMenuPro();
 }
 // The campaign's epilogue: Jaskier tells how the realm ended up, over a tour of the final board, before

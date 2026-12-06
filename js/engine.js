@@ -394,7 +394,7 @@ export function vpSource(why = '') {
   if (/^lost[ :]/.test(why)) return 'Losses';
   if (/Emperor's gold/.test(why)) return "Emperor's gold";
   if (/Francesca|deep veins/.test(why)) return 'Upgrades';
-  if (/Wild Hunt|rift/.test(why)) return 'Wild Hunt';
+  if (/Wild Hunt|rift|Ciri|routed/.test(why)) return 'Wild Hunt';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath|breaking an alliance/.test(why)) return 'Oathbreaking';
