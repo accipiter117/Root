@@ -13,6 +13,7 @@ const whSlaves = (p) => Object.values(slaveTally(p)).reduce((a, b) => a + b, 0);
 import { loadPieces, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
+import { buildVP } from './marquise.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
@@ -1826,7 +1827,7 @@ function vpBar(p) {
 }
 // What scores next, so you can see where a faction is heading.
 function nextScore(p) {
-  if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${((S.opts && S.opts.nilCost) || MARQUISE.cost)[n]} wood, ${MARQUISE.vp[t][n]} VP`; }).join(' · ');
+  if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${((S.opts && S.opts.nilCost) || MARQUISE.cost)[n]} wood, ${buildVP(S, t, n)} VP`; }).join(' · ');
   if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return `Scores ${EYRIE.roostVP[r] || 0} VP each Evening from ${r} roost${r === 1 ? '' : 's'}${r < EYRIE.roosts ? ` (${EYRIE.roostVP[r + 1]} with one more)` : ''}.`; }
   if (p.f === 'alliance') { const n = countOnMap(S, 'alliance', 'symp'); return n >= ALLIANCE.tokens ? 'All sympathy placed.' : `Next sympathy costs ${ALLIANCE.sympCost[n]} supporter${ALLIANCE.sympCost[n] > 1 ? 's' : ''} and scores ${ALLIANCE.sympVP[n]} VP.`; }
   if (p.f === 'vagabond' && p.vb) return `${p.vb.done.length} quest${p.vb.done.length === 1 ? '' : 's'} done · ${p.vb.items.filter((i) => i.x).length} item${p.vb.items.filter((i) => i.x).length === 1 ? '' : 's'} exhausted, ${p.vb.items.filter((i) => i.d).length} damaged.`;
@@ -1860,7 +1861,7 @@ function piecesHTML(p) {
   let h = '';
   if (p.f === 'marquise') {
     const cost = (S.opts && S.opts.nilCost) || MARQUISE.cost;
-    for (const t of ['sawmill', 'workshop', 'recruiter']) { const n = countOnMap(S, 'marquise', t); h += row(`${BLDIC(t)} ${cap1(t)}s`, n, MARQUISE.max, n < MARQUISE.max ? ` <span class="muted">· next ${cost[n]} wood, ${MARQUISE.vp[t][n]} VP</span>` : ''); }
+    for (const t of ['sawmill', 'workshop', 'recruiter']) { const n = countOnMap(S, 'marquise', t); h += row(`${BLDIC(t)} ${cap1(t)}s`, n, MARQUISE.max, n < MARQUISE.max ? ` <span class="muted">· next ${cost[n]} wood, ${buildVP(S, t, n)} VP</span>` : ''); }
     h += row(`${ic('wood', '#c99a5e', 15)} Wood`, countOnMap(S, 'marquise', 'wood'), MARQUISE.wood) + sup('marquise', MARQUISE.warriors);
   }
   if (p.f === 'eyrie' && p.ey) {
@@ -3074,7 +3075,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.2, nilFriends: true, nilBuild: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.2, nilFriends: true, nilBuild: true, nilTotal: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
