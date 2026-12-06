@@ -372,6 +372,7 @@ function draw(now) {
     if (mixT >= 0.5 && shown && season !== shown.name) { season = shown.name; makeClouds(); }
     if (mixT >= 1) { prevArt = null; mixT = null; } else { g.globalAlpha = 1 - mixT; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; }
   } else if (prevArt) { const f = (now - fadeT0) / 700; if (f >= 1) prevArt = null; else { g.globalAlpha = 1 - f; g.drawImage(prevArt, 0, 0); g.globalAlpha = 1; } }
+  frostLayer(g, now);
   edgeFade(g);
   g.imageSmoothingEnabled = false;
   g.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
@@ -812,6 +813,36 @@ export function init(cfg) {
 export const setSeason = (name) => choose(name);
 export const currentSeason = () => season;
 /** Show season name under the one on screen, held: it only shows through as seasonMix(t) raises it. */
+// Local winter round the Wild Hunt (the game sets the spots, in art pixels): wherever its riders stand,
+// the winter painting shows through a soft circle, fading in and out over about a second.
+const FROST = new Map(); let frostBM = null; let frostLoading = false; let frostLast = 0;
+export function frostSpots(list) {
+  const keys = new Set();
+  for (const p of list) { const k = `${Math.round(p.x)},${Math.round(p.y)}`; keys.add(k); const f = FROST.get(k); if (f) { f.to = 1; f.r = p.r; } else FROST.set(k, { x: p.x, y: p.y, r: p.r, a: 0, to: 1 }); }
+  for (const [k, f] of FROST) if (!keys.has(k)) f.to = 0;
+}
+function frostArt() {
+  const rec = SEAS.winter; if (!rec) { if (!queue.includes('winter') && !(job && job.name === 'winter')) { queue.unshift('winter'); nextJob(); } return null; }
+  if (rec.bitmap) return rec.bitmap;
+  if (frostBM) return frostBM;
+  if (!frostLoading && rec.artBlob) { frostLoading = true; createImageBitmap(rec.artBlob).then((bm) => { frostBM = bm; frostLoading = false; }); }
+  return null;
+}
+function frostLayer(g, now) {
+  if (!FROST.size) return;
+  const dt = Math.min(0.1, (now - frostLast) / 1000); frostLast = now;
+  for (const [k, f] of FROST) { f.a += Math.sign(f.to - f.a) * Math.min(Math.abs(f.to - f.a), dt * 1.2); if (f.a <= 0 && f.to === 0) FROST.delete(k); }
+  if (season === 'winter') return;
+  const bm = frostArt(); if (!bm) return;
+  for (const f of FROST.values()) {
+    if (f.a <= 0 || !visible(f.x, f.y, f.r + 10)) continue;
+    for (const [rk, ak] of [[1, 0.35], [0.82, 0.45], [0.62, 0.6]]) { // soft edge: three rings, thicker towards the middle
+      g.save(); g.beginPath(); g.arc(f.x * D, f.y * D, f.r * rk * D, 0, Math.PI * 2); g.clip();
+      g.globalAlpha = f.a * ak; g.drawImage(bm, 0, 0); g.restore();
+    }
+  }
+  g.globalAlpha = 1;
+}
 export const seasonHold = (name) => { holdMix = true; mixTo = 0; mixRate = 0.12; return choose(name); };
 /** Ease the held crossfade towards t (0 old season, 1 new), at rate t per second. */
 export const seasonMix = (t, rate = 0.12) => { mixTo = Math.max(mixTo, Math.min(1, t)); mixRate = rate; };

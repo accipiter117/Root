@@ -218,6 +218,14 @@ Object.assign(GUIDES, {
     turn: { Dawn: ['Choose a mood, fires spread, recruit at longhalls.'], Day: ['Craft, then clan actions up to Command (move, battle, build a longhall, recruit, light a fire, set Raiders), then the Jarl advances up to Prowess times.'], Dusk: ['Tribute, draw, discard down to 5.'] },
     as: ['Hold the coast alone: tribute pays every turn.', 'Send the Jarl at buildings for plunder.'],
     against: ['Stand somewhere in his coastal regions: one enemy piece stops the tribute.', 'Buy a pact before sailing past the Isles.'],
+  },  wildhunt: {
+    title: 'The Wild Hunt', tag: 'The riders from beyond', who: 'Eredin and his spectral Red Riders, come through the Portals for Ciri, taking slaves as they go.',
+    setup: ['A Portal on Spikeroog with Eredin and 2 Red Riders, Naglfar off its shore, 1 card.', '8 Red Riders, up to 6 Hounds and 5 Portals. You play last in every round.'],
+    score: ['Capturing Ciri: 3 VP every time.', 'Removing an enemy building or token: 1 VP, as for everyone.', 'You are not built to win yet: your work is to bleed the North and hunt Ciri.'],
+    rules: [['Portals', 'Each Portal open draws you a card at Dusk. Open one anywhere with 2 cards of the settlement\'s type, 3 where any faction has 3 or more soldiers. No rule, road or building space needed. Riders deploy at Portals, and a group on one can step to any other.'], ['Strong but few', 'A Red Rider counts as 2 in battle; Eredin counts as 3, takes the last 3 hits and is never killed: he routes to Naglfar (1 VP to whoever routs him).'], ['Hounds', 'A Rider who falls may leave a Hound (30%). Hounds fight as 1 and run two steps.'], ['Slaves', 'Soldiers you kill are dragged away as slaves, up to 5 from any one faction. In winter they ride out at a Portal as Red Riders (1 each). Cut down, or when winter ends, they go home.'], ['Naglfar', 'Your ship. Sail it once a Day: into a settlement for a card of its type (free in winter), into or between the wilds and the sea for nothing. It carries up to 3, Riders can deploy at it, and each Dawn in a settlement it takes a captive. It can\'t be destroyed: a hit drives it into the wilds (1 VP).'], ['Ciri', 'When Eredin fights where Ciri stands and lands a hit, he takes her (3 VP). She rides for you in winter, and escapes after 2 rounds, when winter ends, or when struck down.'], ['Outsiders', 'You never rule, never deal, and monsters ignore you as you ignore them.']],
+    turn: { Dawn: ['Naglfar takes a captive. In winter your slaves ride out at a Portal.'], Day: ['Three actions (four in winter): open a Portal, deploy 2 Riders, march, Hounds run, battle, sail Naglfar.'], Dusk: ['Draw 1 card, plus 1 for every Portal you have open, plus 1 more in winter. Discard down to 5.'] },
+    as: ['Scatter Portals so you can strike anywhere, and save your hand for them.', 'Bleed big armies all year: every soldier you kill rides for you in winter.', 'Keep Eredin near Ciri and strike when she stands alone.'],
+    against: ['One hit destroys a Portal for 1 VP: smash them before they fill.', 'Keep 3 soldiers where a Portal would hurt: it then costs them a third card.', 'Witchers deal one hit more to the Hunt.'],
   },
 });
 // The campaign (the Continent, 100 VP): what changes for the original four. guideHTML shows these
@@ -241,7 +249,7 @@ GUIDES.vagabond.campaign = {
   setup: ['You start in Kaer Morhen.', 'Fourteen ruins across the Continent, each with an item.'],
   turn: ['You lose no points when other factions lose soldiers to monsters (the Northern Realms keep that rule).', 'In winter the Wild Hunt rides for you, harder if you play Ciri.'],
 };
-export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
+export const GUIDE_ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige', 'wildhunt'];
 // The Wild Hunt (campaign winters), in every guide next to the monsters.
 export const HUNT_GUIDE = [
   ['Omens', 'In the last round of autumn, rifts appear (four if Ciri is the Witcher). You see where, not what.'],

@@ -46,6 +46,8 @@ const S = {
   longhall: `<path d="M3 17 L16 6 L29 17 L26 17 L26 27 H6 V17Z"/><path d="M3 17 L8 12 M29 17 L24 12" stroke="currentColor" stroke-width="2.4"/><rect x="13" y="19" width="6" height="8" fill="${INK}" opacity=".45"/>`,
   shaft: `<path d="M6 26 L22 10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M16 5 Q25 5 28 13 Q23 9 17 10Z"/><path d="M4 28 H28" stroke="currentColor" stroke-width="2"/>`,
   fire: `<path d="M16 2 Q27 11 24 21 Q22 29 16 29 Q10 29 8 21 Q6 14 12 9 Q12 15 15 16 Q13 9 16 2Z" fill="#e8622a"/><path d="M16 13 Q21 18 19.5 23 Q18.5 26 16 26 Q13.5 26 12.5 23 Q12 19 16 13Z" fill="#ffd35a"/>`,
+  portal: `<circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M16 8 Q24 10 23 17 Q22 23 16 22 Q11 21 12 16 Q13 13 16 14" fill="none" stroke="currentColor" stroke-width="2"/>`,
+  eredin: `<path d="M5 12 L9 4 L13 10 L16 2 L19 10 L23 4 L27 12 V16 H5Z"/><path d="M7 18 H25 L23 29 H9Z"/>`,
   raider: `<path d="M3 20 H29 L25 27 H7Z"/><path d="M16 4 V20" stroke="currentColor" stroke-width="2"/><path d="M16 5 L26 12 L16 17Z"/><path d="M3 20 Q1 15 4 13 M29 20 Q31 15 28 13" stroke="currentColor" stroke-width="2" fill="none"/>`,
   jarl: `<path d="M7 18 Q7 9 16 9 Q25 9 25 18 V22 H7Z"/><path d="M7 15 Q2 13 3 5 Q6 11 9 12Z M25 15 Q30 13 29 5 Q26 11 23 12Z"/><rect x="14" y="18" width="4" height="9"/>`,
   play: `<path d="M10 6 L26 16 L10 26Z"/>`,

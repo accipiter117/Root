@@ -347,7 +347,7 @@ function trioSetup(s, p) {
     const f = FORESTS.slice().sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
     start = { k: 'f', id: f.id };
   } else start = { k: 'c', id: THEME.start ? THEME.start.witcher : 1 };
-  p.team = TRIO.map((t, i) => ({ char: t.char, items: t.items.map((x) => ({ t: x, x: false, d: false })), loc: i < 2 ? { ...start } : null, dead: false }));
+  p.team = TRIO.map((t, i) => ({ char: t.char, items: t.items.map((x) => ({ t: x, x: false, d: false })), loc: i < 2 ? { ...start } : (s.players.some((x) => x.f === 'wildhunt') && THEME.start && THEME.start.novigrad !== undefined ? { k: 'c', id: THEME.start.novigrad } : null), dead: false }));
   Object.assign(p.vb, { char: p.team[0].char, items: p.team[0].items, loc: p.team[0].loc, who: 0 });
   log(s, `Geralt and Vesemir set out from ${start.k === 'c' ? cname(start.id) : forestName(start.id)}.`);
 }

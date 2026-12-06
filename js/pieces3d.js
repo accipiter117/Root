@@ -13,10 +13,23 @@ export const piecesReady = () => ready;
 /** Fetch the five modules (about 240 KB). Resolves true once all have loaded. */
 export function loadPieces() {
   if (ready) return Promise.resolve(true);
-  loading ||= Promise.all(Object.keys(MODS).map((k) => import(`../witcher/sprites/voxel-${k}.js`).then((m) => { MODS[k] = m; })))
+  loading ||= Promise.all(['flags', 'buildings', 'tokens', 'markers', 'buildfx'].map((k) => import(`../witcher/sprites/voxel-${k}.js`).then((m) => { MODS[k] = m; })))
     .then(() => { ready = true; return true; }).catch(() => false);
   return loading;
 }
+// Naglfar, the Wild Hunt's ship, and its Portal (witcher/sprites/voxel-naglfar.js, about 870 KB): loaded
+// only when the Hunt is in the game. The ship faces 8 ways (nagFrame), the Portal replaces the rift marker.
+let NAG = null; let nagLoading = null;
+export function loadNaglfar() {
+  nagLoading ||= import('../witcher/sprites/voxel-naglfar.js').then((m) => Promise.resolve(m.ready).then(() => { NAG = m; MODS.naglfar = m; return true; })).catch(() => false);
+  return nagLoading;
+}
+export const nagReady = () => !!NAG;
+export const nagFrame = (anim, dir, i) => (NAG ? NAG.dirHref('naglfar', anim, dir, i) : null);
+export const nagLen = (anim) => (NAG ? NAG.animLen('naglfar', anim) : 0);
+export const nagDims = () => (NAG ? NAG.dims('naglfar') : null);
+export const nagDir = (dx, dy) => (NAG ? NAG.directionFor(dx, dy, true) : 0);
+export const nagInfo = () => (NAG ? NAG.unitInfo('naglfar') : { map: {} });
 const modOf = (id) => Object.values(MODS).find((m) => m && m.hasSprite(id)) || null;
 export const hasPiece = (id) => !!(ready && id && modOf(id));
 
@@ -24,7 +37,7 @@ export const hasPiece = (id) => !!(ready && id && modOf(id));
 const FLAG = { marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', guilds: 'guilds', church: 'church', mahakam: 'mahakam', skellige: 'skellige' };
 const SUITW = { rabbit: 'village', fox: 'town', mouse: 'city' };
 const BLD = { sawmill: 'nil-lumber-camp', workshop: 'nil-forge', recruiter: 'nil-barracks', roost: 'red-outpost', temple: 'chu-temple', citadel: 'mah-forge', market: 'mah-hall', longhall: 'ske-longhall' };
-const TOK = { keep: 'nil-palace', wood: 'nil-timber', symp: 'sco-insurgency', raider: 'ske-raiders', fire: 'ske-fire', shaft: 'mah-shaft', hold: 'fort-mahakam' };
+const TOK = { keep: 'nil-palace', wood: 'nil-timber', symp: 'sco-insurgency', raider: 'ske-raiders', fire: 'ske-fire', shaft: 'mah-shaft', hold: 'fort-mahakam', portal: 'rift' };
 const RUINS = ['ruin-farm', 'ruin-tower', 'ruin-castle', 'ruin-cave', 'ruin-mine', 'ruin-shrine'];
 const hash = (a, b) => { let h = (Math.imul(a + 3, 374761393) + Math.imul(b + 11, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -34,6 +47,7 @@ export function pieceFor(p, cid = 0, slot = 0) {
   if (p.t === 'ruin') return RUINS[Math.floor(hash(cid, slot) * RUINS.length)]; // one of six looks, the same every time for that ruin
   if (p.t === 'base') return `sco-camp-${SUITW[p.suit] || 'village'}`;
   if (p.t === 'trade') return `gld-house-${SUITW[p.suit] || 'village'}`;
+  if (p.t === 'portal') return NAG ? 'naglfar-portal' : 'rift';
   if (p.t === 'fort') return FLAG[p.f] ? `fort-${FLAG[p.f]}` : null;
   return BLD[p.t] || TOK[p.t] || null;
 }

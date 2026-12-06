@@ -17,6 +17,8 @@ function sun() {
 
 const WITCHER = {
   marquise: sun,
+  // The Wild Hunt: a pale spiked crown over a swirling Portal.
+  wildhunt: () => `<circle cx="16" cy="19" r="9" fill="none" stroke="#bfe4ff" stroke-width="2.2"/><path d="M16 12 Q22 14 21 20 Q20 25 15 24 Q11 23 12 19 Q13 16 16 17" fill="none" stroke="#e8f6ff" stroke-width="1.8"/><path d="M6 10 L9 3 L12 8 L16 1 L20 8 L23 3 L26 10Z" fill="#e8f6ff" stroke="#9cc6e6" stroke-width=".8"/>`,
   // Redania: a white eagle, wings raised.
   eyrie: () => `<path d="M16 6 Q18 6 18 8.5 L17.5 10 L21 12 Q24 6 30 3 Q29 10 26 14 Q28 14 29 13 Q27 19 22 19 L19 20 L21 27 L18 25 L16 29 L14 25 L11 27 L13 20 L10 19 Q5 19 3 13 Q4 14 6 14 Q3 10 2 3 Q8 6 11 12 L14.5 10 L14 8.5 Q14 6 16 6Z" fill="#f3efe6"/><path d="M17.5 8 L20 8.6 L17.6 9.6Z" fill="${GOLD}"/>`,
   // The Scoia'tael: a squirrel's tail, curled at the tip.

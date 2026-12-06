@@ -51,9 +51,18 @@ export function prologueScenes(s, full) {
     { at: ids('Kaer Morhen'), z: 3.4, short: true, lines: [
       'And high in the Blue Mountains, in the ruins of Kaer Morhen, a witcher sharpened two swords: steel for men, silver for monsters.',
       'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though this witcher was looking for someone, too.'] },
-    { at: ids('Kaer Morhen', 'Ard Carraigh', 'Tretogor'), z: 1.3, lines: [
+    ...(s.players.some((p) => p.f === 'wildhunt') ? [ // the Wild Hunt is in this war: Ciri arrives, and they follow
+      { at: ids('Spikeroog'), z: 3.6, short: true, act: 'portal', lines: [
+        'And then, on a winter\'s night out on Spikeroog, the sky itself tore open.',
+        'A girl with ashen hair fell out of the light and ran for the sea. Ciri, the Lady of Time and Space, and she was being hunted.'] },
+      { at: ids('Novigrad'), z: 3.2, short: true, act: 'ciri', lines: [
+        'She took a boat and made for Novigrad, the one city big enough to lose a girl in.'] },
+      { at: ids('Spikeroog'), z: 3.4, short: true, act: 'hunt', lines: [
+        'Behind her the Portal blazed again, and out rode Eredin, King of the Wild Hunt, with his Red Riders at his back.',
+        'Naglfar, their ship of dead men\'s nails, rose from the frozen sea. The Hunt had come for Ciri, and woe to anyone who stood in their way.'] },
+    ] : [{ at: ids('Kaer Morhen', 'Ard Carraigh', 'Tretogor'), z: 1.3, lines: [
       'And over all of it, the sky was turning cold. Riders in black armour were seen on the winter wind.',
-      'The Wild Hunt was coming. When the frost came, every army in the North would have to decide what it feared more.'] },
+      'The Wild Hunt was coming. When the frost came, every army in the North would have to decide what it feared more.'] }]),
     { at: null, z: 1, short: true, lines: [full
       ? 'So the pieces were set upon the board. Pour me another, and I will tell you how it played out.'
       : 'The merchants, the priests, the dwarves and the islanders all had their own games to play. But pour me another, and I will tell you how it played out.'] },
@@ -99,7 +108,7 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
   await wait(900);
   for (const [i, sc] of scenes.entries()) {
     if (skip) break;
-    if (onScene) onScene(i, scenes.length);
+    if (onScene) onScene(i, scenes.length, sc);
     cap.classList.add('out'); await wait(450); cap.innerHTML = ''; cap.classList.remove('out');
     await frame(sc.at, sc.z, sc === scenes[0] ? 0 : 2600);
     if (skip) break;
