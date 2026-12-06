@@ -69,8 +69,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
  * Run the prologue. `frame(at, z, ms)` moves the camera (main.js); `ready()` resolves once the map has
  * drawn. Click or Space shows the whole caption, then moves on; Escape or Skip ends it.
  */
-export async function playPrologue(scenes, { frame, ready, swap, speak }) {
+export async function playPrologue(scenes, { frame, ready, swap, speak, title }) {
   const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
+  // The title card: the prologue's by default; the epilogue passes its own (and has nothing to load).
+  const T = title || { year: 'The Continent, 1272', by: 'as told by Jaskier, poet and troubadour', load: 'Drawing the Continent…' };
+  const tc = root.querySelector('.pl-title');
+  if (tc) { tc.querySelector('.pl-year').textContent = T.year; tc.querySelector('.pl-by').textContent = T.by; const ld = tc.querySelector('.pl-load'); ld.textContent = T.load || ''; ld.style.display = T.load ? '' : 'none'; }
   let skip = false; let next = null; // next(): hurry the current scene along
   let hush = () => {}; // stops the narrator's current line
   const talk = (t) => { hush(); hush = speak ? speak(t) : () => {}; };

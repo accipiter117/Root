@@ -13,7 +13,7 @@ import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
 import { SEA_PATHS } from '../campaign/map-data.js';
-import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell } from './engine.js';
+import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell, chron } from './engine.js';
 
 export const MONSTERS = {
   nekker: { plural: 'Nekkers', name: 'Nekker', rare: false },
@@ -189,7 +189,7 @@ export async function fightMonster(s, att, cid) {
   let left = aHits; let slain = 0;
   while (left > 0 && monsterN(m) > 0) { const take = Math.min(left, m.hp); m.hp -= take; left -= take; if (m.hp <= 0) { slain++; m.n = monsterN(m) - 1; m.hp = monsterHP(m); } }
   if (slain) {
-    s.monsterKills = (s.monsterKills || 0) + slain; fell(s, cid, 'monster', slain, m.t);
+    s.monsterKills = (s.monsterKills || 0) + slain; fell(s, cid, 'monster', slain, m.t); chron(s, 'slay', { f: att, t: m.t, n: slain, cid });
     const gone = monsterN(m) <= 0;
     if (gone) delete s.monsters[cid];
     log(s, slain > 1 ? `${slain} ${MONSTERS[m.t].plural.toLowerCase()} in ${cname(cid)} are slain.` : `A ${MONSTERS[m.t].name.toLowerCase()} in ${cname(cid)} is slain.`);

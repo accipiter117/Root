@@ -12,7 +12,7 @@ import * as guilds from './guilds.js';
 import * as church from './church.js';
 import * as mahakam from './mahakam.js';
 import * as skellige from './skellige.js';
-import { newState, ctl, draw, log, rint, GameOver, P, fname, fx, HOOKS } from './engine.js';
+import { newState, ctl, draw, log, rint, GameOver, P, fname, fx, HOOKS, newChronicle, chronRound } from './engine.js';
 
 export const FAC = { marquise, eyrie, alliance, vagabond, guilds, church, mahakam, skellige };
 export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
@@ -27,6 +27,7 @@ for (const f of ORDER) ctl.ai[f] = FAC[f].ai;
 export function createGame(opts) {
   const s = newState(opts);
   s.opts = opts;
+  if (opts.chronicle) s.chron = newChronicle(); // the campaign epilogue's record (js/epilogue.js)
   s.players = ORDER.filter((f) => opts.factions.some((x) => x.f === f)).map((f) => ({
     f, human: !!opts.factions.find((x) => x.f === f).human, vp: 0, hand: [], crafted: [], craftedCards: [], items: [], dominance: null,
   }));
@@ -60,6 +61,7 @@ export async function playLoop(s, hooks = {}) {
       treasuryTurnStart(s, p.f);
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
       await fx(s, { k: 'turn', f: p.f });
+      if (s.cur === s.first) chronRound(s);
       if (s.cur === s.first) { const was = s.season; await seasonRoundStart(s); if (s.season !== was && was) await lairsSeasonTurn(s); }
       await huntRoundStart(s);
       await monstersRoundStart(s);

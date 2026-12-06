@@ -15,7 +15,7 @@
 import { MONSTERS, monsterHP, monsterVP, monsterPower } from './monsters.js';
 import { hasUp } from './treasury.js';
 import { FORESTS } from './data.js';
-import { log, cname, forestName, rint, addVP, fx, step, undamaged, damageItems } from './engine.js';
+import { log, cname, forestName, rint, addVP, fx, step, undamaged, damageItems, chron } from './engine.js';
 import { SEA_PATHS } from '../campaign/map-data.js';
 
 // What lives where, and how many to a lair [kind, fewest, most].
@@ -92,7 +92,7 @@ export async function fightLair(s, id) {
   await fx(s, { k: 'lairFight', id, hi, lo, aHits, mHits, slain, gone: n <= 0 });
   L.n = n; L.hp = hp;
   if (slain) {
-    s.lairKills = (s.lairKills || 0) + slain;
+    s.lairKills = (s.lairKills || 0) + slain; chron(s, 'slay', { f: 'vagabond', t: L.t, n: slain });
     log(s, slain > 1 ? `${slain} ${MONSTERS[L.t].plural.toLowerCase()} are slain.` : `A ${MONSTERS[L.t].name.toLowerCase()} is slain.`);
     addVP(s, 'vagabond', monsterVP(L) * slain, 'monster lair');
     if (L.n <= 0) { s.lairs = s.lairs.filter((x) => x !== L); log(s, `The lair in ${lairWhere(L)} is cleared.`); }

@@ -31,6 +31,7 @@ import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
 import { prologueScenes, playPrologue } from './prologue.js';
+import { epilogueScenes } from './epilogue.js';
 import { record as reportRecord, markReport, cutReport, saveReport, resetReport, reportHTML, reportText } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2959,7 +2960,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, goals: true, alliances: true, chronicle: true, scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -3067,6 +3068,23 @@ async function maybePrologue() {
   try { await playPrologue(scenes, { frame: proFrame, ready, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
   drawMenuPro();
 }
+// The campaign's epilogue: Jaskier tells how the realm ended up, over a tour of the final board, before
+// the victory screen (js/epilogue.js). Also from the victory screen's "Hear Jaskier's epilogue".
+async function playEpilogueNow() {
+  if (!S || !S.chron) return;
+  const scenes = epilogueScenes(S, proGet('woodland-prologue-len', 'full') !== 'short');
+  menuOpen(false); fanUp = false; popFor = null; render();
+  const yr = 1272 + 20;
+  await playPrologue(scenes, {
+    frame: proFrame, ready: async () => {},
+    speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)),
+    title: { year: `The Continent, ${yr}`, by: 'twenty years on, as Jaskier remembers it' },
+  });
+}
+async function maybeEpilogue() {
+  if (!CONT() || REPLAY || !S || !S.chron) return;
+  try { await playEpilogueNow(); } catch (e) { console.error(e); }
+}
 async function host(fresh) {
   for (;;) {
     try {
@@ -3104,7 +3122,9 @@ async function host(fresh) {
   render();
   commitAnswers(); if (rec) { rec.done = true; saveRecord(); }
   saveReport();
-  const replayed = !!REPLAY; REPLAY = null; $('replayBar').classList.add('hidden');
+  const replayed = !!REPLAY;
+  if (!replayed) await maybeEpilogue(); // Jaskier tells how it all ended, before the victory screen
+  REPLAY = null; $('replayBar').classList.add('hidden');
   victoryMusic();
   if (ONLINE) { if (ONLINE.game.host === ONLINE.be.uid) ONLINE.be.endGame(ONLINE.game.id); }
   else if (S.players.some(mine) && !replayed) try { localStorage.removeItem(SAVE); } catch (_) { /* ignore */ }
@@ -3125,8 +3145,9 @@ async function host(fresh) {
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');
   $('endBody').innerHTML = txH(`<h1>${youWon ? 'You win!' : `${FACTIONS[S.winner].name} win${co ? ` with ${coWords}` : ''}`}</h1><p class="sub">By ${escT(S.winReason)} in round ${S.round}${co ? `, sharing it through ${coWhy}` : ''}${S.allyMissed ? `. Their allies, ${FACTIONS[S.allyMissed].short}, were more than ${ALLY_SHARE} VP behind and don't share it` : ''}.</p>${rows}
-    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}<button class="big" id="btnEndReport">Match report</button><button class="big" onclick="location.reload()">New setup</button></div>`);
+    <div class="eg-btns"><button class="primary big" id="btnAgain">${watching ? 'Watch again with the same factions' : 'Play again with the same factions'}</button>${rec && rec.done ? `<button class="big" id="btnReplay">${replayed ? 'Watch it again' : 'Watch the whole game'}</button>` : ''}${S.chron ? '<button class="big" id="btnEpilogue">Hear Jaskier\'s epilogue</button>' : ''}<button class="big" id="btnEndReport">Match report</button><button class="big" onclick="location.reload()">New setup</button></div>`);
   $('btnEndReport').addEventListener('click', () => { rpTab = 'points'; openReport(); });
+  if ($('btnEpilogue')) $('btnEpilogue').addEventListener('click', async () => { $('endgame').classList.add('hidden'); try { await playEpilogueNow(); } finally { $('endgame').classList.remove('hidden'); } });
   if ($('btnReplay')) $('btnReplay').addEventListener('click', () => startReplay(rec));
   if (ONLINE) { $('btnAgain').textContent = 'Back to the setup'; $('btnAgain').onclick = () => { location.href = location.pathname + (THEME.id === 'witcher' ? '?witcher' : ''); }; }
   else $('btnAgain').addEventListener('click', () => {
@@ -3329,7 +3350,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); } };
+window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {

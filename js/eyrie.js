@@ -7,7 +7,7 @@ import {
   P, C, ask, chooseAction, log, cname, fname, rules, openSlots, countOnMap, warriors, enemiesIn, battle, moveWarriors,
   craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, buildingsOf, canMoveWarriors, has, rint, keepBlocks, fx, note,
-  supplyOf, noteScore, TRACE,
+  supplyOf, noteScore, TRACE, chron,
 } from './engine.js';
 import { genericAnswer, battleValue, scoreMove, cardValue, threatNear } from './aiutil.js';
 
@@ -91,7 +91,7 @@ function optionsFor(s, col, suit) {
 async function turmoil(s) {
   const p = P(s, 'eyrie'); const e = p.ey;
   const birds = decreeCards(s).filter((c) => c.suit === 'bird').length;
-  log(s, 'The Eyrie fall into Turmoil!');
+  log(s, 'The Eyrie fall into Turmoil!'); chron(s, 'coup');
   const cap = (s.opts && s.opts.unrestCap) || (proposed(s, 'coupCap') ? 3 : 0); // test option unrestCap; proposal coupCap (js/proposals.js)
   const loss = hasUp(s, 'eyrie', 'coupFree') ? 0 : cap ? Math.min(birds, cap) : birds; // the Royal Treasury (treasury.js)
   if (loss) addVP(s, 'eyrie', -loss, 'Turmoil');

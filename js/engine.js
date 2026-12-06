@@ -61,7 +61,36 @@ export function log(s, msg) {
 export const TRACE = { cur: null };
 export function noteScore(a, v) { if (TRACE.cur && a && !a.end && Number.isFinite(v)) TRACE.cur.push([a, v]); }
 export const actLabel = (a) => (a && a.path && a.path.length ? a.path.map((n) => n.label).join(' / ') : (a && a.type) || '?');
-function report(s, k, d) { if (ctl.report) ctl.report(s, k, d); }
+function report(s, k, d) { if (s.chron) chron(s, k, d); if (ctl.report) ctl.report(s, k, d); }
+
+// ---------- The chronicle (campaign epilogue, js/epilogue.js) ----------
+// A few running tallies Jaskier tells the ending from: deaths and razings per region, who killed whom,
+// monsters slain, coups, alliances, and once a round who rules each region and who leads. Only kept
+// when s.chron exists (new campaign games, opts.chronicle). It never affects the rules.
+const inc = (o, k, n = 1) => { if (k !== null && k !== undefined) o[k] = (o[k] || 0) + n; };
+export function newChronicle() { return { dead: {}, lost: {}, killed: {}, eaten: {}, razedAt: {}, razed: {}, razer: {}, slain: {}, kinds: {}, coups: 0, allies: [], broken: [], own: {}, hands: {}, held: {}, first: null, lead: [] }; }
+export function chron(s, k, d) {
+  const ch = s.chron; if (!ch) return;
+  if (k === 'dead') { inc(ch.dead, d.cid, d.n); inc(ch.lost, d.f, d.n); if (d.by === 'monster' || d.by === 'hunt') inc(ch.eaten, d.f, d.n); else if (d.by && d.by !== d.f) inc(ch.killed, d.by, d.n); }
+  else if (k === 'piece') { inc(ch.razedAt, d.cid); inc(ch.razed, d.f); if (d.by && d.by !== d.f) inc(ch.razer, d.by); }
+  else if (k === 'slay') { inc(ch.slain, d.f, d.n); inc(ch.kinds, d.t, d.n); if (d.t === 'eredin') ch.eredin = d.f; }
+  else if (k === 'coup') ch.coups++;
+  else if (k === 'ally') ch.allies.push({ a: d.a, b: d.b, r: s.round });
+  else if (k === 'break') ch.broken.push({ f: d.f, w: d.w, r: s.round });
+}
+/** Once a round: who rules each region (and how often it changed hands), and who leads on points. */
+export function chronRound(s) {
+  const ch = s.chron; if (!ch) return;
+  const now = {};
+  for (const c of s.board) {
+    const r = ruler(s, c.id); now[c.id] = r;
+    if (ch.own[c.id] !== undefined && ch.own[c.id] !== r && r) inc(ch.hands, c.id);
+    if (r) { ch.held[c.id] ||= {}; inc(ch.held[c.id], r); }
+  }
+  ch.own = now; if (!ch.first) ch.first = { ...now };
+  const top = s.players.slice().sort((a, b) => b.vp - a.vp);
+  ch.lead.push(top[0].vp > (top[1] ? top[1].vp : -1) ? top[0].f : null);
+}
 
 // Card shows (draws and plays) are queued by the UI and played at the next pause.
 export function note(s, e) { if (ctl.note) ctl.note(s, e); }

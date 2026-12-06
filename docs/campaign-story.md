@@ -108,7 +108,10 @@ camera tours a preview of the opening board with no HUD: Foltest's murder and Vi
 Radovid at Tretogor and Oxenfurt, Novigrad, the Church, the Scoia'tael (Dol Blathanna or Brokilon, as
 chosen), Mahakam, Skellige, Kaer Morhen, the coming Hunt.
 
-### Epilogue (to build): what it should cover
+### Epilogue (built, `js/epilogue.js`, Dec 2026)
+Plays when the campaign ends, before the victory screen, and again from the victory screen's button. The beats below are all in; lines are picked from the chronicle the game keeps (`s.chron`).
+
+#### What it covers
 A sequence of scenes like the prologue, each one a place on the map with Jaskier's lines, picked from how
 the board ended. Each beat below has the game state it reads from, and lines for each way it can go.
 

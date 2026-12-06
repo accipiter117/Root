@@ -1151,3 +1151,4 @@ body.m #fsPop { left: 128px; top: 10px; font-size: 13px; padding: 4px 12px; }
 @keyframes handWait { 50% { box-shadow: 0 0 10px rgba(230,200,106,.35), 0 8px 20px rgba(0,0,0,.55); } }
 #hand .fan-wait { position: absolute; right: 0; bottom: calc(100% + 6px); white-space: nowrap; font: 15px 'Fell SC', Georgia, serif; color: #f1e6c8; background: rgba(20,18,14,.85); border: 1px solid #8a7446; border-radius: 6px; padding: 3px 10px; pointer-events: none; }
 #hand.up .fan-cap span { color: #eadfc4; }
+body.prologue .turn-banner { visibility: hidden !important; }

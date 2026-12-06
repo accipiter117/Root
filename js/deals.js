@@ -16,7 +16,7 @@
 // State lives in s.deals = { pacts: [{ a, b, by, made }], bounties: [{ id, by, target, cid, cards, seen }] }.
 
 import {
-  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed, discard,
+  P, C, ask, log, fname, cname, addVP, takeFromHand, cardLabel, warriors, hasPieces, note, cardCopy, supplyOf, draw, riverPath, palaceFixed, discard, chron,
 } from './engine.js';
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
@@ -196,13 +196,13 @@ export async function applyDeal(s, f, a) {
     discard(s, takeFromHand(s, f, a.card)); discard(s, takeFromHand(s, o, theirs));
     (d.alliances ||= []).push({ a: f, b: o, made: s.round });
     d.pacts = d.pacts.filter((p) => !((p.a === f && p.b === o) || (p.a === o && p.b === f))); // the alliance replaces any truce
-    log(s, `${fname(f)} and ${fname(o)} sign an alliance.`);
+    log(s, `${fname(f)} and ${fname(o)} sign an alliance.`); chron(s, 'ally', { a: f, b: o });
     return true;
   }
   if (a.type === 'dealBreak') {
     done.ally = true;
     d.alliances = (d.alliances || []).filter((x) => !(x.a === f || x.b === f));
-    log(s, `${fname(f)} break their alliance with ${fname(a.with)}!`);
+    log(s, `${fname(f)} break their alliance with ${fname(a.with)}!`); chron(s, 'break', { f, w: a.with });
     addVP(s, f, -ALLY_BREAK, 'breaking an alliance');
     return true;
   }
