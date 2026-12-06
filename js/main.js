@@ -644,7 +644,7 @@ function monsterFig(x, y, cid, m, face = 1) {
   const D = monsterDims(m.t);
   const k = 1.35 * figK(); // a touch bigger than a soldier, so they read at a glance
   const n = Math.min(4, monsterN(m));
-  let h = `<g class="mon" data-cid="${cid}">`;
+  let h = `<g class="mon${monHov === cid ? ' hov' : ''}" data-cid="${cid}">`;
   for (let i = n - 1; i >= 0; i--) { // back ones first, so the front one is drawn last
     const xi = x + i * 120; const yi = y - i * 55;
     const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
@@ -652,7 +652,7 @@ function monsterFig(x, y, cid, m, face = 1) {
     h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
   }
   const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
-  if (max > 1) h += `<g transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
+  if (max > 1) h += `<g class="mhp" transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
   // (no count badge: the figures show how many there are, and packs are small; the tooltip gives the number)
   return h + '</g>';
 }
@@ -1703,7 +1703,17 @@ function clearingUnder(e) {
   for (const c of CLEARINGS) { const d = Math.hypot(c.x - pt.x, c.y - pt.y); if (d < bd) { bd = d; best = c.id; } }
   return best;
 }
+// A monster's health pips only show while the pointer is over it (Matthew: they cluttered the map).
+let monHov = null;
+function setMonHov(cid) {
+  if (cid === monHov) return;
+  monHov = cid;
+  document.querySelectorAll('#dyn .mon.hov').forEach((g) => g.classList.remove('hov'));
+  if (cid !== null) { const g = document.querySelector(`#dyn .mon[data-cid="${cid}"]`); if (g) g.classList.add('hov'); }
+}
+$('map').addEventListener('mouseleave', () => setMonHov(null));
 $('map').addEventListener('mousemove', (e) => {
+  { const mg = e.target.closest && e.target.closest('.mon'); setMonHov(mg ? +mg.dataset.cid : null); }
   if (tipPinned || !S) return;
   if (matchMedia('(hover: none)').matches) { hideTip(); return; } // a touch screen: press and hold instead
   const cid = clearingUnder(e);

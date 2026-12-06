@@ -1166,3 +1166,10 @@ body.prologue .turn-banner { visibility: hidden !important; }
 #names .wname, #signs .sign { transition: opacity .5s ease; }
 body.duel #hud, body.duel .turn-banner, body.duel #fsPop, body.duel #camReset, body.duel #toast { opacity: .14; transition: opacity .5s ease; }
 body.duel #hud * { pointer-events: none !important; }
+
+/* Cutscenes (prologue, epilogue, battles): the settlement type badges step out entirely. */
+#signs { transition: opacity .5s ease; }
+body.prologue #signs, body.duel #signs { opacity: 0; }
+/* Monster health pips: only while hovered. */
+.mon .mhp { opacity: 0; transition: opacity .2s ease; }
+.mon.hov .mhp { opacity: 1; }
