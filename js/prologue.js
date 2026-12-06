@@ -1,0 +1,118 @@
+// The campaign's prologue (Dec 2026, Matthew): Jaskier sets the scene by the fire, twenty years on,
+// while the camera tours the starting board with no HUD. Plays on the first campaign, then whenever the
+// menu's Prologue setting is on (Full: all eight factions; Short: the four great powers).
+// prologueScenes() builds the script from the board as dealt (where the Scoia'tael rose, Nilfgaard's
+// garrisons); playPrologue() runs it with the camera function main.js passes in. Text only, no rules.
+import { THEME } from './theme.js';
+
+const id = (name) => (THEME.names ? THEME.names.indexOf(name) : -1);
+const ids = (...names) => names.map(id).filter((c) => c >= 0);
+
+/**
+ * The scenes for this board. Each is { at: [settlement ids] or null for the whole map, z: the closest
+ * zoom, lines: [...] }; `short` marks the scenes kept in the short intro.
+ */
+export function prologueScenes(s, full) {
+  const elves = s.scoiaHome ?? s.opts.scoiaHome;
+  const inBrokilon = elves === id('Brokilon');
+  const nilf = s.board.filter((c) => (c.w.marquise || 0) > 0 || c.b.some((b) => b && b.f === 'marquise')).map((c) => c.id);
+  const all = [
+    { at: null, z: 1, short: true, lines: [
+      'Gather round, friends, and fill my cup. You want the tale of the war? Then you shall have it, as only Jaskier can tell it.',
+      'The year was 1272, and the whole North was burning.'] },
+    { at: ids('Vizima'), z: 3.4, short: true, lines: [
+      'King Foltest of Temeria lay dead, cut down by a witcher in Nilfgaard\'s pay. A cowardly business.',
+      'Emperor Emhyr var Emreis did not let his grief slow him down. His legions marched north in black and gold, and Vizima, Foltest\'s own capital, fell before the ink on the death notice was dry.'] },
+    { at: nilf.length ? nilf : ids('Vizima', 'Vengerberg', 'Cintra'), z: 1.5, short: true, lines: [
+      'Cintra, Aedirn, Temeria, Velen: the Golden Sun flew over all of it.',
+      'From his new palace the Emperor looked across the Pontar, and he wanted what lay on the other side.'] },
+    { at: ids('Tretogor', 'Oxenfurt'), z: 2.6, short: true, lines: [
+      'On that other side sat Radovid the Fifth, King of Redania. Some called him mad and some called him a genius, and I have never met two people who agreed on which.',
+      'He had already swallowed Kaedwen whole. Now he gathered his armies at Tretogor and Oxenfurt, to drive the Empire back into the sea.'] },
+    { at: ids('Novigrad'), z: 3.4, lines: [
+      'Between the two armies stood Novigrad, the greatest city in the world, or so its merchants will tell you, right before they tell you the price.',
+      'The Free City bowed to no king. Its guilds had grown fat on every war before this one, and meant to grow fatter still.'] },
+    { at: ids('Temple Isle', 'Novigrad'), z: 3.2, lines: [
+      'Yet Novigrad\'s streets smelled of smoke. The Church of the Eternal Fire was burning mages in the squares, and its witch hunters walked with Radovid\'s blessing.',
+      'A dangerous time to be a sorceress. Or a poet with interesting friends.'] },
+    inBrokilon
+      ? { at: ids('Brokilon'), z: 3.2, short: true, lines: [
+        'Under the dark eaves of Brokilon, where the dryads suffer no man to walk and live, the Scoia\'tael sharpened their arrows.',
+        'They had trusted an emperor\'s promises once. They would not make that mistake twice. Probably.'] }
+      : { at: ids('Dol Blathanna'), z: 3.2, short: true, lines: [
+        'In Dol Blathanna, the Valley of Flowers, the elves remembered every wrong ever done to them, and that is a great many wrongs.',
+        'The Scoia\'tael came down from the hills with bows and long memories. Nilfgaard had promised them a homeland. Elves know what an emperor\'s promise is worth.'] },
+    { at: ids('Mahakam', 'Vergen'), z: 2.4, lines: [
+      'In the mountains of Mahakam the dwarves kept their gates shut and their forges roaring. They had bled for the North at Brenna, and they had not forgotten the cost.',
+      'This time they would sell good steel to whoever could pay for it, and keep their mountain for themselves.'] },
+    { at: ids('Kaer Trolde'), z: 3.2, lines: [
+      'Far out over the Great Sea, the Isles of Skellige buried a king and quarrelled over the next.',
+      'Meanwhile their longships smelled weakness on the wind, and the coasts of the North have always been rich pickings.'] },
+    { at: ids('Kaer Morhen'), z: 3.4, short: true, lines: [
+      'And high in the Blue Mountains, in the ruins of Kaer Morhen, a witcher sharpened two swords: steel for men, silver for monsters.',
+      'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though this witcher was looking for someone, too.'] },
+    { at: ids('Kaer Morhen', 'Ard Carraigh', 'Tretogor'), z: 1.3, lines: [
+      'And over all of it, the sky was turning cold. Riders in black armour were seen on the winter wind.',
+      'The Wild Hunt was coming. When the frost came, every army in the North would have to decide what it feared more.'] },
+    { at: null, z: 1, short: true, lines: [full
+      ? 'So the pieces were set upon the board. Pour me another, and I will tell you how it played out.'
+      : 'The merchants, the priests, the dwarves and the islanders all had their own games to play. But pour me another, and I will tell you how it played out.'] },
+  ];
+  return full ? all : all.filter((x) => x.short);
+}
+
+// ---------- The player ----------
+const $ = (x) => document.getElementById(x);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Run the prologue. `frame(at, z, ms)` moves the camera (main.js); `ready()` resolves once the map has
+ * drawn. Click or Space shows the whole caption, then moves on; Escape or Skip ends it.
+ */
+export async function playPrologue(scenes, { frame, ready, swap }) {
+  const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
+  let skip = false; let next = null; // next(): hurry the current scene along
+  const onKey = (e) => {
+    if (e.key === 'Escape') { skip = true; if (next) next(); }
+    else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { if (next) next(); } else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  const onClick = (e) => { if (e.target.closest('#plSkip')) { skip = true; } if (next) next(); };
+  document.addEventListener('keydown', onKey, true);
+  root.addEventListener('click', onClick);
+  document.body.classList.add('prologue');
+  root.classList.remove('hidden'); black.classList.remove('gone'); cap.innerHTML = '';
+  // The loading screen: the title card stays up until the map has drawn, plus a moment for the armies.
+  await ready(); await wait(600);
+  if (scenes.length) await frame(scenes[0].at, scenes[0].z, 0);
+  black.classList.add('gone');
+  await wait(900);
+  for (const sc of scenes) {
+    if (skip) break;
+    cap.classList.add('out'); await wait(450); cap.innerHTML = ''; cap.classList.remove('out');
+    await frame(sc.at, sc.z, sc === scenes[0] ? 0 : 2600);
+    if (skip) break;
+    // Lines fade in one at a time; a click shows the rest, a second click moves on.
+    const els = sc.lines.map((t) => { const p = document.createElement('p'); p.textContent = t; cap.appendChild(p); return p; });
+    let hurry = false;
+    for (const p of els) {
+      if (skip) break;
+      p.classList.add('in');
+      if (!hurry) await new Promise((r) => { next = () => { hurry = true; r(); }; setTimeout(r, 900 + p.textContent.split(' ').length * 260); });
+    }
+    els.forEach((p) => p.classList.add('in'));
+    if (!skip) await new Promise((r) => { next = r; setTimeout(r, hurry ? 400 : 2200); });
+    next = null;
+  }
+  cap.classList.add('out');
+  black.classList.remove('gone');
+  await wait(700);
+  if (swap) swap(); // back to the real board (setup still to come) behind the black
+  await frame(null, 1, 0);
+  black.classList.add('gone');
+  document.removeEventListener('keydown', onKey, true);
+  root.removeEventListener('click', onClick);
+  document.body.classList.remove('prologue');
+  await wait(600);
+  root.classList.add('hidden'); cap.classList.remove('out'); cap.innerHTML = '';
+}

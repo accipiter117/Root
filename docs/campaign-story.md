@@ -96,3 +96,50 @@ in docs/balance.md carries straight over (a faction that scores 4 VP a turn grow
 4. Story starts (js/scenario.js already lays a scenario over the board): The Third Northern War
    (the standard start), The Hunt Arrives (winter from round 1), Cintra Burns (an earlier war, Nilfgaard
    in the south only).
+
+## 5. The prologue and the epilogue (Dec 2026)
+
+Both are told by Jaskier by the fire, twenty years on. Neither changes the rules: 100 VP still ends the game.
+
+### Prologue (built, `js/prologue.js`)
+Plays on the first campaign, then whenever the menu's Prologue setting is on (Full: all eight factions
+and the Wild Hunt, about two minutes; Short: Nilfgaard, Redania, the Scoia'tael and the Witcher). The
+camera tours a preview of the opening board with no HUD: Foltest's murder and Vizima, Nilfgaard's reach,
+Radovid at Tretogor and Oxenfurt, Novigrad, the Church, the Scoia'tael (Dol Blathanna or Brokilon, as
+chosen), Mahakam, Skellige, Kaer Morhen, the coming Hunt.
+
+### Epilogue (to build): what it should cover
+A sequence of scenes like the prologue, each one a place on the map with Jaskier's lines, picked from how
+the board ended. Each beat below has the game state it reads from, and lines for each way it can go.
+
+The crown (always first)
+- Who won and how: the winner, their margin, the round (`s.winner`, final VP). A narrow win, a rout,
+  a late steal.
+- Shared wins through alliances (`s.coWinners`), and an ally left behind (`s.allyMissed`).
+- The loser among Nilfgaard and Redania: holding on, beaten back, or broken (their land and VP).
+
+Contested places (a scene each when they matter)
+- Vizima, Tretogor, Novigrad, Oxenfurt, Vergen, Temple Isle: who rules them at the end, and whether
+  they changed hands (needs a small record of rule changes per region, kept in the game state).
+- Regions fought over most (battles and deaths per region, from the match report events).
+- Capitals fallen: Tretogor taken, Vizima's Palace standing amid enemy soldiers.
+
+Each faction's own ending (the smaller factions' secondary wins, told as story, never as "objective met")
+- Nilfgaard: the Golden Sun over how much of the North (regions ruled, buildings).
+- Redania: Radovid's North (regions north of the Pontar held, Coups suffered).
+- Scoia'tael: a homeland or a massacre (Dol Blathanna and Brokilon held, insurgency left, camps lost;
+  allied with Nilfgaard: the Emperor's grant, or his betrayal if Nilfgaard lost).
+- The Witcher: Eredin slain or not, monsters killed, contracts, reputation (who trusted him, who hated him).
+- The Guilds: Novigrad still free, trading houses, coin, loans owed to them.
+- The Church: temples standing, pyres lit, insurgency burned, its standing with Radovid.
+- Mahakam: the Great Gate held, Vergen held, the Council's crowns, halls built.
+- Skellige: plunder, raids, the Jarl's fate, longhalls on the mainland.
+
+The world (closing scenes)
+- The Wild Hunt: rifts closed or open, Eredin's fate, the White Frost.
+- Monsters: the worst plague (most monsters, packs left on the map, lairs left in the wilds).
+- The dead: soldiers lost in total and to monsters (`fell()` events), told as the cost of the war.
+- Last line: Jaskier finishing his cup.
+
+Writing rules: no numbers unless a poet would say them ("barely a dozen halls"), names of places and
+leaders, wry asides. Lines are chosen from a few variants per beat so two games don't read the same.

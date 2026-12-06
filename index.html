@@ -50,6 +50,7 @@
       <button id="btnAmb" class="ghost" data-tip="b" data-n="Ambience" data-t="Background birdsong (crows and bells in the Witcher ruleset), on or off."></button>
       <button id="btnMusic" class="ghost" data-tip="b" data-n="Music" data-t="The soundtrack, on or off. It plays in a shuffle."></button>
     </div>
+    <div class="mrow msp" id="mProRow" data-tip="b" data-n="Prologue" data-t="Jaskier tells how the war began, over a tour of the map, at the start of a new campaign. Full covers all eight factions, Short the four great powers."><span>Prologue</span><div id="mPro"></div></div>
     <div class="mrow mnow" id="nowPlaying"></div>
     <label class="mrow mvol" data-tip="b" data-n="Music volume" data-t="How loud the soundtrack plays."><span>Music</span><input type="range" id="volMusic" min="0" max="100" step="1"></label>
     <label class="mrow mvol" data-tip="b" data-n="Sound volume" data-t="How loud the sound effects, dice and ambience play."><span>Sound</span><input type="range" id="volSfx" min="0" max="100" step="1"></label>
@@ -65,6 +66,13 @@
   <div id="logPanel" class="hidden"><div id="log"></div></div>
   <div id="reportPanel" class="hidden"></div>
   <div id="mapWait">Drawing the Continent…</div>
+  <!-- The campaign's prologue: Jaskier's tale over a tour of the starting board (js/prologue.js) -->
+  <div id="prologue" class="hidden">
+    <div id="plBlack"><div class="pl-title"><div class="pl-year">The Continent, 1272</div><div class="pl-by">as told by Jaskier, poet and troubadour</div><div class="pl-load">Drawing the Continent…</div></div></div>
+    <div id="plCap"></div>
+    <button id="plSkip">Skip</button>
+    <div id="plHint">Click or Space to go on · Esc to skip</div>
+  </div>
   <div id="oppPop" class="hidden"></div>
   <div id="replayBar" class="hidden"><span>Replay of the whole game</span><button id="btnReplayStop" class="ghost">Stop</button></div>
   <div id="cardStage"></div>

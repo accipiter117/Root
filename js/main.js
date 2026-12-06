@@ -30,6 +30,7 @@ import { say, selectVoice, voiceVolume, setVoiceVolume, beast } from './voices.j
 import { buildSprites, setWitcherChar, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
+import { prologueScenes, playPrologue } from './prologue.js';
 import { record as reportRecord, markReport, cutReport, saveReport, resetReport, reportHTML, reportText } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2993,10 +2994,54 @@ $('pickHome').addEventListener('click', (e) => { const b = e.target.closest('but
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickChar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.char = b.dataset.c; drawSetup(); });
 
+// ---------- The campaign's prologue (js/prologue.js) ----------
+// Plays on the first campaign (woodland-prologue unset), then whenever the menu has it on; Full or Short.
+const proGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (_) { return d; } };
+const proSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* ignore */ } };
+function drawMenuPro() {
+  const row = $('mProRow'); if (!row) return;
+  row.classList.toggle('hidden', !CONT());
+  const on = proGet('woodland-prologue', 'first') !== 'off'; const len = proGet('woodland-prologue-len', 'full');
+  $('mPro').innerHTML = `<button class="spb ${on ? 'on' : ''}" data-pro="on">On</button><button class="spb ${on ? '' : 'on'}" data-pro="off">Off</button>`
+    + (on ? `<button class="spb ${len === 'full' ? 'on' : ''}" data-plen="full" data-tip="b" data-n="Full intro" data-t="All eight factions and the Wild Hunt, about two minutes.">Full</button><button class="spb ${len === 'short' ? 'on' : ''}" data-plen="short" data-tip="b" data-n="Short intro" data-t="Nilfgaard, Redania, the Scoia'tael and the Witcher, about a minute.">Short</button>` : '');
+}
+$('mPro').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pro) proSet('woodland-prologue', b.dataset.pro);
+  if (b.dataset.plen) proSet('woodland-prologue-len', b.dataset.plen);
+  drawMenuPro();
+});
+async function proFrame(at, zMax, ms) {
+  if (!at || !at.length) cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
+  else {
+    const pad = at.length > 1 ? 480 : 300; const xs = at.map((c) => CLEARINGS[c].x); const ys = at.map((c) => CLEARINGS[c].y);
+    const x1 = Math.min(...xs) - pad; const x2 = Math.max(...xs) + pad; const y1 = Math.min(...ys) - pad; const y2 = Math.max(...ys) + pad;
+    const { ch, sc, vw } = mapBox();
+    const z = Math.max(1, Math.min(zMax, vw / ((x2 - x1) * sc), ch / ((y2 - y1) * sc)));
+    cam = { z, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2 + 140 / z }; // a little low, so the caption doesn't cover the place
+  }
+  camAuto = true; camApply(ms); if (ms) await sleep(ms);
+}
+async function maybePrologue() {
+  if (!CONT() || ONLINE || REPLAY) return;
+  const mode = proGet('woodland-prologue', 'first'); if (mode === 'off') return;
+  if (mode === 'first') proSet('woodland-prologue', 'off'); // the first campaign only, unless switched back on in the menu
+  // Setup can ask you to place pieces, so the tour shows a preview of the whole opening board: a copy of the
+  // game dealt out with bots making every choice, silently (no animations, card shows or report). The real
+  // setup then runs as usual once the tale is told.
+  const real = S; const view = JSON.parse(JSON.stringify(S)); view.players.forEach((p) => { p.human = false; });
+  const hooks = { fx: ctl.fx, note: ctl.note }; ctl.fx = null; ctl.note = null;
+  try { await runSetup(view); } catch (e) { console.error(e); } finally { ctl.fx = hooks.fx; ctl.note = hooks.note; }
+  PREV3 = null; S = view; render();
+  const scenes = prologueScenes(view, proGet('woodland-prologue-len', 'full') !== 'short');
+  const ready = async () => { const t0 = Date.now(); while (document.body.classList.contains('mapwait') && Date.now() - t0 < 16000) await sleep(150); };
+  try { await playPrologue(scenes, { frame: proFrame, ready, swap: () => { PREV3 = null; S = real; render(); } }); } finally { if (S !== real) { PREV3 = null; S = real; render(); } }
+  drawMenuPro();
+}
 async function host(fresh) {
   for (;;) {
     try {
-      if (fresh) { await runSetup(S); fresh = false; }
+      if (fresh) { await maybePrologue(); await runSetup(S); fresh = false; }
       await playLoop(S, {
         turnStart: async (s) => {
           // Since your last turn: mark the log when your turn ends, and gather it when your next one starts.
@@ -3210,7 +3255,7 @@ function applyLayout() {
   fitWoods();
 }
 // The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { if (on) drawMenuSpeed(); $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
+function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
 const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 $('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
 $('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');
