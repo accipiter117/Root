@@ -163,17 +163,19 @@ export async function ransom(s, f, n) {
 export async function takeCiri(s, cid) {
   const v = P(s, 'vagabond'); if (!whOn(s) || !v || !v.team || eredinAt(s) !== cid) return false;
   const ci = pawns(s).find((t) => t.char === 'thief' && t.loc.k === 'c' && t.loc.id === cid); if (!ci) return false;
+  if (W(s).ciriFree !== undefined && s.round < W(s).ciriFree + WILDHUNT.ciriCool) return false; // she has just escaped: too wary to be caught again yet
   if (v.vb.who === ci.i) { const o = pawns(s).find((t) => t.i !== ci.i); if (o) usePawn(s, o.i); else v.vb.loc = null; }
   if (v.vb.who !== ci.i) v.team[ci.i].loc = null;
   v.team[ci.i].taken = true;
   W(s).ciri = { r: s.round, out: false };
   log(s, 'Eredin seizes Ciri! The Wild Hunt drags her through the Portal.');
   await fx(s, { k: 'ciriTaken', cid });
-  addVP(s, F, WILDHUNT.ciriVP, 'captured Ciri');
+  const season = Math.floor((s.round - 1) / ((s.opts && s.opts.seasonLen) || 2));
+  if (W(s).ciriScored !== season) { W(s).ciriScored = season; addVP(s, F, WILDHUNT.ciriVP, 'captured Ciri'); } // only the first capture each season scores
   return true;
 }
 async function freeCiri(s) {
-  const v = P(s, 'vagabond'); const h = W(s); h.ciri = null;
+  const v = P(s, 'vagabond'); const h = W(s); h.ciri = null; h.ciriFree = s.round;
   if (!v || !v.team) return;
   const i = v.team.findIndex((t) => t.char === 'thief'); if (i < 0 || v.team[i].dead) return;
   const km = THEME.start && THEME.start.witcher !== undefined ? THEME.start.witcher : 0;
@@ -271,8 +273,10 @@ function dayActions(s) {
   }
   // The Navigator's Portal: one card of the destination's type sends a group anywhere.
   const suitsHeld = (cid) => p.hand.some((k) => matches(k, suitOf(cid)));
-  const jumps = (from, n, e, label, at) => {
+  const ciriCid = (pawns(s).find((t) => t.char === 'thief' && t.loc.k === 'c') || { loc: {} }).loc.id;
+  const jumps = (from, n, e0, label, at) => {
     for (const t of s.board) {
+      const e = e0 && t.id !== ciriCid; // the Navigator won't open a Portal for Eredin onto Ciri herself: he must ride to her
       if (t.id === from || !suitsHeld(t.id)) continue;
       for (let k = n; k >= 0; k--) for (const withE of e ? [true, false] : [false]) {
         if (!k && !withE) continue;
