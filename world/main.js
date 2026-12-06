@@ -7,6 +7,7 @@ import { W, H, D, FW, FH, TILE, TCOLS, SWAY_SEQ, indexTiles, tilePixels, paintSt
 import { PLACES, REGION_LABELS, FEATURE_LABELS, HOME, RANGES } from './world-data.js';
 import { buildRegions, FACTION_STYLE } from './regions.js';
 import { regionAt } from './paint.js';
+import { TREES_3D } from './treepref.js';
 import { SUIT_ICONS, SUIT_COLOURS } from '../witcher/icons.js';
 import * as A_NIL from '../witcher/sprites/nilfgaard.js';
 import * as A_RED from '../witcher/sprites/redania.js';
@@ -58,12 +59,12 @@ let shown = null; // the season record on screen
 let want = season; // the season asked for
 let VER = '';
 async function sourceVersion() {
-  const files = ['paint.js', 'world-data.js', 'geo-data.js', 'regions-data.js', 'sprites/buildings.js', 'sprites/mountains.js', 'sprites/trees.js', 'sprites/water.js', 'sprites/novigrad.js', 'sprites/landmarks.js'];
+  const files = ['paint.js', 'world-data.js', 'geo-data.js', 'regions-data.js', 'sprites/buildings.js', 'sprites/mountains.js', 'sprites/trees.js', 'sprites/trees-old.js', 'treepref.js', 'sprites/water.js', 'sprites/novigrad.js', 'sprites/landmarks.js'];
   let h = 2166136261;
   for (const f of files) {
     try { const t = await (await fetch(new URL(f, import.meta.url))).text(); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } } catch { return ''; }
   }
-  return 'v' + (h >>> 0).toString(36) + (SMALL_KEEPS ? '' : 'b'); // the old big-castle look (?bigkeeps) keeps its own copy
+  return 'v' + (h >>> 0).toString(36) + (SMALL_KEEPS ? '' : 'b') + (TREES_3D ? 't3' : 'tp'); // ?bigkeeps and each tree look keep their own copies
 }
 let dbp = null;
 function db() {

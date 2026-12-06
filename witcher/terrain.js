@@ -11,7 +11,10 @@
 import { MAP_W, MAP_H } from '../js/data.js';
 import * as SB from '../world/sprites/buildings.js';
 import * as SM from '../world/sprites/mountains.js';
-import * as ST from '../world/sprites/trees.js';
+import * as STO from '../world/sprites/trees-old.js';
+import * as ST3 from '../world/sprites/trees.js';
+import { TREES_3D } from '../world/treepref.js';
+const ST = TREES_3D ? ST3 : STO;
 import * as SF from '../world/sprites/farms.js';
 import * as SW from '../world/sprites/water.js';
 import { WCLEARINGS as CLEARINGS, WPATHS as PATHS, WFORESTS as FORESTS, PONTAR_EAST, PLACES, PONTAR, ISLANDS, COAST, LAKES, MOUNTAINS, BOGS, SNOWLINE, HILLS, coreOf, slotSpots } from './map.js';
@@ -688,7 +691,7 @@ function treeSpots(rand) {
     const near = Math.min(...FORESTS.map((f) => Math.hypot(x * PX - f.x, y * PX - f.y))) / 900;
     if (rand() > 0.92 - near * 0.42 + noise(x, y, 1) * 0.3) continue;
     const kr = rand(); const kt = (rand() - 0.5) * 0.08;
-    if (hash(Math.round(x), Math.round(y), 61) < 0.25) continue; // the pack trees are a little bigger: thin the woods by a quarter
+    if (TREES_3D && hash(Math.round(x), Math.round(y), 61) < 0.25) continue; // the 3D trees are a little bigger: thin the woods by a quarter
     spots.push([Math.round(x), Math.round(y), kr, kt]);
   }
   return spots.sort((a, b) => a[1] - b[1]);
@@ -713,7 +716,8 @@ function drawTrees(ctx, spots, f) {
     const con = isConifer(x, y, k); const step = f === null ? 0 : (f + Math.floor(x / 5) + (con ? 1 : 0)) % 4;
     // Every tree is a Sprite Forge 3D piece (Dec 2026), chosen as on the world map (treeId), leaning
     // through the piece's own idle frames; the hand-made tree only if the pack lacks one.
-    { const sp = spr(ST, treeId(x, y, con, snowCover(x, y) > 0.35, SEA.id), BARE_LEAN[step]); if (sp) { stamp(ctx, sp, x, y); continue; } }
+    // 3D: every tree is a piece. Pixel trees (the default): only winter's bare broadleaf trees are.
+    if (TREES_3D || (SEA.id === 'winter' && !con)) { const sp = spr(ST, treeId(x, y, con, snowCover(x, y) > 0.35, SEA.id), BARE_LEAN[step]); if (sp) { stamp(ctx, sp, x, y); continue; } }
     ctx.save(); ctx.scale(HI, HI); tree(ctx, x, y, k, t, LEAN[step], snowCover(x, y) > 0.35, con); ctx.restore();
   }
 }

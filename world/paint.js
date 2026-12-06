@@ -6,7 +6,11 @@ import { REGION_NAMES, REGION_RLE } from './regions-data.js';
 import { PLACES, RANGES, HILLS, FORESTS, MARSHES, DESERT, LANDUSE, WHIRLPOOL, WATER_EDITS, RIVER_EXTRA, BRIDGES_EXTRA } from './world-data.js';
 import * as SB from './sprites/buildings.js';
 import * as SM from './sprites/mountains.js';
-import * as ST from './sprites/trees.js';
+import * as ST3 from './sprites/trees.js';
+import * as STO from './sprites/trees-old.js';
+import { TREES_3D } from './treepref.js';
+export { TREES_3D };
+const ST = TREES_3D ? ST3 : STO;
 import * as SW from './sprites/water.js';
 import * as SN from './sprites/novigrad.js';
 import * as SL from './sprites/landmarks.js';
@@ -432,7 +436,9 @@ export function treeId(x, y, kind, snow, sn) {
   return `${base}-${s}`;
 }
 function drawTree(x, y, kind, snow, tint = 0) {
-  const s = spriteOf(ST, treeId(x, y, kind, snow, SEAS.id)); if (s) { blit(s, x, y); return; }
+  // Pixel trees: only winter's bare broadleaf and the dead trees are pieces; 3D: every tree is.
+  const piece = TREES_3D || kind === 'dead' || (SEAS.id === 'winter' && kind !== 'conifer');
+  const s = piece && spriteOf(ST, treeId(x, y, kind, snow, SEAS.id)); if (s) { blit(s, x, y); return; }
   // (only if the pack is missing a tree: the old hand-made one)
   const con = kind === 'conifer';
   if (REC) REC.push({ t: [x, y, con ? 1 : 0, Math.round(tint * 1000), snow ? 1 : 0] });
