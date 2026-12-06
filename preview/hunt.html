@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Wild Hunt: every figure</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @font-face { font-family: 'Fell SC'; src: url('../fonts/IMFeENsc28P.ttf'); }
+  body { margin: 0; background: radial-gradient(ellipse at 50% 30%, #1d2a3a, #070b12 75%); color: #cfe3f2; font-family: 'Fell SC', Georgia, serif; min-height: 100vh; }
+  h1 { text-align: center; font-weight: normal; letter-spacing: .08em; margin: 26px 0 4px; color: #e6f2ff; text-shadow: 0 0 12px #6fb7ff88; }
+  p.sub { text-align: center; margin: 0 0 18px; opacity: .7; font-size: 15px; }
+  .bar { display: flex; gap: 8px; justify-content: center; margin-bottom: 18px; flex-wrap: wrap; }
+  .bar button { font: inherit; font-size: 15px; background: #13202e; color: #cfe3f2; border: 1px solid #3c5a78; border-radius: 4px; padding: 6px 14px; cursor: pointer; }
+  .bar button.on { background: #2f5277; border-color: #8fc4f2; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; max-width: 1180px; margin: 0 auto 40px; padding: 0 20px; }
+  .card { background: #0d1722cc; border: 1px solid #2a4560; border-radius: 6px; padding: 12px 10px 14px; text-align: center; box-shadow: 0 0 22px #4a90d022 inset; }
+  .stage { height: 250px; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+  .stage img { image-rendering: pixelated; }
+  .tag { display: inline-block; margin-top: 10px; padding: 3px 12px; border: 1px solid #6c8fb0; border-radius: 3px; background: #10202f; font-size: 17px; color: #eaf4ff; }
+  .anim { font-size: 13px; opacity: .6; margin-top: 4px; font-family: Georgia, serif; }
+</style>
+</head>
+<body>
+<h1>The Wild Hunt</h1>
+<p class="sub">Every figure in the Hunt's sprite set</p>
+<div class="bar" id="bar"></div>
+<div class="grid" id="grid">Loading...</div>
+<script type="module">
+// Shows each figure of the Wild Hunt animating. "Cycle" runs idle, walk, attack, hurt and death in turn.
+const qs = new URLSearchParams(location.search);
+const H = await import(qs.has('old') ? '../witcher/sprites/hunt.js' : '../witcher/sprites/voxel-hunt.js');
+if (H.ready) await H.ready;
+const NAMES = { rider: 'Red Rider', navigator: 'Navigator', brute: 'Hunt Brute', king: 'Eredin, the Hunt King', hound: 'Hound of the Hunt', steed: 'Spectral Steed' };
+const ANIMS = ['idle', 'walk', 'attack', 'hurt', 'death'];
+const MS = { idle: H.IDLE_MS, walk: H.WALK_MS, attack: H.ATTACK_MS, hurt: H.HURT_MS, death: H.DEATH_MS };
+const LEN = { idle: H.IDLE_LEN, walk: H.WALK_LEN, attack: H.ATTACK_LEN, hurt: H.HURT_LEN, death: H.DEATH_LEN };
+const len = (id, a) => (H.animLen && H.animLen(id, a)) || LEN[a];
+let mode = 'cycle';
+const K = +(qs.get('k') || 3.6); // screen pixels per art pixel
+const bar = document.getElementById('bar');
+for (const m of ['cycle', ...ANIMS]) {
+  const b = document.createElement('button'); b.textContent = m[0].toUpperCase() + m.slice(1); b.dataset.m = m;
+  b.onclick = () => { mode = m; for (const x of bar.children) x.classList.toggle('on', x.dataset.m === m); for (const u of units) { u.a = mode === 'cycle' ? 'idle' : mode; u.i = 0; u.t = 0; u.loops = 0; } };
+  bar.append(b);
+}
+bar.children[0].classList.add('on');
+const grid = document.getElementById('grid'); grid.textContent = '';
+const units = H.unitIds().map((id) => {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<div class="stage"><img alt=""></div><div class="tag">${NAMES[id] || H.unitInfo(id).name}</div><div class="anim"></div>`;
+  grid.append(card);
+  return { id, img: card.querySelector('img'), lab: card.querySelector('.anim'), a: 'idle', i: 0, t: 0, loops: 0 };
+});
+let last = performance.now();
+function tick(now) {
+  const dt = now - last; last = now;
+  for (const u of units) {
+    u.t += dt;
+    while (u.t >= MS[u.a]) {
+      u.t -= MS[u.a]; u.i++;
+      if (u.i >= len(u.id, u.a)) {
+        u.i = 0; u.loops++;
+        if (mode === 'cycle') { const want = u.a === 'idle' || u.a === 'walk' ? 2 : 1; if (u.loops >= want) { u.a = ANIMS[(ANIMS.indexOf(u.a) + 1) % ANIMS.length]; u.loops = 0; } }
+      }
+    }
+    const holdDeath = u.a === 'death' && mode === 'death' && u.loops > 0;
+    const href = H.animHref(u.id, u.a, holdDeath ? len(u.id, 'death') - 1 : u.i);
+    if (u.img.getAttribute('src') !== href) u.img.src = href;
+    if (!u.sized && u.img.naturalWidth) { u.img.width = Math.round(u.img.naturalWidth * K); u.sized = true; }
+    u.lab.textContent = u.a;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
