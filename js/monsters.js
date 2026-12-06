@@ -13,7 +13,7 @@ import { settleMonsterContract } from './deals.js';
 import { THEME } from './theme.js';
 import { ADJ } from './data.js';
 import { SEA_PATHS } from '../campaign/map-data.js';
-import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell, chron, usePawnAt } from './engine.js';
+import { log, cname, fname, rand, rint, addVP, applyHits, fx, step, warriors, vbAt, undamaged, fell, chron, usePawnAt, C } from './engine.js';
 
 export const MONSTERS = {
   nekker: { plural: 'Nekkers', name: 'Nekker', rare: false },
@@ -229,6 +229,15 @@ export function monsterBattleValue(s, att, cid) {
   const power = monsterPower(m);
   const loss = Math.max(0, Math.min(0.875, power) - shield(att)) * (att === 'vagabond' ? 1.2 : 1);
   const relief = att === 'vagabond' ? 0 : power * 0.7; // it stops eating your soldiers
-  return pKill * (monsterVP(m) * 2.2 + relief) + wound - loss;
+  // New campaigns: a kill scores nothing outside a witcher's contract. What it's worth to an army is
+  // its soldiers, and the buildings they guard: a pack that will strike down the last defenders leaves
+  // those buildings open to anyone who walks in.
+  const vp = s.opts.contractOnly && att !== 'vagabond' ? 0 : monsterVP(m);
+  let guard = 0;
+  if (s.opts.contractOnly && att !== 'vagabond') {
+    const mine = C(s, cid).b.filter((b) => b && b.f === att).length + C(s, cid).tok.filter((t) => t && t.f === att).length;
+    if (mine) guard = (a <= power ? 1.6 : 0.6) + mine * 0.3;
+  }
+  return pKill * (vp * 2.2 + relief + guard) + wound - loss;
 }
 

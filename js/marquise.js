@@ -173,9 +173,21 @@ function buildScore(s, a) {
   const threat = threatNear(s, a.cid, 'marquise');
   const own = warriors(s, a.cid, 'marquise');
   let v = a.vp + 1.5;
-  if (a.bt === 'sawmill') v += countOnMap(s, 'marquise', 'sawmill') < 3 ? 1.5 : 0.3;
-  if (a.bt === 'recruiter') v += countOnMap(s, 'marquise', 'recruiter') < 3 ? 1 : 0;
-  if (a.bt === 'workshop') v += 0.3;
+  if (s.opts.nilBuild && s.opts.nilBalance !== false) {
+    // New campaigns: barracks (troops every turn) and forges (cards to craft) are the point; lumber
+    // camps are only the means to the timber. Build the three at about the same rate, sawmills first
+    // while there are too few to keep the timber coming.
+    const n = { sawmill: countOnMap(s, 'marquise', 'sawmill'), workshop: countOnMap(s, 'marquise', 'workshop'), recruiter: countOnMap(s, 'marquise', 'recruiter') };
+    const others = Object.keys(n).filter((k) => k !== a.bt);
+    v += (others.reduce((t, k) => t + n[k], 0) / 2 - n[a.bt]) * (s.opts.nilBal ?? 0.35);
+    // Timber feeds everything: keep enough lumber camps to pay for the rest (`nilMills`, 4 by default).
+    if (a.bt === 'sawmill' && n.sawmill < (s.opts.nilMills ?? 4)) v += 1.5;
+    if (a.bt !== 'sawmill') v += 0.5;
+  } else {
+    if (a.bt === 'sawmill') v += countOnMap(s, 'marquise', 'sawmill') < 3 ? 1.5 : 0.3;
+    if (a.bt === 'recruiter') v += countOnMap(s, 'marquise', 'recruiter') < 3 ? 1 : 0;
+    if (a.bt === 'workshop') v += 0.3;
+  }
   if (threat >= own + 2) v -= 1.5;
   v -= a.cost * 0.3;
   return v;
@@ -219,7 +231,12 @@ export const ai = {
       switch (a.type) {
         case 'craft': { const c = p.hand.find((k) => k.id === a.card); v = c.key.startsWith('favor') ? 2 : 1 + (cardValue(s, 'marquise', c) - 1) * 0.8; break; }
         case 'build': v = buildScore(s, a); break;
-        case 'recruit': v = Math.min(countOnMap(s, 'marquise', 'recruiter'), (MARQUISE.warriors - countOnMap(s, 'marquise', 'warrior'))) * 0.9; break;
+        case 'recruit': {
+          const n = Math.min(countOnMap(s, 'marquise', 'recruiter'), (MARQUISE.warriors - countOnMap(s, 'marquise', 'warrior')));
+          v = n * 0.9;
+          if (s.opts.nilBuild && s.opts.nilRecruit !== false && n > 0 && s.round > 1) v = Math.max(v, 6); // the biggest army recruits every turn after the first
+          break;
+        }
         case 'battle': v = battleValue(s, 'marquise', a.def, a.cid) + (a.def === 'vagabond' ? -0.5 : 0); break;
         case 'march': { const { value } = bestMove(s, 'marquise', moveActions(s, 'marquise')); v = value > 0.5 ? 1 + value * 0.4 : 0.2; break; }
         case 'overwork': { const c = p.hand.find((k) => k.id === a.card); v = 1.6 - cardValue(s, 'marquise', c) * 0.5; break; }

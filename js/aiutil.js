@@ -41,7 +41,15 @@ export function income(s, f) { return f === 'eyrie' ? (EYRIE.roostVP[countOnMap(
 export function threat(s, f) { const p = P(s, f); if (oldThreat(s)) return p.vp; return p.vp + 2.5 * income(s, f); }
 export function battleValue(s, att, def, cid) {
   if (allied(s, att, def)) return -99; // allies never fight
-  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0) + goalBattle(s, att, def, cid) + commissionBonus(s, att, def, cid); // keep your word unless it's really worth it; campaign aims (goals.js)
+  return battleValueRaw(s, att, def, cid) - (pactBetween(s, att, def) ? 4 : 0) + goalBattle(s, att, def, cid) + commissionBonus(s, att, def, cid) - quasiAlly(s, att, def); // keep your word unless it's really worth it; campaign aims (goals.js)
+}
+// Campaign: the Scoia'tael (armed by the Emperor) and Mahakam (trading with the South) hold back from
+// Nilfgaard unless it runs away with the game (opts.nilFriends, new campaigns).
+const NIL_FRIENDS = ['alliance', 'mahakam'];
+function quasiAlly(s, att, def) {
+  if (!s.opts.nilFriends || def !== 'marquise' || !NIL_FRIENDS.includes(att)) return 0;
+  const nil = P(s, 'marquise').vp; const top = Math.max(...s.players.filter((p) => p.f !== 'marquise').map((p) => p.vp));
+  return nil > top + 10 ? 0 : 2;
 }
 function battleValueRaw(s, att, def, cid) {
   if (def === 'monster') return monsterBattleValue(s, att, cid);
