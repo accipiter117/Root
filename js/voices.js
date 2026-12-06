@@ -101,7 +101,7 @@ function setup(ac) {
 // word; gap: pause between words; drawl: last syllable's length; range: how far a line rises and falls;
 // glide: how slowly the pitch slides (s); stress: lean on a word's first syllable; vowels: weights for
 // the eight vowels (VOWEL_NAMES); cons: shares of stops, hums, glides and open (no consonant).
-export const VOICE_DEFAULTS = { breath: 0.1, chest: 0.22, bright: 1, vibRate: 5.4, jitter: 0.06, word: 3, gap: 1, drawl: 1, range: 1, glide: 0.07, stress: 1.05, vowels: [1, 1, 1, 1, 1, 1, 1, 1], cons: [0.35, 0.25, 0.22, 0.18] };
+export const VOICE_DEFAULTS = { level: 1, breath: 0.1, chest: 0.22, bright: 1, vibRate: 5.4, jitter: 0.06, word: 3, gap: 1, drawl: 1, range: 1, glide: 0.07, stress: 1.05, vowels: [1, 1, 1, 1, 1, 1, 1, 1], cons: [0.35, 0.25, 0.22, 0.18] };
 export const VOWEL_NAMES = ['ah', 'eh', 'ih', 'aw', 'oh', 'uh', 'a', 'er'];
 const pickW = (w) => { let tot = 0; for (const x of w) tot += Math.max(0, x); if (tot <= 0) return Math.floor(rand() * w.length); let r = rand() * tot; for (let i = 0; i < w.length; i++) { r -= Math.max(0, w[i]); if (r < 0) return i; } return w.length - 1; };
 const VOWEL3 = [[730, 1090, 2440], [530, 1840, 2480], [390, 1990, 2550], [570, 840, 2410], [440, 1020, 2240], [500, 1500, 2500], [660, 1700, 2400], [490, 1350, 1690]];
@@ -217,7 +217,7 @@ function utter(P0, K, at, pan, level, shift, dest = out, plan0 = null) {
   const env = ctx.createGain(); env.gain.value = 0;
   mix.connect(lp).connect(env);
   const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-  const tail = ctx.createGain(); tail.gain.value = level * K.loud * 11 * (K.grunt ? 1.6 : 1);
+  const tail = ctx.createGain(); tail.gain.value = level * K.loud * 11 * (K.grunt ? 1.6 : 1) * P.level;
   env.connect(tail);
   if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); tail.connect(panner).connect(dest); } else tail.connect(dest);
 

@@ -44,6 +44,7 @@ const VOICE_GROUPS = [
     { k: 'form', l: 'Head size', min: 0.7, max: 1.45, step: 0.01, h: 'Above 1 is a smaller head (young, small, squeaky); below 1 a bigger, deeper one.' },
     { k: 'chest', l: 'Chest', min: 0, max: 0.7, step: 0.01, h: 'Warmth and boom from low down.' },
     { k: 'bright', l: 'Brightness', min: 0.1, max: 2.2, step: 0.01, h: 'The upper ring of the voice. Low is muffled, high is nasal and cutting.' },
+    { k: 'level', l: 'Loudness', min: 0.3, max: 2.5, step: 0.01, h: 'How loud this voice is against the others. Turn it up after taking chest away.' },
   ]],
   ['Texture', [
     { k: 'breath', l: 'Breathiness', min: 0, max: 0.5, step: 0.01, h: 'Air in the voice, from clear to a whisper.' },
@@ -86,6 +87,7 @@ const WAVES = ['sine', 'triangle', 'square', 'sawtooth'];
 
 // Starting points: each changes the voice relative to where it is (x: multiply, =: set, +: add).
 const ARCHETYPES = {
+  'Brighter': { chest: 'x0.45', bright: 'x1.6', level: 'x1.6' },
   'Old gentleman': { pitch: 'x0.92', syl: 'x1.2', vib: '=0.035', vibRate: '=6.2', jitter: '=0.09', drawl: '=1.5', range: '=1.2', glide: '=0.11', breath: '=0.16' },
   'Young': { pitch: 'x1.25', form: 'x1.1', jitter: '=0.03', syl: 'x0.9', bright: 'x1.15' },
   'Brute': { pitch: 'x0.82', rough: '+0.25', form: 'x0.9', chest: '=0.4', bright: 'x0.7', word: '=2', range: '=0.6' },
