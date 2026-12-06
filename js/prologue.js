@@ -64,6 +64,7 @@ export function prologueScenes(s, full) {
 // ---------- The player ----------
 const $ = (x) => document.getElementById(x);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const TITLE_MS = 4000; // the shortest time the title card ("The Continent, 1272") is shown
 
 /**
  * Run the prologue. `frame(at, z, ms)` moves the camera (main.js); `ready()` resolves once the map has
@@ -89,8 +90,10 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
   root.addEventListener('click', onClick);
   document.body.classList.add('prologue');
   root.classList.remove('hidden'); black.classList.remove('gone'); cap.innerHTML = '';
+  const titleT0 = Date.now(); // the title card stays up at least TITLE_MS, however quickly the map is ready
   // The loading screen: the title card stays up until the map has drawn, plus a moment for the armies.
   await ready(); await wait(600);
+  { const left = TITLE_MS - (Date.now() - titleT0); if (left > 0 && !skip) await wait(left); }
   if (scenes.length) await frame(scenes[0].at, scenes[0].z, 0);
   black.classList.add('gone');
   await wait(900);
