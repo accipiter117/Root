@@ -2,6 +2,7 @@
 import { proposed, fortAt } from './proposals.js';
 import { swornAllies, allied, allyOf, ALLY_SHARE } from './relations.js';
 import { fightMonster, spawnFromBattle } from './monsters.js';
+import { huntStrength, huntHere, hitHunt, takeSlaves, takeCiri, slavesOf, riderSupply, eredinRemoved } from './wildhunt.js';
 import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
@@ -298,10 +299,11 @@ export const held = (s, f) => { const g = s.players.find((p) => p.f === 'guilds'
 // The trimmed numbers for a smaller faction (data.js MINOR) in games with opts.minorTrim, else {}.
 export const minor = (s, f) => (s && s.opts && s.opts.minorTrim && MINOR[f]) || {};
 export function supplyOf(s, f) {
+  if (f === 'wildhunt') return riderSupply(s);
   const max = (minor(s, f).warriors) ?? { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
   if (max === undefined) return 0;
   const p = P(s, f);
-  return max + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0);
+  return max + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0) - slavesOf(s, f); // soldiers the Wild Hunt holds as slaves
 }
 
 // ---------- Board queries ----------
@@ -335,11 +337,13 @@ export const palaceFixed = (s, t) => !!(t && ((t.t === 'keep' && s.opts && s.opt
 // Anything of f's here that a battle could hit.
 export function attackable(s, cid, f) {
   if (f === 'vagabond') return vbAt(s, cid);
+  if (f === 'wildhunt') return huntHere(s, cid);
   const c = C(s, cid);
   return (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((k) => k.f === f && !palaceFixed(s, k));
 }
 export function hasPieces(s, cid, f) {
   if (f === 'vagabond') return vbAt(s, cid);
+  if (f === 'wildhunt') return huntHere(s, cid);
   const c = C(s, cid);
   return (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((k) => k.f === f);
 }
@@ -354,7 +358,7 @@ export function ruler(s, cid) {
   }
   let best = 0; let tied = [];
   for (const p of s.players) {
-    if (p.f === 'vagabond') continue;
+    if (p.f === 'vagabond' || p.f === 'wildhunt') continue; // the Wild Hunt never rules
     const n = (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length + (p.f === 'skellige' && c.tok.some((t) => t.t === 'jarl') ? 2 : 0); // the Jarl counts as two
     if (n > best) { best = n; tied = [p.f]; } else if (n === best && n > 0) tied.push(p.f);
   }
@@ -471,7 +475,7 @@ export function moveActions(s, f, group = 'Move', extra = {}, filterFrom) {
 // their hand) and forcing the crossing means fighting the Raiders. Matthew's rules, Dec 2026.
 export const seaPath = (a, b) => !!(THEME.sea && THEME.sea.has(Math.min(a, b) + ',' + Math.max(a, b)));
 export const riverPath = (a, b) => !!(THEME.river && THEME.river.has(Math.min(a, b) + ',' + Math.max(a, b)));
-export const sailsFree = (s, f) => f === 'skellige' || hasUp(s, f, 'sail') || (has(s, 'skellige') && (pactBetween(s, f, 'skellige') || allied(s, f, 'skellige')));
+export const sailsFree = (s, f) => f === 'skellige' || f === 'wildhunt' || hasUp(s, f, 'sail') || (has(s, 'skellige') && (pactBetween(s, f, 'skellige') || allied(s, f, 'skellige')));
 export const raidersAt = (s, cid) => has(s, 'skellige') && C(s, cid).tok.some((t) => t.f === 'skellige' && t.t === 'raider');
 export function seaCards(s, f, from, to) { return P(s, f).hand.filter((c) => matches(c, suitOf(from)) || matches(c, suitOf(to))); }
 /** Returns how many of n come through the crossing (the Witcher's n is 1; he takes his losses on items). */
@@ -571,6 +575,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
     for (const h of HOOKS.removed) await h(s, cid, b, by);
     return b;
   }
+  if (c.tok[idx] && c.tok[idx].t === 'eredin') { await eredinRemoved(s, cid, by); return null; } // Eredin never dies: he routes to Naglfar
   if (palaceFixed(s, c.tok[idx])) { log(s, `${c.tok[idx].t === 'hold' ? 'The Great Gate of Mahakam' : 'The Imperial Palace'} in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
   const t = c.tok.splice(idx, 1)[0];
   if (t && t.f) report(s, 'piece', { f: t.f, t: t.t, cid, by: by || null });
@@ -615,10 +620,14 @@ export function fell(s, cid, f, n, t, by) {
 // Apply n hits to faction f in clearing cid, dealt by `by` (may be null).
 export async function applyHits(s, f, cid, n, by, ctx = {}) {
   if (n <= 0) return { w: 0, other: 0 };
+  if (f === 'wildhunt') return hitHunt(s, cid, n, by);
+  if (f === 'vagabond' && by === 'wildhunt' && await takeCiri(s, cid)) return { w: 0, other: 0 }; // Eredin seizes Ciri
   if (f === 'vagabond') { await damageItems(s, n, cid, [by].filter(Boolean)); if (by === 'church' && n) addVP(s, 'church', Math.min(n, 2), 'pyres'); return { w: 0, other: 0 }; } // Pyres: the Church burns the Witcher's things
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
-  c.w[f] = (c.w[f] || 0) - w; fell(s, cid, f, w, undefined, by || ctx.cause || 'monster');
+  c.w[f] = (c.w[f] || 0) - w;
+  const taken = by === 'wildhunt' ? takeSlaves(s, f, w) : 0; // the Hunt drags them away as slaves
+  fell(s, cid, f, w - taken, undefined, by || ctx.cause || 'monster');
   if (f === 'church' && w && ctx.defending && P(s, 'church').ch) { P(s, 'church').ch.hunters += w; log(s, `${w} martyr${w > 1 ? 's' : ''} of the Fire: the Church gains witch hunters.`); } // Martyrs
   let left = n - w; let other = 0;
   if (w) log(s, `${fname(f)} lose ${w} warrior${w > 1 ? 's' : ''} in ${cname(cid)}.`);
@@ -727,7 +736,7 @@ export async function battle(s, att, def, cid) {
         if (!cancelled) {
           fallen += (await applyHits(s, att, cid, 2, def, ctxDef)).w;
           await step(s);
-          if (att !== 'vagabond' && warriors(s, cid, att) === 0) { log(s, 'The attack is broken by the ambush.'); if (att !== 'vagabond' && def !== 'vagabond') await spawnFromBattle(s, cid, fallen); return; }
+          if (att !== 'vagabond' && warriors(s, cid, att) === 0) { log(s, 'The attack is broken by the ambush.'); if (att !== 'vagabond' && def !== 'vagabond' && att !== 'wildhunt' && def !== 'wildhunt') await spawnFromBattle(s, cid, fallen); return; }
         }
       }
     }
@@ -739,11 +748,12 @@ export async function battle(s, att, def, cid) {
   let aRoll = hi; let dRoll = lo;
   if (def === 'alliance') { aRoll = lo; dRoll = hi; }
   // An Allied Vagabond counts allied warriors in the clearing as his own fighters.
-  const strength = (f) => (f === 'skellige' && C(s, cid).tok.some((t) => t.t === 'jarl') ? warriors(s, cid, f) + 2 : f === 'vagabond' ? undamaged(s, 'sword').length + vbAllies(s, cid, [att, def]).reduce((t, g) => t + warriors(s, cid, g), 0) : warriors(s, cid, f));
+  const strength = (f) => f === 'wildhunt' ? huntStrength(s, cid) : (f === 'skellige' && C(s, cid).tok.some((t) => t.t === 'jarl') ? warriors(s, cid, f) + 2 : f === 'vagabond' ? undamaged(s, 'sword').length + vbAllies(s, cid, [att, def]).reduce((t, g) => t + warriors(s, cid, g), 0) : warriors(s, cid, f));
   let aRolled = Math.min(aRoll, strength(att));
   let dRolled = Math.min(dRoll, strength(def));
   let aExtra = 0; let dExtra = 0;
   if (strength(def) === 0) aExtra++;
+  if (trio(s) && ((att === 'vagabond' && def === 'wildhunt') || (att === 'wildhunt' && def === 'vagabond'))) { if (att === 'vagabond') aExtra++; else dExtra++; } // witchers deal one hit more to the Hunt
   aExtra += battleExtra(s, att, cid);
   if (att === 'eyrie' && A.ey.leader === 'commander') aExtra++;
   // Novigrad's walls: the Guilds' sellswords defending their home city deal one hit more (GUILDS.walls).
@@ -776,7 +786,7 @@ export async function battle(s, att, def, cid) {
   fallen += (await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef)).w;
   await afterBattle(s, att, def, cid);
   await step(s);
-  if (att !== 'vagabond' && def !== 'vagabond') await spawnFromBattle(s, cid, fallen);
+  if (att !== 'vagabond' && def !== 'vagabond' && att !== 'wildhunt' && def !== 'wildhunt') await spawnFromBattle(s, cid, fallen);
 }
 
 // Faction hooks the new campaign factions fill in (skellige.js, mahakam.js, ...), kept here so the

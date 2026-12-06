@@ -15,7 +15,7 @@ export const SWORN_ALLIES = new Set([
   ['alliance', 'mahakam'], // the Scoia'tael and Mahakam
 ].map(([a, b]) => pair(a, b)));
 const on = (s) => !!(s && s.opts && s.opts.ruleset === 'witcher' && s.opts.relations !== false);
-export const swornEnemies = (s, a, b) => on(s) && SWORN_ENEMIES.has(pair(a, b));
+export const swornEnemies = (s, a, b) => on(s) && (SWORN_ENEMIES.has(pair(a, b)) || (a !== b && (a === 'wildhunt' || b === 'wildhunt'))); // nobody deals with the Wild Hunt
 export const swornAllies = (s, a, b) => on(s) && SWORN_ALLIES.has(pair(a, b));
 
 // Alliances (Matthew, Dec 2026; opts.alliances, new Witcher games): any two factions that aren't sworn

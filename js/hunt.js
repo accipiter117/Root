@@ -20,7 +20,7 @@ import { seasonOf, huntHook, MONSTERS } from './monsters.js';
 
 export const RIFTS = { raid: 'Raid', frost: 'White Frost', abduction: 'Abduction', naglfar: 'Naglfar' };
 const KINDS = Object.keys(RIFTS);
-export const huntOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.map === 'continent' && s.opts.hunt !== false);
+export const huntOn = (s) => !!(s.opts && s.opts.ruleset === 'witcher' && s.opts.map === 'continent' && s.opts.hunt !== false && !s.players.some((p) => p.f === 'wildhunt')); // the Wild Hunt faction replaces the event
 const ciri = (s) => s.players.some((p) => p.f === 'vagabond' && (p.team ? !p.team[2].dead : p.vb && p.vb.char === 'thief'));
 // Who the Hunt rides for: Ciri if she's on the map (three witchers), otherwise the Witcher.
 const quarry = (s) => { const w = pawns(s); return w.find((x) => x.char === 'thief') || w[0] || null; };

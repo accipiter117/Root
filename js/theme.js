@@ -25,6 +25,7 @@ export const WITCHER_FACTIONS = {
   church: { name: 'Church of the Eternal Fire', short: 'Church', color: '#c0471a' },
   mahakam: { name: 'Mahakam', short: 'Mahakam', color: '#5d6670' },
   skellige: { name: 'Skellige', short: 'Skellige', color: '#2f5d86' },
+  wildhunt: { name: 'The Wild Hunt', short: 'Wild Hunt', color: '#5d86a8' },
 };
 export const RULESETS = { root: 'Root', witcher: 'The Witcher', campaign: 'Campaign' };
 
@@ -111,7 +112,7 @@ function useContinent() {
   THEME.names = CPLACES.map((p) => p.name);
   const g = CSTART.garrison;
   const home = (hub) => CPLACES.find((p) => p.hub === hub).id;
-  THEME.start = { hills: CSTART.hills, guildsHome: home('Novigrad'), churchHome: home('Temple Isle'), mahakamHome: home('Mount Carbon'), skelligeHome: home('Kaer Trolde'), palace: CSTART.palace, second: CPLACES.find((p) => p.hub === 'Vengerberg').id, garrison: { guilds: g.guilds, church: g.church, mahakam: g.mahakam, skellige: g.skellige, marquise: g.marquise, eyrie: Object.fromEntries(Object.entries(g.eyrie).filter(([c]) => +c !== CSTART.roost)) }, roost: CSTART.roost, roostN: (CSTART.garrison.eyrie[CSTART.roost] || 6), witcher: CSTART.witcher, scoiatael: CSTART.scoiatael, water: CWATER };
+  THEME.start = { hills: CSTART.hills, guildsHome: home('Novigrad'), churchHome: home('Temple Isle'), mahakamHome: home('Mount Carbon'), skelligeHome: home('Kaer Trolde'), huntHome: home('Spikeroog'), novigrad: home('Novigrad'), palace: CSTART.palace, second: CPLACES.find((p) => p.hub === 'Vengerberg').id, garrison: { guilds: g.guilds, church: g.church, mahakam: g.mahakam, skellige: g.skellige, marquise: g.marquise, eyrie: Object.fromEntries(Object.entries(g.eyrie).filter(([c]) => +c !== CSTART.roost)) }, roost: CSTART.roost, roostN: (CSTART.garrison.eyrie[CSTART.roost] || 6), witcher: CSTART.witcher, scoiatael: CSTART.scoiatael, water: CWATER };
 }
 
 // Swap the map tables' contents in place, so every module that imported them sees the change.

@@ -12,10 +12,11 @@ import * as guilds from './guilds.js';
 import * as church from './church.js';
 import * as mahakam from './mahakam.js';
 import * as skellige from './skellige.js';
+import * as wildhunt from './wildhunt.js';
 import { newState, ctl, draw, log, rint, GameOver, P, fname, fx, HOOKS, newChronicle, chronRound } from './engine.js';
 
-export const FAC = { marquise, eyrie, alliance, vagabond, guilds, church, mahakam, skellige };
-export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige'];
+export const FAC = { marquise, eyrie, alliance, vagabond, guilds, church, mahakam, skellige, wildhunt };
+export const ORDER = ['marquise', 'eyrie', 'alliance', 'vagabond', 'guilds', 'church', 'mahakam', 'skellige', 'wildhunt'];
 // The campaign's new factions only play on the Continent; the other maps keep the first four.
 export const BASE = ['marquise', 'eyrie', 'alliance', 'vagabond'];
 export const CAMPAIGN = ORDER;
@@ -31,21 +32,26 @@ export function createGame(opts) {
   s.players = ORDER.filter((f) => opts.factions.some((x) => x.f === f)).map((f) => ({
     f, human: !!opts.factions.find((x) => x.f === f).human, vp: 0, hand: [], crafted: [], craftedCards: [], items: [], dominance: null,
   }));
-  s.first = rint(s, s.players.length);
+  const hunt = s.players.findIndex((p) => p.f === 'wildhunt');
+  if (hunt < 0) s.first = rint(s, s.players.length);
+  else { // the Wild Hunt always plays last in the round
+    const rest = s.players.filter((p) => p.f !== 'wildhunt'); const k = rint(s, rest.length);
+    s.players = [...rest.slice(k), ...rest.slice(0, k), s.players[hunt]]; s.first = 0;
+  }
   s.cur = s.first;
   return s;
 }
 
 export async function runSetup(s) {
   s.phase = 'setup';
-  for (const f of ['marquise', 'eyrie', 'vagabond', 'alliance', 'guilds', 'church', 'mahakam', 'skellige']) {
+  for (const f of ['marquise', 'eyrie', 'vagabond', 'alliance', 'guilds', 'church', 'mahakam', 'skellige', 'wildhunt']) {
     if (!s.players.some((p) => p.f === f)) continue;
     s.ts = { f, phase: 'Setup' };
     await FAC[f].setup(s, s.opts);
   }
   applyScenario(s); // the campaign's start scenario (js/scenario.js)
   placeLairs(s); // monsters in the wilds and at sea (js/lairs.js)
-  for (const p of s.players) draw(s, p.f, 3);
+  for (const p of s.players) draw(s, p.f, p.f === 'wildhunt' ? 1 : 3); // the Hunt starts with one card
   s.phase = 'play';
   log(s, `${fname(s.players[s.first].f)} take the first turn.`);
 }

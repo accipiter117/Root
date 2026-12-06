@@ -24,7 +24,7 @@ export const hasPiece = (id) => !!(ready && id && modOf(id));
 const FLAG = { marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', guilds: 'guilds', church: 'church', mahakam: 'mahakam', skellige: 'skellige' };
 const SUITW = { rabbit: 'village', fox: 'town', mouse: 'city' };
 const BLD = { sawmill: 'nil-lumber-camp', workshop: 'nil-forge', recruiter: 'nil-barracks', roost: 'red-outpost', temple: 'chu-temple', citadel: 'mah-forge', market: 'mah-hall', longhall: 'ske-longhall' };
-const TOK = { keep: 'nil-palace', wood: 'nil-timber', symp: 'sco-insurgency', raider: 'ske-raiders', fire: 'ske-fire', shaft: 'mah-shaft', hold: 'fort-mahakam' };
+const TOK = { keep: 'nil-palace', wood: 'nil-timber', symp: 'sco-insurgency', raider: 'ske-raiders', fire: 'ske-fire', shaft: 'mah-shaft', hold: 'fort-mahakam', portal: 'rift' };
 const RUINS = ['ruin-farm', 'ruin-tower', 'ruin-castle', 'ruin-cave', 'ruin-mine', 'ruin-shrine'];
 const hash = (a, b) => { let h = (Math.imul(a + 3, 374761393) + Math.imul(b + 11, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 

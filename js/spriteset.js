@@ -20,7 +20,7 @@ import { THEME } from './theme.js';
 // above, with bigger frames, a death animation and eight facings. Each army's module (about 150 to 330 KB)
 // is fetched with import() only once that army is in a game (loadArmies); until it arrives the old
 // sprite stands in. ?oldsprites keeps the old set throughout.
-const VOXEL = { monsters: 'monsters', marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', vagabond: 'witchers', guilds: 'guilds', church: 'church', mahakam: 'mahakam', skellige: 'skellige', jarl: 'skellige', hunt: 'hunt' };
+const VOXEL = { monsters: 'monsters', marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', vagabond: 'witchers', guilds: 'guilds', church: 'church', mahakam: 'mahakam', skellige: 'skellige', jarl: 'skellige', hunt: 'hunt', wildhunt: 'hunt', eredin: 'hunt', hound: 'hunt' };
 const NEW = {}; const LOADING = {};
 let oldOnly = false;
 try { oldOnly = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldsprites'); } catch (_) { /* no page */ }
@@ -49,6 +49,10 @@ const ARMY = {
   mahakam: [MAH, ['axeman', 'arbalest', 'sapper']],
   skellige: [SKE, ['raider', 'shieldmaiden', 'berserker']],
   jarl: [SKE, ['jarl-berserk']],
+  // The Wild Hunt faction (js/wildhunt.js): Red Riders, Eredin as his own figure, and the Hounds.
+  wildhunt: [HUNT, ['rider', 'navigator', 'brute']],
+  eredin: [HUNT, ['king']],
+  hound: [HUNT, ['hound']],
 };
 // The Witcher's figure matches the chosen witcher: Geralt the veteran, Ciri the young, Vesemir the elder.
 const WITCHER_FIG = { ranger: 'veteran', thief: 'young', tinker: 'elder' };

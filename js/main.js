@@ -3,9 +3,13 @@ import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
-import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE } from './data.js';
+import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
 import { ctl, Restart, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
+import { houndsAt, portals as huntPortals, riderSupply as riderSupplyOf } from './wildhunt.js';
+// The Wild Hunt's slaves by faction, in reserve and riding (js/wildhunt.js).
+function slaveTally(p) { const t = { ...p.wh.reserve }; for (const m of Object.values(p.wh.mix)) for (const [f, k] of Object.entries(m.sl)) t[f] = (t[f] || 0) + k; if (p.wh.nag.crew) for (const [f, k] of Object.entries(p.wh.nag.crew.sl)) t[f] = (t[f] || 0) + k; for (const f of Object.keys(t)) if (!t[f]) delete t[f]; return t; }
+const whSlaves = (p) => Object.values(slaveTally(p)).reduce((a, b) => a + b, 0);
 import { loadPieces, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
@@ -636,7 +640,7 @@ function squad(x, y, f, n, opts = {}) {
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
   });
   h += '</g>';
-  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${FACTIONS[f].color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
+  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${(FACTIONS[f] || FACTIONS.wildhunt).color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
   return h;
 }
 // A monster pack standing in a settlement: the front one's feet at (x, y), the rest behind it to the
@@ -844,6 +848,21 @@ function lairsHTML() {
     return `<g class="lair" data-pc="lair:${L.id}" data-lair="${L.id}">${monsterFig(x, y, 'L' + L.id, L, near ? -1 : 1)}</g>`;
   }).join('');
 }
+// Naglfar, the Wild Hunt's ship (js/wildhunt.js): off a port, in a wild or out on a sea lane. A stand-in
+// ship in the Hunt's colours until the Sprite Forge piece arrives (claude/naglfar-brief.md).
+let NAG_HREF = null;
+function naglfarXY(n) {
+  if (n.k === 'c') { const c = CLEARINGS[n.id]; const lane = SEA_PATHS.find(([a, b]) => a === n.id || b === n.id); return lane ? seaSpot(c, ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8, CLEARINGS[lane[0] === n.id ? lane[1] : lane[0]]) : [c.x + 320, c.y - 160]; }
+  if (n.k === 'f') return [FORESTS[n.id].x, FORESTS[n.id].y];
+  const a = CLEARINGS[n.a]; const b = CLEARINGS[n.b]; return seaSpot(a, ISLANDS[a.id] ? ISLANDS[a.id] : coreOf(a.id) * 8, b); // out on the water off the first port
+}
+function naglfarHTML() {
+  const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag) return '';
+  if (!NAG_HREF) { try { NAG_HREF = shipSprite('carrack', '#c9e6ff', true).toDataURL(); } catch (_) { return ''; } }
+  const [x, y] = naglfarXY(p.wh.nag); const w = 36 * 8; const h = 30 * 8;
+  const crew = p.wh.nag.crew; const n = crew ? crew.r + crew.h + Object.values(crew.sl).reduce((t, k) => t + k, 0) + (crew.e ? 1 : 0) : 0;
+  return `<g class="naglfar" data-pc="naglfar"><ellipse cx="${x}" cy="${y + 10}" rx="${w * 0.55}" ry="${h * 0.22}" fill="rgba(200,235,255,.35)"/><image class="px" href="${NAG_HREF}" x="${x - w / 2}" y="${y - h + 40}" width="${w}" height="${h}" style="filter: brightness(.45) contrast(1.4) drop-shadow(0 0 30px #9fd8ff)"/>${n ? `<g class="pc"><circle cx="${x + w * 0.45}" cy="${y - h * 0.8}" r="56" fill="${FACTIONS.wildhunt.color}" stroke="#fff" stroke-width="10"/><text x="${x + w * 0.45}" y="${y - h * 0.8 + 2}" class="cnt" font-size="72">${n}</text></g>` : ''}</g>`;
+}
 function vbPawn(x, y, us) { return squad(x, y + 60, 'vagabond', us ? us.length : 1, { scale: figK(), us }); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
 // The witchers standing at a place (three witchers: their team indices; one witcher: [0]), less one walking.
@@ -988,7 +1007,9 @@ function renderMapSeen() {
     let fh = ''; // this settlement's figures
     const mon = monsterAt(S, c.id);
     const fight = fightAt[c.id];
-    const here = units.map((u) => ({ f: u.f, n: u.n }));
+    // The Wild Hunt: Hounds run as their own pack beside the Riders (js/wildhunt.js).
+    const hh = S.players.some((p) => p.f === 'wildhunt' && p.wh) ? houndsAt(S, c.id) : 0;
+    const here = units.map((u) => ({ f: u.f, n: u.f === 'wildhunt' ? Math.max(0, u.n - hh) : u.n }));
     if (vbHere) here.push({ f: 'vagabond', n: vbUs.length, us: trio(S) ? vbUs : undefined });
     let monX = c.x + (W2 ? core * 0.72 : R * 0.5); let monY = W2 ? c.y + core * 0.28 : c.y + 20;
     if (W2) {
@@ -999,6 +1020,7 @@ function renderMapSeen() {
       ANCHORS[c.id] = A;
       if (A.monster) [monX, monY] = A.monster;
       for (const u of here) { const v = visit && visit.cid === c.id && visit.f === u.f ? [visit.x, visit.y] : A[u.f]; u.x = v[0]; u.y = v[1]; }
+      const wh = here.find((u) => u.f === 'wildhunt'); if (hh && wh) here.push({ f: 'hound', n: hh, x: wh.x - 170, y: wh.y + 60 });
     } else {
       const widths = here.map((u) => squadWidth(u.n) * K);
       const total = widths.reduce((a, b) => a + b, 0);
@@ -1014,6 +1036,7 @@ function renderMapSeen() {
       let tx = null;
       if (fight && (u.f === fight.a || u.f === fight.d)) tx = xOf(u.f === fight.a ? fight.d : fight.a);
       if (tx === null) { const o = here.filter((v) => v !== u).map((v) => v.x).concat(mon ? [monX] : []); if (o.length) tx = o.reduce((a, b) => a + b, 0) / o.length; }
+      if (!u.n) continue;
       fh += squad(u.x, u.y, u.f, u.n, { scale: (u.sc || 1) * K, cid: c.id, flip: tx !== null && tx < u.x - 1, us: u.us });
     }
     if (mon) fh += monsterFig(monX, monY, c.id, mon, here.length ? (here.reduce((a, u) => a + u.x, 0) / here.length < monX ? -1 : 1) : 1); // a monster turns on whoever is there
@@ -1027,6 +1050,7 @@ function renderMapSeen() {
         if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
         return;
       }
+      if (t === 'eredin' && hasSprite('eredin')) { const wa = ANCHORS[c.id] && ANCHORS[c.id].wildhunt; fh += squad(wa ? wa[0] + 150 : x, wa ? wa[1] - 40 : y + 60, 'eredin', 1, { scale: figK() * 1.2, cid: c.id }); return; } // Eredin rides as his own figure
       if (t === 'jarl' && hasSprite('jarl')) { fh += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
       const own0 = st.tok.find((q) => q.t === t);
       const tid = P3() && seasonal(pieceFor(own0, c.id, i), S.season === 'winter');
@@ -1054,8 +1078,8 @@ function renderMapSeen() {
     if (bnt.length) {
       const bx = W2 ? c.x - 40 : c.x + R - 60; const by = W2 ? c.y - core * 0.72 : c.y - R + 40;
       const tf = bnt[0].target; const k = bnt.reduce((t, b) => t + b.cards.length, 0);
-      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke="${bnt[0].for ? FACTIONS.alliance.color : '#fff'}" stroke-width="${bnt[0].for ? 14 : 8}"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
-      else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf].color}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
+      if (P3()) h += `<g class="bounty">${pieceSVG(seasonal('bounty', S.season === 'winter'), bx, by + 90, { o: c.id % 8 })}<circle cx="${bx + 80}" cy="${by - 70}" r="44" fill="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke="${bnt[0].for ? FACTIONS.alliance.color : '#fff'}" stroke-width="${bnt[0].for ? 14 : 8}"/><text x="${bx + 80}" y="${by - 68}" class="cnt" font-size="60">${k}</text></g>`;
+      else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
@@ -1065,6 +1089,7 @@ function renderMapSeen() {
   // Figures stand over every building, token and marker, the nearer (further south) in front.
   h += figs.sort((a, b) => a[0] - b[0]).map((f) => f[1]).join('');
   h += lairsHTML();
+  h += naglfarHTML();
   for (const f of FORESTS) { const us = witchersAt('f', f.id); if (us.length) h += vbPawn(f.x, f.y, trio(S) ? us : undefined); }
   $('dyn').innerHTML = h;
   if (P3()) diffPieces(seen3);
@@ -1170,6 +1195,7 @@ function tileSub(p, me) {
   if (p.f === 'church' && p.ch) bits.push(`${p.ch.hunters} hunters${p.ch.heresy ? `, ${p.ch.heresy} heresy` : ''}`);
   if (p.f === 'mahakam' && p.ma) bits.push(`${p.ma.halls} below, ${p.ma.elders.length} elders`);
   if (p.f === 'skellige' && p.sk) bits.push(p.sk.mood ? `${p.sk.mood}` : 'the Jarl');
+  if (p.f === 'wildhunt' && p.wh) { const sl = whSlaves(p); bits.push(`${huntPortals(S).length} portal${huntPortals(S).length === 1 ? '' : 's'}${sl ? `, ${sl} slaves` : ''}${p.wh.ciri ? ', holds Ciri' : ''}`); }
   if (p.f === 'vagabond' && p.vb && me && relWord(p.vb.rel[me.f])) bits.push(`${relWord(p.vb.rel[me.f])} to you`);
   if (me && p.f !== 'vagabond' && me.f === 'vagabond' && me.vb && relWord(me.vb.rel[p.f])) bits.push(relWord(me.vb.rel[p.f]));
   const pact = ((S.deals && S.deals.pacts) || []).find((x) => x.a === p.f || x.b === p.f);
@@ -1202,9 +1228,10 @@ function drawCount(p) {
   if (p.f === 'church') return 1 + Math.floor(countOnMap(S, 'church', 'temple') / 3);
   if (p.f === 'mahakam') return 1 + countOnMap(S, 'mahakam', 'market') + (p.ma && p.ma.elders.includes('brewmaster') ? 1 : 0);
   if (p.f === 'skellige') return 1 + Math.floor(countOnMap(S, 'skellige', 'longhall') / 3);
+  if (p.f === 'wildhunt') return S.season === 'winter' ? WILDHUNT.winterDraw : WILDHUNT.draw;
   return 1;
 }
-const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins', guilds: 'trading houses', church: 'temples', mahakam: 'trading halls', skellige: 'longhalls' };
+const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins', guilds: 'trading houses', church: 'temples', mahakam: 'trading halls', skellige: 'longhalls', wildhunt: 'winter' };
 // The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
 const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find(mine); return c && !mine(c) && S.phase === 'play' ? c.f : me ? me.f : null; };
 // The Decree (Edict) on the bar: one chip per column, the column's name then its cards in order.
@@ -1319,6 +1346,7 @@ const PHASE_HINT = {
   guilds: ['Takings become coin; dividends if you own a trading house.', 'Craft, then spend coin: move (rivers too), battle, recruit by water, draw, or open a trading house.', 'Set your card price, draw, discard down to 5.'],
   church: ['Name the Heresy, then run conspiracies in its regions with witch hunters.', 'Craft, then rituals: reveal cards to build temples or recruit, spend them to score or ordain hunters. Two pilgrimages.', 'Revealed cards come back; draw, discard down to 5.'],
   mahakam: ['Dwarves muster in the Deep Halls.', 'Craft, two assembly actions (move, rise, battle, recruit, build, dig), then each elder\'s action.', 'Win over an elder, draw, discard down to 5.'],
+  wildhunt: ['Draw 1 (2 in winter). Naglfar takes a captive; in winter your slaves ride out at a Portal.', 'Three actions (four in winter): open a Portal, deploy Riders, march, Hounds run, battle, sail Naglfar.', 'Discard down to 5.'],
   skellige: ['Choose the clans\' mood, fires spread, recruit at longhalls.', 'Craft, clan actions (move, battle, longhall, recruit, fire, Raiders), then the Jarl\'s advance.', 'Tribute for regions you hold alone, draw, discard down to 5.'],
 };
 const PHASE_SHORT = { marquise: 'actions', eyrie: null, alliance: null, vagabond: null };
@@ -1870,6 +1898,13 @@ function piecesHTML(p) {
     h += row(`${BLDIC('citadel')} Forges`, countOnMap(S, 'mahakam', 'citadel'), MAHAKAM.citadels) + row(`${BLDIC('market')} Trading halls`, countOnMap(S, 'mahakam', 'market'), MAHAKAM.markets) + row(`${BLDIC('shaft')} Shafts`, countOnMap(S, 'mahakam', 'shaft'), MAHAKAM.shafts) + sup('mahakam', MAHAKAM.warriors);
     h += `<div class="pc-row"><span>Deep Halls</span><span><b>${p.ma.halls}</b> dwarves below</span></div>`;
     h += `<div class="pc-row"><span>Council</span><span>${p.ma.elders.map((k) => MAHAKAM.elders.find((e) => e.k === k).name).join(', ') || 'no elders yet'}</span></div>`;
+  }
+  if (p.f === 'wildhunt' && p.wh) {
+    const n = p.wh.nag; const sl = whSlaves(p);
+    h += row(`${BLDIC('portal')} Portals`, huntPortals(S).length, WILDHUNT.portals) + row('Red Riders', WILDHUNT.riders - riderSupplyOf(S), WILDHUNT.riders);
+    h += `<div class="pc-row"><span>Naglfar</span><span>${escT(n.k === 'c' ? cname(n.id) : n.k === 'f' ? forestName(n.id) : `the sea off ${cname(n.a)}`)}</span></div>`;
+    h += `<div class="pc-row"><span>Slaves</span><span>${sl ? Object.entries(slaveTally(p)).map(([f, k]) => `${k} ${FACTIONS[f].short}`).join(', ') : 'none yet'}${S.season === 'winter' ? ' (riding)' : ' (wait for winter)'}</span></div>`;
+    if (p.wh.ciri) h += `<div class="pc-row"><span>Ciri</span><span>held since round ${p.wh.ciri.r}</span></div>`;
   }
   if (p.f === 'skellige' && p.sk) {
     h += row(`${BLDIC('longhall')} Longhalls`, countOnMap(S, 'skellige', 'longhall'), SKELLIGE.longhalls) + row(`${BLDIC('fire')} Raiding fires`, countOnMap(S, 'skellige', 'fire'), SKELLIGE.fires) + row(`${BLDIC('raider')} Raiders`, countOnMap(S, 'skellige', 'raider'), SKELLIGE.raiders) + sup('skellige', SKELLIGE.warriors);
@@ -2446,6 +2481,16 @@ async function fxBody(s, e, sc) {
   }
   floatFor(e); // moves pop up over the soldiers as they set off
   voiceFor(e, sc);
+  if (e.k === 'naglfar') { const [x, y] = naglfarXY(e.to); if (!mine(s.players[s.cur])) await camTo([[x, y]], Math.max(300, ms(600))); floatWord(x, y - 200, 'Naglfar', '#bfe4ff'); play('drum'); await sleep(ms(700)); return; }
+  if (e.k === 'ciriTaken') { // Eredin seizes Ciri: the camera goes to her, whoever's turn it is
+    const c = CLEARINGS[e.cid]; await camTo([[c.x, c.y]], Math.max(400, ms(700)), 2.2);
+    play('drum'); floatWord(c.x, c.y - 60, 'Ciri taken', '#bfe4ff');
+    const el = document.createElement('div'); el.className = 'season-banner s-winter';
+    el.innerHTML = `<div class="sb-t">The Hunt has Ciri</div><div class="sb-s">Eredin drags her through the Portal. She will slip their grip in two rounds, or when winter ends.</div>`;
+    ($('mapWrap') || document.body).appendChild(el);
+    await sleep(Math.max(1800, 3200 * sc)); el.classList.add('out'); await sleep(600); el.remove();
+    return;
+  }
   if (e.k === 'witcherDies') { // three witchers crowded together: Vesemir falls, and the camera goes to him, whoever's turn it is
     const [x, y] = locXY(e.at);
     await camTo([[x, y]], Math.max(400, ms(700)), 2.2);
@@ -2458,6 +2503,7 @@ async function fxBody(s, e, sc) {
   }
   switch (e.k) {
     case 'move': {
+      if (e.portal) { play('move'); const b = CLEARINGS[e.to]; floatWord(b.x, b.y - 80, 'Through the Portal', '#bfe4ff'); await sleep(ms(500)); break; } // the Hunt steps through, no road between
       play('move');
       const a = CLEARINGS[e.from]; const b = CLEARINGS[e.to];
       const route = pathBetween(e.from, e.to); const sea = seaPath(e.from, e.to); const dy = sea ? 0 : 110; // across the sea they go by ship

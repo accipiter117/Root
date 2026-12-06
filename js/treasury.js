@@ -68,7 +68,7 @@ export function incomeOf(s, f) {
 
 /** Dawn: income, and the extra card of a draw1 upgrade. */
 export function treasuryTurnStart(s, f) {
-  if (!treasuryOn(s) || !P(s, f)) return;
+  if (!treasuryOn(s) || !P(s, f) || f === 'wildhunt') return;
   const n = incomeOf(s, f); const have = coins(s, f);
   setCoins(s, f, f === 'guilds' ? have + n : Math.min(TT(s).cap, have + n));
   if (hasUp(s, f, 'draw1')) draw(s, f, 1);

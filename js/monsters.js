@@ -143,7 +143,7 @@ export async function monstersRoundStart(s) {
 
 /** At the start of a faction's turn, every monster where it has soldiers (or the Witcher) strikes. */
 export async function monstersTurnStart(s, f) {
-  if (!monstersOn(s) || !s.monsters) return;
+  if (!monstersOn(s) || !s.monsters || f === 'wildhunt') return; // monsters and the Wild Hunt ignore each other
   for (const [k, m] of Object.entries(s.monsters)) {
     const cid = +k;
     const here = f === 'vagabond' ? vbAt(s, cid) : warriors(s, cid, f) > 0;

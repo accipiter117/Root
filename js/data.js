@@ -119,6 +119,7 @@ export const FACTIONS = {
   church: { name: 'Lizard Cult', short: 'Cult', color: '#d2541c', ink: '#fff' },
   mahakam: { name: 'Underground Duchy', short: 'Duchy', color: '#5d6670', ink: '#fff' },
   skellige: { name: 'Lords of the Hundreds', short: 'Hundreds', color: '#2f5d86', ink: '#fff' },
+  wildhunt: { name: 'The Wild Hunt', short: 'Wild Hunt', color: '#5d86a8', ink: '#fff' },
 };
 
 // The campaign's new factions (docs/campaign.md). Stocks are sized for the 44-region map.
@@ -151,6 +152,9 @@ export const MINOR = {
 export const SKELLIGE = { warriors: 25, longhalls: 8, fires: 6, raiders: 6, command: 2, tribute: [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 6], longhallVP: [1, 1, 2, 2, 3, 3, 4, 4], // a new longhall scores like any builder's building
   // tribute: VP by regions held alone (two regions alone pay 1)
   moods: { berserker: 'Berserker: +1 hit when you attack.', feasting: 'Feasting: recruit one more at each longhall.', saga: 'Saga-proud: +1 VP for each enemy building you remove.', wanderlust: 'Wanderlust: one more clan action.' } };
+
+// The Wild Hunt (campaign, js/wildhunt.js, docs/wild-hunt.md): few but deadly riders through Portals.
+export const WILDHUNT = { riders: 8, hounds: 6, portals: 5, slaveCap: 5, houndChance: 0.3, actions: 3, winterActions: 4, draw: 1, winterDraw: 2, deploy: 2, ciriVP: 3, ciriHold: 2 };
 
 export const MARQUISE = {
   // Indexed by the number of that building already on the map.
