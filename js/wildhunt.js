@@ -132,11 +132,29 @@ const newCrew = () => ({ r: 0, h: 0, sl: {}, ciri: false, e: false });
 // ---------------- Slaves and Ciri ----------------
 /** Enemy soldiers killed by the Hunt become Slaves (up to WILDHUNT.slaveCap from any one faction).
  * Returns how many were taken (the rest die as usual). */
-export function takeSlaves(s, f, n) {
+export async function takeSlaves(s, f, n) {
   if (!whOn(s) || f === F || f === 'vagabond' || n <= 0) return 0;
   const k = Math.max(0, Math.min(n, WILDHUNT.slaveCap - slavesOf(s, f)));
-  if (k) { const r = W(s).reserve; r[f] = (r[f] || 0) + k; log(s, `The Hunt drags ${k} ${fname(f)} soldier${k > 1 ? 's' : ''} away as slaves.`); }
+  if (!k) return 0;
+  if (await ransom(s, f, k)) return 0; // bought off: they die as soldiers, not slaves
+  const r = W(s).reserve; r[f] = (r[f] || 0) + k; log(s, `The Hunt drags ${k} ${fname(f)} soldier${k > 1 ? 's' : ''} away as slaves.`);
   return k;
+}
+/** A faction about to lose soldiers to the Hunt as slaves may pay it a card instead. True if it paid. */
+export async function ransom(s, f, n) {
+  const p = P(s, f); const h = P(s, F); if (!p || !p.hand.length || !h) return false;
+  let id;
+  if (p.human) {
+    id = await ask(s, f, { type: 'ransom', bySuit: true, text: `The Wild Hunt will drag ${n} of your soldiers away as slave${n > 1 ? 's' : ''}. Pay them a card to spare ${n > 1 ? 'them' : 'it'}?`, options: [...p.hand.map((k) => ({ id: k.id, label: `Pay ${cardLabel(k)}`, card: k.id })), { id: 'no', label: 'Let them be taken' }] });
+  } else { // bots buy off two or more, or one when the hand can spare a card
+    const k = [...p.hand].sort((a, b) => cardValue(s, f, a) - cardValue(s, f, b))[0];
+    id = n >= 2 || p.hand.length >= 4 ? k.id : 'no';
+  }
+  if (!id || id === 'no') return false;
+  const i = p.hand.findIndex((k) => k.id === id); if (i < 0) return false;
+  h.hand.push(p.hand.splice(i, 1)[0]);
+  log(s, `${fname(f)} pay the Wild Hunt a card, and their fallen are spared the chains.`);
+  return true;
 }
 /** Eredin takes Ciri (from applyHits on the Witcher when he fights where she stands). Returns true if taken. */
 export async function takeCiri(s, cid) {
@@ -212,7 +230,8 @@ export async function turn(s) {
   if (h.nag.k === 'c') {
     const cid = h.nag.id;
     for (const vic of s.players.filter((o) => o.f !== F && o.f !== 'vagabond' && warriors(s, cid, o.f) > 0 && slavesOf(s, o.f) < WILDHUNT.slaveCap)) {
-      C(s, cid).w[vic.f]--; takeSlaves(s, vic.f, 1);
+      if (await ransom(s, vic.f, 1)) continue; // bought off: the soldier stays
+      C(s, cid).w[vic.f]--; const r = W(s).reserve; r[vic.f] = (r[vic.f] || 0) + 1;
       log(s, `Naglfar's chains take a ${fname(vic.f)} soldier in ${cname(cid)}.`);
       await fx(s, { k: 'hit', cid, f: vic.f, w: 1 });
     }

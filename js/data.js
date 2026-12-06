@@ -154,7 +154,7 @@ export const SKELLIGE = { warriors: 25, longhalls: 8, fires: 6, raiders: 6, comm
   moods: { berserker: 'Berserker: +1 hit when you attack.', feasting: 'Feasting: recruit one more at each longhall.', saga: 'Saga-proud: +1 VP for each enemy building you remove.', wanderlust: 'Wanderlust: one more clan action.' } };
 
 // The Wild Hunt (campaign, js/wildhunt.js, docs/wild-hunt.md): few but deadly riders through Portals.
-export const WILDHUNT = { riders: 8, hounds: 6, portals: 5, slaveCap: 5, houndChance: 0.3, actions: 3, winterActions: 4, draw: 1, winterDraw: 2, deploy: 2, ciriVP: 3, ciriHold: 2, dread: 1, dreadWinter: 2 };
+export const WILDHUNT = { riders: 8, hounds: 6, portals: 5, slaveCap: 5, houndChance: 0.3, actions: 3, winterActions: 4, draw: 1, winterDraw: 2, deploy: 2, ciriVP: 3, ciriHold: 2, dread: 1, dreadWinter: 1 };
 
 export const MARQUISE = {
   // Indexed by the number of that building already on the map.

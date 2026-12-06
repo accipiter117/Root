@@ -626,7 +626,7 @@ export async function applyHits(s, f, cid, n, by, ctx = {}) {
   const c = C(s, cid);
   const w = Math.min(n, c.w[f] || 0);
   c.w[f] = (c.w[f] || 0) - w;
-  const taken = by === 'wildhunt' ? takeSlaves(s, f, w) : 0; // the Hunt drags them away as slaves
+  const taken = by === 'wildhunt' ? await takeSlaves(s, f, w) : 0; // the Hunt drags them away as slaves
   fell(s, cid, f, w - taken, undefined, by || ctx.cause || 'monster');
   if (f === 'church' && w && ctx.defending && P(s, 'church').ch) { P(s, 'church').ch.hunters += w; log(s, `${w} martyr${w > 1 ? 's' : ''} of the Fire: the Church gains witch hunters.`); } // Martyrs
   let left = n - w; let other = 0;
