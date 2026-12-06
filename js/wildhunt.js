@@ -7,12 +7,12 @@
 //   Portals ('portal' tokens, up to 5) and Naglfar (p.wh.nag, a ship that can't be destroyed).
 //   On the map a settlement's Hunt units are c.w.wildhunt; p.wh.mix[cid] says how many of them are Hounds
 //   and Slaves (by faction) and whether Ciri is among them. The rest are true Red Riders.
-//   Dawn: draw 1 (2 in winter); Naglfar takes a captive; in winter every Slave in reserve rides out at a
+//   Dawn: Naglfar takes a captive; in winter every Slave in reserve rides out at a
 //   Portal; Ciri escapes after 2 rounds; when winter ends every Slave and Ciri go home.
 //   Day: 3 actions (4 in winter): open a Portal (2 cards of the settlement's type, 3 where any faction
 //   has 3 or more soldiers), deploy 2 Riders at a Portal or Naglfar, march (one step, or Portal to Portal;
 //   rule never matters), Hounds run (two steps), battle, sail Naglfar (once).
-//   Dusk: discard down to 5.
+//   Dusk: draw 1, plus 1 per Portal open (plus 1 in winter), then discard down to 5.
 //   They never rule, never deal, and monsters and the Hunt ignore each other.
 import { WILDHUNT, FORESTS, ADJ } from './data.js';
 import {
@@ -56,15 +56,15 @@ export function slavesOf(s, f) {
 export const huntStrength = (s, cid) => ridersAt(s, cid) * 2 + houndsAt(s, cid) + slavesAt(s, cid) + (eredinAt(s) === cid ? 3 : 0);
 /** Anything of the Hunt's in a settlement a battle could hit (units, Portal, Eredin, Naglfar). */
 export const huntHere = (s, cid) => warriors(s, cid, F) > 0 || portalAt(s, cid) || eredinAt(s) === cid || nagAt(s, cid);
-export const wildLabel = (l) => (l.k === 'c' ? cname(l.id) : l.k === 'f' ? forestName(l.id) : `the sea off ${cname(l.a)}`);
+export const wildLabel = (l) => (l.k === 'c' ? cname(l.id) : l.k === 'f' ? forestName(l.id) : `the sea between ${cname(l.a)} and ${cname(l.b)}`);
 const lanes = () => [...(THEME.sea || [])].map((k) => k.split(',').map(Number));
 /** The wilds touching a settlement: its forests and the sea lanes from its port. */
 function wildsBy(cid) {
   return [...FORESTS.filter((f) => f.clearings.includes(cid)).map((f) => ({ k: 'f', id: f.id })),
-    ...lanes().filter(([a, b]) => a === cid || b === cid).map(([a, b]) => ({ k: 'sea', a, b }))];
+    ...lanes().filter(([a, b]) => a === cid || b === cid).map(([a, b]) => ({ k: 'sea', a: cid, b: a === cid ? b : a }))]; // a: the port it lies off
 }
 const wildClearings = (l) => (l.k === 'f' ? FORESTS[l.id].clearings : [l.a, l.b]);
-const sameLoc = (x, y) => x.k === y.k && (x.k === 'sea' ? x.a === y.a && x.b === y.b : x.id === y.id);
+const sameLoc = (x, y) => x.k === y.k && (x.k === 'sea' ? (x.a === y.a && x.b === y.b) || (x.a === y.b && x.b === y.a) : x.id === y.id);
 
 // ---------------- Setup ----------------
 export async function setup(s) {
@@ -72,7 +72,7 @@ export async function setup(s) {
   const st = THEME.start || {};
   const home = st.huntHome ?? 0;
   const lane = lanes().find(([a, b]) => a === home || b === home);
-  p.wh = { mix: {}, reserve: {}, ciri: null, ehp: 3, nag: lane ? { k: 'sea', a: lane[0], b: lane[1], crew: null } : { k: 'c', id: home, crew: null }, wasWinter: false, sailed: -1 };
+  p.wh = { mix: {}, reserve: {}, ciri: null, ehp: 3, nag: lane ? { k: 'sea', a: home, b: lane[0] === home ? lane[1] : lane[0], crew: null } : { k: 'c', id: home, crew: null }, wasWinter: false, sailed: -1 };
   const c = C(s, home);
   c.tok.push({ t: 'portal', f: F }, { t: 'eredin', f: F });
   c.w[F] = (c.w[F] || 0) + 2;
@@ -107,13 +107,13 @@ export async function hitHunt(s, cid, n, by) {
   return { w: 0, other }; // Hunt deaths never draw monsters (they ignore each other)
 }
 async function routNaglfar(s, cid, by) {
-  const ws = wildsBy(cid); const n = nag(s);
+  const ws = wildsBy(cid); const n = nag(s); const from = { k: 'c', id: cid };
   const to = ws.length ? ws[Math.floor(rand(s) * ws.length)] : null;
   if (!to) return;
   Object.assign(n, to, to.k === 'f' ? { a: undefined, b: undefined } : { id: undefined }, { crew: null });
   log(s, `Naglfar is driven out of ${cname(cid)} into ${wildLabel(n)}.`);
   if (by) addVP(s, by, 1, 'routed Naglfar');
-  await fx(s, { k: 'naglfar', to: { ...n } });
+  await fx(s, { k: 'naglfar', from, to: { ...n }, rout: true });
 }
 async function routEredin(s, cid, by) {
   const p = P(s, F); const c = C(s, cid);
@@ -202,7 +202,6 @@ export async function turn(s) {
   // Winter ends: the frost lets its slaves go.
   if (h.wasWinter && !wnt) await releaseAll(s);
   h.wasWinter = wnt;
-  draw(s, F, wnt ? WILDHUNT.winterDraw : WILDHUNT.draw);
   // Ciri slips the Hunt's grip after two rounds.
   if (h.ciri && s.round >= h.ciri.r + WILDHUNT.ciriHold) {
     for (const m of Object.values(h.mix)) if (m.ciri) { m.ciri = false; const cid = +Object.keys(h.mix).find((k) => h.mix[k] === m); C(s, cid).w[F]--; }
@@ -229,6 +228,7 @@ export async function turn(s) {
     await step(s);
   }
   s.ts.phase = 'Evening';
+  draw(s, F, huntDraw(s)); // 1, plus 1 for every Portal open (and 1 more in winter)
   await discardDown(s, F, 5);
 }
 
@@ -244,6 +244,8 @@ async function deploySlaves(s) {
   await fx(s, { k: 'recruit', f: F, cids: [at] });
 }
 
+/** Cards the Hunt draws at Dusk: 1, plus 1 for every Portal it has open, plus 1 in winter. */
+export const huntDraw = (s) => WILDHUNT.draw + portals(s).length + (winter(s) ? WILDHUNT.winterDraw - WILDHUNT.draw : 0);
 function portalCost(s, cid) { return s.players.some((o) => o.f !== F && warriors(s, cid, o.f) >= 3) ? 3 : 2; }
 
 function dayActions(s) {
@@ -283,7 +285,7 @@ function dayActions(s) {
 function sailOptions(s) {
   const p = P(s, F); const n = nag(s); const out = [];
   const free = winter(s);
-  const add = (to, card, carry) => out.push({ type: 'sail', to, card, carry, path: [{ v: 'Sail', label: 'Sail Naglfar' }, { v: 'w' + JSON.stringify(to), label: `To ${wildLabel(to)}`, ...(to.k === 'c' ? { clearing: to.id } : {}) }, ...(card ? [{ v: 'k' + card, label: `Pay ${cardLabel(p.hand.find((k) => k.id === card))}`, card }] : []), ...(carry !== null ? [{ v: 'm' + carry, label: carry ? `Carry ${carry === 4 ? 'Eredin and 3' : carry}` : 'Carry no one' }] : [])] });
+  const add = (to, card, carry) => out.push({ type: 'sail', to, card, carry, path: [{ v: 'Sail', label: 'Naglfar' }, { v: 'w' + JSON.stringify(to), label: `To ${wildLabel(to)}`, ...(to.k === 'c' ? { clearing: to.id } : {}) }, ...(card ? [{ v: 'k' + card, label: `Pay ${cardLabel(p.hand.find((k) => k.id === card))}`, card }] : []), ...(carry !== null ? [{ v: 'm' + carry, label: carry ? `Carry ${carry === 4 ? 'Eredin and 3' : carry}` : 'Carry no one' }] : [])] });
   const intoSettlement = (cid) => {
     if (free) return add({ k: 'c', id: cid }, null, null);
     for (const k of p.hand.filter((x) => matches(x, suitOf(cid)))) add({ k: 'c', id: cid }, k.id, null);
@@ -299,7 +301,7 @@ function sailOptions(s) {
   } else {
     for (const cid of wildClearings(n)) intoSettlement(cid);
     const mine = wildClearings(n);
-    const near = [...FORESTS.filter((f) => f.clearings.some((c) => mine.includes(c))).map((f) => ({ k: 'f', id: f.id })), ...lanes().filter(([a, b]) => mine.includes(a) || mine.includes(b)).map(([a, b]) => ({ k: 'sea', a, b }))];
+    const near = [...FORESTS.filter((f) => f.clearings.some((c) => mine.includes(c))).map((f) => ({ k: 'f', id: f.id })), ...lanes().filter(([a, b]) => mine.includes(a) || mine.includes(b)).map(([a, b]) => (mine.includes(a) ? { k: 'sea', a, b } : { k: 'sea', a: b, b: a }))]; // off the port it shares
     for (const w of near) if (!sameLoc(w, n)) add(w, null, null);
   }
   return out;
@@ -322,7 +324,7 @@ async function doAction(s, a) {
     const k = Math.min(WILDHUNT.deploy, riderSupply(s));
     C(s, a.cid).w[F] = (C(s, a.cid).w[F] || 0) + k;
     log(s, `${k} Red Rider${k > 1 ? 's' : ''} ride out at ${cname(a.cid)}.`);
-    await fx(s, { k: 'recruit', f: F, cids: [a.cid] });
+    await fx(s, { k: 'recruit', f: F, cids: [a.cid], nag: nagAt(s, a.cid) }); // at Naglfar: the gangway comes down
   } else if (a.type === 'march') await moveUnits(s, a.from, a.to, a.n, a.e, a.via);
   else if (a.type === 'hounds') {
     const m = mixAt(s, a.from); const b = mixAt(s, a.to); const k = Math.min(a.n, m.h);

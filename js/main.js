@@ -6,11 +6,11 @@ const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers 
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
 import { ctl, Restart, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
-import { houndsAt, portals as huntPortals, riderSupply as riderSupplyOf } from './wildhunt.js';
+import { huntDraw, houndsAt, portals as huntPortals, riderSupply as riderSupplyOf } from './wildhunt.js';
 // The Wild Hunt's slaves by faction, in reserve and riding (js/wildhunt.js).
 function slaveTally(p) { const t = { ...p.wh.reserve }; for (const m of Object.values(p.wh.mix)) for (const [f, k] of Object.entries(m.sl)) t[f] = (t[f] || 0) + k; if (p.wh.nag.crew) for (const [f, k] of Object.entries(p.wh.nag.crew.sl)) t[f] = (t[f] || 0) + k; for (const f of Object.keys(t)) if (!t[f]) delete t[f]; return t; }
 const whSlaves = (p) => Object.values(slaveTally(p)).reduce((a, b) => a + b, 0);
-import { loadPieces, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
+import { loadPieces, loadNaglfar, nagReady, nagFrame, nagLen, nagDims, nagDir, piecesReady, pieceFor, seasonal, pieceSVG, pieceFrame, pieceLen, pieceMs, pieceInfo, effectSVG, fxSize, isWaterPiece } from './pieces3d.js';
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { buildVP } from './marquise.js';
@@ -119,6 +119,9 @@ function animateFigures(now) {
     for (const im of document.querySelectorAll('#dyn image.pc3')) { // campaign 3D pieces and their flags
       const ms = +(im.dataset.ms || 150); const len = +im.dataset.len || 1; const i = (Math.floor(now / ms) + +im.dataset.o) % len;
       if (+im.dataset.f3 !== i) { im.dataset.f3 = i; im.setAttribute('href', pieceFrame(im.dataset.pid, 'idle', i)); }
+    }
+    for (const im of document.querySelectorAll('#dyn image.nag3')) { // Naglfar riding at anchor
+      const i = Math.floor(now / 150) % (nagLen('idle') || 1); if (+im.dataset.f3 !== i) { im.dataset.f3 = i; im.setAttribute('href', nagFrame('idle', +im.dataset.dir, i)); }
     }
     for (const im of document.querySelectorAll('#dyn image.spr')) {
       const c = im.dataset.c; const href = frameFor(im.dataset.f, c[0] === 'L' ? c : +c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0)); // lairs are keyed L<id>
@@ -855,14 +858,40 @@ let NAG_HREF = null;
 function naglfarXY(n) {
   if (n.k === 'c') { const c = CLEARINGS[n.id]; const lane = SEA_PATHS.find(([a, b]) => a === n.id || b === n.id); return lane ? seaSpot(c, ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8, CLEARINGS[lane[0] === n.id ? lane[1] : lane[0]]) : [c.x + 320, c.y - 160]; }
   if (n.k === 'f') return [FORESTS[n.id].x, FORESTS[n.id].y];
-  const a = CLEARINGS[n.a]; const b = CLEARINGS[n.b]; const [x, y] = seaSpot(a, ISLANDS[a.id] ? ISLANDS[a.id] : coreOf(a.id) * 8, b); const d = Math.hypot(x - a.x, y - a.y) || 1; return [x + ((x - a.x) / d) * 420, y + ((y - a.y) / d) * 420]; // well out on the water off the first port
+  const a = CLEARINGS[n.a]; const b = CLEARINGS[n.b]; const [x, y] = seaSpot(a, ISLANDS[a.id] ? ISLANDS[a.id] : coreOf(a.id) * 8, b); const d = Math.hypot(x - a.x, y - a.y) || 1; return [x + ((x - a.x) / d) * 420, y + ((y - a.y) / d) * 420]; // well out on the water off the port it lies by (a)
 }
+let NAG_DIR = 3; // the way Naglfar last sailed (8 facings); south-east to start
+let NAG_HIDE = false; // while a one-off animation (sailing, arriving...) stands in for the ship
+const NAG_K = () => figK(); // drawn at the figures' scale, so it stays in step with the soldiers
 function naglfarHTML() {
-  const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag || (proHide && proHide.hunt)) return '';
-  if (!NAG_HREF) { try { NAG_HREF = shipSprite('carrack', '#c9e6ff', true).toDataURL(); } catch (_) { return ''; } }
-  const [x, y] = naglfarXY(p.wh.nag); const w = 36 * 8; const h = 30 * 8;
+  const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag || (proHide && proHide.hunt) || NAG_HIDE) return '';
+  const [x, y] = naglfarXY(p.wh.nag);
   const crew = p.wh.nag.crew; const n = crew ? crew.r + crew.h + Object.values(crew.sl).reduce((t, k) => t + k, 0) + (crew.e ? 1 : 0) : 0;
-  return `<g class="naglfar" data-pc="naglfar"><ellipse cx="${x}" cy="${y + 10}" rx="${w * 0.55}" ry="${h * 0.22}" fill="rgba(200,235,255,.35)"/><image class="px" href="${NAG_HREF}" x="${x - w / 2}" y="${y - h + 40}" width="${w}" height="${h}" style="filter: brightness(.45) contrast(1.4) drop-shadow(0 0 30px #9fd8ff)"/>${n ? `<g class="pc"><circle cx="${x + w * 0.45}" cy="${y - h * 0.8}" r="56" fill="${FACTIONS.wildhunt.color}" stroke="#fff" stroke-width="10"/><text x="${x + w * 0.45}" y="${y - h * 0.8 + 2}" class="cnt" font-size="72">${n}</text></g>` : ''}</g>`;
+  const badge = (bx, by) => (n ? `<g class="pc"><circle cx="${bx}" cy="${by}" r="56" fill="${FACTIONS.wildhunt.color}" stroke="#fff" stroke-width="10"/><text x="${bx}" y="${by + 2}" class="cnt" font-size="72">${n}</text></g>` : '');
+  if (nagReady()) {
+    const d = nagDims(); const k = NAG_K();
+    const fx = (d.ox + d.bodyW / 2) * d.px * k; const fy = (d.oy + d.bodyH) * d.px * k;
+    return `<g class="naglfar" data-pc="naglfar"><image class="px nag3" data-dir="${NAG_DIR}" href="${nagFrame('idle', NAG_DIR, 0)}" x="${x - fx}" y="${y - fy}" width="${d.w * k}" height="${d.h * k}"/>${badge(x + d.bodyW * d.px * k * 0.45, y - d.bodyH * d.px * k)}</g>`;
+  }
+  if (!NAG_HREF) { try { NAG_HREF = shipSprite('carrack', '#c9e6ff', true).toDataURL(); } catch (_) { return ''; } }
+  const w = 36 * 8; const h = 30 * 8;
+  return `<g class="naglfar" data-pc="naglfar"><ellipse cx="${x}" cy="${y + 10}" rx="${w * 0.55}" ry="${h * 0.22}" fill="rgba(200,235,255,.35)"/><image class="px" href="${NAG_HREF}" x="${x - w / 2}" y="${y - h + 40}" width="${w}" height="${h}" style="filter: brightness(.45) contrast(1.4) drop-shadow(0 0 30px #9fd8ff)"/>${badge(x + w * 0.45, y - h * 0.8)}</g>`;
+}
+/** Play one of Naglfar's animations once at (x, y), moving to (x2, y2) over the time if given (sailing). */
+async function nagPlay(anim, x, y, ms, x2 = x, y2 = y) {
+  if (!nagReady()) { await sleep(ms); return; }
+  const d = nagDims(); const k = NAG_K(); const len = nagLen(anim) || 1;
+  const fx = (d.ox + d.bodyW / 2) * d.px * k; const fy = (d.oy + d.bodyH) * d.px * k;
+  NAG_HIDE = true; render(); // hide the ship at anchor first: a render rebuilds the layers
+  const g = fxEl(''); const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+  im.setAttribute('class', 'px'); im.setAttribute('width', d.w * k); im.setAttribute('height', d.h * k); g.appendChild(im);
+  const loop = anim === 'walk' || anim === 'idle';
+  await tween(ms, (t) => {
+    const i = loop ? Math.floor(t * ms / 110) % len : Math.min(len - 1, Math.floor(t * len));
+    im.setAttribute('href', nagFrame(anim, NAG_DIR, i));
+    im.setAttribute('x', x + (x2 - x) * t - fx); im.setAttribute('y', y + (y2 - y) * t - fy);
+  });
+  g.remove(); NAG_HIDE = false; render();
 }
 function vbPawn(x, y, us) { return squad(x, y + 60, 'vagabond', us ? us.length : 1, { scale: figK(), us }); }
 const vbLoc = () => { const v = S.players.find((p) => p.f === 'vagabond'); return v && v.vb && v.vb.loc; };
@@ -1230,10 +1259,10 @@ function drawCount(p) {
   if (p.f === 'church') return 1 + Math.floor(countOnMap(S, 'church', 'temple') / 3);
   if (p.f === 'mahakam') return 1 + countOnMap(S, 'mahakam', 'market') + (p.ma && p.ma.elders.includes('brewmaster') ? 1 : 0);
   if (p.f === 'skellige') return 1 + Math.floor(countOnMap(S, 'skellige', 'longhall') / 3);
-  if (p.f === 'wildhunt') return S.season === 'winter' ? WILDHUNT.winterDraw : WILDHUNT.draw;
+  if (p.f === 'wildhunt') return huntDraw(S);
   return 1;
 }
-const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins', guilds: 'trading houses', church: 'temples', mahakam: 'trading halls', skellige: 'longhalls', wildhunt: 'winter' };
+const DRAW_WHY = { marquise: 'recruiters', eyrie: 'roosts', alliance: 'bases', vagabond: 'undamaged coins', guilds: 'trading houses', church: 'temples', mahakam: 'trading halls', skellige: 'longhalls', wildhunt: 'Portals' };
 // The left of the bottom bar: your faction on your turn, or the faction playing now on theirs.
 const barFaction = () => { const c = S && S.players[S.cur]; const me = S && S.players.find(mine); return c && !mine(c) && S.phase === 'play' ? c.f : me ? me.f : null; };
 // The Decree (Edict) on the bar: one chip per column, the column's name then its cards in order.
@@ -1348,7 +1377,7 @@ const PHASE_HINT = {
   guilds: ['Takings become coin; dividends if you own a trading house.', 'Craft, then spend coin: move (rivers too), battle, recruit by water, draw, or open a trading house.', 'Set your card price, draw, discard down to 5.'],
   church: ['Name the Heresy, then run conspiracies in its regions with witch hunters.', 'Craft, then rituals: reveal cards to build temples or recruit, spend them to score or ordain hunters. Two pilgrimages.', 'Revealed cards come back; draw, discard down to 5.'],
   mahakam: ['Dwarves muster in the Deep Halls.', 'Craft, two assembly actions (move, rise, battle, recruit, build, dig), then each elder\'s action.', 'Win over an elder, draw, discard down to 5.'],
-  wildhunt: ['Draw 1 (2 in winter). Naglfar takes a captive; in winter your slaves ride out at a Portal.', 'Three actions (four in winter): open a Portal, deploy Riders, march, Hounds run, battle, sail Naglfar.', 'Discard down to 5.'],
+  wildhunt: ['Naglfar takes a captive; in winter your slaves ride out at a Portal.', 'Three actions (four in winter): open a Portal, deploy Riders, march, Hounds run, battle, sail Naglfar.', 'Draw 1, plus 1 for every Portal open (and 1 more in winter), then discard down to 5.'],
   skellige: ['Choose the clans\' mood, fires spread, recruit at longhalls.', 'Craft, clan actions (move, battle, longhall, recruit, fire, Raiders), then the Jarl\'s advance.', 'Tribute for regions you hold alone, draw, discard down to 5.'],
 };
 const PHASE_SHORT = { marquise: 'actions', eyrie: null, alliance: null, vagabond: null };
@@ -1904,7 +1933,7 @@ function piecesHTML(p) {
   if (p.f === 'wildhunt' && p.wh) {
     const n = p.wh.nag; const sl = whSlaves(p);
     h += row(`${BLDIC('portal')} Portals`, huntPortals(S).length, WILDHUNT.portals) + row('Red Riders', WILDHUNT.riders - riderSupplyOf(S), WILDHUNT.riders);
-    h += `<div class="pc-row"><span>Naglfar</span><span>${escT(n.k === 'c' ? cname(n.id) : n.k === 'f' ? forestName(n.id) : `the sea off ${cname(n.a)}`)}</span></div>`;
+    h += `<div class="pc-row"><span>Naglfar</span><span>${escT(n.k === 'c' ? cname(n.id) : n.k === 'f' ? forestName(n.id) : `the sea between ${cname(n.a)} and ${cname(n.b)}`)}</span></div>`;
     h += `<div class="pc-row"><span>Slaves</span><span>${sl ? Object.entries(slaveTally(p)).map(([f, k]) => `${k} ${FACTIONS[f].short}`).join(', ') : 'none yet'}${S.season === 'winter' ? ' (riding)' : ' (wait for winter)'}</span></div>`;
     if (p.wh.ciri) h += `<div class="pc-row"><span>Ciri</span><span>held since round ${p.wh.ciri.r}</span></div>`;
   }
@@ -2048,6 +2077,7 @@ function ensureArmies() {
   const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
   loadPieces().then((ok) => { if (ok && S) render(); }); // the 3D buildings, tokens and flags (both Witcher maps)
+  if (fs.includes('wildhunt')) loadNaglfar().then((ok) => { if (ok && S) { PREV3 = null; render(); } }); // Naglfar and the Portal (about 870 KB)
 }
 let RENDERS = 0; // counted for tests (window.__woodland.renders)
 // Local winter round the Wild Hunt (campaign): every settlement with its riders, and Naglfar, turns to
@@ -2496,7 +2526,21 @@ async function fxBody(s, e, sc) {
   }
   floatFor(e); // moves pop up over the soldiers as they set off
   voiceFor(e, sc);
-  if (e.k === 'naglfar') { const [x, y] = naglfarXY(e.to); if (!mine(s.players[s.cur])) await camTo([[x, y]], Math.max(300, ms(600))); floatWord(x, y - 200, 'Naglfar', '#bfe4ff'); play('drum'); await sleep(ms(700)); return; }
+  if (e.k === 'naglfar') { // Naglfar sails (walk, facing its way), or is driven off (hurt, depart, arrive)
+    const [x, y] = naglfarXY(e.to); const [x0, y0] = e.from ? naglfarXY(e.from) : [x, y];
+    await camTo([[x0, y0], [x, y]], Math.max(300, ms(600)));
+    if (e.rout) {
+      play('hit'); await nagPlay('hurt', x0, y0, Math.max(400, ms(500)));
+      await nagPlay('depart', x0, y0, Math.max(900, ms(1300)));
+      NAG_DIR = nagDir(x - x0, y - y0) < 0 ? NAG_DIR : nagDir(x - x0, y - y0);
+      await nagPlay('arrive', x, y, Math.max(1000, ms(1500)));
+    } else {
+      const dir = nagDir(x - x0, y - y0); if (dir >= 0) NAG_DIR = dir;
+      play('drum'); await nagPlay('walk', x0, y0, Math.max(700, ms(Math.min(3200, Math.hypot(x - x0, y - y0) / 0.9))), x, y);
+    }
+    floatWord(x, y - 220, 'Naglfar', '#bfe4ff'); render(); return;
+  }
+  if (e.k === 'recruit' && e.nag) { const n = S.players.find((p) => p.f === 'wildhunt'); if (n && n.wh) { const [x, y] = naglfarXY(n.wh.nag); await nagPlay('deploy', x, y, Math.max(800, ms(1200))); } }
   if (e.k === 'ciriTaken') { // Eredin seizes Ciri: the camera goes to her, whoever's turn it is
     const c = CLEARINGS[e.cid]; await camTo([[c.x, c.y]], Math.max(400, ms(700)), 2.2);
     play('drum'); floatWord(c.x, c.y - 60, 'Ciri taken', '#bfe4ff');
@@ -3204,6 +3248,7 @@ async function proAct(act, view) {
   else if (act === 'hunt') {
     await sleep(900); play('drum'); floatWord(c.x, c.y - 120, 'The Wild Hunt', '#bfe4ff');
     if (proHide) { proHide.hunt = false; PREV3 = null; render(); }
+    const h = view.players.find((p) => p.f === 'wildhunt'); if (h && h.wh) { const [x, y] = naglfarXY(h.wh.nag); await nagPlay('arrive', x, y, 2000); render(); } // Naglfar bursts out of a Portal
   }
 }
 async function maybePrologue() {
@@ -3522,7 +3567,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); } };
+window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
