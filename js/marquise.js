@@ -54,6 +54,16 @@ function woodGroup(s, cid) {
 }
 function woodIn(s, cids) { return cids.reduce((n, c) => n + tokensOf(s, c, 'marquise', 'wood').length, 0); }
 
+// With nilTotal (new campaigns) a building scores by how many buildings Nilfgaard has in all, not of that kind:
+// its kind's track at a third of the total (rounded), so a balanced build pays the same as stacking one kind.
+export function buildVP(s, t, n) {
+  const tr = MARQUISE.vp[t];
+  if (!(s.opts && s.opts.nilTotal)) return tr[n];
+  const all = TYPES.reduce((k, x) => k + countOnMap(s, 'marquise', x), 0);
+  const i = Math.min(tr.length - 1, Math.round(all / 3));
+  return s.opts.nilTotal === 'own' ? tr[i] : Math.max(...TYPES.map((x) => MARQUISE.vp[x][i])); // one track for all three kinds: the best step
+}
+
 function buildOptions(s) {
   const out = [];
   for (const t of TYPES) {
@@ -63,7 +73,7 @@ function buildOptions(s) {
     for (const c of s.board) {
       if (!rules(s, c.id, 'marquise') || openSlots(s, c.id) <= 0) continue;
       if (woodIn(s, woodGroup(s, c.id)) < cost) continue;
-      out.push({ t, cid: c.id, cost, vp: MARQUISE.vp[t][n] });
+      out.push({ t, cid: c.id, cost, vp: buildVP(s, t, n) });
     }
   }
   return out;
