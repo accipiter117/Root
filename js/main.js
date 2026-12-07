@@ -4,6 +4,7 @@ import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMu
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
+import { sympVPAt } from './alliance.js';
 import { ctl, Restart, refugeeCap, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { huntDraw, houndsAt, riderSupply as riderSupplyOf } from './wildhunt.js';
@@ -1982,7 +1983,7 @@ function vpBar(p) {
 function nextScore(p) {
   if (p.f === 'marquise') return ['sawmill', 'workshop', 'recruiter'].map((t) => { const n = countOnMap(S, 'marquise', t); return n >= MARQUISE.max ? `${t}s all built` : `next ${t}: ${buildCost(S, n)} wood, ${buildVP(S, t, n)} VP`; }).join(' · ');
   if (p.f === 'eyrie') { const r = countOnMap(S, 'eyrie', 'roost'); return `Scores ${EYRIE.roostVP[r] || 0} VP each Evening from ${r} roost${r === 1 ? '' : 's'}${r < EYRIE.roosts ? ` (${EYRIE.roostVP[r + 1]} with one more)` : ''}.`; }
-  if (p.f === 'alliance') { const n = countOnMap(S, 'alliance', 'symp'); return n >= ALLIANCE.tokens ? 'All sympathy placed.' : `Next sympathy costs ${ALLIANCE.sympCost[n]} supporter${ALLIANCE.sympCost[n] > 1 ? 's' : ''} and scores ${ALLIANCE.sympVP[n]} VP.`; }
+  if (p.f === 'alliance') { const n = countOnMap(S, 'alliance', 'symp'); return n >= ALLIANCE.tokens ? 'All sympathy placed.' : `Next sympathy costs ${ALLIANCE.sympCost[n]} supporter${ALLIANCE.sympCost[n] > 1 ? 's' : ''} and scores ${sympVPAt(S, n)} VP.`; }
   if (p.f === 'vagabond' && p.vb) return `${p.vb.done.length} quest${p.vb.done.length === 1 ? '' : 's'} done · ${p.vb.items.filter((i) => i.x).length} item${p.vb.items.filter((i) => i.x).length === 1 ? '' : 's'} exhausted, ${p.vb.items.filter((i) => i.d).length} damaged.`;
   return '';
 }
@@ -2028,7 +2029,7 @@ function piecesHTML(p) {
     const o = S.opts || {}; const k = o.sympLost ?? (o.ruleset === 'witcher' ? 2 : 0);
     const cap = ALLIANCE.tokens - (k ? Math.min(o.sympLostMax ?? 99, Math.floor((p.al.lost || 0) / (k === true ? 1 : k))) : 0);
     h += row(`${ic('symp', '#7fc48a', 15)} Sympathy`, countOnMap(S, 'alliance', 'symp'), cap, cap < ALLIANCE.tokens ? ` <span class="muted">· ${ALLIANCE.tokens - cap} lost for good</span>` : '');
-    h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), S.opts && S.opts.elfRise ? 4 : 3) + sup('alliance', ALLIANCE.warriors + (S.opts && S.opts.elfRise ? 10 : 0));
+    h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), S.opts && S.opts.elfRise ? 4 : 3) + sup('alliance', ALLIANCE.warriors + (S.opts && S.opts.elfRise ? 8 : 0));
     h += `<div class="pc-row"><span>Supporters</span><span><b>${p.al.supporters.length}</b>${S.opts && S.opts.elfRise ? ' of ' + refugeeCap(S) : ''} (face down) · officers <b>${p.al.officers}</b></span></div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
@@ -3277,13 +3278,14 @@ function lengthOpts(len) { return { winVP: len, ...(len <= 40 ? { nilCost: [0, 1
 const LENGTHS = [[40, 'Short', '40 VP'], [60, 'Moderate', '60 VP'], [80, 'Long', '80 VP']];
 try { pick.len = +localStorage.getItem('woodland-length') || 40; } catch (_) { pick.len = 40; }
 // Where the Scoia'tael rise in the campaign: Dol Blathanna, Brokilon or either at random (opts.scoiaHome, a settlement id).
-const SCOIA_HOMES = [['Dol Blathanna', 'Dol Blathanna', 'the Valley of Flowers, east'], ['Brokilon', 'Brokilon', 'the dryad forest, south west'], ['random', 'Random', 'either']];
+const SCOIA_HOMES = [['Vergen', 'Vergen', 'the free town, with the dwarves'], ['Dol Blathanna', 'Dol Blathanna', 'the Valley of Flowers, east'], ['Brokilon', 'Brokilon', 'the dryad forest, south west'], ['random', 'Random', 'any of the three']];
 try { pick.home = localStorage.getItem('woodland-scoiahome') || 'Dol Blathanna'; } catch (_) { pick.home = 'Dol Blathanna'; }
 // Where Geralt and Vesemir set out in a campaign (Ciri comes later, out of the first rift).
 const WITCHER_STARTS = [['kaer', 'Kaer Morhen', 'the witchers\' keep'], ['orchard', 'White Orchard', 'the wilds by Vizima']];
 try { pick.wstart = localStorage.getItem('woodland-witcherstart') || 'kaer'; } catch (_) { pick.wstart = 'kaer'; }
 function scoiaHomeId() {
-  const homes = (THEME.start && THEME.start.scoiatael) || []; if (!homes.length) return undefined;
+  const h0 = (THEME.start && THEME.start.scoiatael) || []; if (!h0.length) return undefined;
+  const v = THEME.names ? THEME.names.indexOf('Vergen') : -1; const homes = v >= 0 && !h0.includes(v) ? [...h0, v] : h0; // Vergen joined with the rising (new campaigns)
   const named = homes.find((c) => CLEARINGS[c] && THEME.names && THEME.names[c] === pick.home);
   return named ?? homes[Math.floor(Math.random() * homes.length)];
 }

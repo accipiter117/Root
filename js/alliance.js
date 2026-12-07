@@ -25,13 +25,14 @@ export async function setup(s) {
   for (let i = 0; i < 3; i++) { const c = drawTop(s); if (c) p.al.supporters.push(c); }
   log(s, 'The Woodland Alliance gather 3 supporters.');
   // The campaign: the Scoia'tael choose Dol Blathanna or Brokilon and begin with one insurgency there.
-  const homes = s.opts && s.opts.ruleset === 'witcher' && THEME.start && THEME.start.scoiatael;
+  const homes0 = s.opts && s.opts.ruleset === 'witcher' && THEME.start && THEME.start.scoiatael;
+  const homes = homes0 && riseHomes(s, homes0);
   if (homes && homes.length) {
     // The setup screen can fix it (opts.scoiaHome); otherwise the player or bot chooses here.
     const fixed = homes.includes(s.opts.scoiaHome) ? s.opts.scoiaHome : null;
     const cid = fixed ?? await ask(s, 'alliance', { type: 'allianceHome', text: 'Choose where the uprising begins (one insurgency token).', options: homes.map((c) => ({ id: c, label: cname(c), clearing: c })) });
     s.scoiaHome = cid; // other bots plan round it (goals.js)
-    if (s.opts.elfRise) await elvesRise(s, cid, homes);
+    if (s.opts.elfRise) await elvesRise(s, cid);
     else { C(s, cid).tok.push({ t: 'symp', f: 'alliance' }); log(s, `The Woodland Alliance raise their first sympathy in ${cname(cid)}.`); }
   }
 }
@@ -39,14 +40,18 @@ export async function setup(s) {
 // The campaign's rising (opts.elfRise, Matthew, Dec 2026): elves all over the North from the start.
 // Two at home and two at the other refuge, two in Free Vergen beside the dwarves with the first
 // insurgency, one each at Loc Muinne, Flotsam and Novigrad, and one Commando.
-export const ELF_START = [['Vergen', 2], ['Loc Muinne', 1], ['Flotsam', 1], ['Novigrad', 1]];
+// Second pass (Matthew, same day): 1 elf in each refuge, and the first insurgency goes wherever they
+// chose to rise: Vergen, Brokilon or Dol Blathanna (the setup screen's choice, opts.scoiaHome).
+export const ELF_START = [['Dol Blathanna', 1], ['Brokilon', 1], ['Vergen', 2], ['Loc Muinne', 1], ['Flotsam', 1], ['Novigrad', 1]];
+export const ELF_EXTRA = ELF_START.reduce((n, [, k]) => n + k, 0) + 1; // the soldiers set out plus the first Commando
 const byName = (n) => (THEME.names || []).indexOf(n);
-async function elvesRise(s, home, homes) {
+// Insurgency points in the rising: the first two tokens score nothing and the track tops out at 3.
+export const ELF_SYMP_VP = [0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3];
+export const sympVPAt = (s, n) => ((s.opts && s.opts.elfRise ? ELF_SYMP_VP : ALLIANCE.sympVP)[n] ?? 0);
+export const riseHomes = (s, homes) => { const v = byName('Vergen'); return s.opts && s.opts.elfRise && v >= 0 && !homes.includes(v) ? [...homes, v] : homes; };
+async function elvesRise(s, at) {
   const put = (cid, n) => { if (cid >= 0 && C(s, cid)) C(s, cid).w.alliance = (C(s, cid).w.alliance || 0) + n; };
-  put(home, 2); for (const h of homes) if (h !== home) put(h, 2);
   for (const [name, n] of ELF_START) put(byName(name), n);
-  const vergen = byName('Vergen');
-  const at = vergen >= 0 ? vergen : home;
   C(s, at).tok.push({ t: 'symp', f: 'alliance' });
   P(s, 'alliance').al.officers = s.opts.elfOfficer ?? 1;
   log(s, `The Scoia'tael rise across the North, their first insurgency in ${cname(at)}, with one Commando.`);
@@ -114,7 +119,7 @@ async function placeSymp(s, cid) {
   C(s, cid).tok.push({ t: 'symp', f: 'alliance' });
   log(s, `Alliance spread sympathy to ${cname(cid)}.`);
   await fx(s, { k: 'place', f: 'alliance', cid });
-  addVP(s, 'alliance', ALLIANCE.sympVP[n], 'sympathy');
+  addVP(s, 'alliance', sympVPAt(s, n), 'sympathy');
 }
 
 async function revolt(s, cid) {
@@ -193,7 +198,7 @@ export async function turn(s) {
       if (!warriors(s, c.id, 'alliance')) continue;
       for (const d of enemiesIn(s, c.id, 'alliance')) acts.push({ type: 'battle', cid: c.id, def: d, path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: d, label: `Attack ${fname(d)}` }] });
       const mt = monsterTarget(s, c.id); if (mt) acts.push({ type: 'battle', cid: c.id, def: 'monster', path: [{ v: 'Battle', label: 'Battle' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'monster', label: mt.label }] });
-      if (!symp(s, c.id) && sympCount(s) < tokCap(s) && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+      if (!(s.opts && s.opts.elfRise && s.ts.organized) && !symp(s, c.id) && sympCount(s) < tokCap(s) && !keepBlocks(s, c.id, 'alliance')) acts.push({ type: 'organize', cid: c.id, path: [{ v: 'Organize', label: 'Organize' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
     }
     if (supply(s) > 0) for (const b of baseClearings(s)) acts.push({ type: 'recruit', cid: b, path: [{ v: 'Recruit', label: 'Recruit' }, { v: 'c' + b, label: cname(b), clearing: b }] });
     acts.push(endAction('End operations'));
@@ -203,7 +208,7 @@ export async function turn(s) {
     if (a.type === 'move') await moveWarriors(s, 'alliance', a.from, a.to, a.n);
     else if (a.type === 'battle') await battle(s, 'alliance', a.def, a.cid);
     else if (a.type === 'recruit') { C(s, a.cid).w.alliance = (C(s, a.cid).w.alliance || 0) + 1; log(s, `Alliance recruit in ${cname(a.cid)}.`); await fx(s, { k: 'recruit', f: 'alliance', cids: [a.cid] }); }
-    else if (a.type === 'organize') { C(s, a.cid).w.alliance--; await placeSymp(s, a.cid); }
+    else if (a.type === 'organize') { C(s, a.cid).w.alliance--; s.ts.organized = true; await placeSymp(s, a.cid); }
     await step(s);
   }
   const n = 1 + countOnMap(s, 'alliance', 'base');
@@ -260,7 +265,7 @@ export const ai = {
     let best = actions.find((a) => a.end); let bv = 0.3;
     for (const a of actions) {
       let v = -1;
-      if (a.type === 'organize') v = 2 + ALLIANCE.sympVP[sympCount(s)] - (warriors(s, a.cid, 'alliance') === 1 && C(s, a.cid).b.some((b) => b && b.f === 'alliance') ? 3 : 0);
+      if (a.type === 'organize') v = 2 + sympVPAt(s, sympCount(s)) - (warriors(s, a.cid, 'alliance') === 1 && C(s, a.cid).b.some((b) => b && b.f === 'alliance') ? 3 : 0);
       else if (a.type === 'recruit') v = 1.6;
       else if (a.type === 'battle') v = battleValue(s, 'alliance', a.def, a.cid);
       else if (a.type === 'move') v = scoreMove(s, 'alliance', a) * 0.7 + (!symp(s, a.to) && warriors(s, a.from, 'alliance') - a.n >= 1 ? 0.6 : 0) + (commissionAt(s, a.to) && a.n >= 2 ? 1.2 : 0); // march on a target Nilfgaard paid for

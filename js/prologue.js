@@ -29,6 +29,28 @@ function witchers(s) {
     'War is good for business, if your business is killing what crawls out of the battlefields. Coin is coin, as they say. Though this witcher was looking for someone, too.'] };
 }
 
+// The Scoia'tael rising (opts.elfRise): elves are out across the North from the start, and the
+// uprising begins where the player chose (Vergen, Dol Blathanna or Brokilon).
+function elvesRising(s, at) {
+  const spread = ids('Dol Blathanna', 'Brokilon', 'Vergen', 'Loc Muinne', 'Flotsam', 'Novigrad');
+  const first = at === id('Vergen')
+    ? { at: ids('Vergen'), z: 3.4, short: true, lines: [
+      'And in Vergen, the free town in the Pontar valley where dwarf and elf had once held the walls together, the first fires of the uprising were lit.',
+      'The dwarves of Mahakam looked the other way, and now and then they handed over an axe.'] }
+    : at === id('Brokilon')
+      ? { at: ids('Brokilon'), z: 3.2, short: true, lines: [
+        'Under the dark eaves of Brokilon, where the dryads suffer no man to walk and live, the uprising began.',
+        'Queen Eithné gave the commandos shelter, and asked only that they bring the war to the men who burned her borders.'] }
+      : { at: ids('Dol Blathanna'), z: 3.2, short: true, lines: [
+        'In Dol Blathanna, the Valley of Flowers, the uprising began. The elves remembered every wrong ever done to them, and that is a great many wrongs.',
+        'Nilfgaard had promised them a homeland. Elves know what an emperor\'s promise is worth.'] };
+  return [
+    { at: spread, z: 1.4, short: true, lines: [
+      'Then there were the elves. They had been here first, and every city on the Pontar stands on the bones of one of theirs.',
+      'The North had hunted them for two hundred years. Now the Scoia\'tael were everywhere: in the forests of Brokilon, the hills of Dol Blathanna, the reeds by Flotsam, the ruins of Loc Muinne, even the gutters of Novigrad.'] },
+    first];
+}
+
 export function prologueScenes(s, full) {
   const elves = s.scoiaHome ?? s.opts.scoiaHome;
   const inBrokilon = elves === id('Brokilon');
@@ -52,14 +74,14 @@ export function prologueScenes(s, full) {
     { at: ids('Temple Isle', 'Novigrad'), z: 3.2, lines: [
       'Yet Novigrad\'s streets smelled of smoke. The Church of the Eternal Fire was burning mages in the squares, and its witch hunters walked with Radovid\'s blessing.',
       'A dangerous time to be a sorceress. Or a poet with interesting friends.'] },
-    inBrokilon
+    ...(s.opts && s.opts.elfRise ? elvesRising(s, elves) : [inBrokilon
       ? { at: ids('Brokilon'), z: 3.2, short: true, lines: [
         'Under the dark eaves of Brokilon, where the dryads suffer no man to walk and live, the Scoia\'tael sharpened their arrows.',
         'Queen Eithné gave the commandos shelter, and asked only that they bring the war to the men who burned her borders.',
         'They had trusted an emperor\'s promises once. They would not make that mistake twice. Probably.'] }
       : { at: ids('Dol Blathanna'), z: 3.2, short: true, lines: [
         'In Dol Blathanna, the Valley of Flowers, the elves remembered every wrong ever done to them, and that is a great many wrongs.',
-        'The Scoia\'tael came down from the hills with bows and long memories. Nilfgaard had promised them a homeland. Elves know what an emperor\'s promise is worth.'] },
+        'The Scoia\'tael came down from the hills with bows and long memories. Nilfgaard had promised them a homeland. Elves know what an emperor\'s promise is worth.'] }]),
     { at: ids('Mahakam', 'Vergen'), z: 2.4, lines: [
       'In the mountains of Mahakam the dwarves kept their gates shut and their forges roaring. They had bled for the North at Brenna, and they had not forgotten the cost.',
       'This time they would sell good steel to whoever could pay for it, and keep their mountain for themselves.'] },
