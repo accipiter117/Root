@@ -4,7 +4,7 @@ import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMu
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
-import { ctl, Restart, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
+import { ctl, Restart, refugeeCap, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { huntDraw, houndsAt, riderSupply as riderSupplyOf } from './wildhunt.js';
 // The Wild Hunt's slaves by faction, in reserve and riding (js/wildhunt.js).
@@ -1316,7 +1316,7 @@ function detailHTML(p) {
   }
   if (p.f === 'alliance' && p.al) {
     const bases = S.board.flatMap((c) => c.b.filter((b) => b && b.t === 'base').map((b) => suitIc(b.suit, 14)));
-    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b> · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/${ALLIANCE.tokens} · Bases ${bases.join('') || 'none'}</div>`;
+    h += `<div class="row">Supporters <b>${p.al.supporters.length}</b>${S.opts && S.opts.elfRise ? '/' + refugeeCap(S) : ''} · Officers <b>${p.al.officers}</b> · Sympathy <b>${countOnMap(S, 'alliance', 'symp')}</b>/${ALLIANCE.tokens} · Bases ${bases.join('') || 'none'}</div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
     const itemsH = (items) => items.map((i) => `<span class="pill item ${i.d ? 'd' : ''} ${i.x ? 'x' : ''}" title="${i.t}${i.x ? ' (exhausted)' : ''}${i.d ? ' (damaged)' : ''}">${ic(i.t, '#e6dcc0', 15)}</span>`).join('');
@@ -2029,7 +2029,7 @@ function piecesHTML(p) {
     const cap = ALLIANCE.tokens - (k ? Math.min(o.sympLostMax ?? 99, Math.floor((p.al.lost || 0) / (k === true ? 1 : k))) : 0);
     h += row(`${ic('symp', '#7fc48a', 15)} Sympathy`, countOnMap(S, 'alliance', 'symp'), cap, cap < ALLIANCE.tokens ? ` <span class="muted">· ${ALLIANCE.tokens - cap} lost for good</span>` : '');
     h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), S.opts && S.opts.elfRise ? 4 : 3) + sup('alliance', ALLIANCE.warriors + (S.opts && S.opts.elfRise ? 10 : 0));
-    h += `<div class="pc-row"><span>Supporters</span><span><b>${p.al.supporters.length}</b> (face down) · officers <b>${p.al.officers}</b></span></div>`;
+    h += `<div class="pc-row"><span>Supporters</span><span><b>${p.al.supporters.length}</b>${S.opts && S.opts.elfRise ? ' of ' + refugeeCap(S) : ''} (face down) · officers <b>${p.al.officers}</b></span></div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
     const ex = p.vb.items.filter((i) => i.x).length; const dm = p.vb.items.filter((i) => i.d).length;

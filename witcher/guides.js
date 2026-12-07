@@ -243,7 +243,7 @@ GUIDES.eyrie.campaign = {
 GUIDES.alliance.campaign = {
   setup: ['Choose Dol Blathanna or Brokilon to rise in: 2 soldiers in each of them either way.', 'Free Vergen: 2 soldiers beside the dwarves and your first insurgency token.', '1 soldier each in Loc Muinne, Flotsam and Novigrad, and one Commando to start.', 'Draw 3 cards as your Refugees.', '35 soldiers and 25 insurgency tokens.'],
   score: ['Each insurgency token you place: 0 to 4 VP, rising slowly over the 25.', 'An Uprising scores at most 2 VP for the buildings it topples.', 'Crafting.'],
-  turn: ['Reprisal comes only from removing insurgency, not from marching into it (seven other armies walk the map).', 'A fourth camp, the monster camp: once a settlement\'s own type of camp stands, an Uprising in any other insurgent settlement can raise it instead. It brings 3 soldiers and trains Commandos with monster cards.', 'Mahakam stand with you: an Uprising never harms their pieces, and one of their dwarves joins it.'],
+  turn: ['Reprisal comes only from removing insurgency, not from marching into it (seven other armies walk the map).', 'A fourth camp, the monster camp: once a settlement\'s own type of camp stands, an Uprising in any other insurgent settlement can raise it instead, paid with 2 monster cards from your Refugees. It brings 3 soldiers and trains Commandos with monster cards.', 'You can hold 5 Refugees, plus 2 for each camp standing (13 at most); a lost camp lowers the limit at once.', 'Mahakam stand with you: an Uprising never harms their pieces, and one of their dwarves joins it.'],
 };
 GUIDES.vagabond.campaign = {
   setup: ['You start in Kaer Morhen.', 'Fourteen ruins across the Continent, each with an item.'],

@@ -540,10 +540,17 @@ export async function outrage(s, f, cid) {
   }
   void al;
 }
+// The Scoia'tael's Refugee limit: 5 with no camp; unlimited with one (Root), or in the campaign's
+// rising (opts.elfRise) 5 plus 2 for each camp standing, so 13 at most.
+export function refugeeCap(s) {
+  const n = countOnMap(s, 'alliance', 'base');
+  if (s.opts && s.opts.elfRise) return 5 + 2 * n;
+  return n ? 99 : 5;
+}
 export function addSupporter(s, card) {
   const al = P(s, 'alliance');
   if (!al) { discard(s, card); return; }
-  const limit = countOnMap(s, 'alliance', 'base') ? 99 : 5;
+  const limit = refugeeCap(s);
   if (al.al.supporters.length >= limit) { discard(s, card); return; }
   al.al.supporters.push(card);
 }
@@ -601,7 +608,7 @@ async function baseRemoved(s, suit) {
   const lose = Math.ceil(al.al.officers / 2);
   al.al.officers -= lose;
   log(s, `Alliance base lost: supporters of that suit discarded and ${lose} officer${lose === 1 ? '' : 's'} removed.`);
-  if (!countOnMap(s, 'alliance', 'base')) while (al.al.supporters.length > 5) discard(s, al.al.supporters.pop());
+  { const cap = refugeeCap(s); while (al.al.supporters.length > cap) discard(s, al.al.supporters.pop()); }
 }
 
 // The fallen (Witcher ruleset, looks only): soldiers and monsters killed lie where they fell until

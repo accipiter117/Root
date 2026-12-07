@@ -4,7 +4,7 @@ import { THEME } from './theme.js';
 import { swornAllies, allied } from './relations.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
-  craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
+  refugeeCap, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
   spend, addSupporter, has, keepBlocks, fx, fell,
   supplyOf, palaceFixed, noteScore, TRACE,
@@ -57,6 +57,9 @@ async function elvesRise(s, home, homes) {
 export const MONSTER_CAMP_SOLDIERS = 3;
 const campSuit = (s, cid) => { const su = suitOf(cid); if (!basePlaced(s, su)) return su; return s.opts && s.opts.elfRise && s.opts.elfCamp !== false && !basePlaced(s, 'bird') ? 'bird' : null; };
 
+// The monster camp is paid with two monster cards, nothing else.
+function birdsFrom(cards, n) { const b = cards.filter((c) => c.suit === 'bird').slice(0, n); return b.length === n ? b : null; }
+
 function payFrom(cards, suit, n) {
   // choose n supporters matching suit, exact suit first, birds last
   const exact = cards.filter((c) => c.suit === suit);
@@ -93,8 +96,8 @@ function birdsongActions(s) {
     if (!symp(s, c.id) || !campSuit(s, c.id)) continue;
     const enemyB = c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length;
     if (openSlots(s, c.id) + enemyB <= 0) continue;
-    if (!payFrom(al.supporters, suit, 2)) continue;
     const mc = campSuit(s, c.id) === 'bird';
+    if (!(mc ? birdsFrom(al.supporters, 2) : payFrom(al.supporters, suit, 2))) continue;
     acts.push({ type: 'revolt', cid: c.id, monster: mc, path: [{ v: 'Revolt', label: 'Revolt' }, { v: 'c' + c.id, label: mc ? `${cname(c.id)} (monster camp)` : cname(c.id), clearing: c.id }] });
   }
   for (const cid of spreadTargets(s)) {
@@ -117,7 +120,7 @@ async function placeSymp(s, cid) {
 async function revolt(s, cid) {
   const al = P(s, 'alliance').al;
   const suit = suitOf(cid); const camp = campSuit(s, cid) || suit;
-  for (const c of payFrom(al.supporters, suit, 2)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
+  for (const c of (camp === 'bird' ? birdsFrom(al.supporters, 2) : payFrom(al.supporters, suit, 2))) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
   log(s, `The Alliance revolt in ${cname(cid)}!`);
   await fx(s, { k: 'ambush', cid, f: 'alliance' });
   const cl = C(s, cid);
@@ -236,7 +239,7 @@ export const ai = {
     if (ctx.daylight) {
       const craft = actions.find((a) => a.type === 'craft' && cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) >= 1.5);
       if (craft) return craft;
-      const limit = countOnMap(s, 'alliance', 'base') ? 99 : 5;
+      const limit = refugeeCap(s);
       // Train at most once a turn, up to one officer more than bases, keeping cards for supporters.
       if (!s.ts.trained && al.officers < 1 + countOnMap(s, 'alliance', 'base') && p.hand.length > 2) {
         const tr = actions.filter((a) => a.type === 'train').sort((a, b) => cardValue(s, 'alliance', p.hand.find((c) => c.id === a.card)) - cardValue(s, 'alliance', p.hand.find((c) => c.id === b.card)))[0];
