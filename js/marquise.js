@@ -125,13 +125,13 @@ function daylightActions(s, st) {
 
 export async function turn(s) {
   const p = P(s, 'marquise');
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'marquise');
   let placed = 0;
   for (const c of s.board) for (const b of c.b) if (b && b.f === 'marquise' && b.t === 'sawmill' && woodSupply(s) > 0) { c.tok.push({ t: 'wood', f: 'marquise' }); placed++; }
   if (placed) log(s, `Marquise produce ${placed} wood.`);
   await step(s);
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   await commandWarren(s, 'marquise');
   const st = { left: MARQUISE.actions + (hasUp(s, 'marquise', 'action') ? 1 : 0), acted: false, recruited: false }; // Imperial Roads (treasury.js)
   s.ts.mq = st;
@@ -175,7 +175,7 @@ export async function turn(s) {
     }
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   await cobbler(s, 'marquise');
   const rec = countOnMap(s, 'marquise', 'recruiter');
   const n = 1 + MARQUISE.drawAt.filter((k) => rec >= k).length;

@@ -101,7 +101,7 @@ async function turmoil(s) {
 
 export async function turn(s) {
   const p = P(s, 'eyrie'); const e = p.ey;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'eyrie');
   if (!p.hand.length) { draw(s, 'eyrie', 1); log(s, 'Eyrie issue emergency orders (draw a card).'); }
   // Add to decree
@@ -140,7 +140,7 @@ export async function turn(s) {
     }
   }
   await step(s);
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   await commandWarren(s, 'eyrie');
   // Craft phase
   for (let g = 0; g < 20; g++) {
@@ -190,7 +190,7 @@ export async function turn(s) {
   }
   delete s.ts.decree;
   if (failed) await turmoil(s);
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   await cobbler(s, 'eyrie');
   const r = roosts(s);
   if (EYRIE.roostVP[r]) addVP(s, 'eyrie', EYRIE.roostVP[r], 'roosts');

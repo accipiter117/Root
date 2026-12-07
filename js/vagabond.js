@@ -184,11 +184,11 @@ async function aid(s, a) {
 export async function turn(s) {
   if (P(s, 'vagabond').team) return trioTurn(s);
   const p = P(s, 'vagabond');
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'vagabond');
   await refreshItems(s, 3);
   await slipStep(s, 'Vagabond Birdsong: slip to an adjacent clearing or forest?');
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   await commandWarren(s, 'vagabond');
   for (let g = 0; g < 40; g++) {
     const acts = daylightActions(s);
@@ -317,7 +317,7 @@ async function doAction(s, a) {
 
 async function evening(s) {
   const p = P(s, 'vagabond');
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   if (loc(s).k === 'f') { for (const it of vbItems(s)) it.d = false; log(s, 'The Vagabond rests in the forest and repairs everything.'); }
   draw(s, 'vagabond', 1 + undamaged(s, 'coin').length);
   await discardDown(s, 'vagabond');
@@ -381,13 +381,13 @@ function crowds(s, to) {
 }
 async function trioTurn(s) {
   const p = P(s, 'vagabond'); const v = p.vb;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'vagabond');
   const live = () => pawns(s).map((w) => w.i);
   const alive = (i) => pawns(s).some((w) => w.i === i); // Vesemir may fall mid-turn
   for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); await refreshItems(s, 2); }
   for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); await slipStep(s, `${pawnName(v.char)}: slip to a neighbouring settlement or wild?`); }
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   const order = live(); if (!order.length) { await evening(s); return; }
   usePawn(s, order[0]);
   await commandWarren(s, 'vagabond');
@@ -416,7 +416,7 @@ async function trioTurn(s) {
     await step(s);
   }
   // Evening: each witcher in the wilds rests; the faction draws once (coins on any witcher count).
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   for (const i of live()) { if (!alive(i)) continue; usePawn(s, i); if (loc(s).k === 'f' && vbItems(s).some((it) => it.d)) { for (const it of vbItems(s)) it.d = false; log(s, `${pawnName(v.char)} rests in the wilds and mends his kit.`); } }
   const coins = pawns(s).reduce((t, w) => t + w.items.filter((it) => it.t === 'coin' && !it.d).length, 0);
   draw(s, 'vagabond', 1 + coins);

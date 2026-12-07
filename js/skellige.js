@@ -83,13 +83,13 @@ async function spreadFires(s) {
 
 export async function turn(s) {
   const p = P(s, 'skellige'); const sk = p.sk;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'skellige');
   sk.mood = await ask(s, 'skellige', { type: 'mood', text: 'Choose the clans\' mood for this round.', options: Object.entries(SKELLIGE.moods).map(([k, t]) => ({ id: k, label: t })) });
   log(s, `The clans are ${({ berserker: 'berserk', feasting: 'feasting', saga: 'saga-proud', wanderlust: 'restless' })[sk.mood]}.`);
   await spreadFires(s);
   for (const c of s.board) for (let k = 0; k < c.b.filter((b) => b && b.f === 'skellige' && b.t === 'longhall').length * (sk.mood === 'feasting' ? 2 : 1); k++) if (supplyOf(s, 'skellige') > 0) c.w.skellige = (c.w.skellige || 0) + 1;
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   let left = command(p);
   for (let n = 0; n < 40; n++) {
     const acts = [...craftActions(s, 'skellige'), ...commonDaylightActions(s, 'skellige')];
@@ -142,7 +142,7 @@ export async function turn(s) {
     } else if (a.type === 'battle') await battle(s, 'skellige', a.def, a.cid);
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   // Tribute: regions held alone; with SKELLIGE.tributeRuled, every region Skellige rule counts, and those held alone count twice.
   const held = s.board.filter((c) => rules(s, c.id, 'skellige')); const lone = held.filter((c) => !s.players.some((o) => o.f !== 'skellige' && hasPieces(s, c.id, o.f))).length;
   const alone = SKELLIGE.tributeRuled ? held.length + lone : lone;

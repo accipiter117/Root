@@ -91,11 +91,11 @@ async function doAssembly(s, a) {
 
 export async function turn(s) {
   const p = P(s, 'mahakam'); const ma = p.ma;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'mahakam');
   const n0 = Math.min(supplyOf(s, 'mahakam'), 1 + countOnMap(s, 'mahakam', 'citadel'));
   if (n0 > 0) { ma.halls += n0; log(s, `${n0} dwarves muster in the Deep Halls.`); }
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   let left = MAHAKAM.actions;
   for (let n = 0; n < 40; n++) {
     const acts = [...craftActions(s, 'mahakam'), ...commonDaylightActions(s, 'mahakam')];
@@ -116,7 +116,7 @@ export async function turn(s) {
     await doAssembly(s, a);
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   if (ma.elders.includes('brewmaster')) draw(s, 'mahakam', 1);
   if (ma.elders.includes('banker') && !lean(s)) { const m = Math.floor(countOnMap(s, 'mahakam', 'market') / (MAHAKAM.bankEvery || 2)); if (m) addVP(s, 'mahakam', m, 'the Banker'); }
   // Mahakam's mines: each shaft in a region the dwarves rule yields ore worth MAHAKAM.mineVP at Dusk.

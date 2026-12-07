@@ -67,6 +67,8 @@ function pick(f, u = 0) {
   const id = ids[MIX[u % MIX.length] % ids.length];
   return [voxelFor(f, id) || m, id];
 }
+/** The unit id a figure is drawn as (e.g. 'officer', 'young'). */
+export function unitId(f, u = 0) { if (!witcher() || !ARMY[f]) return null; return pick(f, u)[1]; }
 const isVoxel = (m) => typeof m.dirHref === 'function';
 
 export function buildSprites() { ROOT.buildSprites(); }

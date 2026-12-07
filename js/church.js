@@ -52,7 +52,7 @@ export function toAshes(s, card) {
 
 export async function turn(s) {
   const p = P(s, 'church'); const ch = p.ch;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'church');
   const top = SUIT3.slice().sort((a, b) => ch.ashes[b] - ch.ashes[a])[0];
   const was = ch.heresy;
@@ -81,7 +81,7 @@ export async function turn(s) {
     else if (a.type === 'purge') { const b = await removePieceAt(s, a.cid, 'b', a.i, 'church'); log(s, `The Church burns the ${b.t} in ${cname(a.cid)}.`); if (temples(s, suitOf(a.cid)) < CHURCH.temples) { placeTemple(s, a.cid); await fx(s, { k: 'build', f: 'church', cid: a.cid }); } addVP(s, 'church', 1, 'pyres'); }
     await step(s);
   }
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   ch.used = [];
   let pilgrim = 0;
   for (let n = 0; n < 40; n++) {
@@ -108,7 +108,7 @@ export async function turn(s) {
     else if (a.type === 'move') { pilgrim++; await moveWarriors(s, 'church', a.from, a.to, a.n); }
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   ch.used = [];
   draw(s, 'church', 1 + Math.floor(temples(s) / 3));
   await discardDown(s, 'church');

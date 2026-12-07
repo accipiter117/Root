@@ -221,7 +221,7 @@ function distFrom(from, max) { const d = new Map([[from, 0]]); const q = [from];
 // ---------------- The turn ----------------
 export async function turn(s) {
   const p = P(s, F); const h = p.wh;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   h.ehp = 3;
   const wnt = winter(s);
   // Winter ends: the frost lets its slaves go.
@@ -243,7 +243,7 @@ export async function turn(s) {
       await fx(s, { k: 'hit', cid, f: vic.f, w: 1 });
     }
   }
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   let left = wnt ? WILDHUNT.winterActions : WILDHUNT.actions;
   for (let k = 0; k < 40 && left > 0; k++) {
     const acts = dayActions(s);
@@ -254,7 +254,7 @@ export async function turn(s) {
     await doAction(s, a);
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   draw(s, F, huntDraw(s)); // 1 (2 in winter)
   await discardDown(s, F, 5);
 }

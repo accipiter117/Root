@@ -202,11 +202,73 @@ function bell(start) {
   }
 }
 
+// Night and morning (the campaign's time of day, js/daylight.js): owls, crickets and the odd wolf at dusk,
+// a dawn chorus in the morning.
+let dayPart = 'day'; let daySeason = 'spring';
+/** Which part of the day the map shows ('dawn', 'day', 'dusk') and the season, for the ambience. */
+export function setDayPart(part, season) { dayPart = part; daySeason = season || 'spring'; }
+// A tawny owl: a long "hoo", a pause, then a short "hu" and a long wavering "hoooo".
+function owl(start) {
+  const base = 360 + wobble() * 80; const far = wobble() < 0.5;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = far ? 700 : 1000; lp.connect(sfxOut());
+  const hoot = (t, dur, f0, f1, g, wav) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur);
+    const h2 = ctx.createOscillator(); h2.type = 'sine'; h2.frequency.setValueAtTime(f0 * 2, t); h2.frequency.linearRampToValueAtTime(f1 * 2, t + dur);
+    const h2g = ctx.createGain(); h2g.gain.value = 0.12;
+    if (wav) { const v = ctx.createOscillator(); v.frequency.value = 7 + wobble() * 2; const vg = ctx.createGain(); vg.gain.value = f0 * 0.035; v.connect(vg).connect(o.frequency); v.start(t); v.stop(t + dur + 0.05); }
+    const a = ctx.createGain(); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + Math.min(0.12, dur * 0.3)); a.gain.setValueAtTime(g, t + dur * 0.6); a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(a); h2.connect(h2g).connect(a); a.connect(lp); o.start(t); o.stop(t + dur + 0.05); h2.start(t); h2.stop(t + dur + 0.05);
+  };
+  const g = far ? 0.03 : 0.05;
+  hoot(start, 0.5, base * 1.05, base * 0.95, g, false);
+  if (wobble() < 0.75) { const t = start + 1.3 + wobble() * 0.4; hoot(t, 0.13, base * 1.02, base, g * 0.8, false); hoot(t + 0.3, 0.95, base * 1.08, base * 0.9, g, true); }
+}
+// Crickets: a few chirping in the grass, each chirp three quick pulses.
+function crickets(start) {
+  const n = 1 + Math.floor(wobble() * 3);
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4400; bp.Q.value = 6; bp.connect(sfxOut());
+  for (let c = 0; c < n; c++) {
+    const f = 4200 + wobble() * 600; const gap = 0.45 + wobble() * 0.25; const off = wobble() * 0.6;
+    for (let k = 0; k < 3 + Math.floor(wobble() * 3); k++) for (let p = 0; p < 3; p++) {
+      const t = start + off + k * gap + p * 0.028;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+      const a = ctx.createGain(); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(0.014, t + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      o.connect(a).connect(bp); o.start(t); o.stop(t + 0.03);
+    }
+  }
+}
+// A wolf far off: one long howl, rising, held with a waver, falling away.
+function wolf(start) {
+  const f = 300 + wobble() * 60; const dur = 2.6 + wobble() * 1.2;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(sfxOut());
+  const o = ctx.createOscillator(); o.type = 'triangle';
+  o.frequency.setValueAtTime(f, start); o.frequency.linearRampToValueAtTime(f * 1.65, start + 0.7); o.frequency.setValueAtTime(f * 1.65, start + dur * 0.7); o.frequency.linearRampToValueAtTime(f * 1.2, start + dur);
+  const v = ctx.createOscillator(); v.frequency.value = 5; const vg = ctx.createGain(); vg.gain.value = f * 0.02; v.connect(vg).connect(o.frequency);
+  const a = ctx.createGain(); a.gain.setValueAtTime(0.0001, start); a.gain.exponentialRampToValueAtTime(0.03, start + 0.5); a.gain.setValueAtTime(0.03, start + dur * 0.75); a.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+  o.connect(a).connect(lp); o.start(start); o.stop(start + dur + 0.1); v.start(start); v.stop(start + dur + 0.1);
+}
+
 function ambTick() {
   ambTimer = setTimeout(ambTick, 1800 + wobble() * 3500);
   if (!ambOn || muted || !unlocked || !ctx || document.hidden) return;
   if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   const now = ctx.currentTime + 0.05;
+  if (soundTheme === 'witcher' && dayPart === 'dusk') {
+    const warm = daySeason === 'spring' || daySeason === 'summer';
+    if (wobble() < 0.32) owl(now + wobble());
+    if (warm && wobble() < 0.6) crickets(now);
+    if (wobble() < (warm ? 0.04 : 0.12)) wolf(now + wobble() * 2);
+    if (wobble() < 0.06) caw(now, true);
+    if (wobble() < 0.05) bell(now + wobble());
+    return;
+  }
+  if (soundTheme === 'witcher' && dayPart === 'dawn') {
+    if (daySeason !== 'winter' && wobble() < 0.6) chirp(now, 2600 + wobble() * 2000);
+    if (daySeason !== 'winter' && wobble() < 0.3) chirp(now + 0.5 + wobble(), 3000 + wobble() * 1500);
+    if (wobble() < 0.18) caw(now, true);
+    if (wobble() < 0.08) bell(now + wobble());
+    return;
+  }
   if (soundTheme === 'witcher') {
     if (wobble() < 0.35) caw(now, wobble() < 0.6);
     if (wobble() < 0.12) caw(now + 1 + wobble() * 1.5, true);
@@ -223,7 +285,7 @@ export function setAmbience(on) { ambOn = on; try { localStorage.setItem('woodla
 export function sample(kind) {
   if (!ctx) return;
   const now = ctx.currentTime + 0.05;
-  if (kind === 'caw') caw(now, false); else if (kind === 'bell') bell(now); else chirp(now, 3000);
+  if (kind === 'caw') caw(now, false); else if (kind === 'bell') bell(now); else if (kind === 'owl') owl(now); else if (kind === 'crickets') crickets(now); else if (kind === 'wolf') wolf(now); else chirp(now, 3000);
 }
 /** The AudioContext for other sound modules (voices), or null while sound is muted or not yet allowed. */
 export function audioCtx() { return !muted && unlocked && ctx ? ctx : null; }

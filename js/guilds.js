@@ -43,13 +43,13 @@ export async function setup(s) {
 
 export async function turn(s) {
   const p = P(s, 'guilds'); const g = p.gu;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'guilds');
   const took = guildsTakings(p);
   if (took) { g.coin += took; log(s, `The Guilds count ${took} coin in takings.`); g.takings = {}; }
   else { g.coin += GUILDS.protection; log(s, `Protectionism: nobody bought from the Guilds, so the bank gives them ${GUILDS.protection} coin.`); }
   if (houses(s) && g.coin >= 2) addVP(s, 'guilds', Math.min(divCap(s), Math.floor(g.coin / 2)), 'dividends');
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   for (let n = 0; n < 40; n++) {
     const acts = [...craftActions(s, 'guilds')];
     if (g.coin > 0) {
@@ -86,7 +86,7 @@ export async function turn(s) {
     }
     await step(s);
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   const pr = await ask(s, 'guilds', { type: 'guildsPrice', text: 'Set the price of a card from your open hand (soldiers the buyer pays).', options: [1, 2, 3, 4].map((n) => ({ id: n, label: `${n} soldier${n > 1 ? 's' : ''}` })) });
   g.prices.card = +pr || 2;
   draw(s, 'guilds', 1 + Math.floor(houses(s) / 3));

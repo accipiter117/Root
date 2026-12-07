@@ -121,7 +121,7 @@ async function revolt(s, cid) {
 
 export async function turn(s) {
   const p = P(s, 'alliance'); const al = p.al;
-  s.ts.phase = 'Birdsong';
+  s.ts.phase = 'Birdsong'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Birdsong' });
   await birdsongCommon(s, 'alliance');
   for (let g = 0; g < 30; g++) {
     const a = await chooseAction(s, 'alliance', birdsongActions(s), 'Alliance Birdsong: revolt or spread sympathy', { birdsong: true });
@@ -133,7 +133,7 @@ export async function turn(s) {
     }
     await step(s);
   }
-  s.ts.phase = 'Daylight';
+  s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
   await commandWarren(s, 'alliance');
   for (let g = 0; g < 40; g++) {
     const acts = [...craftActions(s, 'alliance')];
@@ -150,7 +150,7 @@ export async function turn(s) {
     else if (a.type === 'mobilize') { const c = takeFromHand(s, 'alliance', a.card); addSupporter(s, c); log(s, 'Alliance mobilize a supporter.'); }
     else if (a.type === 'train') { spend(s, 'alliance', a.card); al.officers++; s.ts.trained = true; log(s, 'Alliance train an officer.'); }
   }
-  s.ts.phase = 'Evening';
+  s.ts.phase = 'Evening'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Evening' });
   await cobbler(s, 'alliance');
   let ops = al.officers;
   while (ops > 0) {

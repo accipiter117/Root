@@ -14,6 +14,7 @@ import { loadPieces, loadNaglfar, nagReady, nagFrame, nagLen, nagDims, nagDir, p
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { buildVP, buildCost } from './marquise.js';
+import { mountDaylight, stopDaylight, setLights, placeLike } from './daylight.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
@@ -31,9 +32,9 @@ import { THEME, applyTheme, tx, setCardNames, RULESETS } from './theme.js';
 import { cardScene, paperTexture } from './cardart.js';
 import { decreeWhere } from './eyrie.js';
 import { getBackend, newCode, stateHash } from './net.js';
-import { play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
+import { setDayPart, play, playDice, isMuted, setMuted, startAmbience, ambienceOn, setAmbience, setSoundTheme, sfxVolume, setSfxVolume, audioCtx } from './audio.js';
 import { say, selectVoice, voiceVolume, setVoiceVolume, beast, narrate } from './voices.js';
-import { buildSprites, setWitcherChar, setWitcherTrio, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
+import { unitId, buildSprites, setWitcherChar, setWitcherTrio, hasSprite, walkHref, idleHref, attackHref, hurtHref, dims, timing, deathHref, dirHref, directionFor, loadArmies, IDLE_MS, IDLE_LEN, WALK_MS, WALK_LEN, ATTACK_MS, HURT_MS, monsterHref, monsterDims, MONSTER_DEATH_MS, MONSTER_DEATH_LEN, monsterRise, monsterDive, monsterAnimLen, boatHref, monsterDeath as monsterDeathLen } from './spriteset.js';
 import { monsterAt, monsterName, monsterPower, monsterN, monsterHP, MONSTERS, seasonOf } from './monsters.js';
 import { lairName, lairWhere } from './lairs.js';
 import { prologueScenes, playPrologue } from './prologue.js';
@@ -317,7 +318,29 @@ function mountContinent() {
   const ready = () => document.body.classList.remove('mapwait');
   import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring', onReady: ready }); }).catch(ready);
   setTimeout(ready, 15000); // never leave the board hidden for good
-  return () => { alive = false; ready(); if (WORLD) WORLD.stop(); WORLD = null; };
+  mountDaylight({ before: $('worldbg'), after: $('cam'), view: daylightView, want: dayWanted, origin: C_ORIGIN, k: C_K, mapW: MAP_W, mapH: MAP_H });
+  fitWoods();
+  return () => { alive = false; ready(); stopDaylight(); if (WORLD) WORLD.stop(); WORLD = null; };
+}
+// ---------- Time of day (campaign): dawn, day and dusk follow each turn's Birdsong, Daylight and Evening ----------
+// Shown for every faction on Watch, for human players only on Fast and Instant (and always online and in
+// replays, as those turns play in full). The intro plays at dawn and the outro at dusk.
+const PART = { Birdsong: 'dawn', Daylight: 'day', Evening: 'dusk' };
+let dayForce = null; // 'dawn' or 'dusk' through the intro and outro
+function dayShown(p) { return !!p && (mine(p) || !!REPLAY || (ONLINE && p.human) || (delay >= 200 && !skipping)); }
+function dayWanted() {
+  const season = curSeason() || 'spring';
+  let w;
+  if (dayForce) w = { part: dayForce, season, on: true };
+  else if (!S || S.phase !== 'play' || !S.ts) w = { part: 'day', season, on: false };
+  else w = { part: PART[S.ts.phase] || 'day', season, on: dayShown(S.players[S.cur]) };
+  setDayPart(w.on ? w.part : 'day', season);
+  return w;
+}
+function daylightView() {
+  if (!worldBox) return null;
+  const t = getComputedStyle($('cam')).transform; const m = t && t !== 'none' ? new DOMMatrixReadOnly(t) : { a: 1, e: 0, f: 0 };
+  return { a: m.a, e: m.e, f: m.f, ...worldBox };
 }
 const setSeasonArt = (name, ms) => (CONT() ? (WORLD ? WORLD.setSeason(name) : Promise.resolve()) : setWitcherSeason(name, ms));
 const seasonArt = () => (CONT() ? (WORLD ? WORLD.currentSeason() : null) : getWitcherSeason());
@@ -437,6 +460,7 @@ function fitWoods() {
   c.style.left = `${ox - P.l * sc}px`; c.style.top = `${oy - P.t * sc}px`;
   const cm = $('cam'); const wb = $('worldbg'); worldBox = { sc, ox, oy };
   wb.style.left = cm.offsetLeft + 'px'; wb.style.top = cm.offsetTop + 'px'; wb.style.width = cm.clientWidth + 'px'; wb.style.height = cm.clientHeight + 'px';
+  placeLike({ left: cm.offsetLeft, top: cm.offsetTop, width: cm.clientWidth, height: cm.clientHeight });
   const m = $('map'); m.setAttribute('viewBox', `0 0 ${MAP_W} ${MAP_H}`); m.style.width = `${MAP_W * sc}px`; m.style.height = `${MAP_H * sc}px`; m.style.left = `${ox}px`; m.style.top = `${oy}px`;
   camApply(false);
 }
@@ -627,6 +651,15 @@ function figSpots(n) {
   for (let i = 0; i < front; i++) spots.push([(i - (front - 1) / 2) * GAP, 0]);
   return spots;
 }
+// Lights some figures carry on the campaign map at dawn and dusk (js/daylight.js): a torch or lantern held
+// out in front, or a glow round the body. Returns the figure's data attributes (where, in map units).
+const LIT_UNITS = { 'marquise:officer': 'lantern', church: 'torch', skellige: 'torch', jarl: 'torch', wildhunt: 'hunt', eredin: 'hunt', hound: 'hunt', navigator: 'hunt', 'vagabond:young': 'ciri', 'vagabond:veteran': 'medal', 'vagabond:elder': 'medal' };
+function unitLight(f, U, D, dx, dy, x, y, sc, flip) {
+  if (!CONT()) return '';
+  const id = unitId(f, U); const lt = LIT_UNITS[`${f}:${id}`] || LIT_UNITS[f]; if (!lt) return '';
+  const [lx, hy] = lt === 'torch' ? [dx + D.BODY_W * 0.34, 0.72] : lt === 'lantern' ? [dx + D.BODY_W * 0.3, 0.42] : lt === 'medal' ? [dx + D.BODY_W * 0.05, 0.62] : [dx, 0.5];
+  return ` data-lt="${lt}" data-lx="${Math.round(x + sc * flip * lx)}" data-ly="${Math.round(y + sc * (dy + 70 - D.BODY_H * hy))}"`;
+}
 function squadWidth(n) { return (Math.min(n, 3) - 1) * GAP + BODY_W * 0.8 + 20; }
 function squad(x, y, f, n, opts = {}) {
   if (!hasSprite(f)) return meeple(x, y, f, n);
@@ -641,7 +674,7 @@ function squad(x, y, f, n, opts = {}) {
     const D = dims(f, U);
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
     if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, U)) || walkHref(f, frame + (i % 2) * 2, U)}" ${pos} class="px"/>`;
-    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}" href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
+    else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}"${unitLight(f, U, D, dx, dy, x, y, sc, flip)} href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
   });
   h += '</g>';
   if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${(FACTIONS[f] || FACTIONS.wildhunt).color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
@@ -1006,6 +1039,51 @@ function withFog(fn) {
   const real = S; S = fogView(real, f);
   try { return fn(); } finally { S = real; }
 }
+// ---------- Braziers and the lights of the board (campaign; js/daylight.js draws the light) ----------
+// Every settlement keeps a brazier burning, cities two, on the far side from the soldiers (who stand
+// to the south) and clear of the building spaces. Placed the same way every time.
+const BRZ = new Map();
+function brazierSpots(c, core, spots) {
+  const key = `${c.id}:${c.x}:${c.y}`; if (BRZ.has(key)) return BRZ.get(key);
+  const n = c.suit === 'mouse' ? 2 : 1; const out = [];
+  const cands = []; for (let a = -165; a <= -15; a += 15) for (const r of [0.42, 0.62]) cands.push([c.x + Math.cos(a * Math.PI / 180) * core * r * 1.2, c.y + Math.sin(a * Math.PI / 180) * core * r]);
+  for (let k = 0; k < n; k++) {
+    let best = null; let bd = -1;
+    for (const [x, y] of cands) {
+      const near = [...spots.map((p) => [p.x, p.y + 95]), ...out, [c.x, c.y + core * 0.72]];
+      const d = Math.min(...near.map(([px, py]) => Math.hypot(px - x, py - y)));
+      if (d > bd) { bd = d; best = [x, y]; }
+    }
+    if (best) out.push(best);
+  }
+  BRZ.set(key, out); return out;
+}
+// An iron fire basket on three legs (6 map units to the pixel); the flame is drawn by the light layer.
+function brazierHTML(c, core, spots) {
+  let h = '<g class="brz">';
+  for (const [x, y] of brazierSpots(c, core, spots)) {
+    h += `<rect x="${x - 15}" y="${y - 36}" width="6" height="36" fill="#231c16"/><rect x="${x + 9}" y="${y - 36}" width="6" height="36" fill="#231c16"/><rect x="${x - 3}" y="${y - 30}" width="6" height="30" fill="#2e251d"/>`
+      + `<rect x="${x - 21}" y="${y - 48}" width="42" height="12" fill="#2b231c"/><rect x="${x - 24}" y="${y - 50}" width="48" height="5" fill="#4a3d31"/><rect x="${x - 15}" y="${y - 54}" width="30" height="5" fill="#b8481a"/><rect x="${x - 7}" y="${y - 55}" width="10" height="3" fill="#f0a030"/>`;
+  }
+  return h + '</g>';
+}
+// What gives light on the board: braziers, forges, temple fires, the Palace and lit windows in every
+// other building, in map units, from the pieces just drawn.
+const LIGHT_OF = { workshop: 'forge', citadel: 'forge', temple: 'fire', fire: 'fire', keep: 'keep', portal: 'hunt', ruin: null, wood: null, symp: null, raider: null, shaft: 'window' };
+function boardLights(seen3) {
+  const out = [];
+  for (const c of CLEARINGS) {
+    const core = ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8;
+    for (const [x, y] of brazierSpots(c, core, slotSpots(c.id))) out.push({ x, y: y - 54, kind: 'brazier' });
+  }
+  for (const [key, p] of Object.entries(seen3 || {})) {
+    const [cid, part] = key.split(':'); let t = null;
+    if (part[0] === 'b') { const b = S.board[+cid] && S.board[+cid].b[+part.slice(1)]; t = b && b.t; } else t = part.slice(1);
+    const kind = t in LIGHT_OF ? LIGHT_OF[t] : 'window'; if (!kind) continue;
+    out.push({ x: p.x, y: p.y - (kind === 'keep' ? 160 : 80), kind, k: kind === 'window' ? 1.1 : 1 });
+  }
+  return out;
+}
 function renderMap() {
   withFog(renderMapSeen);
   const f = fogMe(); if (!f) return;
@@ -1155,6 +1233,7 @@ function renderMapSeen() {
       else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
+    if (CONT()) h += brazierHTML(c, core, spots);
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += '</g>';
     if (fh) figs.push([c.y, `<g class="figs" data-clearing="${c.id}">${fh}</g>`]);
@@ -1165,6 +1244,7 @@ function renderMapSeen() {
   h += naglfarHTML();
   for (const f of FORESTS) { const us = witchersAt('f', f.id); if (us.length) h += vbPawn(f.x, f.y, trio(S) ? us : undefined); }
   $('dyn').innerHTML = h;
+  if (CONT()) setLights(boardLights(seen3));
   if (P3()) diffPieces(seen3);
   syncRoads();
 }
@@ -2398,6 +2478,13 @@ ctl.fx = async (s, e) => {
   if (duel && !(['hit', 'monster', 'monsterDie', 'ambush', 'battle', 'lairFight'].includes(e.k) && (e.cid === duel.cid || e.k === 'lairFight'))) duelOff(); // the fight is over
   // Attackers who went over to fight walk back once the fight (its hits and any deaths) is done.
   if (visit && !(['hit', 'monster', 'monsterDie', 'ambush'].includes(e.k) && e.cid === visit.cid)) await comeBack();
+  if (e.k === 'phase') {
+    // Let the light turn before the turn goes on, so dawn and dusk are seen even when nothing happens in them.
+    const p = s.players.find((x) => x.f === e.f);
+    if (!CONT() || !dayShown(p) || !animScale() || replaying) return;
+    await sleep(e.ph === 'Daylight' ? 500 : mine(p) ? 900 : 1300);
+    return;
+  }
   if (e.k === 'season') {
     if (THEME.id !== 'witcher') return;
     const sc0 = animScale();
@@ -3341,7 +3428,9 @@ async function maybePrologue() {
   };
   const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
   const onArrive = (i, sc) => { if (sc && sc.act) proAct(sc.act, view); };
+  dayForce = 'dawn';
   try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
+  dayForce = null;
   drawMenuPro();
 }
 // The campaign's epilogue: Jaskier tells how the realm ended up, over a tour of the final board, before
@@ -3351,11 +3440,12 @@ async function playEpilogueNow() {
   const scenes = epilogueScenes(S, proGet('woodland-prologue-len', 'full') !== 'short');
   menuOpen(false); fanUp = false; popFor = null; render();
   const yr = 1272 + 20;
-  await playPrologue(scenes, {
+  dayForce = 'dusk';
+  try { await playPrologue(scenes, {
     frame: proFrame, ready: async () => {},
     speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)),
     title: { year: `The Continent, ${yr}`, by: 'twenty years on, as Jaskier remembers it' },
-  });
+  }); } finally { dayForce = null; }
 }
 async function maybeEpilogue() {
   if (!CONT() || REPLAY || !S || !S.chron) return;
@@ -3626,7 +3716,7 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
+window.__woodland = { tod: (p) => { dayForce = p || null; }, get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
