@@ -323,11 +323,11 @@ function mountContinent() {
   return () => { alive = false; ready(); stopDaylight(); if (WORLD) WORLD.stop(); WORLD = null; };
 }
 // ---------- Time of day (campaign): dawn, day and dusk follow each turn's Birdsong, Daylight and Evening ----------
-// Shown for every faction on Watch, for human players only on Fast and Instant (and always online and in
+// Shown for every faction on Watch and Fast, for human players only on Instant (and always online and in
 // replays, as those turns play in full). The intro plays at dawn and the outro at dusk.
 const PART = { Birdsong: 'dawn', Daylight: 'day', Evening: 'dusk' };
 let dayForce = null; // 'dawn' or 'dusk' through the intro and outro
-function dayShown(p) { return !!p && (mine(p) || !!REPLAY || (ONLINE && p.human) || (delay >= 200 && !skipping)); }
+function dayShown(p) { return !!p && (mine(p) || !!REPLAY || (ONLINE && p.human) || (delay > 0 && !skipping)); } // Watch and Fast: every faction; Instant: yours only
 function dayWanted() {
   const season = curSeason() || 'spring';
   let w;
@@ -2482,7 +2482,8 @@ ctl.fx = async (s, e) => {
     // Let the light turn before the turn goes on, so dawn and dusk are seen even when nothing happens in them.
     const p = s.players.find((x) => x.f === e.f);
     if (!CONT() || !dayShown(p) || !animScale() || replaying) return;
-    await sleep(e.ph === 'Daylight' ? 500 : mine(p) ? 900 : 1300);
+    const fast = !mine(p) && delay < 200; // Fast: a shorter hold, so bot turns keep moving
+    await sleep(e.ph === 'Daylight' ? (fast ? 250 : 500) : mine(p) ? 900 : fast ? 650 : 1300);
     return;
   }
   if (e.k === 'season') {
