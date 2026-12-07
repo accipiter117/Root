@@ -37,11 +37,12 @@ const KIND = {
   hunt: { c: [70, 140, 255], r: 200, lift: 0.35, haze: 0.2 },
   ciri: { c: [120, 255, 190], r: 180, lift: 0.45, haze: 0.24 },
   medal: { c: [220, 230, 255], r: 110, lift: 0.3, haze: 0.22 },
+  embers: { c: [255, 90, 30], r: 170, lift: 0.4, haze: 0.3 },
 };
 
 let el = null; let view = null; let want = null; let raf = 0; let last = 0; let lastNow = 0;
 let cur = { D: W.slice(), k: 0, lit: 0.12, bandE: [W, 0], bandW: [W, 0] };
-let staticLights = []; let windows = null; let ORIG = { x: 0, y: 0 }; let KK = 8; let MAPW = 1; let MAPH = 1;
+let wantSeason = 'spring'; let staticLights = []; let windows = null; let ORIG = { x: 0, y: 0 }; let KK = 8; let MAPW = 1; let MAPH = 1;
 const sprites = {};
 
 /** A soft round glow in one colour, drawn once and scaled. */
@@ -109,7 +110,7 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   if (!el || now - last < 45) return; // about 20 frames a second is plenty for light
   const dt = Math.min(500, now - (lastNow || now)); lastNow = now; last = now;
-  const w = want();
+  const w = want(); wantSeason = w.season;
   // Ease toward the wanted grade (about two thirds of the way in half a second).
   const tg = gradeOf(w.on ? w.part : 'day', w.season);
   const e = 1 - Math.exp(-dt / 450);
@@ -165,11 +166,13 @@ function frame(now) {
   }
   for (const l of lights) {
     const K = KIND[l.kind]; if (!K) continue;
-    const x = l.sx ?? X(l.x); const y = l.sy ?? Y(l.y); const r = K.r * s * (l.k || 1);
+    const cold = l.kind === 'hunt' && wantSeason === 'winter' ? 1.5 : 1; // the Hunt burns colder and brighter in winter
+    const x = l.sx ?? X(l.x); const y = l.sy ?? Y(l.y); const r = K.r * s * (l.k || 1) * cold;
     if (!vis(x, y, r)) continue;
     const fl = flicker(l, t);
-    if (L > 0.15) { g.globalAlpha = Math.min(1, L * K.haze * (0.8 + fl * 0.3)); g.drawImage(glowSprite(K.c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
+    if (L > 0.15) { g.globalAlpha = Math.min(1, L * K.haze * cold * (0.8 + fl * 0.3)); g.drawImage(glowSprite(K.c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
     if (l.kind === 'brazier' || l.kind === 'torch' || l.kind === 'fire') flame(g, x, y, Math.max(1, s * (l.kind === 'torch' ? 4 : 6)), t, l);
+    else if (l.kind === 'embers') sparks(g, x, y, Math.max(1, s * 5), t, l);
     else if (l.kind === 'lantern') { const p = Math.max(1, s * 5); g.fillStyle = rgb([255, 220, 130], 0.9); g.fillRect(x - p, y - p, p * 2, p * 2); }
   }
   g.globalCompositeOperation = 'source-over';
@@ -191,10 +194,16 @@ function flame(g, x, y, p, t, l) {
     }
   }
 }
+// Embers on a fallen building: a glowing bed and a few sparks drifting up and fading.
+function sparks(g, x, y, p, t, l) {
+  const o = (l.x || 0) * 0.011 + (l.y || 0) * 0.017;
+  for (let i = 0; i < 5; i++) { const a = (t * 0.6 + i * 0.37 + o) % 1; const dx = Math.sin(o * 7 + i * 2.1 + t * 1.3) * 4 * p; g.fillStyle = rgb([255, 150 - a * 90, 40], 0.9 * (1 - a)); g.fillRect(x + dx + (i - 2) * 3 * p, y - a * 22 * p, p, p); }
+  for (let i = -3; i <= 3; i++) { const b = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.7 + o * 5); g.fillStyle = rgb([200 + b * 55, 70 + b * 60, 20], 0.55 + b * 0.35); g.fillRect(x + i * p * 1.5, y, p * 1.5, p); }
+}
 // Units carrying a light: their figures carry data-lt and the light's place in map units (data-lx, data-ly).
 function unitLights() {
   const out = [];
-  for (const im of document.querySelectorAll('#dyn [data-lt]')) {
+  for (const im of document.querySelectorAll('#map [data-lt]')) {
     const r = im.getBoundingClientRect(); if (!r.width) continue; // hidden (walking off, held back)
     out.push({ kind: im.dataset.lt, x: +im.dataset.lx, y: +im.dataset.ly });
   }

@@ -673,7 +673,7 @@ function squad(x, y, f, n, opts = {}) {
     const U = opts.us ? opts.us[i] : i + u0; // opts.us: each figure's unit (the three witchers)
     const D = dims(f, U);
     const pos = `x="${dx - D.BODY_W / 2 - D.OX * D.PX}" y="${dy - D.BODY_H + 70 - D.OY * D.PX}" width="${D.FIG_W}" height="${D.FIG_H}"`;
-    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, U)) || walkHref(f, frame + (i % 2) * 2, U)}" ${pos} class="px"/>`;
+    if (opts.walking) h += `<image href="${(opts.dir >= 0 && dirHref(f, 'walk', opts.dir, frame + (i % 2) * 2, U)) || walkHref(f, frame + (i % 2) * 2, U)}"${unitLight(f, U, D, dx, dy, x, y, sc, flip)} ${pos} class="px"/>`; // marching columns carry their torches too
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}"${unitLight(f, U, D, dx, dy, x, y, sc, flip)} href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
   });
   h += '</g>';
@@ -1082,6 +1082,7 @@ function boardLights(seen3) {
     const kind = t in LIGHT_OF ? LIGHT_OF[t] : 'window'; if (!kind) continue;
     out.push({ x: p.x, y: p.y - (kind === 'keep' ? 160 : 80), kind, k: kind === 'window' ? 1.1 : 1 });
   }
+  for (const r of RUBBLE) out.push({ x: r.x, y: r.y - 30, kind: 'embers' }); // a fallen building smoulders until the season turns
   return out;
 }
 function renderMap() {
@@ -1509,7 +1510,7 @@ function renderPhase() {
   const cur = PHASES.indexOf(S.ts.phase);
   const left = mine(p) && p.f === 'marquise' && cur === 1 && S.ts.mq ? ` · ${S.ts.mq.left} left` : '';
   const hint = mine(p) && cur >= 0 ? PHASE_HINT[p.f][cur].replace('{A}', MARQUISE.actions).replace('{B}', EYRIE.maxBirds > 1 ? 'up to two birds, the second only with a suited card' : 'at most one bird').replace('{E}', ['', 'one', 'two', 'three', 'four'][EYRIE.decreeMax] || EYRIE.decreeMax) : '';
-  $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
+  $('phasebar').innerHTML = txH(PHASES.map((ph, i) => (i === cur ? `<span class="pchip now p${i}" style="--fc:${FACTIONS[p.f].color}" data-tip="phase" data-n="${ph}" data-h="${esc(tx(hint))}">${ph}${left}</span>` : `<span class="pchip ${i < cur ? 'done' : ''}">${ph}</span>`)).join('<span class="psep">›</span>'));
 }
 // Round and season, top centre.
 function renderRound() {
