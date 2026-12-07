@@ -16,6 +16,7 @@ const symp = (s, cid) => tokensOf(s, cid, 'alliance', 'symp').length > 0;
 const sympCount = (s) => countOnMap(s, 'alliance', 'symp');
 const supply = (s) => supplyOf(s, 'alliance'); // stock less the map, officers and soldiers paid to the Guilds
 const basePlaced = (s, suit) => s.board.some((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base' && b.suit === suit));
+const baseSuits = (s) => s.board.flatMap((c) => c.b.filter((b) => b && b.f === 'alliance' && b.t === 'base').map((b) => b.suit));
 const baseClearings = (s) => s.board.filter((c) => c.b.some((b) => b && b.f === 'alliance' && b.t === 'base')).map((c) => c.id);
 
 export async function setup(s) {
@@ -29,10 +30,32 @@ export async function setup(s) {
     // The setup screen can fix it (opts.scoiaHome); otherwise the player or bot chooses here.
     const fixed = homes.includes(s.opts.scoiaHome) ? s.opts.scoiaHome : null;
     const cid = fixed ?? await ask(s, 'alliance', { type: 'allianceHome', text: 'Choose where the uprising begins (one insurgency token).', options: homes.map((c) => ({ id: c, label: cname(c), clearing: c })) });
-    C(s, cid).tok.push({ t: 'symp', f: 'alliance' }); s.scoiaHome = cid; // other bots plan round it (goals.js)
-    log(s, `The Woodland Alliance raise their first sympathy in ${cname(cid)}.`);
+    s.scoiaHome = cid; // other bots plan round it (goals.js)
+    if (s.opts.elfRise) await elvesRise(s, cid, homes);
+    else { C(s, cid).tok.push({ t: 'symp', f: 'alliance' }); log(s, `The Woodland Alliance raise their first sympathy in ${cname(cid)}.`); }
   }
 }
+
+// The campaign's rising (opts.elfRise, Matthew, Dec 2026): elves all over the North from the start.
+// Two at home and two at the other refuge, two in Free Vergen beside the dwarves with the first
+// insurgency, one each at Loc Muinne, Flotsam and Novigrad, and one Commando.
+export const ELF_START = [['Vergen', 2], ['Loc Muinne', 1], ['Flotsam', 1], ['Novigrad', 1]];
+const byName = (n) => (THEME.names || []).indexOf(n);
+async function elvesRise(s, home, homes) {
+  const put = (cid, n) => { if (cid >= 0 && C(s, cid)) C(s, cid).w.alliance = (C(s, cid).w.alliance || 0) + n; };
+  put(home, 2); for (const h of homes) if (h !== home) put(h, 2);
+  for (const [name, n] of ELF_START) put(byName(name), n);
+  const vergen = byName('Vergen');
+  const at = vergen >= 0 ? vergen : home;
+  C(s, at).tok.push({ t: 'symp', f: 'alliance' });
+  P(s, 'alliance').al.officers = s.opts.elfOfficer ?? 1;
+  log(s, `The Scoia'tael rise across the North, their first insurgency in ${cname(at)}, with one Commando.`);
+}
+
+// The monster camp (opts.elfRise): a fourth camp, of no settlement's type, raised in any insurgent
+// settlement once that settlement's own camp stands. It brings 3 soldiers and trains on monster cards.
+export const MONSTER_CAMP_SOLDIERS = 3;
+const campSuit = (s, cid) => { const su = suitOf(cid); if (!basePlaced(s, su)) return su; return s.opts && s.opts.elfRise && s.opts.elfCamp !== false && !basePlaced(s, 'bird') ? 'bird' : null; };
 
 function payFrom(cards, suit, n) {
   // choose n supporters matching suit, exact suit first, birds last
@@ -67,11 +90,12 @@ function birdsongActions(s) {
   const acts = [];
   for (const c of s.board) {
     const suit = suitOf(c.id);
-    if (!symp(s, c.id) || basePlaced(s, suit)) continue;
+    if (!symp(s, c.id) || !campSuit(s, c.id)) continue;
     const enemyB = c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length;
     if (openSlots(s, c.id) + enemyB <= 0) continue;
     if (!payFrom(al.supporters, suit, 2)) continue;
-    acts.push({ type: 'revolt', cid: c.id, path: [{ v: 'Revolt', label: 'Revolt' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }] });
+    const mc = campSuit(s, c.id) === 'bird';
+    acts.push({ type: 'revolt', cid: c.id, monster: mc, path: [{ v: 'Revolt', label: 'Revolt' }, { v: 'c' + c.id, label: mc ? `${cname(c.id)} (monster camp)` : cname(c.id), clearing: c.id }] });
   }
   for (const cid of spreadTargets(s)) {
     const cost = spreadCost(s, cid);
@@ -92,7 +116,7 @@ async function placeSymp(s, cid) {
 
 async function revolt(s, cid) {
   const al = P(s, 'alliance').al;
-  const suit = suitOf(cid);
+  const suit = suitOf(cid); const camp = campSuit(s, cid) || suit;
   for (const c of payFrom(al.supporters, suit, 2)) { al.supporters.splice(al.supporters.indexOf(c), 1); discard(s, c); }
   log(s, `The Alliance revolt in ${cname(cid)}!`);
   await fx(s, { k: 'ambush', cid, f: 'alliance' });
@@ -111,12 +135,18 @@ async function revolt(s, cid) {
   // The campaign: an Uprising scores 2 VP at most however much it burns (crowded regions paid 20 a game).
   const got = P(s, 'alliance').vp - vp0; if (s.opts && s.opts.map === 'continent' && got > 2) addVP(s, 'alliance', 2 - got, 'removed pieces (an Uprising scores 2 at most)');
   const slot = cl.b.indexOf(null);
-  if (slot >= 0) cl.b[slot] = { t: 'base', f: 'alliance', suit };
-  const n = Math.min(s.board.filter((c) => suitOf(c.id) === suit && symp(s, c.id)).length, supply(s));
+  if (slot >= 0) cl.b[slot] = { t: 'base', f: 'alliance', suit: camp };
+  const n = Math.min(camp === 'bird' ? MONSTER_CAMP_SOLDIERS : s.board.filter((c) => suitOf(c.id) === suit && symp(s, c.id)).length, supply(s));
   cl.w.alliance = (cl.w.alliance || 0) + n;
   if (supply(s) > 0) al.officers++;
   await fx(s, { k: 'build', f: 'alliance', cid });
-  log(s, `Alliance place a ${suit} base, ${n} warrior${n === 1 ? '' : 's'} and gain an officer.`);
+  log(s, `Alliance place a ${camp} base, ${n} warrior${n === 1 ? '' : 's'} and gain an officer.`);
+  // The rising: Mahakam's dwarves stand with an Uprising, and one more joins it from Mahakam's own stock.
+  if (s.opts && s.opts.elfRise && P(s, 'mahakam') && supplyOf(s, 'mahakam') > 0) {
+    cl.w.mahakam = (cl.w.mahakam || 0) + 1;
+    log(s, `A Mahakam dwarf joins the Uprising in ${cname(cid)}.`);
+    await fx(s, { k: 'recruit', f: 'mahakam', cid, n: 1 });
+  }
 }
 
 export async function turn(s) {
@@ -139,7 +169,7 @@ export async function turn(s) {
     const acts = [...craftActions(s, 'alliance')];
     for (const c of p.hand) acts.push({ type: 'mobilize', card: c.id, path: [{ v: 'Mobilize', label: 'Mobilize (add supporter)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id, bySuit: true }] });
     if (supply(s) > 0) {
-      for (const c of p.hand) if (baseClearings(s).some((b) => matches(c, suitOf(b)))) acts.push({ type: 'train', card: c.id, path: [{ v: 'Train', label: 'Train (gain officer)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id, bySuit: true }] });
+      for (const c of p.hand) if (baseSuits(s).some((su) => matches(c, su))) acts.push({ type: 'train', card: c.id, path: [{ v: 'Train', label: 'Train (gain officer)' }, { v: 'k' + c.id, label: cardLabel(c), card: c.id, bySuit: true }] });
     }
     acts.push(...commonDaylightActions(s, 'alliance'));
     acts.push(endAction('End Daylight'));
@@ -187,7 +217,7 @@ export const ai = {
       const revolts = actions.filter((a) => a.type === 'revolt');
       if (revolts.length) {
         // revolt where it removes most / gives most warriors
-        const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length * 2 + s.players.reduce((t, q) => t + (q.f !== 'alliance' ? warriors(s, a.cid, q.f) : 0), 0) + s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length; };
+        const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length * 2 + s.players.reduce((t, q) => t + (q.f !== 'alliance' ? warriors(s, a.cid, q.f) : 0), 0) + (a.monster ? MONSTER_CAMP_SOLDIERS : s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length); };
         revolts.forEach((x) => noteScore(x, val(x)));
         const r = revolts.sort((a, b) => val(b) - val(a))[0];
         if (val(r) >= 2 || countOnMap(s, 'alliance', 'base') === 0) return r;

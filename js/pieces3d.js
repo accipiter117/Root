@@ -36,6 +36,7 @@ export const hasPiece = (id) => !!(ready && id && modOf(id));
 // Game factions to the flag and fort names of the pieces.
 const FLAG = { marquise: 'nilfgaard', eyrie: 'redania', alliance: 'scoiatael', guilds: 'guilds', church: 'church', mahakam: 'mahakam', skellige: 'skellige' };
 const SUITW = { rabbit: 'village', fox: 'town', mouse: 'city' };
+const CAMPW = { ...SUITW, bird: 'city' }; // the Scoia'tael's monster camp borrows the city camp
 const BLD = { sawmill: 'nil-lumber-camp', workshop: 'nil-forge', recruiter: 'nil-barracks', roost: 'red-outpost', temple: 'chu-temple', citadel: 'mah-forge', market: 'mah-hall', longhall: 'ske-longhall' };
 const TOK = { keep: 'nil-palace', wood: 'nil-timber', symp: 'sco-insurgency', raider: 'ske-raiders', fire: 'ske-fire', shaft: 'mah-shaft', hold: 'fort-mahakam', portal: 'rift' };
 const RUINS = ['ruin-farm', 'ruin-tower', 'ruin-castle', 'ruin-cave', 'ruin-mine', 'ruin-shrine'];
@@ -45,7 +46,7 @@ const hash = (a, b) => { let h = (Math.imul(a + 3, 374761393) + Math.imul(b + 11
 export function pieceFor(p, cid = 0, slot = 0) {
   if (!p) return null;
   if (p.t === 'ruin') return RUINS[Math.floor(hash(cid, slot) * RUINS.length)]; // one of six looks, the same every time for that ruin
-  if (p.t === 'base') return `sco-camp-${SUITW[p.suit] || 'village'}`;
+  if (p.t === 'base') return `sco-camp-${CAMPW[p.suit] || 'village'}`;
   if (p.t === 'trade') return `gld-house-${SUITW[p.suit] || 'village'}`;
   if (p.t === 'portal') return NAG ? 'naglfar-portal' : 'rift';
   if (p.t === 'fort') return FLAG[p.f] ? `fort-${FLAG[p.f]}` : null;

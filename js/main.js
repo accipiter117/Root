@@ -2028,7 +2028,7 @@ function piecesHTML(p) {
     const o = S.opts || {}; const k = o.sympLost ?? (o.ruleset === 'witcher' ? 2 : 0);
     const cap = ALLIANCE.tokens - (k ? Math.min(o.sympLostMax ?? 99, Math.floor((p.al.lost || 0) / (k === true ? 1 : k))) : 0);
     h += row(`${ic('symp', '#7fc48a', 15)} Sympathy`, countOnMap(S, 'alliance', 'symp'), cap, cap < ALLIANCE.tokens ? ` <span class="muted">· ${ALLIANCE.tokens - cap} lost for good</span>` : '');
-    h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), 3) + sup('alliance', ALLIANCE.warriors);
+    h += row(`${BLDIC('base')} Bases`, countOnMap(S, 'alliance', 'base'), S.opts && S.opts.elfRise ? 4 : 3) + sup('alliance', ALLIANCE.warriors + (S.opts && S.opts.elfRise ? 10 : 0));
     h += `<div class="pc-row"><span>Supporters</span><span><b>${p.al.supporters.length}</b> (face down) · officers <b>${p.al.officers}</b></span></div>`;
   }
   if (p.f === 'vagabond' && p.vb) {
@@ -3268,7 +3268,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, minorArmy: true, redHunt: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.18, ruinSpawn: 0.18, coupCap: false, contractFee: 0, nilFriends: true, nilBuild: true, nilTotal: true, nilCap: 3, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, minorArmy: true, redHunt: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.18, ruinSpawn: 0.18, coupCap: false, contractFee: 0, nilFriends: true, nilBuild: true, nilTotal: true, nilCap: 3, elfRise: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.

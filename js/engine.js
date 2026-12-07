@@ -303,7 +303,8 @@ export function supplyOf(s, f) {
   const max = (s.opts && s.opts.minorArmy ? minor(s, f).army : undefined) ?? minor(s, f).warriors ?? { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
   if (max === undefined) return 0;
   const p = P(s, f);
-  return max + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0) - slavesOf(s, f); // soldiers the Wild Hunt holds as slaves
+  const elves = f === 'alliance' && s.opts && s.opts.elfRise ? 10 : 0; // the campaign's rising: 9 elves set out at the start plus the first Commando
+  return max + elves + levyOf(s, f) - countOnMap(s, f, 'warrior') - held(s, f) - (f === 'alliance' ? p.al.officers : 0) - (f === 'mahakam' && p.ma ? p.ma.halls : 0) - slavesOf(s, f); // soldiers the Wild Hunt holds as slaves
 }
 
 // ---------- Board queries ----------
