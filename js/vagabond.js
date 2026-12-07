@@ -450,14 +450,15 @@ function jobValue(s, a) {
 function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;
   let g = 0;
+  const focus = s.opts && s.opts.witcherFocus; // new campaigns: leave Redania's buildings to the armies; ruins and contracts come first
   if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
   for (const b of openJobs(s)) if (b.claimed && b.cid === cid) g += b.target === 'ruin' ? 4 : 3; // three witchers: a job we took on
-  for (const b of bountiesAt(s, cid)) if (b.target === 'ruin') continue; else if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += 2 + b.cards.length * 0.5;
+  for (const b of bountiesAt(s, cid)) if (b.target === 'ruin') continue; else if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += (focus && b.target === 'eyrie' ? 0.6 : 2) + b.cards.length * 0.5;
   if (v.quests.some((q) => q.suit === suitOf(cid))) g += 1.2;
   for (const o of s.players) {
     if (o.f === 'vagabond' || !hasPieces(s, cid, o.f)) continue;
     if (v.rel[o.f] !== 'hostile') g += 0.5;
-    if (warriors(s, cid, o.f) === 0) g += 0.8;
+    if (warriors(s, cid, o.f) === 0) g += focus && o.f === 'eyrie' ? 0 : 0.8;
   }
   const mon = monsterAt(s, cid);
   if (mon && undamaged(s, 'sword').length >= mon.hp) {
@@ -513,7 +514,7 @@ export const ai = {
   pickAction(s, actions) {
     const p = P(s, 'vagabond'); const v = p.vb;
     let best = actions.find((a) => a.end); let bv = 0.2;
-    const cid = here(s);
+    const cid = here(s); const focus = s.opts && s.opts.witcherFocus;
     for (const a of actions) {
       let val = -1;
       switch (a.type) {
@@ -531,11 +532,12 @@ export const ai = {
           if (p.hand.length <= 1) val -= 0.8;
           break;
         }
-        case 'battle': val = battleValue(s, 'vagabond', a.def, a.cid) - 0.3 + (bountiesAt(s, a.cid).some((b) => b.target === a.def) ? 2.5 : 0) - (pactBetween(s, 'vagabond', a.def) ? 4 : 0); break;
+        case 'battle': val = battleValue(s, 'vagabond', a.def, a.cid) - 0.3 + (bountiesAt(s, a.cid).some((b) => b.target === a.def) ? (focus && a.def === 'eyrie' ? 0.8 : 2.5) : 0) - (pactBetween(s, 'vagabond', a.def) ? 4 : 0) - (focus && a.def === 'eyrie' ? 1 : 0); break;
         case 'strike': {
           const w = warriors(s, a.cid, a.def);
           if (w === 0) val = 2.4; else if (v.rel[a.def] === 'hostile') val = 1.1; else val = -1;
-          if (bountiesAt(s, a.cid).some((b) => b.target === a.def)) val = Math.max(val, 3);
+          if (bountiesAt(s, a.cid).some((b) => b.target === a.def)) val = Math.max(val, focus && a.def === 'eyrie' ? 1.5 : 3);
+          if (focus && a.def === 'eyrie') val -= 1;
           if (pactBetween(s, 'vagabond', a.def)) val = -1;
           break;
         }

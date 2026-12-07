@@ -4,7 +4,7 @@ import { THEME } from './theme.js';
 import { swornAllies, allied } from './relations.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, openSlots, countOnMap, warriors, enemiesIn, battle, moveActions, moveWarriors,
-  refugeeCap, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
+  refugeeCap, ruler, craftActions, doCraft, commonDaylightActions, applyCommon, birdsongCommon, commandWarren, cobbler, draw, discardDown,
   endAction, cardLabel, matches, suitOf, step, takeFromHand, discard, addVP, tokensOf, drawTop, removePieceAt, afterRemoval,
   spend, addSupporter, has, keepBlocks, fx, fell,
   supplyOf, palaceFixed, noteScore, TRACE,
@@ -225,14 +225,21 @@ export const ai = {
       const revolts = actions.filter((a) => a.type === 'revolt');
       if (revolts.length) {
         // revolt where it removes most / gives most warriors
-        const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin').length * 2 + s.players.reduce((t, q) => t + (q.f !== 'alliance' ? warriors(s, a.cid, q.f) : 0), 0) + (a.monster ? MONSTER_CAMP_SOLDIERS : s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length); };
+        // The rising (opts.elfRise): an Uprising spares sworn allies (Mahakam) and allies, so their pieces
+        // count for nothing; Redania's outposts count extra, and the Church's temples a little.
+        const spared = (f) => s.opts && s.opts.elfRise && (swornAllies(s, 'alliance', f) || allied(s, 'alliance', f) || f === 'vagabond');
+        const val = (a) => { const c = C(s, a.cid); return c.b.filter((b) => b && b.f !== 'alliance' && b.t !== 'ruin' && !spared(b.f)).reduce((n, b) => n + 2 + (s.opts && s.opts.elfRise ? (b.f === 'eyrie' ? 3 : b.f === 'church' ? 1 : 0) : 0), 0) + s.players.reduce((t, q) => t + (q.f !== 'alliance' && !spared(q.f) ? warriors(s, a.cid, q.f) : 0), 0) + (a.monster ? MONSTER_CAMP_SOLDIERS : s.board.filter((x) => suitOf(x.id) === suitOf(a.cid) && symp(s, x.id)).length); };
         revolts.forEach((x) => noteScore(x, val(x)));
         const r = revolts.sort((a, b) => val(b) - val(a))[0];
         if (val(r) >= 2 || countOnMap(s, 'alliance', 'base') === 0) return r;
       }
       const spreads = actions.filter((a) => a.type === 'spread');
       if (spreads.length) {
-        const sc = (a) => -a.cost * 1.2 - threatNear(s, a.cid, 'alliance') * 0.2 + ADJ[a.cid].filter((n) => !symp(s, n)).length * 0.2;
+        // The rising: spread towards the North's oppressors, into Redania's and the Church's ground and
+        // beside Redanian outposts, so later Uprisings land where they hurt.
+        const north = (cid) => { if (!(s.opts && s.opts.elfRise)) return 0; const r = ruler(s, cid); const roost = (x) => C(s, x).b.some((b) => b && b.f === 'eyrie');
+          return (r === 'eyrie' ? 1.2 : r === 'church' ? 0.6 : 0) + (roost(cid) ? 1.2 : ADJ[cid].some(roost) ? 0.6 : 0); };
+        const sc = (a) => -a.cost * 1.2 - threatNear(s, a.cid, 'alliance') * 0.2 + ADJ[a.cid].filter((n) => !symp(s, n)).length * 0.2 + north(a.cid);
         spreads.forEach((x) => noteScore(x, sc(x)));
         const best = spreads.sort((a, b) => sc(b) - sc(a))[0];
         // keep a pair for revolt if no base yet
