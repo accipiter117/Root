@@ -144,7 +144,7 @@ export const GUIDES = {
       ['Vesemir', 'Horse, sign, satchel, toolkit. Old Hand: take a card matching your settlement from the discard pile.'],
     ],
     score: [
-      'Working for factions, and finishing contracts (each also pays a 1 VP fee).',
+      'Working for factions, and finishing contracts (on the Northern Realms map each also pays a 1 VP fee).',
       'Exploring ruins: 1 VP each.',
       'Crafting.',
       '+1 VP for each piece you remove from a faction Hostile to you.',
@@ -186,7 +186,7 @@ Object.assign(GUIDES, {
   guilds: {
     title: 'Novigrad Guilds', tag: 'The merchants', who: 'The merchant princes of the Free City and the Vivaldi Bank. They rarely need to fight: everyone else makes them rich by buying from them.',
     setup: ['A trading house and 3 sellswords in Novigrad, and 2 coin.'],
-    score: ['Opening a trading house: 2, 3, 3 then 4 VP for each of a type.', 'Dividends at Dawn: 1 VP for every 2 coin you hold, once you own a trading house, up to 3 plus 1 for each trading house.', 'Crafting at trading houses.'],
+    score: ['Opening a trading house: 2, 3, 3 then 4 VP for each of a type.', 'Dividends at Dawn: 1 VP for every 2 coin you hold, once you own a trading house, up to 2 plus 1 for each trading house.', 'Crafting at trading houses.'],
     rules: [['Open books', 'Your hand is shown to everyone. It is your shop window.'], ['Services', 'Once a Day each, any faction may buy a card from your hand, Passage on the rivers for a turn, or a Vivaldi loan (two cards now, three back within two rounds, or 2 VP to you). They pay in soldiers from their supply, which you hold as takings.'], ['Waterborne', 'Your sellswords use the rivers as roads.'], ['Novigrad\'s walls', 'Your sellswords defending Novigrad deal one hit more.'], ['Protectionism', 'If nobody bought anything, the bank gives you 3 coin at Dawn.'], ['Losing a house', 'A trading house destroyed costs you coin.']],
     turn: { Dawn: ['Takings become coin (the soldiers go home). Score dividends.'], Day: ['Craft at trading houses, then spend 1 coin each to move, battle, recruit (by water or at a trading house) or draw, or 2 coin to open a trading house where your sellswords stand.'], Dusk: ['Set the price of your cards, draw 1 plus 1 for every 3 trading houses, discard down to 5.'] },
     as: ['Keep two coin at Dawn for every point your dividends can pay, and spend the rest: more trading houses raise the cap.', 'Spread trading houses along the rivers and coast.', 'Price cards so others can afford them: every sale is coin.'],
@@ -238,7 +238,7 @@ GUIDES.marquise.campaign = {
 GUIDES.eyrie.campaign = {
   setup: ['An outpost and 5 soldiers in Tretogor, 3 soldiers in Ard Carraigh, and 2 each in Oxenfurt, Rinde, Baldhorn and Drakenborg.', '45 soldiers and 15 outposts.', 'Choose a leader. Their two Royal Advisors start the Edict.'],
   score: ['Every Dusk, by outposts on the map (0, 0, 1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8).', 'Crafting.'],
-  turn: ['Add one to three cards to the Edict each Dawn.', 'A Political Coup costs you at most 3 VP.'],
+  turn: ['Add one to three cards to the Edict each Dawn.', 'A Political Coup costs 1 VP for every monster card in the Edict, your two Royal Advisors included, so at least 2.'],
 };
 GUIDES.alliance.campaign = {
   setup: ['Choose Dol Blathanna or Brokilon: one insurgency token there.', 'Draw 3 cards as your Refugees.', '25 soldiers and 25 insurgency tokens.'],

@@ -27,7 +27,7 @@ export async function setup(s, opts = {}) {
   ruins.forEach((cid, i) => { s.ruinItems[cid] = [items[i]]; });
   // quests
   s.questDeck = shuffle(s, QUESTS.map((q, i) => ({ id: i, suit: q[0], name: q[1], req: q[2] })));
-  p.vb.quests = s.questDeck.splice(0, 3);
+  p.vb.quests = s.opts && s.opts.noQuests ? [] : s.questDeck.splice(0, 3); // noQuests (new campaigns): the witchers live by contracts, not the old Root quests
   if (s.opts && s.opts.trio && s.opts.map === 'continent') { trioSetup(s, p); return; }
   if (s.opts && s.opts.ruleset === 'witcher') { // the Witcher sets out from Kaer Morhen
     const home = THEME.start ? THEME.start.witcher : 1;
@@ -122,7 +122,7 @@ function daylightActions(s) {
       }
     }
     // Quest
-    for (const q of v.quests) {
+    for (const q of (s.opts && s.opts.noQuests ? [] : v.quests)) {
       if (q.suit !== suit) continue;
       const need = {}; for (const t of q.req) need[t] = (need[t] || 0) + 1;
       if (Object.entries(need).every(([t, n]) => ready(s, t).length >= n)) acts.push({ type: 'quest', q: q.id, path: [{ v: 'Quest', label: 'Quest' }, { v: 'q' + q.id, label: `${q.name} (${q.req.join(' + ')})` }] });
