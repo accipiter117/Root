@@ -27,6 +27,11 @@ const SOUTH_WEST2 = ['Gors Velen', 'Temple Isle', 'Brugge', 'Thanedd']; // the s
 const SOUTH_EAST = ['Carreras', 'Maribor', 'Mayena', 'Ellander'];
 // Grudges: a little more keen to attack them anywhere.
 const HATE = { eyrie: { guilds: 0.8 }, marquise: { eyrie: 0.5 } };
+// Redania's outposts pay every turn, so Nilfgaard and the Scoia'tael go after them a little harder
+// (Matthew, 7 Dec 2026; opts.redHunt, new campaigns): more for any fight with Redania, more again where an
+// outpost stands, and a pull to march on settlements holding one.
+const RED_HUNT = { marquise: { fight: 0.7, outpost: 0.9, march: 0.5 }, alliance: { fight: 0.9, outpost: 1.1, march: 0.6 } };
+const outpostAt = (s, cid) => s.board[cid].b.some((b) => b && b.f === 'eyrie' && b.t === 'roost');
 
 const idOf = (name) => (THEME.names ? THEME.names.indexOf(name) : -1);
 const holds = (s, f, name) => { const id = idOf(name); return id >= 0 && ruler(s, id) === f; };
@@ -65,6 +70,8 @@ function rivalMax(s, f, cid, share) {
 export function goalMove(s, f, m) {
   if (!goalsOn(s)) return 0;
   let v = 0;
+  const rh = s.opts.redHunt && RED_HUNT[f];
+  if (rh && outpostAt(s, m.to) && m.n >= Math.max(2, warriors(s, m.to, 'eyrie'))) v += rh.march; // march on an outpost in strength
   const to = goalAt(s, f, m.to);
   if (to) {
     const have = warriors(s, m.to, f); const after = have + m.n; const rival = rivalMax(s, f, m.to, to.share);
@@ -84,6 +91,8 @@ export function goalMove(s, f, m) {
 export function goalBattle(s, att, def, cid) {
   if (!goalsOn(s) || def === 'monster') return 0;
   let v = (HATE[att] && HATE[att][def]) || 0;
+  const rh = s.opts.redHunt && def === 'eyrie' && RED_HUNT[att];
+  if (rh) v += rh.fight + (outpostAt(s, cid) ? rh.outpost : 0);
   const g = goalAt(s, att, cid);
   if (g) v += g.share.includes(def) ? -3 : g.w * 0.3;
   return v;
