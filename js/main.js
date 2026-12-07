@@ -14,7 +14,7 @@ import { loadPieces, loadNaglfar, nagReady, nagFrame, nagLen, nagDims, nagDir, p
 import { createGame, runSetup, playLoop, snapshot, restore, ORDER, BASE } from './game.js';
 import { relLabel } from './vagabond.js';
 import { buildVP, buildCost } from './marquise.js';
-import { mountDaylight, stopDaylight, setLights, placeLike } from './daylight.js';
+import { mountDaylight, stopDaylight, setLights, placeLike, clash } from './daylight.js';
 import { ICON_SYMBOLS, useIcon, ic } from './icons.js';
 import { sigil } from './sigils.js';
 import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
@@ -318,7 +318,7 @@ function mountContinent() {
   const ready = () => document.body.classList.remove('mapwait');
   import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring', onReady: ready }); }).catch(ready);
   setTimeout(ready, 15000); // never leave the board hidden for good
-  mountDaylight({ before: $('worldbg'), after: $('cam'), view: daylightView, want: dayWanted, origin: C_ORIGIN, k: C_K, mapW: MAP_W, mapH: MAP_H });
+  mountDaylight({ before: $('worldbg'), after: $('cam'), view: daylightView, want: dayWanted, houses: () => (WORLD && WORLD.liveSpots ? WORLD.liveSpots() : null), origin: C_ORIGIN, k: C_K, mapW: MAP_W, mapH: MAP_H });
   fitWoods();
   return () => { alive = false; ready(); stopDaylight(); if (WORLD) WORLD.stop(); WORLD = null; };
 }
@@ -691,7 +691,7 @@ function monsterFig(x, y, cid, m, face = 1) {
     const xi = x + i * 120; const yi = y - i * 55;
     const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
     const o = ((typeof cid === 'number' ? cid : 3 * (parseInt(String(cid).slice(1), 10) || 0)) * 7 + i * 5) % IDLE_LEN; // lairs are keyed L<id>
-    h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}" href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
+    h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}"${CONT() ? ` data-lt="eyes" data-m="${m.t}" data-lx="${Math.round(xi + face * k * D.bodyW * D.px * 0.2)}" data-ly="${Math.round(yi - k * D.bodyH * D.px * 0.8)}"` : ''} href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
   }
   const max = monsterHP(m); const fy0 = y - (D.oy + D.bodyH) * D.px;
   if (max > 1) h += `<g class="mhp" transform="translate(${x},${y}) scale(${k}) translate(${-x},${-y})">` + Array.from({ length: max }, (_, i) => `<rect x="${x - 50 + i * 56}" y="${fy0 + D.oy * D.px - 50}" width="44" height="22" rx="6" fill="${i < m.hp ? '#c0392b' : '#3a2a20'}" stroke="#1a120c" stroke-width="5"/>`).join('') + '</g>';
@@ -2371,6 +2371,7 @@ async function battleFx(e, ms) {
   const core = W2 ? (ISLANDS[c0.id] ? ISLANDS[c0.id] : coreOf(c0.id) * 8) : 0;
   const c = { x: c0.x, y: W2 ? c0.y + core * 0.72 + 300 : c0.y + R + 140 };
   const attC = fcolOr(e.att); const defC = e.def === 'monster' ? MONSTER_C : fcolOr(e.def, '#2b4a6b'); // a sea crossing has no defender
+  if (CONT()) clash(c0.x, c0.y + core * 0.72 - 40, ms * 1.6); // sparks off the blades
   const g = fxEl('');
   const shade = ''; const swords = '';
   const vals = e.rolls || [e.hi, e.lo];

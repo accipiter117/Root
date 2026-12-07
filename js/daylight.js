@@ -37,9 +37,13 @@ const KIND = {
   hunt: { c: [70, 140, 255], r: 200, lift: 0.35, haze: 0.2 },
   ciri: { c: [120, 255, 190], r: 180, lift: 0.45, haze: 0.24 },
   medal: { c: [220, 230, 255], r: 110, lift: 0.3, haze: 0.22 },
+  eyes: { c: [255, 60, 40], r: 26, lift: 0, haze: 0.3 },
   embers: { c: [255, 90, 30], r: 170, lift: 0.4, haze: 0.3 },
 };
 
+// Phones: fewer frames and coarser layers (light is soft; nobody sees the difference at that size).
+const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+const STEP = PHONE ? 90 : 45; const Q = PHONE ? 0.33 : 0.5; const DPR = PHONE ? 1 : 2;
 let el = null; let view = null; let want = null; let raf = 0; let last = 0; let lastNow = 0;
 let cur = { D: W.slice(), k: 0, lit: 0.12, bandE: [W, 0], bandW: [W, 0] };
 let wantSeason = 'spring'; let staticLights = []; let windows = null; let ORIG = { x: 0, y: 0 }; let KK = 8; let MAPW = 1; let MAPH = 1;
@@ -74,12 +78,27 @@ function makeWindows() {
   return out;
 }
 
+// Better: a lit window under every chimney the world map drew (its smoke spots), so the light sits on the
+// houses themselves. Worked out once per painting; the scattered specks are the fallback until it's ready.
+let houseSrc = null; let houseFrom = null; let houseDots = null;
+function chimneyDots() {
+  const live = houseSrc && houseSrc(); if (!live || !live.smoke) return null;
+  if (live === houseFrom) return houseDots;
+  houseFrom = live; houseDots = [];
+  for (const [ax, ay, kind] of live.smoke) {
+    if (kind) continue; // magic smoke isn't a hearth
+    const X = (ax - ORIG.x) * KK; const Y = (ay - ORIG.y) * KK; const h = hash(ax, ay);
+    houseDots.push([X - KK * 1.2, Y + KK * 3.2, h], [X + KK * 1.4, Y + KK * 3.4, hash(ay, ax)]);
+    if (h < 0.35) houseDots.push([X + KK * 0.1, Y + KK * 5.2, h * 2]);
+  }
+  return houseDots;
+}
 /** Start the layers. opts: wrap (the map's section), before (the world canvas), after (#cam),
  * view() -> { a, e, f, ox, oy, sc } (the camera and the board's box), want() -> { part, season, on },
  * origin, k, mapW, mapH (the campaign's world-art origin, units per art pixel and board size). */
 export function mountDaylight(opts) {
   stopDaylight();
-  view = opts.view; want = opts.want; ORIG = opts.origin; KK = opts.k; MAPW = opts.mapW; MAPH = opts.mapH;
+  view = opts.view; want = opts.want; houseSrc = opts.houses || null; ORIG = opts.origin; KK = opts.k; MAPW = opts.mapW; MAPH = opts.mapH;
   windows = makeWindows();
   const mk = (id, blend, z) => { const c = document.createElement('canvas'); c.id = id; c.className = 'tod'; c.style.cssText = `position:absolute;pointer-events:none;z-index:${z};mix-blend-mode:${blend}`; return c; };
   el = { dark: mk('todDark', 'multiply', 0), tint: mk('todTint', 'multiply', 1), glow: mk('todGlow', 'normal', 1) };
@@ -92,6 +111,9 @@ export function stopDaylight() {
   if (el) for (const c of Object.values(el)) c.remove();
   el = null;
 }
+/** A battle at (x, y), map units: steel strikes sparks there for ms (brighter in the dark). */
+const CLASH = [];
+export function clash(x, y, ms = 2500) { CLASH.push({ x, y, t0: performance.now(), ms }); }
 /** Fires and lit buildings on the board, in map units: [{ x, y, kind }]. */
 export function setLights(list) { staticLights = list; }
 /** Where the camera is looking from, so the layers line up with the board. */
@@ -108,7 +130,7 @@ const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 
 function frame(now) {
   raf = requestAnimationFrame(frame);
-  if (!el || now - last < 45) return; // about 20 frames a second is plenty for light
+  if (!el || now - last < STEP || document.hidden) return; // about 20 frames a second is plenty for light
   const dt = Math.min(500, now - (lastNow || now)); lastNow = now; last = now;
   const w = want(); wantSeason = w.season;
   // Ease toward the wanted grade (about two thirds of the way in half a second).
@@ -120,7 +142,7 @@ function frame(now) {
   cur.bandW = [mixC(cur.bandW[0], side === 'w' ? bc : cur.bandW[0], e), cur.bandW[1] + ((side === 'w' ? bs : 0) - cur.bandW[1]) * e];
   const v = view(); const box = el.glow.getBoundingClientRect();
   if (!v || !box || !box.width) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(DPR, window.devicePixelRatio || 1);
   const W2 = Math.round(box.width); const H2 = Math.round(box.height);
   const dark = cur.D[0] < 250 || cur.D[1] < 250 || cur.D[2] < 250;
   el.dark.style.display = el.tint.style.display = dark ? '' : 'none';
@@ -131,7 +153,7 @@ function frame(now) {
   const lights = staticLights.concat(unitLights(box));
   if (dark) {
     // The land: half resolution is plenty for soft light.
-    const q = 0.5; size(el.dark, Math.ceil(W2 * q), Math.ceil(H2 * q));
+    const q = Q; size(el.dark, Math.ceil(W2 * q), Math.ceil(H2 * q));
     const g = el.dark.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     g.fillStyle = rgb(cur.D); g.fillRect(0, 0, W2, H2);
     for (const [band, from, to] of [[cur.bandE, X(MAPW), X(MAPW * 0.45)], [cur.bandW, X(0), X(MAPW * 0.5)]]) {
@@ -154,7 +176,16 @@ function frame(now) {
   size(el.glow, Math.ceil(W2 * dpr), Math.ceil(H2 * dpr));
   const g = el.glow.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H2);
   const L = cur.lit; // glows drawn over each other, not added, so a crowd of fires never burns white
-  if (L > 0.2) {
+  const hd = L > 0.2 && chimneyDots();
+  if (hd) {
+    const px = Math.max(1, s * 6);
+    for (const [dx, dy, ph] of hd) {
+      const x0 = X(dx); const y0 = Y(dy); if (x0 < -4 || y0 < -4 || x0 > W2 + 4 || y0 > H2 + 4) continue;
+      if (ph > 0.85) continue; // some houses are dark
+      const on = 0.75 + 0.25 * Math.sin(t * (0.5 + ph) + ph * 9);
+      g.fillStyle = rgb([255, 200 - ph * 40, 110], L * on * 0.95); g.fillRect(x0 - px / 2, y0 - px / 2, px, px);
+    }
+  } else if (L > 0.2) {
     for (const wn of windows) {
       const x0 = X(wn.x); const y0 = Y(wn.y); if (!vis(x0, y0, wn.r * s)) continue;
       const px = Math.max(1, s * 6);
@@ -170,10 +201,24 @@ function frame(now) {
     const x = l.sx ?? X(l.x); const y = l.sy ?? Y(l.y); const r = K.r * s * (l.k || 1) * cold;
     if (!vis(x, y, r)) continue;
     const fl = flicker(l, t);
-    if (L > 0.15) { g.globalAlpha = Math.min(1, L * K.haze * cold * (0.8 + fl * 0.3)); g.drawImage(glowSprite(K.c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
+    if (L > 0.15 && (l.kind !== 'eyes' || L > 0.35)) { g.globalAlpha = Math.min(1, L * K.haze * cold * (0.8 + fl * 0.3)); g.drawImage(glowSprite(l.kind === 'eyes' ? EYE[l.m] || K.c : K.c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
     if (l.kind === 'brazier' || l.kind === 'torch' || l.kind === 'fire') flame(g, x, y, Math.max(1, s * (l.kind === 'torch' ? 4 : 6)), t, l);
+    else if (l.kind === 'eyes') eyes(g, x, y, Math.max(1, s * 4), t, l, L);
     else if (l.kind === 'embers') sparks(g, x, y, Math.max(1, s * 5), t, l);
     else if (l.kind === 'lantern') { const p = Math.max(1, s * 5); g.fillStyle = rgb([255, 220, 130], 0.9); g.fillRect(x - p, y - p, p * 2, p * 2); }
+  }
+  // Battles: the clash throws sparks and a flicker of light round the fighters.
+  for (let i = CLASH.length - 1; i >= 0; i--) {
+    const c = CLASH[i]; const age = now - c.t0; if (age > c.ms) { CLASH.splice(i, 1); continue; }
+    const x = X(c.x); const y = Y(c.y); if (!vis(x, y, 300 * s)) continue;
+    const pulse = Math.max(0, Math.sin(age / 90)) * (1 - age / c.ms);
+    g.globalAlpha = Math.min(1, (0.05 + L * 0.35) * pulse); const r = 120 * s; g.drawImage(glowSprite([255, 170, 90]), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1;
+    const p = Math.max(1.5, s * 7); const k = Math.floor(age / 60);
+    for (let j = 0; j < 10; j++) {
+      const a = hash(k + j * 3.1, c.x) * Math.PI * 2; const d = (0.3 + hash(c.y, k * 1.7 + j)) * 90 * s; const life = (age % 60) / 60;
+      g.fillStyle = rgb(j % 3 ? [255, 230, 150] : [255, 255, 240], (1 - life) * (0.6 + L * 0.4));
+      g.fillRect(x + Math.cos(a) * d * (0.6 + life), y - 40 * s + Math.sin(a) * d * 0.6 * (0.6 + life), p, p);
+    }
   }
   g.globalCompositeOperation = 'source-over';
 }
@@ -194,6 +239,15 @@ function flame(g, x, y, p, t, l) {
     }
   }
 }
+// Monsters' eyes catch the light at dusk (and a little at dawn): two pixels in the beast's own colour,
+// blinking now and then.
+const EYE = { drowner: [170, 255, 120], hag: [190, 255, 90], ghoul: [255, 60, 40], nekker: [255, 210, 60], fleder: [255, 40, 60], griffin: [255, 170, 40], harpy: [255, 220, 80], wyvern: [255, 140, 40], siren: [120, 240, 255], serpent: [90, 230, 255], rider: [140, 200, 255], eredin: [140, 200, 255] };
+function eyes(g, x, y, p, t, l, L) {
+  if (L < 0.35) return;
+  const o = hash(l.x || 0, l.y || 0); if ((t * 0.3 + o * 7) % 4 < 0.12) return; // a blink
+  const c = EYE[l.m] || [255, 60, 40];
+  g.fillStyle = rgb(c, Math.min(1, (L - 0.3) * 1.6)); g.fillRect(x - p * 1.5, y, p, p); g.fillRect(x + p * 0.5, y, p, p);
+}
 // Embers on a fallen building: a glowing bed and a few sparks drifting up and fading.
 function sparks(g, x, y, p, t, l) {
   const o = (l.x || 0) * 0.011 + (l.y || 0) * 0.017;
@@ -205,7 +259,7 @@ function unitLights() {
   const out = [];
   for (const im of document.querySelectorAll('#map [data-lt]')) {
     const r = im.getBoundingClientRect(); if (!r.width) continue; // hidden (walking off, held back)
-    out.push({ kind: im.dataset.lt, x: +im.dataset.lx, y: +im.dataset.ly });
+    out.push({ kind: im.dataset.lt, x: +im.dataset.lx, y: +im.dataset.ly, m: im.dataset.m });
   }
   return out;
 }

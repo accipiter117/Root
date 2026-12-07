@@ -849,6 +849,8 @@ export const seasonMix = (t, rate = 0.12) => { mixTo = Math.max(mixTo, Math.min(
 /** Finish a held crossfade quickly (or cancel one still waiting for its paint). */
 export const seasonMixEnd = () => { holdMix = false; if (mixT !== null) { mixTo = 1; mixRate = 1.4; } };
 /** The season the art shows, even before the weather turns in a held crossfade. */
+/** The painter's live spots (chimney smoke, forges, banners...) in art pixels, for the game's lit windows. */
+export const liveSpots = () => live;
 export const artSeason = () => (shown ? shown.name : season);
 export function stop() { cancelAnimationFrame(raf); raf = 0; HOST = null; }
 export { REGS };
