@@ -684,11 +684,11 @@ function squad(x, y, f, n, opts = {}) {
 // right. A wounded rare one shows red pips.
 function monsterFig(x, y, cid, m, face = 1) {
   const D = monsterDims(m.t);
-  const k = 1.35 * figK(); // a touch bigger than a soldier, so they read at a glance
-  const n = Math.min(4, monsterN(m));
+  const k = 0.95 * figK(); // 30% smaller than they were (Matthew, 7 Dec 2026)
+  const n = Math.min(3, monsterN(m));
   let h = `<g class="mon${monHov === cid ? ' hov' : ''}" data-cid="${cid}">`;
   for (let i = n - 1; i >= 0; i--) { // back ones first, so the front one is drawn last
-    const xi = x + i * 120; const yi = y - i * 55;
+    const xi = x + i * 84; const yi = y - i * 39; // the pack steps back to the right
     const fx0 = xi - (D.ox + D.bodyW / 2) * D.px; const fy0 = yi - (D.oy + D.bodyH) * D.px;
     const o = ((typeof cid === 'number' ? cid : 3 * (parseInt(String(cid).slice(1), 10) || 0)) * 7 + i * 5) % IDLE_LEN; // lairs are keyed L<id>
     h += `<g transform="translate(${xi},${yi}) scale(${k * face},${k}) translate(${-xi},${-yi})"${i === 0 ? ' class="mfront"' : ''}><image class="spr px mfig" data-f="monster" data-c="${cid}" data-o="${o}" data-u="${m.t}"${CONT() ? ` data-lt="eyes" data-m="${m.t}" data-lx="${Math.round(xi + face * k * D.bodyW * D.px * 0.2)}" data-ly="${Math.round(yi - k * D.bodyH * D.px * 0.8)}"` : ''} href="${frameFor('monster', cid, o, performance.now(), m.t)}" x="${fx0}" y="${fy0}" width="${D.w}" height="${D.h}"/></g>`;
@@ -779,7 +779,7 @@ function fallenHTML(c, core) {
       // a dark wet pool, then drops thinning out round it and a few flung well clear: big enough to read at full view
       ground += rectsImg([...pool(x, y, 150 * K * big, 62 * K * big, px, seed), ...splash(x, y, seed, px, 340 * K * big, mon ? 190 : 130)], `g${seed}|${x}|${y}|${mon}|${K}`); // all the blood goes under all the bodies
       if (mon) {
-        const D = monsterDims(rec.t); const kk = 1.35 * K;
+        const D = monsterDims(rec.t); const kk = 0.95 * K;
         h += `<g transform="translate(${x},${y}) scale(${kk}) translate(${-D.ox * D.px - (D.bodyW * D.px) / 2},${-(D.oy + D.bodyH) * D.px})"><image class="px" filter="url(#${filt})" href="${monsterHref(rec.t, 'death', 99)}" width="${D.w}" height="${D.h}"/></g>`;
         h += rectsImg(spatter(x, y - D.bodyH * D.px * kk * 0.3, D.bodyW * D.px * kk * 0.9, D.bodyH * D.px * kk * 0.45, seed, Math.max(3, Math.round(5 * K)), 55), `m${seed}|${x}|${y}|${rec.t}|${K}`); // over the carcass
       } else if (hasSprite(rec.f)) {

@@ -3,7 +3,7 @@
 // with soldiers in its settlement at the start of that faction's turn, and anyone can fight it
 // for VP. State: s.monsters = { [cid]: { t, hp } }, at most one per settlement.
 // Options: opts.monsters (false turns them off), monsterChance (0.35 per fallen soldier),
-// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (10 on the map), monsterPack (4 in one
+// ruinSpawn (0.2 per ruin per round), monsterFrom (round 3), monsterMax (10 on the map), monsterPack (3 in one
 // settlement), monsterRare (0.2),
 // monsterSpread (false stops soldiers killed by monsters drawing new ones next door).
 
@@ -85,8 +85,8 @@ function spawn(s, cid, why) {
     log(s, `The ${MONSTERS[here.t].name.toLowerCase()} in ${cname(cid)} grows fiercer: it now deals ${monsterPower(here)} hits.`);
     return here;
   }
-  if (here) { // another joins the pack, up to monsterPack (4) in one settlement
-    if (monsterN(here) >= (s.opts.monsterPack ?? 4)) return null;
+  if (here) { // another joins the pack, up to monsterPack (3) in one settlement
+    if (monsterN(here) >= (s.opts.monsterPack ?? 3)) return null;
     here.n = monsterN(here) + 1;
     s.monsterSpawns = (s.monsterSpawns || 0) + 1;
     log(s, `Another ${MONSTERS[here.t].name.toLowerCase()} joins the pack in ${cname(cid)}: ${monsterName(here).toLowerCase()} now.`);
@@ -122,7 +122,7 @@ async function spawnFromMonsterKills(s, cid, fallen) {
     if (rand(s) >= ch) continue;
     const m = monsterAt(s, cid);
     let to = cid;
-    if (m && monsterN(m) >= (s.opts.monsterPack ?? 4)) { const free = ADJ[cid].filter((n) => !monsterAt(s, n)); if (!free.length) return; to = free[Math.floor(rand(s) * free.length)]; }
+    if (m && monsterN(m) >= (s.opts.monsterPack ?? 3)) { const free = ADJ[cid].filter((n) => !monsterAt(s, n)); if (!free.length) return; to = free[Math.floor(rand(s) * free.length)]; }
     if (spawn(s, to, 'spread')) { s.monsterSpreads = (s.monsterSpreads || 0) + 1; await fx(s, { k: 'monster', cid: to }); }
     return;
   }
@@ -133,6 +133,10 @@ export async function monstersRoundStart(s) {
   if (!monstersOn(s) || s.cur !== s.first || s.monsterRound === s.round) return;
   s.monsterRound = s.round;
   for (const [k, m] of Object.entries(s.monsters || {})) if (monsterN(m) <= 0) delete s.monsters[k]; // packs emptied before the ?? fix (old saves)
+  // Packs are three at most (Matthew, 7 Dec 2026): bigger ones in older saves, and lair packs, shrink to three.
+  const cap = s.opts.monsterPack ?? 3;
+  for (const m of Object.values(s.monsters || {})) if (m.n > cap) m.n = cap;
+  for (const l of s.lairs || []) if (l.n > cap) l.n = cap;
   if (s.round < (s.opts.monsterFrom ?? 3)) return;
   const ch = Math.min(0.9, (s.opts.ruinSpawn ?? 0.2) * seasonK(s));
   for (const c of s.board) {
