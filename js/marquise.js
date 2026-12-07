@@ -56,6 +56,13 @@ function woodIn(s, cids) { return cids.reduce((n, c) => n + tokensOf(s, c, 'marq
 
 // With nilTotal (new campaigns) a building scores by how many buildings Nilfgaard has in all, not of that kind:
 // its kind's track at a third of the total (rounded), so a balanced build pays the same as stacking one kind.
+// Timber for the next building of a kind (n already built). Short Witcher games use dearer buildings (nilCost);
+// new campaigns cap it (nilCap, 5).
+export function buildCost(s, n) {
+  const c = (s.opts && s.opts.nilCost ? s.opts.nilCost : MARQUISE.cost)[n];
+  return s.opts && s.opts.nilCap != null ? Math.min(c, s.opts.nilCap) : c;
+}
+
 export function buildVP(s, t, n) {
   const tr = MARQUISE.vp[t];
   if (!(s.opts && s.opts.nilTotal)) return tr[n];
@@ -69,7 +76,7 @@ function buildOptions(s) {
   for (const t of TYPES) {
     const n = countOnMap(s, 'marquise', t);
     if (n >= MARQUISE.max) continue;
-    const cost = (s.opts && s.opts.nilCost ? s.opts.nilCost : MARQUISE.cost)[n]; // Short Witcher games: dearer buildings
+    const cost = buildCost(s, n);
     for (const c of s.board) {
       if (!rules(s, c.id, 'marquise') || openSlots(s, c.id) <= 0) continue;
       if (woodIn(s, woodGroup(s, c.id)) < cost) continue;

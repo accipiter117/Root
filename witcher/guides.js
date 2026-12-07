@@ -233,7 +233,7 @@ Object.assign(GUIDES, {
 GUIDES.marquise.campaign = {
   setup: ['The Imperial Palace in Vizima, and a lumber camp, a forge and barracks, each in Vizima or a region beside it that you hold.', 'Garrisons across Temeria, Aedirn, Velen, Cintra and Verden: 4 soldiers in Vizima, 2 in Vengerberg and Cintra, 1 in each other region.', 'A timber at the Palace, so you can build on your first turn.', '60 soldiers, 20 timber and up to 12 of each building.'],
   score: ['Each building scores as you place it, by how many buildings you have in all, whatever the kind: one step up the track (0, 2, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8 VP) for about every three buildings, so lumber camps, forges and barracks count alike.', 'Crafting.'],
-  turn: ['5 actions every Day. Buildings cost 0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6 timber.', 'Imperial forts: your soldiers defending a region with barracks or the Imperial Palace deal one hit more.'],
+  turn: ['5 actions every Day. Buildings cost 0, 1, 2, 2, then 3 timber from the fifth of a kind on.', 'Imperial forts: your soldiers defending a region with barracks or the Imperial Palace deal one hit more.'],
 };
 GUIDES.eyrie.campaign = {
   setup: ['An outpost and 5 soldiers in Tretogor, 3 soldiers in Ard Carraigh, and 2 each in Oxenfurt, Rinde, Baldhorn and Drakenborg.', '45 soldiers and 15 outposts.', 'Choose a leader. Their two Royal Advisors start the Edict.'],
