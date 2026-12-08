@@ -5,6 +5,7 @@ import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, L
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
 import { sympVPAt } from './alliance.js';
+import { startOffline, onOffline, offlineText, offlineState } from './offline.js';
 import { ctl, Restart, refugeeCap, warriors, vbAt, pawns, trio, countOnMap, cardName, forestName, canCraft, ruler, crafted, cname, fogView, visibleTo, seaPath, palaceFixed } from './engine.js';
 import { shipSprite, mirror } from '../world/ship.js';
 import { huntDraw, houndsAt, riderSupply as riderSupplyOf } from './wildhunt.js';
@@ -3344,6 +3345,13 @@ function drawMenuPro() {
   $('mPro').innerHTML = `<button class="spb ${on ? 'on' : ''}" data-pro="on">On</button><button class="spb ${on ? '' : 'on'}" data-pro="off">Off</button>`
     + (on ? `<button class="spb ${len === 'full' ? 'on' : ''}" data-plen="full" data-tip="b" data-n="Full intro" data-t="All eight factions and the Wild Hunt, about two minutes.">Full</button><button class="spb ${len === 'short' ? 'on' : ''}" data-plen="short" data-tip="b" data-n="Short intro" data-t="Nilfgaard, Redania, the Scoia'tael and the Witcher, about a minute.">Short</button>` : '');
 }
+// Offline play (js/offline.js, sw.js): one line in the menu, and a toast the first time it's all saved.
+function drawMenuOff() { const el = $('mOff'); if (el) el.innerHTML = `<span class="moff ${offlineState().state}">${offlineText()}</span>`; }
+onOffline((st) => {
+  drawMenuOff();
+  if (st.state === 'ready' && st.total && !localStorage.getItem('woodland-offline-told')) { try { localStorage.setItem('woodland-offline-told', '1'); } catch (_) { /* private mode */ } toast('Saved for offline play: the game now works with no connection.'); }
+});
+startOffline();
 function drawMenuNar() {
   const row = $('mNarRow'); if (!row) return;
   row.classList.toggle('hidden', !CONT());
@@ -3676,7 +3684,7 @@ function applyLayout() {
   fitWoods();
 }
 // The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); drawMenuNar(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
+function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); drawMenuNar(); drawMenuOff(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
 const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 $('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
 $('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');

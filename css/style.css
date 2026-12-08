@@ -1186,3 +1186,8 @@ button:active, a:active, summary:active, label[for]:active, input[type=range]:ac
 body.cont #hud .pchip.now.p0 { background: linear-gradient(#f0a860, #b8642c); color: #2a1408; }
 body.cont #hud .pchip.now.p1 { background: linear-gradient(#f3e3a6, #c9a95a); color: #1a140d; }
 body.cont #hud .pchip.now.p2 { background: linear-gradient(#7e6fae, #3d3a6e); color: #efe6ff; }
+
+/* Offline play line in the menu (js/offline.js) */
+#mOff .moff { font-size: .82em; opacity: .85; }
+#mOff .moff.ready { color: #a9c98a; opacity: 1; }
+#mOff .moff.saving { color: #e3c98a; }
