@@ -300,7 +300,8 @@ export const held = (s, f) => { const g = s.players.find((p) => p.f === 'guilds'
 export const minor = (s, f) => (s && s.opts && s.opts.minorTrim && MINOR[f]) || {};
 export function supplyOf(s, f) {
   if (f === 'wildhunt') return riderSupply(s);
-  const max = (s.opts && s.opts.minorArmy ? minor(s, f).army : undefined) ?? minor(s, f).warriors ?? { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
+  const max = (f === 'church' && s.opts && s.opts.churchSmall ? minor(s, f).small : undefined) ?? (s.opts && s.opts.minorArmy ? minor(s, f).army : undefined) ?? // churchSmall: 14 Faithful (Matthew, 8 Dec 2026)
+    minor(s, f).warriors ?? { marquise: MARQUISE.warriors, eyrie: EYRIE.warriors, alliance: ALLIANCE.warriors, guilds: GUILDS.warriors, church: CHURCH.warriors, mahakam: MAHAKAM.warriors, skellige: SKELLIGE.warriors }[f];
   if (max === undefined) return 0;
   const p = P(s, f);
   const elves = f === 'alliance' && s.opts && s.opts.elfRise ? 8 : 0; // the campaign's rising: 7 elves set out at the start plus the first Commando (ELF_EXTRA in alliance.js)

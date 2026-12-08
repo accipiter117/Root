@@ -55,7 +55,14 @@ export async function setup(s) {
 // Cards anyone discards feed the ashes (engine.js discard calls this).
 export function toAshes(s, card) {
   const p = s.players && s.players.find((x) => x.f === 'church');
-  if (p && p.ch && SUIT3.includes(card.suit)) p.ch.ashes[card.suit]++;
+  if (!(p && p.ch && SUIT3.includes(card.suit))) return;
+  // New campaigns (opts.ashCap, Matthew, 8 Dec 2026): each other faction's turn adds at most one card to
+  // the ashes; the Church's own discards all count.
+  if (s.opts && s.opts.ashCap && s.ts) {
+    const who = s.players[s.cur] && s.players[s.cur].f;
+    if (who !== 'church') { if (s.ts.ashed) return; s.ts.ashed = true; }
+  }
+  p.ch.ashes[card.suit]++;
 }
 
 export async function turn(s) {

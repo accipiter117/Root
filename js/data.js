@@ -146,7 +146,7 @@ export const MAHAKAM = { leanCitadelVP: [2, 4, 5, 6], leanMarketVP: [3, 4, 5, 6]
 // further 30% cut to their armies (Matthew, 6 Dec 2026; opts.minorArmy, new campaigns).
 export const MINOR = {
   guilds: { warriors: 18, army: 13, divBase: 2, vivaldi: 1 }, // dividends: up to 2 VP plus 1 per trading house each Dawn (was 3, before that 5; Vivaldi Bank +2)
-  church: { warriors: 26, army: 18 }, // smaller army only (was 30); its bot already wins little
+  church: { warriors: 26, army: 18, small: 14 }, // smaller army only (was 30); its bot already wins little
   mahakam: { warriors: 22, army: 15, citadelVP: [1, 3, 4, 5], marketVP: [2, 3, 4, 5] }, // tracks a point lower
 };
 // Skellige (Lords of the Hundreds): clansmen, the Jarl, 8 longhalls, 6 raiding fires, 6 Raider tokens.
