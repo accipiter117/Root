@@ -11,6 +11,7 @@
 import { THEME } from './theme.js';
 import { warriors, ruler } from './engine.js';
 import { ADJ } from './data.js';
+import { conquestFight, conquestK } from './quests.js';
 
 export const goalsOn = (s) => !!(s && s.opts && s.opts.goals && s.opts.map === 'continent');
 
@@ -65,10 +66,11 @@ export function goalsOf(s, f) {
       out.push({ cid, w: 0.8, share: [] });
     }
   }
-  if (s.opts.quests) for (const [name, w, after] of QUEST_GOALS[f] || []) { // the quest overlay: a slightly stronger pull than the VP play (quests.js)
+  if (s.opts.quests) for (const [name, w0, after] of QUEST_GOALS[f] || []) { // the quest overlay: a slightly stronger pull than the VP play (quests.js)
     const cid = idOf(name); if (cid < 0) continue;
     if (after === 'later' && s.round <= EARLY) continue;
     const g = out.find((x) => x.cid === cid);
+    const w = w0 * conquestK(s, f); // empires press harder for their Conquest once they have the Prestige to win it
     if (g) g.w = Math.max(g.w, w); else out.push({ cid, w, share: (GOALS[f] || []).find((x) => x[0] === name)?.[2] || [] });
   }
   return out;
@@ -106,7 +108,7 @@ export function goalMove(s, f, m) {
 /** Extra score for a battle (added in aiutil battleValue). */
 export function goalBattle(s, att, def, cid) {
   if (!goalsOn(s) || def === 'monster') return 0;
-  let v = (HATE[att] && HATE[att][def]) || 0;
+  let v = ((HATE[att] && HATE[att][def]) || 0) + (s.opts.quests ? conquestFight(s, att, def, cid) : 0);
   const rh = s.opts.redHunt && def === 'eyrie' && RED_HUNT[att];
   if (rh) v += rh.fight + (outpostAt(s, cid) ? rh.outpost : 0);
   const g = goalAt(s, att, cid);

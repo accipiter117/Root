@@ -130,7 +130,7 @@ async function routEredin(s, cid, by) {
   log(s, `Eredin is driven back to Naglfar.`);
   if (inFlight(s) && cid === kaerMorhen() && by === 'vagabond') { // the witchers win the Battle of Kaer Morhen
     const here = pawns(s).filter((t) => t.loc.k === 'c' && t.loc.id === cid).map((t) => t.char);
-    if (here.includes('thief') && here.includes('ranger')) { qs(s).kmWin = true; qs(s).doom = 'driven'; log(s, 'Geralt and Ciri stand together at Kaer Morhen, and the Wild Hunt breaks against them.'); }
+    if (here.includes('thief') && here.includes('ranger')) { qs(s).kmWin = true; qs(s).doom = 'driven'; log(s, 'Geralt and Ciri stand together at Kaer Morhen, and the Wild Hunt breaks against them.'); await fx(s, { k: 'questBanner', cid, title: 'The Battle of Kaer Morhen', sub: 'Geralt and Ciri stand together, and the Wild Hunt breaks against them.' }); }
   }
   if (by) addVP(s, by, 1, 'routed Eredin');
 }
@@ -170,14 +170,15 @@ export async function takeCiri(s, cid) {
   const v = P(s, 'vagabond'); if (!whOn(s) || !v || !v.team || eredinAt(s) !== cid) return false;
   const ci = pawns(s).find((t) => t.char === 'thief' && t.loc.k === 'c' && t.loc.id === cid); if (!ci) return false;
   if (W(s).ciriFree !== undefined && s.round < W(s).ciriFree + WILDHUNT.ciriCool) return false; // she has just escaped: too wary to be caught again yet
-  if (inFlight(s)) { // the Battle of Kaer Morhen (quests.js): the Hunt has the better of the witchers
+  if (inFlight(s) && cid === kaerMorhen()) { // the Battle of Kaer Morhen (quests.js): the Hunt has the better of the witchers; caught anywhere else she is only taken again
     const ves = pawns(s).find((t) => t.char === 'tinker' && t.loc.k === 'c' && t.loc.id === cid);
-    if (cid === kaerMorhen() && ves && !qs(s).failsafe) { // once only: Vesemir dies in her place and Eredin is thrown back
+    if (ves && !qs(s).failsafe) { // once only: Vesemir dies in her place and Eredin is thrown back
       qs(s).failsafe = true;
       await vesemirFalls(s, 'At Kaer Morhen Vesemir throws himself between Eredin and Ciri. The old wolf dies, and the King of the Hunt is driven back to Naglfar.');
       if (eredinAt(s) === cid) await routEredin(s, cid, null);
       return true;
     }
+    await fx(s, { k: 'questBanner', cid, title: 'The Doom', sub: 'Eredin takes Ciri at Kaer Morhen. The White Frost is coming.', winter: true });
     doom(s); // throws GameOver
   }
   if (v.vb.who === ci.i) { const o = pawns(s).find((t) => t.i !== ci.i); if (o) usePawn(s, o.i); else v.vb.loc = null; }
@@ -201,7 +202,8 @@ async function freeCiri(s) {
   const t = v.vb.who === i ? v.vb : v.team[i];
   t.loc = { k: 'c', id: spot }; v.team[i].taken = false;
   if (v.vb.who === i) v.team[i].loc = t.loc;
-  log(s, `Ciri breaks free of the Hunt and reappears in ${cname(spot)}.`); noteCiriFree(s);
+  log(s, `Ciri breaks free of the Hunt and reappears in ${cname(spot)}.`);
+  if (noteCiriFree(s)) { await fx(s, { k: 'vbmove', from: null, to: { k: 'c', id: spot }, w: i }); await fx(s, { k: 'questBanner', cid: spot, title: 'Ciri flees for Kaer Morhen', sub: 'Marked by the Hunt, she runs for the witchers\' keep. Eredin will follow: gather the witchers there.', winter: true }); return; }
   await fx(s, { k: 'vbmove', from: null, to: { k: 'c', id: spot }, w: i });
 }
 /** Winter is over: every Slave goes home and Ciri is freed. */
@@ -292,7 +294,7 @@ function dayActions(s) {
   const ciriCid = (pawns(s).find((t) => t.char === 'thief' && t.loc.k === 'c') || { loc: {} }).loc.id;
   const jumps = (from, n, e0, label, at) => {
     for (const t of s.board) {
-      const e = e0 && (t.id !== ciriCid || inFlight(s)); // the Navigator won't open a Portal for Eredin onto Ciri herself, until the Battle of Kaer Morhen
+      const e = e0 && t.id !== ciriCid; // the Navigator won't open a Portal for Eredin onto Ciri herself: he must ride to her (at Kaer Morhen too, so the witchers can gather)
       if (t.id === from || !suitsHeld(t.id)) continue;
       for (let k = n; k >= 0; k--) for (const withE of e ? [true, false] : [false]) {
         if (!k && !withE) continue;
@@ -440,7 +442,7 @@ function huntValue(s, a) {
   if (a.type === 'jump') {
     const str = a.from === 'ship' ? a.n : ridersAt(s, a.from) * 2 + (a.e ? 3 : 0); // from the ship: crew and slaves, about 1 each
     let v = -0.9; // the card
-    if (ci !== null && a.e && a.to === ci) v += 4 + (inFlight(s) ? 3 : 0);
+    if (ci !== null && a.e && a.to === ci) v += 4;
     const em = enemyMax(a.to);
     if (em && a.n) v += em <= str + a.n ? 0.9 + Math.min(em, 4) * 0.3 : -1.5;
     else if (!em) v -= 0.6;

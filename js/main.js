@@ -1,5 +1,5 @@
 import { applyCursors } from './cursor.js';
-import { questsOn, quest, QT } from './quests.js';
+import { questsOn, quest, QT, questGuide } from './quests.js';
 import { COURT, courtOf, loadCourt, courtReady, courtHas, courtLen, courtDims, courtFrame } from './court.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
@@ -370,7 +370,9 @@ function guideHTML(f) {
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const rules = (a) => a.map(([n, t]) => `<p class="gd-rule"><b>${esc(n)}.</b> ${esc(t)}</p>`).join('');
   let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
-  h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', CONT() ? `${RULES.winVP} VP (the campaign)` : `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
+  const qOn = CONT() && (S && S.phase !== 'setup' ? questsOn(S) : pick.quests);
+  if (!qOn) h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', CONT() ? `${RULES.winVP} VP (the campaign)` : `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
+  if (qOn) h += `<h4>Your goal (quests)</h4>${li(questGuide(f))}`;
   const cg = CONT() && g.campaign; // the campaign's own setup and scoring, where they differ
   h += `<h4>Setup${cg && cg.setup ? ' (campaign)' : ''}</h4>${li((cg && cg.setup) || g.setup)}`;
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
@@ -2809,12 +2811,21 @@ async function fxBody(s, e, sc) {
     await sleep(Math.max(1800, 3200 * sc)); el.classList.add('out'); await sleep(600); el.remove();
     return;
   }
+  if (e.k === 'questBanner') { // a turn in the Doom chain (quests.js): the camera goes there, whoever's turn it is
+    if (e.cid !== undefined && e.cid !== null) { const c = CLEARINGS[e.cid]; await camTo([[c.x, c.y]], Math.max(400, ms(700)), 2.2); }
+    play('drum');
+    const el = document.createElement('div'); el.className = `season-banner s-${e.winter ? 'winter' : 'autumn'}`;
+    el.innerHTML = `<div class="sb-t">${esc(e.title)}</div><div class="sb-s">${esc(e.sub)}</div>`;
+    ($('mapWrap') || document.body).appendChild(el);
+    await sleep(Math.max(2200, 3600 * sc)); el.classList.add('out'); await sleep(600); el.remove();
+    return;
+  }
   if (e.k === 'witcherDies') { // three witchers crowded together: Vesemir falls, and the camera goes to him, whoever's turn it is
     const [x, y] = locXY(e.at);
     await camTo([[x, y]], Math.max(400, ms(700)), 2.2);
     play('drum'); floatWord(x, y - 60, 'Vesemir falls', '#d8c9a3');
     const el = document.createElement('div'); el.className = 'season-banner s-winter';
-    el.innerHTML = `<div class="sb-t">Vesemir has fallen</div><div class="sb-s">Three witchers crowded one place, and the old wolf paid for it. He will not return.</div>`;
+    el.innerHTML = `<div class="sb-t">Vesemir has fallen</div><div class="sb-s">${esc(e.why && !e.why.startsWith('Three') ? e.why : 'Three witchers crowded one place, and the old wolf paid for it. He will not return.')}</div>`;
     ($('mapWrap') || document.body).appendChild(el);
     await sleep(Math.max(1800, 3200 * sc)); el.classList.add('out'); await sleep(600); el.remove();
     return;

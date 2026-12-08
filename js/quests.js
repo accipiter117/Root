@@ -7,7 +7,7 @@
 //   Everyone else has a quest with tiers (Triumph, Endured, Failed), judged when the game ends.
 //   The game ends at round QT.rounds if nobody conquers: Triumph beats Endured beats Failed, Prestige
 //   breaks ties. The empires there Endure if they hold their own capital.
-//   The Doom (Wild Hunt): Ciri caught three times marks her; after her third escape the Battle of Kaer
+//   The Doom (Wild Hunt): Ciri caught QT.hunt.marked times marks her; after her third escape the Battle of Kaer
 //   Morhen decides it (wildhunt.js takeCiri, routEredin). The Hunt winning there is the Doom: outright.
 // Numbers marked "placeholder" wait on the simulation rounds.
 import { P, C, ruler, log, setWinner, GameOver, fname, fx, pawns, usePawn } from './engine.js';
@@ -15,15 +15,17 @@ import { THEME } from './theme.js';
 import { allyOf } from './relations.js';
 
 export const questsOn = (s) => !!(s && s.opts && s.opts.quests && s.opts.map === 'continent');
+const marked = (s) => (s.opts && s.opts.questMarked) || QT.hunt.marked; // test option questMarked
 export const QT = {
   rounds: 20, unlock: 100,
-  sco: { both: 10, one: 5 }, // insurgency tokens
-  church: { temples: 8, burned: 20, monsters: 6, endTemples: 4 }, // burned and monsters: placeholder
-  witcher: { contracts: 10, endContracts: 5 },
-  guilds: { houses: 6, realms: 3, endHouses: 5 },
-  mahakam: { halls: 8, crowns: 6, endHalls: 4 },
-  skellige: { longhalls: 4, plunder: 12, endPlunder: 6 }, // plunder: placeholder
-  hunt: { marked: 3 },
+  // Set from 60 bot games (8 Dec 2026): Triumph about the top fifth of what bots reach, Endured about the middle.
+  sco: { both: 13, one: 8 }, // insurgency tokens (median 10, top fifth 13)
+  church: { temples: 7, burned: 8, endTemples: 4 }, // temples median 5, top fifth 7; nonhumans burned median 4, top fifth 8 (the Church never fights monsters, so that line is gone)
+  witcher: { contracts: 26, endContracts: 20 }, // contracts done: median 23, top fifth 26
+  guilds: { houses: 3, realms: 2, endHouses: 2 }, // trading houses: median 1, top fifth 2, best 5
+  mahakam: { halls: 5, endHalls: 3 }, // forges and halls: median 4, top fifth 5 (council crowns dropped: nearly every game wins all nine)
+  skellige: { longhalls: 5, plunder: 6, endPlunder: 4 }, // longhalls median 3, top fifth 5; plunder median 4, top fifth 6
+  hunt: { marked: 4 }, // captures that mark Ciri: 3 gave the Doom in 17 to 27% of 60-game runs, 4 in about 3%
 };
 // North of the Pontar (Matthew, 8 Dec 2026: Pontaria, Novigrad and Oxenfurt count as north). Skellige is neither.
 const NORTH = ['Lan Exeter', 'Pont Vanis', 'Hengfors', 'Tretogor', 'Oxenfurt', 'Rinde', 'Baldhorn', 'Drakenborg', 'Novigrad', 'Temple Isle', 'Ard Carraigh', 'Daevon', 'Ban Ard', 'Ban Glean', 'Kaer Morhen', 'Pontaria'];
@@ -39,8 +41,8 @@ const realmOf = (name) => Object.keys(REALM).find((k) => REALM[k].includes(name)
 const id = (name) => (THEME.names ? THEME.names.indexOf(name) : -1);
 const nameOf = (cid) => (THEME.names ? THEME.names[cid] : '');
 const rules = (s, f, name) => { const c = id(name); return c >= 0 && ruler(s, c) === f; };
-const isNorth = (cid) => NORTH.includes(nameOf(cid));
-const isSouth = (cid) => !isNorth(cid) && !ISLES.includes(nameOf(cid));
+export const isNorth = (cid) => NORTH.includes(nameOf(cid));
+export const isSouth = (cid) => !isNorth(cid) && !ISLES.includes(nameOf(cid));
 const count = (s, test) => s.board.reduce((n, c) => n + (test(c) ? 1 : 0), 0);
 const bldIn = (c, f, ts) => c.b.some((b) => b && b.f === f && ts.includes(b.t));
 
@@ -62,12 +64,19 @@ const CONQUEST = {
   eyrie: { name: 'Crown of the North', places: ['Tretogor', 'Oxenfurt', 'Novigrad', 'Ard Carraigh'], enemy: 'marquise', side: isNorth, capital: 'Tretogor' },
 };
 const enemyPiecesOn = (s, f, side) => s.board.some((c) => side(c.id) && ((c.w[f] || 0) > 0 || (f === 'marquise' && (c.b.some((b) => b && b.f === f) || c.tok.some((t) => t.f === f)))));
+/** Bot pull (goals.js): an empire fights the other harder on its own side of the Pontar, more once unlocked. */
+export function conquestFight(s, att, def, cid) {
+  if (!questsOn(s)) return 0; const q = CONQUEST[att]; if (!q || def !== q.enemy || !q.side(cid)) return 0;
+  return 0.8 + (P(s, att).unlocked ? 0.8 : 0);
+}
+/** How much more an empire wants its Conquest places once it has the Prestige to win with them. */
+export const conquestK = (s, f) => (questsOn(s) && CONQUEST[f] && P(s, f) && P(s, f).unlocked ? 1.8 : 1);
 /** How far an empire is with its Conquest: { done, places: [[name, held]], clear }. */
 export function conquest(s, f) {
   const q = CONQUEST[f]; if (!q) return null;
   const places = q.places.map((n) => [n, rules(s, f, n)]);
   // Redania: no Nilfgaardian piece north of the Pontar; Nilfgaard: no Redanian soldier south of it.
-  const clear = !enemyPiecesOn(s, q.enemy, q.side);
+  const clear = s.opts.questClear === 'none' || !enemyPiecesOn(s, q.enemy, q.side); // test option questClear: 'none' drops the clear-side condition
   return { name: q.name, places, clear, done: places.every((x) => x[1]) && clear };
 }
 
@@ -92,8 +101,8 @@ export function quest(s, f) {
   }
   if (f === 'church') {
     const t = templesN(s); const T = QT.church; const isle = rules(s, f, 'Temple Isle');
-    return { name: 'The Purifying Flame', tier: t >= T.temples && Q.burned >= T.burned && Q.monBurned >= T.monsters ? TRI : t >= T.endTemples && isle ? END : FAIL,
-      lines: [[`Temples in ${T.temples} regions (${t})`, t >= T.temples], [`Burn ${T.burned} nonhumans (${Q.burned})`, Q.burned >= T.burned], [`Burn ${T.monsters} monsters (${Q.monBurned})`, Q.monBurned >= T.monsters], ['Hold Temple Isle', isle]] };
+    return { name: 'The Purifying Flame', tier: t >= T.temples && Q.burned >= T.burned ? TRI : t >= T.endTemples && isle ? END : FAIL,
+      lines: [[`Temples in ${T.temples} regions (${t})`, t >= T.temples], [`Burn ${T.burned} nonhumans (${Q.burned})`, Q.burned >= T.burned], ['Hold Temple Isle', isle]] };
   }
   if (f === 'vagabond') {
     const ci = ciriPawn(s); const free = !!ci && !ci.taken && !ci.dead; const W = QT.witcher;
@@ -109,9 +118,9 @@ export function quest(s, f) {
   }
   if (f === 'mahakam') {
     const gate = rules(s, f, 'Mahakam'); const verg = rules(s, f, 'Vergen'); const M = QT.mahakam;
-    const halls = count(s, (c) => bldIn(c, 'mahakam', ['citadel', 'market'])); const crowns = (p.ma && p.ma.crowned ? p.ma.crowned.length : 0);
-    return { name: 'Under the Mountain', tier: gate && verg && halls >= M.halls && crowns >= M.crowns ? TRI : gate && halls >= M.endHalls ? END : FAIL,
-      lines: [['Hold the Great Gate', gate], ['Hold Vergen', verg], [`Forges and halls in ${M.halls} regions (${halls})`, halls >= M.halls], [`${M.crowns} council crowns (${crowns})`, crowns >= M.crowns]] };
+    const halls = count(s, (c) => bldIn(c, 'mahakam', ['citadel', 'market']));
+    return { name: 'Under the Mountain', tier: gate && verg && halls >= M.halls ? TRI : gate && halls >= M.endHalls ? END : FAIL,
+      lines: [['Hold the Great Gate', gate], ['Hold Vergen', verg], [`Forges and halls in ${M.halls} regions (${halls})`, halls >= M.halls]] };
   }
   if (f === 'skellige') {
     const isles = ISLES.map((n) => [n, rules(s, f, n)]); const K = QT.skellige;
@@ -121,12 +130,29 @@ export function quest(s, f) {
   }
   if (f === 'wildhunt') {
     const held = !!(p.wh && p.wh.ciri);
-    return { name: 'The Elder Blood', tier: Q.ciriCaught >= QT.hunt.marked || held ? END : FAIL,
-      lines: [[`Capture Ciri ${QT.hunt.marked} times (${Q.ciriCaught})`, Q.ciriCaught >= QT.hunt.marked], ['Then win the Battle of Kaer Morhen: the Doom', Q.doom === 'doom']] };
+    return { name: 'The Elder Blood', tier: Q.ciriCaught >= marked(s) || held ? END : FAIL,
+      lines: [[`Capture Ciri ${QT.hunt.marked} times (${Q.ciriCaught})`, Q.ciriCaught >= marked(s)], ['Then win the Battle of Kaer Morhen: the Doom', Q.doom === 'doom']] };
   }
   return null;
 }
 const RANK = { [TRI]: 2, [END]: 1, [FAIL]: 0 };
+
+// ---------- Guide text (witcher guides, main.js guideHTML) ----------
+export function questGuide(f) {
+  const T = QT; const times = ['no', 'once', 'twice', 'three times', 'four times', 'five times'][T.hunt.marked] || `${T.hunt.marked} times`;
+  const own = {
+    marquise: [`The Emperor's Peace (Conquest): rule Vizima, Novigrad and Tretogor with no Redanian soldier south of the Pontar. Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'You start with two more soldiers in Vizima and two more in Pontaria.', 'Endured: hold Vizima when the war ends.'],
+    eyrie: [`Crown of the North (Conquest): rule Tretogor, Oxenfurt, Novigrad and Ard Carraigh with no Nilfgaardian piece north of the Pontar (Pontaria, Novigrad, Oxenfurt and Temple Isle count as north). Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'Endured: hold Tretogor when the war ends.'],
+    alliance: [`A Homeland. Triumph: rule Dol Blathanna and Brokilon with insurgency in ${T.sco.both} settlements. Endured: rule one of them with insurgency in ${T.sco.one}.`],
+    church: [`The Purifying Flame. Triumph: temples in ${T.church.temples} regions and ${T.church.burned} Scoia'tael or dwarves burned over the war. Endured: temples in ${T.church.endTemples} regions and Temple Isle held.`],
+    vagabond: [`The Path. Triumph: Ciri free and ${T.witcher.contracts} contracts done, or Geralt and Ciri together at Kaer Morhen driving Eredin back. Endured: Ciri free and ${T.witcher.endContracts} contracts done.`, `If the Hunt has caught Ciri ${times}, she flees to Kaer Morhen after her escape. Get your witchers there: if Eredin takes her at Kaer Morhen the world ends, though Vesemir, if he is there, will die in her place once.`],
+    guilds: [`The Free City. Triumph: a trading house in Novigrad with no king ruling it, and trading houses in ${T.guilds.houses} settlements across ${T.guilds.realms} realms. Endured: Novigrad free of kings, or ${T.guilds.endHouses} trading houses.`],
+    mahakam: [`Under the Mountain. Triumph: hold the Great Gate and Vergen with forges and halls in ${T.mahakam.halls} regions. Endured: hold the Gate with ${T.mahakam.endHalls} forges or halls.`],
+    skellige: [`A King Crowned. Triumph: rule Kaer Trolde, Kaer Muire and Spikeroog with ${T.skellige.longhalls} longhalls and ${T.skellige.plunder} plunder. Endured: hold Kaer Trolde with ${T.skellige.endPlunder} plunder.`],
+    wildhunt: [`The Elder Blood. Catch Ciri ${times} and she flees for Kaer Morhen. Take her there and the White Frost comes: the Doom, a victory over every realm.`, `Endured: Ciri caught ${times}, or held aboard Naglfar when the war ends.`],
+  }[f] || [];
+  return [...own, `The war: points are Prestige and no longer end the game. It ends when an empire completes its Conquest, at the Doom, or after round ${T.rounds}, when the best result wins (Triumph, then Endured), with Prestige breaking ties. An ally of a conquering empire who has at least Endured shares the win.`];
+}
 
 // ---------- Ending the game ----------
 function finish(s, f, reason, conq = false) {
@@ -172,7 +198,8 @@ export function noteCiriCaught(s) { if (questsOn(s)) qs(s).ciriCaught++; }
 export function noteCiriFree(s) {
   if (!questsOn(s)) return;
   const Q = qs(s);
-  if (!Q.doom && Q.ciriCaught >= QT.hunt.marked) { Q.doom = 'flight'; log(s, 'Marked by the Hunt, Ciri flees for Kaer Morhen. Eredin will follow.'); }
+  if (!Q.doom && Q.ciriCaught >= marked(s)) { Q.doom = 'flight'; log(s, 'Marked by the Hunt, Ciri flees for Kaer Morhen. Eredin will follow.'); return true; }
+  return false;
 }
 export const inFlight = (s) => questsOn(s) && qs(s).doom === 'flight';
 
@@ -183,5 +210,5 @@ export async function vesemirFalls(s, text) {
   if (p.vb.who === ves.i) { const o = pawns(s).find((w) => w.i !== ves.i); if (o) usePawn(s, o.i); }
   p.team[ves.i].dead = true; p.team[ves.i].loc = null;
   log(s, text);
-  await fx(s, { k: 'witcherDies', w: ves.i, at });
+  await fx(s, { k: 'witcherDies', w: ves.i, at, why: text });
 }

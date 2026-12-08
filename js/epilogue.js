@@ -12,7 +12,7 @@ const id = (name) => (THEME.names ? THEME.names.indexOf(name) : -1);
 const ids = (...names) => names.map(id).filter((c) => c >= 0);
 const place = (cid) => (THEME.names && THEME.names[cid]) || 'that place';
 
-const NAME = { marquise: 'Nilfgaard', eyrie: 'Redania', alliance: "the Scoia'tael", vagabond: 'the Witcher', guilds: 'the Guilds of Novigrad', church: 'the Church of the Eternal Fire', mahakam: 'the dwarves of Mahakam', skellige: 'Skellige' };
+const NAME = { marquise: 'Nilfgaard', eyrie: 'Redania', alliance: "the Scoia'tael", vagabond: 'the Witcher', guilds: 'the Guilds of Novigrad', church: 'the Church of the Eternal Fire', mahakam: 'the dwarves of Mahakam', skellige: 'Skellige', wildhunt: 'the Wild Hunt' };
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 const PLURAL = new Set(['guilds', 'alliance', 'mahakam']); // "the Guilds hold", "Nilfgaard holds"
 const vb3 = (f, one, many) => (PLURAL.has(f) ? many : one);
@@ -45,7 +45,7 @@ export function epilogueScenes(s, full = true) {
   const ledMost = (() => { const n = {}; lead.forEach((f) => { if (f) n[f] = (n[f] || 0) + 1; }); return Object.entries(n).sort((a, b) => b[1] - a[1])[0]; })();
   const lateSteal = ledMost && ledMost[0] !== W && ledMost[1] >= lead.length / 2 && lead.slice(0, -3).filter((f) => f === W).length <= 1;
   const vb = P('vagabond'); const [wName, he, him] = WITCHER[(vb && vb.vb && vb.vb.char) || 'ranger'] || WITCHER.ranger;
-  const nm = (f) => (f === 'vagabond' ? wName : NAME[f]);
+  const nm = (f) => (f === 'vagabond' ? (vb && vb.team ? 'the witchers' : wName) : NAME[f]);
   const seatOf = (f) => (f === 'alliance' ? [s.scoiaHome ?? id('Dol Blathanna')] : ids(SEAT[f]));
   const frameOf = (f) => { const r = ruled(f); return r.length >= 3 ? r : r.length ? [...new Set([...r, ...seatOf(f)])] : seatOf(f); };
   const scenes = [];
@@ -77,6 +77,8 @@ export function epilogueScenes(s, full = true) {
       'The Church of the Eternal Fire came out on top. The priests called it a miracle. The mages, the few left, called it something else, quietly.'],
     mahakam: ['The dwarves won. Nobody saw it coming except the dwarves, who had been saying so for three hundred years.',
       'Mahakam won the war, and the dwarves have not let anyone forget it since. Every tavern from Vergen to Novigrad has a dwarf who will tell you how, at length.'],
+    wildhunt: ['There was no winner. Eredin took her at Kaer Morhen, and the White Frost came down over every realm, every crown and every quarrel alike. I tell this by a fire because fires are all we have left.',
+      'The Hunt won. I say it plainly because there is no gentler way. Ciri fell at Kaer Morhen, and after that the kings had nothing left to fight over but the cold.'],
     skellige: ['Skellige won the war, which surprised everyone, Skellige included. The islanders came for plunder and stayed for the crown.',
       'The islanders won it. They came over the sea for silver and found a whole kingdom lying about unguarded, so they took that too.'],
   };
@@ -91,6 +93,19 @@ export function epilogueScenes(s, full = true) {
     co.length ? pick('co', [`${cap(co.map(nm).join(' and '))} shared in the spoils, as allies do when the winning side remembers them.`, `And ${co.map(nm).join(' and ')}, who had stood beside them through it all, got a seat at the victory feast and a share of the plate.`]) : null,
     s.allyMissed ? `${cap(nm(s.allyMissed))} had been their ally, but stood too far behind when the reckoning came, and got a handshake and nothing else.` : null,
   ], true);
+
+  // ---- The quests (opts.quests): each faction's saga, by its tier ----
+  if (s.questTiers) {
+    const T = s.questTiers; const others = s.players.map((p) => p.f).filter((f) => f !== W && T[f]);
+    const tri = others.filter((f) => T[f] === 'Triumph'); const fail = others.filter((f) => T[f] === 'Failed');
+    const list = (fs) => fs.map(nm).join(', ').replace(/, ([^,]*)$/, ' and $1');
+    add(tri.length ? tri.flatMap(frameOf).slice(0, 6) : null, tri.length ? 1.6 : 1, [
+      tri.length ? pick('qtri', [`${cap(list(tri))} won something too, in their way: what they set out to do, they did.`, `Not every victory wears a crown. ${cap(list(tri))} got exactly what they fought for.`]) : null,
+      fail.length ? pick('qfail', [`${cap(list(fail))} ended the war with nothing they had wanted from it.`, `As for ${list(fail)}: whatever they marched for, they did not find it.`]) : null,
+      s.qs && s.qs.kmWin ? 'And at Kaer Morhen the witchers stood together, Geralt and Ciri side by side, and the Wild Hunt broke against them. I was not there. I wrote the song anyway.' : null,
+      s.qs && s.qs.failsafe ? 'Vesemir died at Kaer Morhen with his sword in his hand, between the King of the Hunt and the girl he had raised. There are worse ways for an old wolf to go.' : null,
+    ], true);
+  }
 
   // ---- Places fought over ----
   const dead = Object.entries(ch.dead || {}).map(([c, n]) => [+c, n]).sort((a, b) => b[1] - a[1]);
