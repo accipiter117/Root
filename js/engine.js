@@ -352,8 +352,8 @@ export function ruler(s, cid) {
   const c = C(s, cid);
   // Holy ground: a temple rules its region, except against a sworn ally holding it in greater strength
   // (Redania keeps its own land; without this the Church took Redania's regions and Redania couldn't answer).
-  if (c.b.some((b) => b && b.f === 'church' && b.t === 'temple')) {
-    const mine = (c.w.church || 0) + c.b.filter((b) => b && b.f === 'church').length;
+  if (c.b.some((b) => b && b.f === 'church' && b.t === 'temple') || c.tok.some((k) => k.f === 'church' && k.t === 'temple')) { // temples are tokens in new campaigns (opts.templeToken)
+    const mine = (c.w.church || 0) + c.b.filter((b) => b && b.f === 'church').length + c.tok.filter((k) => k.f === 'church' && k.t === 'temple').length;
     const ally = s.players.find((p) => p.f !== 'church' && swornAllies(s, 'church', p.f) && (c.w[p.f] || 0) + c.b.filter((b) => b && b.f === p.f).length > mine);
     return ally ? ally.f : 'church';
   }
@@ -820,7 +820,7 @@ export function craftCapacity(s, f) {
     if (f === 'eyrie') cap[suit] += c.b.filter((b) => b && b.f === f && b.t === 'roost').length;
     if (f === 'alliance') cap[suit] += c.tok.filter((t) => t.f === f && t.t === 'symp').length;
     const piece = { guilds: 'trade', church: 'temple', mahakam: 'market', skellige: 'longhall' }[f];
-    if (piece) cap[suit] += c.b.filter((b) => b && b.f === f && b.t === piece).length;
+    if (piece) cap[suit] += c.b.filter((b) => b && b.f === f && b.t === piece).length + (f === 'church' ? c.tok.filter((k) => k.f === f && k.t === piece).length : 0);
   }
   if (f === 'vagabond') {
     const v = P(s, f);

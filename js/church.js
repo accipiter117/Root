@@ -29,11 +29,19 @@ import { battleActs, bestOf, commonScore } from './kit.js';
 
 const SUIT3 = ['fox', 'rabbit', 'mouse'];
 export const riteCap = (s) => minor(s, 'church').scoreCap ?? CHURCH.scoreCap; // 3 when trimmed (opts.minorTrim)
-const temples = (s, suit) => s.board.reduce((n, c) => n + c.b.filter((b) => b && b.f === 'church' && b.t === 'temple' && (!suit || suitOf(c.id) === suit)).length, 0);
-const hasTemple = (s, cid) => C(s, cid).b.some((b) => b && b.f === 'church' && b.t === 'temple');
+// Temples as tokens (Matthew, 8 Dec 2026; opts.templeToken, new campaigns): a temple takes no building
+// space, so the Church no longer fills the plots Redania needs for outposts. One temple a region.
+const tokTemple = (s) => !!(s.opts && s.opts.templeToken);
+const isTemple = (x) => x && x.f === 'church' && x.t === 'temple';
+const temples = (s, suit) => s.board.reduce((n, c) => n + (!suit || suitOf(c.id) === suit ? c.b.filter(isTemple).length + c.tok.filter(isTemple).length : 0), 0);
+const hasTemple = (s, cid) => C(s, cid).b.some(isTemple) || C(s, cid).tok.some(isTemple);
 const churchHere = (s, cid) => warriors(s, cid, 'church') > 0 || hasTemple(s, cid);
 const conspiracyCost = (ch) => Math.max(1, CHURCH.conspiracy - (ch.great ? 1 : 0));
-function placeTemple(s, cid) { const c = C(s, cid); const i = c.b.indexOf(null); if (i < 0) return false; c.b[i] = { t: 'temple', f: 'church' }; return true; }
+function placeTemple(s, cid) {
+  const c = C(s, cid);
+  if (tokTemple(s)) { if (hasTemple(s, cid)) return false; c.tok.push({ t: 'temple', f: 'church' }); return true; }
+  const i = c.b.indexOf(null); if (i < 0) return false; c.b[i] = { t: 'temple', f: 'church' }; return true;
+}
 
 export async function setup(s) {
   const p = P(s, 'church');
@@ -78,7 +86,7 @@ export async function turn(s) {
     if (a.type === 'crusade') await battle(s, 'church', a.def, a.cid);
     else if (a.type === 'crusadeMarch') { const n2 = warriors(s, a.from, 'church'); await moveWarriors(s, 'church', a.from, a.cid, n2); if (warriors(s, a.cid, 'church') && enemiesIn(s, a.cid, 'church').includes(a.def)) await battle(s, 'church', a.def, a.cid); }
     else if (a.type === 'convert') { C(s, a.cid).w[a.def]--; fell(s, a.cid, a.def, 1, undefined, 'church'); C(s, a.cid).w.church = (C(s, a.cid).w.church || 0) + 1; log(s, `A ${fname(a.def)} soldier in ${cname(a.cid)} takes up the Fire.`); await fx(s, { k: 'recruit', f: 'church', cids: [a.cid] }); }
-    else if (a.type === 'purge') { const b = await removePieceAt(s, a.cid, 'b', a.i, 'church'); log(s, `The Church burns the ${b.t} in ${cname(a.cid)}.`); if (temples(s, suitOf(a.cid)) < CHURCH.temples) { placeTemple(s, a.cid); await fx(s, { k: 'build', f: 'church', cid: a.cid }); } addVP(s, 'church', 1, 'pyres'); }
+    else if (a.type === 'purge') { const b = await removePieceAt(s, a.cid, 'b', a.i, 'church'); log(s, `The Church burns the ${b.t} in ${cname(a.cid)}.`); if (temples(s, suitOf(a.cid)) < CHURCH.temples && !hasTemple(s, a.cid)) { placeTemple(s, a.cid); await fx(s, { k: 'build', f: 'church', cid: a.cid }); } addVP(s, 'church', 1, 'pyres'); }
     await step(s);
   }
   s.ts.phase = 'Daylight'; await fx(s, { k: 'phase', f: s.players[s.cur].f, ph: 'Daylight' });
@@ -89,7 +97,7 @@ export async function turn(s) {
     for (const k of p.hand) {
       if (ch.used.includes(k.id)) continue;
       if (k.suit !== 'bird') {
-        if (temples(s, k.suit) < CHURCH.temples) for (const c of s.board) if (matches(k, suitOf(c.id)) && (rules(s, c.id, 'church') || (warriors(s, c.id, 'church') && !c.b.some((b) => b && b.f && b.f !== 'church'))) && openSlots(s, c.id) > 0 && !hasTemple(s, c.id)) acts.push({ type: 'temple', cid: c.id, card: k.id, path: [{ v: 'Temple', label: 'Build a temple (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
+        if (temples(s, k.suit) < CHURCH.temples) for (const c of s.board) if (matches(k, suitOf(c.id)) && (rules(s, c.id, 'church') || (warriors(s, c.id, 'church') && !c.b.some((b) => b && b.f && b.f !== 'church'))) && (tokTemple(s) || openSlots(s, c.id) > 0) && !hasTemple(s, c.id)) acts.push({ type: 'temple', cid: c.id, card: k.id, path: [{ v: 'Temple', label: 'Build a temple (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
         if (supplyOf(s, 'church') > 0) for (const c of s.board) if (hasTemple(s, c.id) && suitOf(c.id) === k.suit) acts.push({ type: 'recruit', cid: c.id, card: k.id, path: [{ v: 'Recruit', label: 'Recruit two of the Faithful (reveal a card)' }, { v: 'c' + c.id, label: cname(c.id), clearing: c.id }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
         if (temples(s, k.suit)) acts.push({ type: 'score', card: k.id, path: [{ v: 'Score', label: 'Hold a rite (spend a card to score)' }, { v: 'k' + k.id, label: `${cardLabel(k)}: ${Math.min(riteCap(s), temples(s, k.suit))} VP`, card: k.id }] });
       } else acts.push({ type: 'sacrifice', card: k.id, path: [{ v: 'Sacrifice', label: 'Ordain a witch hunter (spend a monster card)' }, { v: 'k' + k.id, label: cardLabel(k), card: k.id }] });
