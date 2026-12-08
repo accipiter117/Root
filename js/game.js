@@ -6,6 +6,7 @@ import { treasuryTurnStart } from './treasury.js';
 import { monstersRoundStart, monstersTurnStart, seasonRoundStart } from './monsters.js';
 import { huntRoundStart } from './hunt.js';
 import { questsRoundStart } from './quests.js';
+import { dipRoundStart } from './diplomacy.js';
 import * as eyrie from './eyrie.js';
 import * as alliance from './alliance.js';
 import * as vagabond from './vagabond.js';
@@ -69,7 +70,7 @@ export async function playLoop(s, hooks = {}) {
       log(s, `— Round ${s.round}: ${fname(p.f)} —`);
       await fx(s, { k: 'turn', f: p.f });
       if (s.cur === s.first) chronRound(s);
-      if (s.cur === s.first) questsRoundStart(s); // a Conquest held a full round, or the last round: the war ends (quests.js)
+      if (s.cur === s.first) { questsRoundStart(s); dipRoundStart(s); } // a Conquest held a full round, or the last round: the war ends (quests.js)
       if (s.cur === s.first) { const was = s.season; await seasonRoundStart(s); if (s.season !== was && was) await lairsSeasonTurn(s); }
       await huntRoundStart(s);
       await monstersRoundStart(s);

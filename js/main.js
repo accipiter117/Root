@@ -1,5 +1,7 @@
 import { applyCursors } from './cursor.js';
 import { questsOn, quest, QT, questGuide } from './quests.js';
+import { openDiplomacy, dipShowing } from './dipui.js';
+import { attitude, moodOf, warsOf, dipOn } from './diplomacy.js';
 import { COURT, courtOf, loadCourt, courtReady, courtHas, courtLen, courtDims, courtFrame } from './court.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
@@ -365,6 +367,7 @@ function useTheme(id, map, cmap) { applyTheme(id, map, cmap); applyCursors(id ==
   for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
 // ---------- Faction guides ----------
+const DIP_GUIDE = ['Once you reach 100 Prestige you can send envoys, two a Day: the Diplomacy action opens the leader screen, with your ruler and theirs face to face.', 'Put anything on the table both ways: cards (the least useful in hand), coin, a truce for 3 rounds, an alliance, or a war pact that sends them against a third faction for 3 rounds (march with them, or just pay them: a bribe).', 'Their mood counts: sworn ties, alliances, soldiers you have killed and buildings you have burned (grievances fade each round), and gifts. Asking for something for nothing is a demand for tribute, which only fear will win.', 'The deal costs Prestige when it is struck: 2, plus 2 for a truce, 3 for an alliance, 4 for a war pact and 2 for tribute. A refused envoy costs 1. "What would it take?" adds what they want.', 'The bots use it too: anyone close to completing a Conquest will find others paid to march against them.'];
 function guideHTML(f) {
   const g = GUIDES[f];
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -372,7 +375,7 @@ function guideHTML(f) {
   let h = `<h2 style="color:${FACTIONS[f].color === '#2e2d35' ? '#2a2830' : FACTIONS[f].color}">${esc(g.title)}</h2><p class="gd-tag">${esc(g.tag)}. ${esc(g.who)}</p>`;
   const qOn = CONT() && (S && S.phase !== 'setup' ? questsOn(S) : pick.quests);
   if (!qOn) h += `<p class="gd-rule"><b>Winning.</b> ${esc(WIN_GUIDE.replace('35 VP', CONT() ? `${RULES.winVP} VP (the campaign)` : `${(S && S.phase !== 'setup' && S.opts && S.opts.winVP) || pick.len || RULES.winVP} VP (set by the game length)`))}</p>`;
-  if (qOn) h += `<h4>Your goal (quests)</h4>${li(questGuide(f))}`;
+  if (qOn) h += `<h4>Your goal (quests)</h4>${li(questGuide(f))}<h4>Diplomacy</h4>${li(DIP_GUIDE)}`;
   const cg = CONT() && g.campaign; // the campaign's own setup and scoring, where they differ
   h += `<h4>Setup${cg && cg.setup ? ' (campaign)' : ''}</h4>${li((cg && cg.setup) || g.setup)}`;
   if (g.witchers) h += `<h4>Witchers</h4>${rules(g.witchers)}`;
@@ -2203,6 +2206,7 @@ function popHTML(p) {
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
   h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
   if (questsOn(S)) h += questHTML(p);
+  if (dipOn(S) && me && p !== me) { const a = attitude(S, p.f, me.f); const w = warsOf(S, p.f).map((x) => FACTIONS[x.target].name); h += `<div class="row">Towards you: <b>${moodOf(a)}</b>${w.length ? ` · at war with ${esc(w.join(', '))}` : ''}</div>`; }
   h += `<div class="pp-sec">${questsOn(S) ? 'Prestige' : 'Points'} so far</div>${vpBar(p)}`;
   h += `<div class="pp-sec">Pieces</div>${piecesHTML(p)}`;
   if (p.f !== 'marquise') h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`; // Nilfgaard's board is all in Pieces
@@ -2216,6 +2220,7 @@ function popHTML(p) {
 // ---- What each action does (hover an action button) ----
 const RIFT_TAIL = ' Name it right and the rift closes for 1 VP. Name it wrong and the card is lost, but the rift shows everyone what it holds. Rifts open in winter, oldest first; unopened ones vanish in spring.';
 const ACT_HELP = [
+  [/^diplomacy$/i, () => 'Send an envoy (two a Day): trade cards and coin, sign a truce or an alliance, or pay another faction to march on a third. Opens at 100 Prestige; the deal costs Prestige when it is struck, and a refused envoy costs 1.'],
   [/^pay the scoia/i, () => "Emperor's gold: pay the Scoia'tael a card to strike a building or token of Redania, the Church or the Guilds in one settlement. If they destroy one there before their next turn ends, by battle or Uprising, they keep the card and score 1 VP; otherwise it comes back to you. One open at a time."],
   [/^name it: raid/i, () => 'Raid: when it opens, 3 Red Riders appear here and 1 in each neighbouring region with no monster. They strike whoever stands with them and ride towards the Witcher each winter round.' + RIFT_TAIL],
   [/^name it: white frost/i, () => 'White Frost: when it opens, this region freezes until spring. Nobody can move in or out.' + RIFT_TAIL],
@@ -2349,6 +2354,7 @@ function render() {
   syncHudIdle();
   syncSeason();
   renderRecap();
+  if (pending && /^diplo/.test(pending.prompt.type) && !dipShowing()) { const pd = pending; openDiplomacy(S, pd.f, pd.prompt.type === 'diplomacy' ? 'propose' : 'offer', pd.prompt.prop, (val) => { if (pending !== pd) return; pending = null; pd.resolve(val); render(); }); }
   renderMap(); renderPhase(); renderEdict(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones(); syncVP();
 }
 
@@ -2809,6 +2815,12 @@ async function fxBody(s, e, sc) {
     el.innerHTML = `<div class="sb-t">The Hunt has Ciri</div><div class="sb-s">Eredin drags her through the Portal. She will slip their grip in two rounds, or when winter ends.</div>`;
     ($('mapWrap') || document.body).appendChild(el);
     await sleep(Math.max(1800, 3200 * sc)); el.classList.add('out'); await sleep(600); el.remove();
+    return;
+  }
+  if (e.k === 'diplo') { // an envoy's deal struck or refused: a toast with both sigils
+    const sg = (f) => sigil(f, FACTIONS[f].color, 18, true);
+    toast(`${sg(e.from)} ${esc(FACTIONS[e.from].name)} ${e.ok ? 'and' : '&rarr;'} ${sg(e.to)} ${esc(FACTIONS[e.to].name)}: ${e.ok ? 'a deal is struck' : 'the envoy is refused'}. <small>${esc(e.text)}</small>`, e.ok);
+    await sleep(Math.max(600, 1400 * sc));
     return;
   }
   if (e.k === 'questBanner') { // a turn in the Doom chain (quests.js): the camera goes there, whoever's turn it is

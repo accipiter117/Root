@@ -1195,3 +1195,33 @@ body.cont #hud .pchip.now.p2 { background: linear-gradient(#7e6fae, #3d3a6e); co
 #mOff .moff { font-size: .82em; opacity: .85; }
 #mOff .moff.ready { color: #a9c98a; opacity: 1; }
 #mOff .moff.saving { color: #e3c98a; }
+
+/* Diplomacy (js/dipui.js): the leader screen, two rulers face to face over the negotiating table. */
+#dipPop { position: fixed; inset: 0; z-index: 70; background: radial-gradient(ellipse at 50% 40%, rgba(30, 22, 14, .78), rgba(6, 4, 3, .94)); display: flex; align-items: center; justify-content: center; font-family: 'IM Fell English', Georgia, serif; color: #efe4c6; }
+#dipPop.hidden { display: none; }
+.dp-box { display: flex; width: min(1180px, 96vw); height: min(720px, 94vh); background: linear-gradient(#2a2118, #1a140e); border: 2px solid #7a6238; border-radius: 10px; box-shadow: 0 18px 60px rgba(0, 0, 0, .7); overflow: hidden; }
+.dp-list { width: 230px; flex: none; border-right: 1px solid #4b3c24; overflow-y: auto; padding: 8px; background: rgba(0, 0, 0, .2); }
+.dp-f { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; color: inherit; padding: 6px; margin-bottom: 4px; font: inherit; cursor: var(--cur-ptr, pointer); }
+.dp-f span { display: flex; flex-direction: column; } .dp-f small { color: #b7a57c; font-size: 12px; }
+.dp-f.on { border-color: #c9a45a; background: rgba(201, 164, 90, .12); } .dp-f:disabled { opacity: .45; cursor: default; } .dp-f.on:disabled { opacity: 1; }
+.dp-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.dp-scene { flex: 1; display: flex; align-items: flex-end; justify-content: space-between; padding: 10px 28px 0; background: radial-gradient(ellipse at 50% 100%, rgba(201, 140, 70, .22), transparent 70%); position: relative; min-height: 0; }
+.dp-stage { display: flex; flex-direction: column; align-items: center; width: 30%; height: 100%; justify-content: flex-end; }
+.dp-fig { height: 88%; max-height: 360px; image-rendering: pixelated; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .6)); }
+.dp-fig.flip { transform: scaleX(-1); }
+.dp-name { font-family: 'Fell SC', Georgia, serif; font-size: 17px; text-align: center; padding: 4px 0 8px; } .dp-name small { display: block; font-size: 12px; color: #b7a57c; }
+.dp-say { flex: 1; align-self: center; margin: 0 10px; background: #e9dcb8; color: #2a1f12; border-radius: 8px; padding: 12px 16px; font-size: 17px; line-height: 1.35; position: relative; box-shadow: 0 4px 14px rgba(0, 0, 0, .4); }
+.dp-say::after { content: ''; position: absolute; right: -12px; bottom: 22px; border: 8px solid transparent; border-left: 12px solid #e9dcb8; }
+.dp-say p { margin: 6px 0 0; } .dp-mood { font-size: 13px; color: #6b5636; }
+.dp-table { display: flex; gap: 12px; padding: 12px 16px; border-top: 1px solid #4b3c24; background: rgba(0, 0, 0, .25); }
+.dp-col { width: 220px; flex: none; } .dp-col h4 { margin: 0 0 6px; font-family: 'Fell SC', Georgia, serif; font-weight: normal; color: #e8d39d; }
+.dp-row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; } .dp-row small { color: #9c8b66; }
+.dp-step { display: inline-flex; align-items: center; gap: 6px; } .dp-step button { width: 26px; height: 26px; border-radius: 5px; border: 1px solid #7a6238; background: #3a2d1d; color: #efe4c6; font-size: 16px; cursor: var(--cur-ptr, pointer); } .dp-step button:disabled { opacity: .35; }
+.dp-step b { min-width: 18px; text-align: center; }
+.dp-terms { flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 0 12px; border-left: 1px solid #4b3c24; border-right: 1px solid #4b3c24; font-size: 15px; }
+.dp-terms select { font: inherit; background: #3a2d1d; color: #efe4c6; border: 1px solid #7a6238; border-radius: 4px; }
+.dp-foot { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid #4b3c24; flex-wrap: wrap; }
+.dp-verdict { flex: 1; font-size: 16px; color: #e0a87a; } .dp-verdict.ok { color: #a8d88a; } .dp-fee { font-size: 13px; color: #9c8b66; }
+.dp-foot button { font: 15px 'Fell SC', Georgia, serif; padding: 6px 14px; border-radius: 6px; border: 1px solid #7a6238; background: #3a2d1d; color: #efe4c6; cursor: var(--cur-ptr, pointer); }
+.dp-foot button:disabled { opacity: .4; cursor: default; } .dp-foot .dp-yes { background: #4f6a2c; border-color: #8fb05a; } .dp-foot .dp-no { background: #6a2c2c; border-color: #b05a5a; }
+body.m .dp-list { width: 150px; } body.m .dp-table { flex-wrap: wrap; } body.m .dp-col { width: 46%; } body.m .dp-say { font-size: 14px; }

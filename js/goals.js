@@ -11,7 +11,10 @@
 import { THEME } from './theme.js';
 import { warriors, ruler } from './engine.js';
 import { ADJ } from './data.js';
-import { conquestFight, conquestK } from './quests.js';
+import { conquestFight, conquestK, isNorth, isSouth } from './quests.js';
+import { allied, swornAllies } from './relations.js';
+const allyPair = (s, a, b) => allied(s, a, b) || swornAllies(s, a, b);
+import { warBattle, warMarch } from './diplomacy.js';
 
 export const goalsOn = (s) => !!(s && s.opts && s.opts.goals && s.opts.map === 'continent');
 
@@ -77,17 +80,80 @@ export function goalsOf(s, f) {
 }
 const goalAt = (s, f, cid) => goalsOf(s, f).find((g) => g.cid === cid) || null;
 
-// Biggest army here among those f won't share with.
+// Biggest army here among those f won't share with (with quests, buildings count too, as they do for rule).
 function rivalMax(s, f, cid, share) {
-  let m = 0;
-  for (const p of s.players) if (p.f !== f && p.f !== 'vagabond' && !share.includes(p.f)) m = Math.max(m, warriors(s, cid, p.f));
+  let m = 0; const q = s.opts.quests; const c = s.board[cid];
+  for (const p of s.players) if (p.f !== f && p.f !== 'vagabond' && p.f !== 'wildhunt' && !share.includes(p.f)) m = Math.max(m, warriors(s, cid, p.f) + (q ? c.b.filter((b) => b && b.f === p.f).length : 0));
   return m;
+}
+// ---- Conquest planner (quests, the two empires) ----
+// For each Conquest place an empire doesn't rule: how many more pieces it needs there, and what blocks
+// it. A Church temple makes holy ground nobody but the Church (or Redania, its sworn ally, in greater
+// strength) can rule, so Nilfgaard must burn it first.
+const CONQ_PLACES = { marquise: ['Vizima', 'Novigrad', 'Tretogor'], eyrie: ['Tretogor', 'Oxenfurt', 'Novigrad', 'Ard Carraigh'] };
+const templeAt = (s, cid) => s.board[cid].tok.some((t) => t.t === 'temple' && t.f === 'church') || s.board[cid].b.some((b) => b && b.t === 'temple');
+const ENEMY = { marquise: 'eyrie', eyrie: 'marquise' };
+export function conquestTargets(s, f) {
+  if (!s.opts.quests || !CONQ_PLACES[f]) return [];
+  const out = CONQ_PLACES[f].map(idOf).filter((cid) => cid >= 0 && ruler(s, cid) !== f).map((cid) => {
+    const c = s.board[cid]; const mine = warriors(s, cid, f) + c.b.filter((b) => b && b.f === f).length;
+    return { cid, gap: Math.max(1, rivalMax(s, f, cid, []) - mine + 1), temple: f === 'marquise' && templeAt(s, cid) };
+  });
+  // The enemy empire's soldiers (and, for Redania, its buildings) on our side of the Pontar must go too.
+  const e = ENEMY[f];
+  for (const c of s.board) if ((f === 'eyrie' ? isNorth(c.id) : isSouth(c.id)) && !out.some((t) => t.cid === c.id)) {
+    const n = (c.w[e] || 0) + (f === 'eyrie' ? c.b.filter((b) => b && b.f === e).length : 0);
+    if (n > 0) out.push({ cid: c.id, gap: Math.max(1, n - warriors(s, c.id, f) + 1), temple: false, clear: true });
+  }
+  return out;
+}
+// The capital: Vizima for Nilfgaard, Tretogor for Redania. When enemies gather beside it, soldiers come home.
+const CAPITAL = { marquise: 'Vizima', eyrie: 'Tretogor' };
+function capitalDanger(s, f) {
+  const cid = idOf(CAPITAL[f] || ''); if (cid < 0) return null;
+  let foe = 0; for (const n of [cid, ...ADJ[cid]]) for (const p of s.players) if (p.f !== f && p.f !== 'vagabond' && p.f !== 'wildhunt' && !allyPair(s, f, p.f)) foe = Math.max(foe, warriors(s, n, p.f));
+  const mine = warriors(s, cid, f) + s.board[cid].b.filter((b) => b && b.f === f).length;
+  return foe > mine - 1 ? { cid, need: foe - mine + 2 } : null;
+}
+// The empire's one objective of the moment: the missing Conquest place with the smallest gap (Nilfgaard
+// leaves a temple's holy ground till last). From round CRUSADE, or once unlocked, every army marches
+// towards it (a step nearer scores), gathers beside it and strikes in strength.
+const CRUSADE = 8;
+const DIST = new Map();
+function distTo(cid) {
+  const kk = `${ADJ.length}:${ADJ[0] && ADJ[0].join()}:${cid}`; // the map can change between games
+  if (DIST.has(kk)) return DIST.get(kk);
+  const d = new Map([[cid, 0]]); const q = [cid];
+  while (q.length) { const x = q.shift(); for (const n of ADJ[x]) if (!d.has(n)) { d.set(n, d.get(x) + 1); q.push(n); } }
+  DIST.set(kk, d); return d;
+}
+export function crusadeTarget(s, f) {
+  const P0 = s.players.find((p) => p.f === f); if (!P0 || !(P0.unlocked || s.round >= CRUSADE)) return null;
+  const ts = conquestTargets(s, f); if (!ts.length) return null;
+  return ts.slice().sort((a, b) => (a.temple - b.temple) || (a.gap - b.gap))[0];
+}
+function conquestMoveBonus(s, f, m) {
+  let v = 0; const P0 = s.players.find((p) => p.f === f); const k = P0 && P0.unlocked ? 1.6 : 1;
+  const cr = crusadeTarget(s, f);
+  const cap = s.opts.quests && CAPITAL[f] ? capitalDanger(s, f) : null;
+  if (cap && m.to === cap.cid) v += 1.8 * Math.min(1, m.n / cap.need);
+  if (cap && m.from === cap.cid) v -= 2;
+  if (cr && m.n >= 2) { const d = distTo(cr.cid); const a = d.get(m.from) ?? 99; const b = d.get(m.to) ?? 99; if (b < a && a <= 5) v += 0.8 * k * Math.min(1, m.n / 3); }
+  for (const t of conquestTargets(s, f)) {
+    if (m.to === t.cid) v += (m.n >= t.gap ? 2.2 : m.n >= t.gap - 1 ? 1 : 0.2) * k; // strike in strength, or nearly so
+    else if (ADJ[t.cid].includes(m.to) && ruler(s, m.to) === f && !ADJ[t.cid].includes(m.from) && m.from !== t.cid) v += 0.5 * k; // gather next door
+  }
+  return v;
+}
+function conquestBattleBonus(s, att, def, cid) {
+  const t = conquestTargets(s, att).find((x) => x.cid === cid); if (!t) return 0;
+  return 1.4 + (t.temple && def === 'church' ? 1.6 : 0);
 }
 
 /** Extra score for a march (added in aiutil scoreMove). */
 export function goalMove(s, f, m) {
   if (!goalsOn(s)) return 0;
-  let v = 0;
+  let v = s.opts.quests ? warMarch(s, f, m.to) + conquestMoveBonus(s, f, m) : 0;
   const rh = s.opts.redHunt && RED_HUNT[f];
   if (rh && outpostAt(s, m.to) && m.n >= Math.max(2, warriors(s, m.to, 'eyrie'))) v += rh.march; // march on an outpost in strength
   const to = goalAt(s, f, m.to);
@@ -108,7 +174,7 @@ export function goalMove(s, f, m) {
 /** Extra score for a battle (added in aiutil battleValue). */
 export function goalBattle(s, att, def, cid) {
   if (!goalsOn(s) || def === 'monster') return 0;
-  let v = ((HATE[att] && HATE[att][def]) || 0) + (s.opts.quests ? conquestFight(s, att, def, cid) : 0);
+  let v = ((HATE[att] && HATE[att][def]) || 0) + (s.opts.quests ? conquestFight(s, att, def, cid) + warBattle(s, att, def) + conquestBattleBonus(s, att, def, cid) : 0);
   const rh = s.opts.redHunt && def === 'eyrie' && RED_HUNT[att];
   if (rh) v += rh.fight + (outpostAt(s, cid) ? rh.outpost : 0);
   const g = goalAt(s, att, cid);

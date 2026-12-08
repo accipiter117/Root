@@ -49,6 +49,8 @@ export const UPGRADES = {
 
 const TR = (s, f) => { const p = P(s, f); return p ? (p.tr ||= { c: 0, ups: [], levy: 0 }) : null; };
 export function coins(s, f) { const p = P(s, f); if (!p) return 0; return f === 'guilds' && p.gu ? p.gu.coin : TR(s, f).c; }
+/** Coin changing hands (diplomacy.js). */
+export function moveCoins(s, from, to, n) { n = Math.min(n, coins(s, from)); if (n <= 0) return; setCoins(s, from, coins(s, from) - n); setCoins(s, to, coins(s, to) + n); }
 function setCoins(s, f, n) { const p = P(s, f); if (f === 'guilds' && p.gu) p.gu.coin = n; else TR(s, f).c = n; }
 export const coinWord = (f, n) => `${n} ${COIN[f] || 'coin'}`;
 /** Has faction f bought an upgrade with effect `eff`? */

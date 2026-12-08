@@ -74,6 +74,7 @@ export function dealsTurnStart(s, f) {
     s.loans.splice(s.loans.indexOf(l), 1);
   }
   d.pacts = d.pacts.filter((p) => {
+    if (p.until !== undefined) { if (s.round > p.until) { log(s, `The truce between ${fname(p.a)} and ${fname(p.b)} ends.`); return false; } return true; } // diplomacy's truces last whole rounds
     if (p.by === f && p.made < s.turn) { log(s, `The pact between ${fname(p.a)} and ${fname(p.b)} ends.`); return false; }
     return true;
   });

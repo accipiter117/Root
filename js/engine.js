@@ -7,6 +7,7 @@ import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
 import { THEME } from './theme.js';
+import { diploActions, applyDiplo, dipPick, noteGrief } from './diplomacy.js';
 import { questsOn, qs, noteFell, noteMonsterSlain, noteContract, noteUnlock, noteCiriCaught, noteCiriFree, inFlight, kaerMorhen, doom, questsRoundStart } from './quests.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween, claimCommission } from './deals.js';
 import { cardValue, threatNear } from './aiutil.js';
@@ -159,6 +160,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
   if (!p.human) {
     const outer = TRACE.cur; TRACE.cur = ctl.report && !outer ? [] : null;
     let via = 'treasury'; let a = treasuryPick(s, f, actions, threatNear);
+    if (!a) { via = 'diplomacy'; a = dipPick(s, f, actions); }
     if (!a) { via = 'deal'; a = dealPick(s, f, actions, cardValue); }
     if (!a) { via = 'ai'; a = ctl.ai[f].pickAction(botView(s, f), actions, ctx); }
     const sc = TRACE.cur; TRACE.cur = outer;
@@ -398,6 +400,7 @@ export function vpSource(why = '') {
   if (/Emperor's gold/.test(why)) return "Emperor's gold";
   if (/Francesca|deep veins/.test(why)) return 'Upgrades';
   if (/Wild Hunt|rift|Ciri|routed/.test(why)) return 'Wild Hunt';
+  if (/^diplomacy/.test(why)) return 'Diplomacy';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath|breaking an alliance/.test(why)) return 'Oathbreaking';
@@ -565,7 +568,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   if (kind === 'b') {
     const b = c.b[idx];
     c.b[idx] = null;
-    if (b.f) report(s, 'piece', { f: b.f, t: b.t, cid, by: by || null });
+    if (b.f) { report(s, 'piece', { f: b.f, t: b.t, cid, by: by || null }); noteGrief(s, b.f, by, 3); }
     log(s, `${fname(b.f)} ${b.t} in ${cname(cid)} is removed.`);
     if (b.f && by && by !== b.f && s.opts?.loseOnRemove) addVP(s, b.f, -s.opts.loseOnRemove, `lost a ${b.t}`);
     // Witcher ruleset (test option campLoss): losing a base costs the Alliance 1 VP, plus 1 for every sympathetic clearing of its suit.
@@ -589,7 +592,7 @@ export async function removePieceAt(s, cid, kind, idx, by) {
   if (c.tok[idx] && c.tok[idx].t === 'eredin') { await eredinRemoved(s, cid, by); return null; } // Eredin never dies: he routes to Naglfar
   if (palaceFixed(s, c.tok[idx])) { log(s, `${c.tok[idx].t === 'hold' ? 'The Great Gate of Mahakam' : 'The Imperial Palace'} in ${cname(cid)} stands.`); return null; } // part of the city: it can't be destroyed
   const t = c.tok.splice(idx, 1)[0];
-  if (t && t.f) report(s, 'piece', { f: t.f, t: t.t, cid, by: by || null });
+  if (t && t.f) { report(s, 'piece', { f: t.f, t: t.t, cid, by: by || null }); noteGrief(s, t.f, by, 2); }
   if (t.t === 'jarl') { // the Jarl can't be killed: he falls back to Kaer Trolde (or stays, if this is Kaer Trolde)
     const home = THEME.start && THEME.start.skelligeHome !== undefined ? THEME.start.skelligeHome : cid;
     C(s, home).tok.push(t); log(s, `The Jarl is driven out of ${cname(cid)} and falls back to ${cname(home)}.`); return t;
@@ -621,7 +624,7 @@ async function baseRemoved(s, suit) {
 const FELL_BY = { by: null };
 export function fell(s, cid, f, n, t, by) {
   if (n > 0 && f !== 'monster') report(s, 'dead', { f, n, cid, by: by === undefined ? FELL_BY.by : by });
-  if (n > 0 && f !== 'monster') noteFell(s, f, n, by === undefined ? FELL_BY.by : by);
+  if (n > 0 && f !== 'monster') { noteFell(s, f, n, by === undefined ? FELL_BY.by : by); noteGrief(s, f, by === undefined ? FELL_BY.by : by, n); }
   if (n <= 0 || !s.opts || s.opts.ruleset !== 'witcher') return;
   const L = (s.fallen ||= []);
   const same = L.find((x) => x.c === cid && x.f === f && x.r === s.round && x.t === t);
@@ -933,12 +936,14 @@ export function commonDaylightActions(s, f) {
   if (p.human) for (const key of p.crafted) acts.push({ type: 'unCraft', key, path: [{ v: 'Unlast', label: 'Discard a Lasting card' }, { v: 'k' + key, label: CARD_INFO[key] ? CARD_INFO[key].name : key }] });
   acts.push(...dealActions(s, f));
   acts.push(...treasuryActions(s, f)); // the campaign's treasury (js/treasury.js)
+  acts.push(...diploActions(s, f)); // envoys, once 100 Prestige is reached (js/diplomacy.js)
   return acts;
 }
 export async function applyCommon(s, f, a) {
   const p = P(s, f);
   if (await applyDeal(s, f, a)) return true;
   if (await applyTreasury(s, f, a)) return true;
+  if (await applyDiplo(s, f, a)) return true;
   if (a.type === 'unCraft') {
     dropCrafted(s, f, a.key);
     log(s, `${fname(f)} discard ${CARD_INFO[a.key] ? CARD_INFO[a.key].name : a.key}.`);
