@@ -20,6 +20,16 @@ const GOALS = {
   eyrie: [['Tretogor', 1, ['church']], ['Oxenfurt', 1, ['church']], ['Novigrad', 1, ['church'], 'vital'], ['Rinde', 0.25, ['church']], ['Baldhorn', 0.25, ['church']], ['Drakenborg', 0.25, ['church']], ['Vergen', 0.3, ['church']]],
   marquise: [['Novigrad', 1, [], 'later']],
 };
+// Quest places (opts.quests): what each faction's quest asks it to rule.
+const QUEST_GOALS = {
+  marquise: [['Vizima', 1.3], ['Novigrad', 1.3, 'later'], ['Tretogor', 1.3, 'later']],
+  eyrie: [['Tretogor', 1.3], ['Oxenfurt', 1.3], ['Novigrad', 1.3], ['Ard Carraigh', 1.3]],
+  alliance: [['Dol Blathanna', 1.4], ['Brokilon', 1.4]],
+  church: [['Temple Isle', 1.3]],
+  guilds: [['Novigrad', 1.3]],
+  mahakam: [['Mahakam', 2], ['Vergen', 1.3]],
+  skellige: [['Kaer Trolde', 1.3], ['Kaer Muire', 1.3], ['Spikeroog', 1.3]],
+};
 // Early spread for Nilfgaard (to round EARLY), only into regions nobody else holds.
 const EARLY = 5;
 const SOUTH_WEST = ['Gors Velen', 'Velen', 'Brugge', 'Thanedd'];
@@ -54,6 +64,12 @@ export function goalsOf(s, f) {
       if (s.players.some((p) => p.f !== f && p.f !== 'vagabond' && warriors(s, cid, p.f) > 0)) continue; // uncontested only
       out.push({ cid, w: 0.8, share: [] });
     }
+  }
+  if (s.opts.quests) for (const [name, w, after] of QUEST_GOALS[f] || []) { // the quest overlay: a slightly stronger pull than the VP play (quests.js)
+    const cid = idOf(name); if (cid < 0) continue;
+    if (after === 'later' && s.round <= EARLY) continue;
+    const g = out.find((x) => x.cid === cid);
+    if (g) g.w = Math.max(g.w, w); else out.push({ cid, w, share: (GOALS[f] || []).find((x) => x[0] === name)?.[2] || [] });
   }
   return out;
 }

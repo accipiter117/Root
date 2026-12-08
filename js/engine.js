@@ -7,6 +7,7 @@ import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
 import { THEME } from './theme.js';
+import { questsOn, qs, noteFell, noteMonsterSlain, noteContract, noteUnlock, noteCiriCaught, noteCiriFree, inFlight, kaerMorhen, doom, questsRoundStart } from './quests.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween, claimCommission } from './deals.js';
 import { cardValue, threatNear } from './aiutil.js';
 import { treasuryActions, applyTreasury, treasuryPick, battleBonus, levyOf, hasUp } from './treasury.js';
@@ -414,6 +415,7 @@ export function addVP(s, f, n, why) {
   const d = p.vp - before;
   if (d) { const src = (s.vpSrc ||= {}); const k = vpSource(why); (src[f] ||= {})[k] = (src[f][k] || 0) + d; report(s, 'vp', { f, d, why: why || '', src: k, total: p.vp }); }
   if (why && n) log(s, `${fname(f)} ${n > 0 ? 'scores' : 'loses'} ${Math.abs(n)} VP (${why}).`);
+  if (questsOn(s)) { noteUnlock(s, p); return; } // quests: VP is Prestige and never ends the game by itself (quests.js)
   const goal = (s.opts && s.opts.winVP) || RULES.winVP;
   if (p.vp >= goal && !s.winner) { setWinner(s, f, `${goal} victory points`); throw new GameOver(f); }
 }
@@ -619,6 +621,7 @@ async function baseRemoved(s, suit) {
 const FELL_BY = { by: null };
 export function fell(s, cid, f, n, t, by) {
   if (n > 0 && f !== 'monster') report(s, 'dead', { f, n, cid, by: by === undefined ? FELL_BY.by : by });
+  if (n > 0 && f !== 'monster') noteFell(s, f, n, by === undefined ? FELL_BY.by : by);
   if (n <= 0 || !s.opts || s.opts.ruleset !== 'witcher') return;
   const L = (s.fallen ||= []);
   const same = L.find((x) => x.c === cid && x.f === f && x.r === s.round && x.t === t);

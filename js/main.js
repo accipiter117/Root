@@ -1,4 +1,5 @@
 import { applyCursors } from './cursor.js';
+import { questsOn, quest, QT } from './quests.js';
 import { COURT, courtOf, loadCourt, courtReady, courtHas, courtLen, courtDims, courtFrame } from './court.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
@@ -2186,12 +2187,21 @@ function treasuryHTML(p) {
   for (const [k, name, , text] of UPGRADES[p.f] || []) h += `<div class="pc-row"><span>${owned.includes(k) ? '✓ ' : ''}${esc(name)}</span><span class="${owned.includes(k) ? '' : 'muted'}">${esc(text)}${owned.includes(k) ? '' : next !== undefined ? ` (${next} ${COIN[p.f]})` : ''}</span></div>`;
   return h;
 }
+// The faction's quest (quests.js): what it asks, ticked where met, and the tier it stands at now.
+function questHTML(p) {
+  const q = quest(S, p.f); if (!q) return '';
+  const lock = p.unlocked ? '' : ` · ${QT.unlock} Prestige unlocks it (${p.vp})`;
+  let h = `<div class="pp-sec">Goal: ${esc(q.name)} <span class="muted">· ${esc(q.tier)}${(p.f === 'marquise' || p.f === 'eyrie') ? lock : ''}</span></div>`;
+  for (const [t, ok] of q.lines) h += `<div class="pc-row"><span>${ok ? '✓' : '·'} ${esc(t)}</span></div>`;
+  return h;
+}
 const cardLabelUI = (c) => `${(CARD_INFO[c.key] && CARD_INFO[c.key].name) || c.key} (${c.suit})`;
 function popHTML(p) {
   const me = S.players.find(mine);
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
   h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
-  h += `<div class="pp-sec">Points so far</div>${vpBar(p)}`;
+  if (questsOn(S)) h += questHTML(p);
+  h += `<div class="pp-sec">${questsOn(S) ? 'Prestige' : 'Points'} so far</div>${vpBar(p)}`;
   h += `<div class="pp-sec">Pieces</div>${piecesHTML(p)}`;
   if (p.f !== 'marquise') h += `<div class="pp-sec">Board</div>${detailHTML(p) || '<div class="row muted">Nothing built yet.</div>'}`; // Nilfgaard's board is all in Pieces
   if (p.f === 'eyrie' && p.ey) h += `<div class="pp-sec">Decree</div>${decreeTable(p)}`;
@@ -3382,7 +3392,7 @@ try { const q = new URLSearchParams(location.search); savedRules = q.has('campai
 const RULE = (r) => (r === 'campaign' ? ['witcher', 'continent'] : [r, 'realms']);
 // The options a new game takes from the current theme (and the length picked).
 // New Northern Realms games get the Coup cap and Imperial forts (realmsRules); the Witcher rule and the treasury wait for Matthew.
-const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, minorArmy: true, redHunt: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.18, ruinSpawn: 0.18, coupCap: false, contractFee: 0, nilFriends: true, nilBuild: true, nilTotal: true, nilCap: 3, elfRise: true, witcherFocus: true, templeToken: true, churchSmall: true, ashCap: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId() } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
+const gameOpts = () => ({ ruleset: THEME.id, noFavors: true, ...(THEME.id === 'witcher' ? { exportsVP: 1 } : {}), ...(THEME.id === 'witcher' ? { lairs: true, palaceFixed: true, commissions: true } : {}), ...(THEME.id === 'witcher' && THEME.map !== 'continent' ? { realmsRules: true, witcherNoLoss: false, ...(pick.treas ? { treasury: true } : {}) } : {}), ...(THEME.map === 'continent' ? { map: 'continent', winVP: RULES.winVP, mahakamLean: true, mahakamHold: true, minorTrim: true, minorArmy: true, redHunt: true, goals: true, alliances: true, chronicle: true, cmap: 2, deckCopies: 2, itemK: 2, contractOnly: true, monsterChance: 0.18, ruinSpawn: 0.18, coupCap: false, contractFee: 0, nilFriends: true, nilBuild: true, nilTotal: true, nilCap: 3, elfRise: true, witcherFocus: true, templeToken: true, churchSmall: true, ashCap: true, trio: true, witcherStart: pick.wstart || 'kaer', scoiaHome: scoiaHomeId(), ...(pick.quests ? { quests: true } : {}) } : THEME.id === 'witcher' ? lengthOpts(pick.len) : {}) });
 const pick = { me: 'marquise', opp: new Set(['eyrie', 'alliance', 'vagabond']), char: 'thief', rules: savedRules };
 // Game length (Witcher ruleset): the VP needed to win, and the small rule changes that keep each length even.
 // Short games make Nilfgaard's buildings a little dearer (they won 45% of short bot games); see CLAUDE.md.
@@ -3403,6 +3413,7 @@ function scoiaHomeId() {
   return named ?? homes[Math.floor(Math.random() * homes.length)];
 }
 try { pick.treas = localStorage.getItem('woodland-treasury') === '1'; } catch (_) { pick.treas = false; }
+try { pick.quests = localStorage.getItem('woodland-quests') === '1'; } catch (_) { pick.quests = false; }
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
@@ -3424,6 +3435,8 @@ function drawSetup() {
   $('homeRow').classList.toggle('hidden', pick.rules !== 'campaign');
   $('pickWStart').innerHTML = WITCHER_STARTS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.wstart === v ? 'on' : ''}">${n} <small>${esc(d)}</small></button>`).join('');
   $('wstartRow').classList.toggle('hidden', pick.rules !== 'campaign');
+  $('pickQuests').innerHTML = [[false, 'Prestige', 'first to 100 VP'], [true, 'Quests', 'lore goals, 20 rounds (new)']].map(([v, n, d]) => `<button data-v="${v ? 1 : 0}" class="${pick.quests === v ? 'on' : ''}">${n} <small>${esc(d)}</small></button>`).join('');
+  $('questRow').classList.toggle('hidden', pick.rules !== 'campaign');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
   $('vbRow').classList.toggle('hidden', !vbIn || pick.rules === 'campaign'); // the campaign has all three witchers
   $('btnStart').disabled = pick.opp.size < (pick.me === 'spectate' ? 2 : 1);
@@ -3441,6 +3454,7 @@ $('pickRules').addEventListener('click', (e) => {
   useTheme(...RULE(pick.rules)); drawSetup();
 });
 $('pickTreas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.treas = b.dataset.v === '1'; try { localStorage.setItem('woodland-treasury', b.dataset.v); } catch (_) { /* ignore */ } drawSetup(); });
+$('pickQuests').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.quests = b.dataset.v === '1'; try { localStorage.setItem('woodland-quests', b.dataset.v); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickWStart').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.wstart = b.dataset.v; try { localStorage.setItem('woodland-witcherstart', pick.wstart); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickHome').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.home = b.dataset.v; try { localStorage.setItem('woodland-scoiahome', pick.home); } catch (_) { /* ignore */ } drawSetup(); });
 $('pickLen').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pick.len = +b.dataset.v; try { localStorage.setItem('woodland-length', pick.len); } catch (_) { /* ignore */ } drawSetup(); });
@@ -3631,7 +3645,7 @@ async function host(fresh) {
     const src = (S.vpSrc && S.vpSrc[p.f]) || {};
     const parts = Object.entries(src).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const bar = parts.map(([k, v]) => `<span style="flex:${v};background:${SRC_C[k] || '#999'}" title="${k}: ${v} VP"></span>`).join('');
-    return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${mine(p) ? ' (you)' : ''}</b><span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
+    return `<div class="eg-row"><div class="eg-h"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}${mine(p) ? ' (you)' : ''}</b>${S.questTiers && S.questTiers[p.f] ? `<span class="muted"> · ${esc((quest(S, p.f) || {}).name || '')}: ${esc(S.questTiers[p.f])}</span>` : ''}<span class="eg-vp">${p.coalition ? `coalition with ${FACTIONS[p.coalition].short}` : p.dominance ? `${p.dominance} dominance` : `${p.vp} VP`}</span></div>
       <div class="eg-bar">${bar || '<span style="flex:1;background:#eee"></span>'}</div>
       <div class="eg-parts">${parts.map(([k, v]) => `<span><i style="background:${SRC_C[k] || '#999'}"></i>${k} ${v}</span>`).join('') || '<span class="muted">No points scored</span>'}${Object.entries(src).filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<span class="eg-neg">${k} ${v}</span>`).join('')}</div></div>`; // points lost (soldiers to monsters, a coup...) shown too, so the parts add up
   }).join('');

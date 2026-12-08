@@ -26,6 +26,7 @@ import {
 import { THEME } from './theme.js';
 import { exposeActions, applyExpose } from './hunt.js';
 import { ADJ } from './data.js';
+import { noteContract } from './quests.js';
 import { scoreMove, threat } from './aiutil.js';
 import { monsterAt, monsterName, monstersOn } from './monsters.js';
 import { swornEnemies, swornAllies, alliesOn, allyOf, allied, ALLY_BREAK, ALLY_SHARE } from './relations.js';
@@ -46,7 +47,7 @@ export function settleRuinContract(s, cid) {
   const d = D(s); const hit = d.bounties.filter((b) => b.target === 'ruin' && b.cid === cid);
   for (const b of hit) {
     d.bounties.splice(d.bounties.indexOf(b), 1);
-    if (b.claimed) { P(s, 'vagabond').hand.push(...b.cards); addVP(s, 'vagabond', s.opts.contractBonus ?? 1, 'bounty'); log(s, `The witchers collect ${fname(b.by)}'s contract on the ruin in ${cname(cid)}.`); }
+    if (b.claimed) { noteContract(s); P(s, 'vagabond').hand.push(...b.cards); addVP(s, 'vagabond', s.opts.contractBonus ?? 1, 'bounty'); log(s, `The witchers collect ${fname(b.by)}'s contract on the ruin in ${cname(cid)}.`); }
     else { P(s, b.by).hand.push(...b.cards); log(s, `The ruin in ${cname(cid)} is cleared before anyone took the contract; ${fname(b.by)} take back the payment.`); }
   }
 }
@@ -349,7 +350,7 @@ export function settleMonsterContract(s, cid, killer, vp = 0) {
       P(s, b.by).hand.push(...b.cards); log(s, `The ${b.what} is slain, though no witcher had taken the contract; ${fname(b.by)} take back the payment.`); continue;
     }
     if (killer === 'vagabond') {
-      P(s, 'vagabond').hand.push(...b.cards);
+      P(s, 'vagabond').hand.push(...b.cards); noteContract(s);
       log(s, `The Witcher collects ${fname(b.by)}'s contract on the ${b.what}.`);
       addVP(s, 'vagabond', (s.opts.trio ? (s.opts.trioBonus ?? 0) : (s.opts.contractBonus ?? 1)) + (paid ? 0 : vp), 'bounty'); paid = true; // three witchers: the monster's worth, no bonus
     } else {

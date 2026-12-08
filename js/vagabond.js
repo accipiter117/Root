@@ -3,6 +3,7 @@ import { setWorkedFor, bountiesAt, pactBetween, openJobs, claimJob, jobName, set
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
 import { hasUp } from './treasury.js';
+import { inFlight, kaerMorhen, questsOn, vesemirFalls } from './quests.js';
 import { lairsOn, lairsIn, seaLairsAt, lairName, fightLair, lairValue } from './lairs.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
@@ -368,10 +369,8 @@ export async function crowdCheck(s) {
   if (!live.every((w) => key(w.loc) === key(live[0].loc))) return;
   const ves = live.find((w) => w.char === 'tinker'); if (!ves) return;
   const at = ves.loc;
-  if (p.vb.who === ves.i) usePawn(s, live.find((w) => w.i !== ves.i).i);
-  p.team[ves.i].dead = true; p.team[ves.i].loc = null;
-  log(s, `Three witchers crowd ${at.k === 'c' ? cname(at.id) : forestName(at.id)}, and in the press Vesemir falls. The old wolf will not return.`);
-  await fx(s, { k: 'witcherDies', w: ves.i, at });
+  if (questsOn(s) && at.k === 'c' && at.id === kaerMorhen()) return; // all three may gather at Kaer Morhen (quests)
+  await vesemirFalls(s, `Three witchers crowd ${at.k === 'c' ? cname(at.id) : forestName(at.id)}, and in the press Vesemir falls. The old wolf will not return.`);
 }
 /** Where a move would leave all three witchers together. */
 function crowds(s, to) {
@@ -451,6 +450,7 @@ function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;
   let g = 0;
   const focus = s.opts && s.opts.witcherFocus; // new campaigns: leave Redania's buildings to the armies; ruins and contracts come first
+  if (inFlight(s) && cid === kaerMorhen()) g += 12; // the Doom chain: every witcher makes for Kaer Morhen and holds it (quests.js)
   if (s.ruinItems[cid]?.length && undamaged(s, 'torch').length) g += 3;
   for (const b of openJobs(s)) if (b.claimed && b.cid === cid) g += b.target === 'ruin' ? 4 : 3; // three witchers: a job we took on
   for (const b of bountiesAt(s, cid)) if (b.target === 'ruin') continue; else if (b.target === 'monster' ? undamaged(s, 'sword').length >= (monsterAt(s, cid)?.hp || 9) : warriors(s, cid, b.target) <= 2) g += (focus && b.target === 'eyrie' ? 0.6 : 2) + b.cards.length * 0.5;
