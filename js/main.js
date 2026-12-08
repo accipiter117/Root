@@ -3540,7 +3540,7 @@ $('mPro').addEventListener('click', (e) => {
 });
 const PRO_FOCUS = 0.36; // where the intro and outro put what they're showing: 36% of the way down the screen
 async function proFrame(at, zMax, ms) {
-  if (at && at.length && proFollow) await proFollow; // the camera is following Ciri's boat: the next scene waits for it to land
+  if (at && at.length && proFollow) await proFollow; // a scene's animation is still playing (Foltest's death, Ciri's boat): the camera waits for it to finish
   if (!at || !at.length) proRun++; // the whole map (the opening and closing shots, or a skip): anything still playing stops
   const vig = $('plVig'); if (vig) { vig.classList.toggle('none', !at || !at.length); vig.classList.toggle('wide', !!at && at.length > 1); }
   if (!at || !at.length) cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
@@ -3664,6 +3664,7 @@ async function foltestFalls(view) {
   floatWord(seat[0], seat[1] - 300, 'The Emperor', '#e8c35a');
   em.remove(); proFx = proFx.filter((x) => x !== em);
   if (proHide) { proHide.emperor = false; proHide.nil = false; render(); }
+  await sleep(1500); // a moment to take in the Emperor on his new throne before the camera moves on
 }
 // The Wild Hunt's arrival in the prologue: the Portal opens on Spikeroog and Ciri sails for Novigrad,
 // then Eredin and his riders follow her out. Until their scene they are kept off the preview board.
@@ -3685,7 +3686,7 @@ async function proAct(act, view) {
     if (!k() || nov === undefined) return;
     proFollow = ciriSails(c, CLEARINGS[nov], k).finally(() => { proFollow = null; });
   } else if (act === 'ciri') { if (proHide) { proHide.ciri = false; PREV3 = null; render(); } }
-  else if (act === 'foltest') await foltestFalls(view);
+  else if (act === 'foltest') { proFollow = foltestFalls(view).catch(() => {}).finally(() => { proFollow = null; }); } // the camera stays on Vizima until it has all played out
   else if (act === 'hunt') {
     await sleep(700); play('drum');
     const h = view.players.find((p) => p.f === 'wildhunt');
@@ -3730,7 +3731,7 @@ async function maybePrologue() {
   const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
   const onArrive = (i, sc) => { if (sc && sc.act) proAct(sc.act, view); };
   dayForce = 'dawn';
-  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; proRun++; proFx.forEach((g) => g.remove()); proFx = []; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
+  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, busy: () => proFollow, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; proRun++; proFx.forEach((g) => g.remove()); proFx = []; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
   dayForce = null;
   drawMenuPro();
 }

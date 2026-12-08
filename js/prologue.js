@@ -120,7 +120,7 @@ const TITLE_MS = 4000; // the shortest time the title card ("The Continent, 1272
  * drawn. Click or Space brings in the next line (and on the last, the next scene); Escape or Skip ends it.
  * `onScene(i, n)` is told as each scene starts and `onEnd()` once the tale is told (the season fade).
  */
-export async function playPrologue(scenes, { frame, ready, swap, speak, title, onScene, onArrive, onEnd }) {
+export async function playPrologue(scenes, { frame, ready, swap, speak, title, onScene, onArrive, onEnd, busy }) {
   const root = $('prologue'); const cap = $('plCap'); const black = $('plBlack');
   // The title card: the prologue's by default; the epilogue passes its own (and has nothing to load).
   const T = title || { year: 'The Continent, 1272', by: 'as told by Jaskier, poet and troubadour', load: 'Drawing the Continent…' };
@@ -162,6 +162,9 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
   black.classList.add('gone');
   await wait(900);
   for (const [i, sc] of scenes.entries()) {
+    if (skip) break;
+    // a scene's animation still playing (busy) keeps its caption and camera until it ends, unless skipped
+    if (busy && busy() && i > 0) await Promise.race([busy(), new Promise((r) => { const iv = setInterval(() => { if (skip) { clearInterval(iv); r(); } }, 150); })]);
     if (skip) break;
     if (onScene) onScene(i, scenes.length, sc);
     cap.classList.add('out'); await wait(450); cap.innerHTML = ''; cap.classList.remove('out');
