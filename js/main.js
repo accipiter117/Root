@@ -24,7 +24,7 @@ import { mountTrees, GLADE_R, pathBetween as rootPath } from './trees.js';
 import { mountWitcherMap, witcherPathBetween, WPAD, setWitcherSeason, getWitcherSeason } from '../witcher/terrain.js';
 import { coreOf as wCoreOf, slotSpots as wSlotSpots, ISLANDS as W_ISLANDS, nameRadius as wNameRadius, BADGE_ANGLE } from '../witcher/map.js';
 import { CPLACES, CPAD, ORIGIN as C_ORIGIN, K as C_K, SEA_PATHS, CROAD_VIA, onCampaignMap } from '../campaign/map-data.js';
-import { cCoreOf, cSlotSpots, cNameRadius } from '../campaign/layout.js';
+import { cCoreOf, cSlotSpots, cNameRadius, cTokSpot, cRingSpots, cMonsterAt, cMonsterByRuin, cGateAt, cGateHome, cCourtSpots, cUseSea, FOOT as C_FOOT } from '../campaign/layout.js';
 import { SUIT_ICONS as W_SUIT_ICONS, SUIT_COLOURS as W_SUIT_COLOURS, ITEM_ICONS as W_ITEM_ICONS } from '../witcher/icons.js';
 import { witcherScene } from '../witcher/cardart.js';
 import { pieceHref } from '../witcher/pieces.js';
@@ -327,7 +327,11 @@ function mountContinent() {
   // would float over black as bare roads and badges, so it waits under a "Drawing the Continent" slip.
   document.body.classList.add('mapwait');
   const ready = () => document.body.classList.remove('mapwait');
-  import('../world/main.js').then((w) => { if (!alive) return; WORLD = w; w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring', onReady: ready }); }).catch(ready);
+  import('../world/main.js').then((w) => {
+    if (!alive) return; WORLD = w;
+    // the ring of spots round each settlement keeps its pieces off the sea (campaign/layout.js)
+    if (w.isSea) { cUseSea((x, y) => w.isSea(x / C_K + C_ORIGIN.x, y / C_K + C_ORIGIN.y)); BRZ.clear(); if (S && CONT()) render(); }
+    w.init({ canvas: $('worldbg'), view: worldView, season: curSeason() || 'spring', onReady: ready }); }).catch(ready);
   setTimeout(ready, 15000); // never leave the board hidden for good
   mountDaylight({ before: $('worldbg'), after: $('cam'), view: daylightView, want: dayWanted, houses: () => (WORLD && WORLD.liveSpots ? WORLD.liveSpots() : null), origin: C_ORIGIN, k: C_K, mapW: MAP_W, mapH: MAP_H });
   fitWoods();
@@ -856,9 +860,47 @@ function seaSpot(c, core, toward) {
   }
   return (SEA_SPOT[c.id] = best || along);
 }
+// The tokens at a settlement, one piece per kind (and, on the campaign map, per owner): { t, f, k (how
+// many), own0, x, y (the icon's middle) } and on the campaign map foot (where the 3D piece stands), key
+// and ring (it has a spot on the ring). Campaign tokens take spots on the ring round the settlement
+// (campaign/layout.js cTokSpot); a token keeps its spot while it stays (TOKIX), new ones take the first
+// free spot. Not on the ring: the Imperial Palace in the heart of Vizima, the Great Gate of Mahakam and
+// Skellige's raiders out on the water off their port.
+const TOK_RANK = ['fort', 'symp', 'shaft', 'fire', 'wood', 'jarl', 'portal', 'eredin'];
+const TOKIX = {};
+onCampaignMap(() => { for (const k of Object.keys(TOKIX)) delete TOKIX[k]; });
+function tokPlaces(c, st, core, W2) {
+  const groups = [];
+  for (const q of st.tok) {
+    let g = groups.find((x) => x.t === q.t && (!CONT() || x.f === q.f));
+    if (!g) groups.push((g = { t: q.t, f: q.f, k: 0, own0: q }));
+    g.k++;
+  }
+  if (!CONT()) {
+    groups.forEach((g, i) => { g.x = W2 ? c.x + core * 0.75 + i * 170 : c.x - ((groups.length - 1) * 200) / 2 + i * 200; g.y = W2 ? c.y - core * 0.55 : c.y + 225; });
+    return groups;
+  }
+  const lane = SEA_PATHS.find(([a, b]) => a === c.id || b === c.id);
+  for (const g of groups) {
+    if (g.t === 'keep') g.foot = [c.x, Math.round(c.y + core * 0.35)];
+    else if (g.t === 'hold') g.foot = cGateAt(c.id);
+    else if (g.t === 'raider' && lane) g.foot = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]);
+  }
+  const rank = (g) => ((TOK_RANK.indexOf(g.t) + 1) || 99) * 20 + ORDER.indexOf(g.f);
+  const onRing = groups.filter((g) => !g.foot).sort((a, b) => rank(a) - rank(b));
+  const m = TOKIX[c.id] || (TOKIX[c.id] = {}); const keys = onRing.map((g) => g.t + ':' + g.f);
+  for (const k of Object.keys(m)) if (!keys.includes(k)) delete m[k];
+  const usedI = new Set(Object.values(m));
+  for (const k of keys) if (m[k] === undefined) { let i = 0; while (usedI.has(i)) i++; m[k] = i; usedI.add(i); }
+  for (const g of onRing) { const p = cTokSpot(c.id, m[g.t + ':' + g.f]); g.foot = [p.x, p.y + C_FOOT]; g.ring = true; }
+  const seenKind = new Set();
+  for (const g of groups) { g.x = g.foot[0]; g.y = g.foot[1] - C_FOOT; g.key = `${c.id}:t${g.t}${seenKind.has(g.t) ? ':' + g.f : ''}`; seenKind.add(g.t); }
+  return groups;
+}
 // Where each army (and any monster) stands in a settlement on the Witcher maps; kept for the battle walk.
 const ANCHORS = {}; let visit = null; let away = null;
-function anchorsFor(c, st, core, spots, sw, here, mon) {
+function anchorsFor(c, st, core, spots, sw, here, mon, tokFeet) {
+  if (CONT()) return anchorsCampaign(c, st, core, spots, here, mon, tokFeet);
   const A = {}; const used = [];
   const free = (x, y, gap = 270) => used.every(([ux, uy]) => Math.hypot(ux - x, uy - y) >= gap);
   const take = (k, p) => { A[k] = p; used.push(p); };
@@ -879,6 +921,41 @@ function anchorsFor(c, st, core, spots, sw, here, mon) {
     const own = [...st.b.map((b, i) => (b && b.f === u.f && spots[i] ? below(i) : null)).filter(Boolean), ...st.tok.filter((t) => t.f === u.f).map((t) => tokAt(t.t))];
     const p = own.find((q) => free(q[0], q[1])) || general.find((q) => free(q[0], q[1])) || general.find((q) => free(q[0], q[1], 150)) || [c.x, c.y + core * 0.72];
     take(u.f, p);
+  }
+  return A;
+}
+// The campaign (Dec 2026): an army with a building or token on the settlement's ring stands just in
+// front of it (its nearest to the front); everyone else gathers in the middle, feet in the lower fifth
+// of the settlement's drawing so the town still shows behind them. The two biggest stacks there stand
+// side by side facing each other; any smaller ones step back behind them (a little higher up the
+// screen, drawn first) and face the middle. A monster stands at its own spot past the ring (beside its
+// ruin if it crawled out of one; sea beasts out on the water). A.face holds who faces where.
+function anchorsCampaign(c, st, core, spots, here, mon, tokFeet) {
+  const A = { face: {} }; const used = [];
+  const ruin = st.b.findIndex((b) => b && b.t === 'ruin');
+  const lane = mon && ['serpent', 'siren'].includes(mon.t) && SEA_PATHS.find(([a, b]) => a === c.id || b === c.id);
+  if (lane) A.monster = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]);
+  else if (mon && ruin >= 0 && spots[ruin] && !MONSTERS[mon.t].hunt) A.monster = cMonsterByRuin(c.id, ruin); // out beside its ruin
+  else if (mon) A.monster = cMonsterAt(c.id) || [c.x + core + 250, c.y + 90];
+  const mid = [];
+  for (const u of here) {
+    const own = [...st.b.map((b, i) => (b && b.t !== 'ruin' && b.f === u.f && spots[i] ? [spots[i].x, spots[i].y + C_FOOT] : null)).filter(Boolean), ...((tokFeet && tokFeet[u.f]) || [])]
+      .sort((p, q) => q[1] - p[1]).filter((p) => used.every((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) > 200));
+    if (own.length) { const p = [own[0][0], own[0][1] + 45]; A[u.f] = p; used.push(p); } else mid.push(u);
+  }
+  // the middle: the biggest two face each other, the rest step back behind them
+  mid.sort((p, q) => q.n - p.n || ORDER.indexOf(p.f) - ORDER.indexOf(q.f));
+  const y0 = Math.round(c.y + core * 0.8); const K = figK();
+  const half = (u) => (squadWidth(u.n) * K) / 2;
+  if (mid.length === 1) { A[mid[0].f] = [c.x, y0]; }
+  else if (mid.length >= 2) {
+    const [p, q] = ORDER.indexOf(mid[0].f) < ORDER.indexOf(mid[1].f) ? [mid[0], mid[1]] : [mid[1], mid[0]]; // the same sides every time
+    A[p.f] = [Math.round(c.x - half(p) * 0.8 - 12), y0]; A[q.f] = [Math.round(c.x + half(q) * 0.8 + 12), y0];
+    A.face[p.f] = A[q.f][0]; A.face[q.f] = A[p.f][0];
+    mid.slice(2).forEach((u, i) => {
+      const side = i % 2 ? 1 : -1; const row = Math.floor(i / 2);
+      A[u.f] = [Math.round(c.x + side * (half(u) * 0.6 + 40 + row * 60)), y0 - 80 - row * 50]; A.face[u.f] = c.x;
+    });
   }
   return A;
 }
@@ -1071,11 +1148,13 @@ const BRZ = new Map();
 function brazierSpots(c, core, spots) {
   const key = `${c.id}:${c.x}:${c.y}`; if (BRZ.has(key)) return BRZ.get(key);
   const n = c.suit === 'mouse' ? 2 : 1; const out = [];
+  // the campaign: clear of the court figures standing here and the Great Gate of Mahakam too
+  const keepOff = CONT() ? [...cCourtSpots(c.id).flatMap((r) => [[r.x, r.y], [r.x, r.y - 120]]), ...(c.id === cGateHome() ? [-100, -10, 80].map((dx) => [cGateAt(c.id)[0] + dx, cGateAt(c.id)[1] - 40]) : [])] : [];
   const cands = []; for (let a = -165; a <= -15; a += 15) for (const r of [0.42, 0.62]) cands.push([c.x + Math.cos(a * Math.PI / 180) * core * r * 1.2, c.y + Math.sin(a * Math.PI / 180) * core * r]);
   for (let k = 0; k < n; k++) {
     let best = null; let bd = -1;
     for (const [x, y] of cands) {
-      const near = [...spots.map((p) => [p.x, p.y + 95]), ...out, [c.x, c.y + core * 0.72]];
+      const near = [...spots.map((p) => [p.x, p.y + 95]), ...out, [c.x, c.y + core * 0.72], ...keepOff];
       const d = Math.min(...near.map(([px, py]) => Math.hypot(px - x, py - y)));
       if (d > bd) { bd = d; best = [x, y]; }
     }
@@ -1099,7 +1178,7 @@ function boardLights(seen3) {
   const out = [];
   for (const c of CLEARINGS) {
     const core = ISLANDS[c.id] ? ISLANDS[c.id] : coreOf(c.id) * 8;
-    for (const [x, y] of brazierSpots(c, core, slotSpots(c.id))) out.push({ x, y: y - 54, kind: 'brazier' });
+    for (const [x, y] of brazierSpots(c, core, cRingSpots(c.id))) out.push({ x, y: y - 54, kind: 'brazier' });
   }
   for (const [key, p] of Object.entries(seen3 || {})) {
     const [cid, part] = key.split(':'); let t = null;
@@ -1188,14 +1267,18 @@ function renderMapSeen() {
     const here = units.map((u) => ({ f: u.f, n: u.f === 'wildhunt' ? Math.max(0, u.n - hh) : u.n }));
     if (vbHere) here.push({ f: 'vagabond', n: vbUs.length, us: trio(S) ? vbUs : undefined });
     let monX = c.x + (W2 ? core * 0.72 : R * 0.5); let monY = W2 ? c.y + core * 0.28 : c.y + 20;
+    // The tokens here, one piece per kind and owner; on the campaign map each has a spot on the ring.
+    const tl = tokPlaces(c, st, core, W2);
+    const tokFeet = {}; for (const g of tl) if (g.ring && g.f) (tokFeet[g.f] ||= []).push(g.foot);
     if (W2) {
       // Witcher maps: each army gathers at a spot of its own, spread round the settlement: by one of its
       // own buildings or tokens if it has any here, otherwise by an open building space, a ruin or a point
-      // on the rim. A monster that crawled out of a ruin lurks beside it.
-      const A = anchorsFor(c, st, core, spots, sw, here, mon);
+      // on the rim. A monster that crawled out of a ruin lurks beside it. (The campaign: anchorsCampaign().)
+      const A = anchorsFor(c, st, core, spots, sw, here, mon, tokFeet);
       ANCHORS[c.id] = A;
       if (A.monster) [monX, monY] = A.monster;
-      for (const u of here) { const v = visit && visit.cid === c.id && visit.f === u.f ? [visit.x, visit.y] : A[u.f]; u.x = v[0]; u.y = v[1]; }
+      for (const u of here) { const v = visit && visit.cid === c.id && visit.f === u.f ? [visit.x, visit.y] : A[u.f]; u.x = v[0]; u.y = v[1]; if (A.face && A.face[u.f] !== undefined && !(visit && visit.cid === c.id && visit.f === u.f)) u.face = A.face[u.f]; }
+      if (CONT()) here.sort((p, q) => p.y - q.y); // those standing further back are drawn first
       const wh = here.find((u) => u.f === 'wildhunt'); if (hh && wh) here.push({ f: 'hound', n: hh, x: wh.x - 170, y: wh.y + 60 });
     } else {
       const widths = here.map((u) => squadWidth(u.n) * K);
@@ -1211,16 +1294,14 @@ function renderMapSeen() {
       if (away && away.cid === c.id && away.f === u.f) continue; // off fighting (or walking back)
       let tx = null;
       if (fight && (u.f === fight.a || u.f === fight.d)) tx = xOf(u.f === fight.a ? fight.d : fight.a);
+      if (tx === null && u.face !== undefined) tx = u.face;
       if (tx === null) { const o = here.filter((v) => v !== u).map((v) => v.x).concat(mon ? [monX] : []); if (o.length) tx = o.reduce((a, b) => a + b, 0) / o.length; }
       if (!u.n) continue;
       fh += squad(u.x, u.y, u.f, u.n, { scale: (u.sc || 1) * K, cid: c.id, flip: tx !== null && tx < u.x - 1, us: u.us });
     }
     if (mon) fh += monsterFig(monX, monY, c.id, mon, here.length ? (here.reduce((a, u) => a + u.x, 0) / here.length < monX ? -1 : 1) : 1); // a monster turns on whoever is there
-    const toks = {};
-    for (const t of st.tok) toks[t.t] = (toks[t.t] || 0) + 1;
-    const tl = Object.entries(toks);
-    tl.forEach(([t, k], i) => {
-      const x = W2 ? c.x + core * 0.75 + i * 170 : c.x - ((tl.length - 1) * 200) / 2 + i * 200; const y = W2 ? c.y - core * 0.55 : c.y + 225;
+    tl.forEach((g, i) => {
+      const { t, k, x, y } = g;
       if (W2 && pixelPieces && pieceHref(t, null, pieceStyle)) {
         const z = 210; h += `<image class="px" href="${pieceHref(t, null, pieceStyle)}" x="${x - z / 2}" y="${y - z / 2}" width="${z}" height="${z}"/>`;
         if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
@@ -1228,19 +1309,19 @@ function renderMapSeen() {
       }
       if (t === 'eredin' && ((proHide && proHide.hunt) || (hold && hold.e && hold.cid === c.id))) return;
       if (t === 'eredin' && hasSprite('eredin')) { const wa = ANCHORS[c.id] && ANCHORS[c.id].wildhunt; fh += squad(wa ? wa[0] + 150 : x, wa ? wa[1] - 40 : y + 60, 'eredin', 1, { scale: figK() * 1.2, cid: c.id }); return; } // Eredin rides as his own figure
-      if (t === 'jarl' && hasSprite('jarl')) { fh += squad(x, y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
-      const own0 = st.tok.find((q) => q.t === t);
+      if (t === 'jarl' && hasSprite('jarl')) { fh += squad(x, g.foot ? g.foot[1] : y + 60, 'jarl', 1, { scale: figK() * 1.15, cid: c.id }); return; } // the Jarl stands as his own figure
+      const own0 = g.own0;
       const tid = P3() && seasonal(pieceFor(own0, c.id, i), S.season === 'winter');
-      if (tid && pieceFor(own0, c.id, i)) { // campaign: the 3D token (raiders out on the water off a port)
-        let [tx3, ty3] = [x, y + 70];
-        if (isWaterPiece(tid)) { const lane = SEA_PATHS.find(([a, b2]) => a === c.id || b2 === c.id); if (lane) [tx3, ty3] = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]); }
-        if (t === 'keep') [tx3, ty3] = [c.x, c.y + core * 0.35]; // the Imperial Palace stands in the heart of Vizima
-        const key = `${c.id}:t${t}`; seen3[key] = { id: tid, x: tx3, y: ty3, n: k };
+      if (tid && pieceFor(own0, c.id, i)) { // campaign: the 3D token at its foot (worked out by tokPlaces())
+        let [tx3, ty3] = g.foot || [x, y + 70];
+        if (!g.foot && isWaterPiece(tid)) { const lane = SEA_PATHS.find(([a, b2]) => a === c.id || b2 === c.id); if (lane) [tx3, ty3] = seaSpot(c, core, CLEARINGS[lane[0] === c.id ? lane[1] : lane[0]]); }
+        if (!g.foot && t === 'keep') [tx3, ty3] = [c.x, c.y + core * 0.35]; // the Imperial Palace stands in the heart of Vizima
+        const key = g.key || `${c.id}:t${t}`; seen3[key] = { id: tid, x: tx3, y: ty3, n: k };
         h += `<g data-pc="t:${t}:${own0 && own0.f ? own0.f : ''}" data-bk="${key}">${pieceSVG(tid, tx3, ty3, { f: own0 && own0.f, mirror: t !== 'keep' && hashF(c.id, i + 90) < 0.5, windLeft: windLeft3(), o: (c.id * 5 + i) % 8, k: t === 'keep' ? (CONT() && !BIG_KEEPS ? 0.75 : 1.1) : 1 })}</g>`;
         if (k > 1) h += `<circle cx="${tx3 + 90}" cy="${ty3 - 150}" r="48" fill="#2e2618"/><text x="${tx3 + 90}" y="${ty3 - 148}" class="cnt" font-size="70">${k}</text>`;
         return;
       }
-      const own = st.tok.find((k) => k.t === t); const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
+      const own = g.own0; const fill = t === 'symp' ? FACTIONS.alliance.color : t === 'keep' ? '#fffaf0' : own && own.f && FACTIONS[own.f] && !['wood'].includes(t) ? FACTIONS[own.f].color : '#a8743f';
       const col = t === 'keep' ? FACTIONS.marquise.color : '#fff';
       h += `<g data-pc="t:${t}:${own && own.f ? own.f : ''}"><circle cx="${x}" cy="${y}" r="78" fill="${fill}" stroke="#2e2618" stroke-width="8"/>${useIcon(t === 'hold' ? 'citadel' : t, x, y, 105, col)}</g>`;
       if (k > 1) h += `<circle cx="${x + 70}" cy="${y - 60}" r="48" fill="#2e2618"/><text x="${x + 70}" y="${y - 58}" class="cnt" font-size="70">${k}</text>`;
@@ -1259,7 +1340,7 @@ function renderMapSeen() {
       else h += `<g class="bounty"><rect x="${bx - 70}" y="${by - 85}" width="140" height="170" rx="10" fill="#e9dcb8" stroke="${tf === 'monster' ? MONSTER_C : FACTIONS[tf] ? FACTIONS[tf].color : '#8a7a5a'}" stroke-width="14"/>${useIcon('coin', bx, by - 10, 96, '#6b4a1e')}<text x="${bx}" y="${by + 70}" class="cnt" font-size="54" fill="#3a2a14">${k}</text></g>`;
     }
     // (No question mark over a ruin: the ruin marker itself says there's something to find.)
-    if (CONT()) h += brazierHTML(c, core, spots);
+    if (CONT()) h += brazierHTML(c, core, cRingSpots(c.id));
     h += `<circle class="shade" cx="${c.x}" cy="${c.y}" r="${hitR}"/>`;
     h += '</g>';
     if (fh) figs.push([c.y, `<g class="figs" data-clearing="${c.id}">${fh}</g>`]);
@@ -1703,7 +1784,12 @@ function placeRing() {
   const g = document.querySelector(`#map [data-clearing="${ringAt}"] .hit`) || document.querySelector(`#map [data-clearing="${ringAt}"]`);
   if (!g) return;
   const b = g.getBoundingClientRect(); const cx = b.left + b.width / 2; const cy = b.top + b.height / 2;
-  const rad = Math.max(34, b.width / 2) + 14;
+  let rad = Math.max(34, b.width / 2) + 14;
+  if (CONT()) { // the campaign: out past the settlement's ring of pieces, so the slips don't cover them
+    const c = CLEARINGS[ringAt]; const hitR = coreOf(ringAt) * 8 + 130;
+    const far = Math.max(hitR, ...cRingSpots(ringAt).map((p) => Math.abs(p.x - c.x) + 100));
+    rad = (b.width / 2) * (far / hitR) + 10;
+  }
   const pills = [...$('ring').children]; const n = pills.length; if (!n) return;
   const L = $('bbar').getBoundingClientRect().right + 8; const R = $('rbar').getBoundingClientRect().left - 8;
   const maxW = Math.max(...pills.map((p) => p.offsetWidth));
@@ -2625,7 +2711,7 @@ function floatFor(e) {
     case 'hit': floatWord(...overBuildings(e.cid), 'Hit!', FLOAT_C.hit); break;
     case 'build': floatWord(...overBuildings(e.cid), fw(e.f), fcol(e.f)); break;
     case 'place': floatWord(...overBuildings(e.cid), { alliance: 'Sympathy', marquise: 'Wood', vagabond: 'Ruin' }[e.f] || 'Place', fcol(e.f)); break;
-    case 'recruit': for (const c of e.cids) floatWord(...overUnits(c), 'Recruit', fcol(e.f)); break;
+    case 'recruit': for (const c of e.cids || [e.cid]) floatWord(...overUnits(c), 'Recruit', fcol(e.f)); break;
     case 'monster': { const m = monsterAt(S, e.cid); floatWord(...overUnits(e.cid), m ? `${monsterName(m)}!` : 'Monster!', FLOAT_C.monster); break; }
     case 'monsterStrike': floatWord(...overUnits(e.cid), 'Bite!', FLOAT_C.monster); break;
     case 'monsterDie': floatWord(...overUnits(e.cid), 'Slain', '#f3ead7'); break;
@@ -2671,6 +2757,7 @@ function voiceFor(e, sc) {
   }
 }
 async function fxBody(s, e, sc) {
+  if (e.k === 'recruit' && !e.cids && e.cid !== undefined) e = { ...e, cids: [e.cid] }; // a single recruit (a dwarf joining an Uprising) names one place
   render();
   const ms = (b) => b * sc;
   // Follow the bots: frame what's about to happen before it plays.
@@ -3754,7 +3841,19 @@ try {
 } catch (_) { /* ignore */ }
 useTheme(...RULE(pick.rules)); drawSetup();
 fitWoods();
-window.__woodland = { tod: (p) => { dayForce = p || null; }, get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
+// The campaign map's layout check (js/layoutcheck.js): `await __woodland.layoutCheck({ show: true })`.
+async function layoutCheck(opts) {
+  if (!CONT()) return 'Start a campaign first: the check is for the campaign map.';
+  const { layoutCheck: run } = await import('./layoutcheck.js');
+  return run({
+    brazierSpots: (cid) => brazierSpots(CLEARINGS[cid], coreOf(cid) * 8, cRingSpots(cid)),
+    isSea: WORLD && WORLD.isSea ? (x, y) => WORLD.isSea(x / C_K + C_ORIGIN.x, y / C_K + C_ORIGIN.y) : null,
+    // a monster from a ruin stands out in front of it (anchorsCampaign)
+    monsterRuin: (cid) => S.board[cid].b.map((b, i) => (b && b.t === 'ruin' ? cMonsterByRuin(cid, i) : null)).filter(Boolean),
+    badgeR: 66 * 1.05 * 0.6, // the badge as it is at 2x zoom (it shrinks as you zoom in: --bz)
+  }, opts);
+}
+window.__woodland = { layoutCheck, anchors: () => JSON.parse(JSON.stringify(ANCHORS)), tod: (p) => { dayForce = p || null; }, get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
