@@ -3,7 +3,7 @@ import { setWorkedFor, bountiesAt, pactBetween, openJobs, claimJob, jobName, set
 import { VAGABOND, ADJ, FORESTS, QUESTS, CARD_INFO } from './data.js';
 import { THEME } from './theme.js';
 import { hasUp } from './treasury.js';
-import { inFlight, kaerMorhen, questsOn, vesemirFalls } from './quests.js';
+import { inFlight, kaerMorhen, questsOn, vesemirFalls, newRealm } from './quests.js';
 import { lairsOn, lairsIn, seaLairsAt, lairName, fightLair, lairValue } from './lairs.js';
 import {
   P, C, ask, chooseAction, log, cname, fname, warriors, enemiesIn, battle, craftActions, doCraft, commonDaylightActions,
@@ -444,7 +444,7 @@ function jobValue(s, a) {
     const able = b.target === 'ruin' ? (w.char === 'tinker' || w.items.some((i) => i.t === 'torch' && !i.d)) && (!m || swords >= 2) : swords >= Math.min(3, (m ? m.hp : 1));
     if (able) best = Math.min(best, d);
   }
-  return best <= 2 ? 3.6 - best * 0.6 + b.cards.length * 0.3 : -1;
+  return best <= 2 ? 3.6 - best * 0.6 + b.cards.length * 0.3 + (newRealm(s, b.cid) ? 0.8 : 0) : -1;
 }
 function goalScore(s, cid) {
   const v = P(s, 'vagabond').vb;

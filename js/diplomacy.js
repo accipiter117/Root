@@ -11,7 +11,9 @@
 // soldiers killed and buildings burned, gifts) and, for tribute, how afraid they are. The empires use
 // it to buy wars against each other and anyone about to complete a Conquest; everyone else to buy
 // peace from whoever is pressing them. State: s.dip = { grief, gifts, wars, sent }.
-import { P, C, log, fname, addVP, takeFromHand, ask, hasPieces, warriors, ruler, fx } from './engine.js';
+import { P, C, log, fname, addVP, takeFromHand, ask, hasPieces, warriors, ruler, fx, cname, supplyOf } from './engine.js';
+import { freeCiri } from './wildhunt.js';
+import { crusadeTarget, capitalDanger } from './goals.js';
 import { ADJ } from './data.js';
 import { swornEnemies, swornAllies, allyOf, allied } from './relations.js';
 import { pactBetween, wantAlly } from './deals.js';
@@ -24,7 +26,8 @@ export const UNLOCK = 100;
 export const dipOn = (s) => questsOn(s) && s.opts.diplomacy !== false;
 const EMPIRES = ['marquise', 'eyrie'];
 const RIVAL = { marquise: 'eyrie', eyrie: 'marquise' };
-export const dip = (s) => (s.dip ||= { grief: {}, gifts: {}, wars: [], sent: {} });
+export const dip = (s) => { const d = (s.dip ||= { grief: {}, gifts: {}, wars: [], sent: {} }); d.refused ||= {}; d.history ||= []; return d; };
+const hash = (...xs) => { let h = 2166136261; for (const c of xs.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const key = (a, b) => `${a}>${b}`;
 const others = (s, f) => s.players.filter((p) => p.f !== f && p.f !== 'wildhunt').map((p) => p.f);
 export const canTalk = (s, f) => { const p = P(s, f); return dipOn(s) && !!p && f !== 'wildhunt' && (!!p.unlocked || p.vp >= UNLOCK); };
@@ -201,7 +204,12 @@ export async function applyDiplo(s, f, a) {
   if (ok !== 'yes') {
     log(s, `${fname(p.to)} refuse ${fname(f)}'s envoy (${describe(p)}).`);
     addVP(s, f, -1, 'diplomacy: a refused envoy');
-    await fx(s, { k: 'diplo', from: f, to: p.to, ok: false, text: describe(p) });
+    d.refused[key(f, p.to)] = s.round; // they won't ask again for a round
+    // A counter-offer: what they would have taken (shown to a human sender).
+    const c = P(s, p.to).human ? null : sweeten(s, { ...p, give: { ...p.give } }, P(s, f).hand.length, coins(s, f));
+    const counter = c && (c.give.cards > p.give.cards || c.give.coin > p.give.coin) ? `They would take it for ${[c.give.cards > p.give.cards ? `${c.give.cards - p.give.cards} more card${c.give.cards - p.give.cards === 1 ? '' : 's'}` : null, c.give.coin > p.give.coin ? `${c.give.coin - p.give.coin} more coin` : null].filter(Boolean).join(' and ')}.` : null;
+    if (counter && P(s, f).human) log(s, counter);
+    await fx(s, { k: 'diplo', from: f, to: p.to, ok: false, text: describe(p) + (counter && P(s, f).human ? ` ${counter}` : '') });
     return true;
   }
   addVP(s, f, -feeOf(p), 'diplomacy');
@@ -218,6 +226,7 @@ export async function applyDiplo(s, f, a) {
   const gift = p.give.cards + p.give.coin / 3 - p.get.cards - p.get.coin / 3;
   if (gift > 0) d.gifts[key(p.to, f)] = (d.gifts[key(p.to, f)] || 0) + gift;
   if (gift < 0) d.grief[key(p.to, f)] = (d.grief[key(p.to, f)] || 0) + -gift * 0.7; // tribute rankles
+  d.history.push({ r: s.round, from: f, to: p.to, war: p.war || null, join: !!p.join, truce: !!p.truce, alliance: !!p.alliance, gift: Math.round(gift * 10) / 10 }); if (d.history.length > 60) d.history.shift();
   log(s, `${fname(f)} and ${fname(p.to)} strike a deal: ${describe(p)}.`);
   await fx(s, { k: 'diplo', from: f, to: p.to, ok: true, text: describe(p) });
   return true;
@@ -229,9 +238,13 @@ export function dipPick(s, f, actions) {
   const act = actions.find((a) => a.type === 'diplo'); if (!act || P(s, f).human || s.round < 3) return null;
   const me = P(s, f); const best = [];
   const room = me.vp - (questsOn(s) ? 4 : 0); // keep a little Prestige back
+  const d = dip(s);
   const consider = (p, worth) => {
-    const q = sweeten(s, p, Math.max(0, Math.min(2, me.hand.length - 3)), Math.min(9, coins(s, f)));
+    if (d.refused[key(f, p.to)] !== undefined && s.round - d.refused[key(f, p.to)] < 2) return; // refused us lately
+    let q = sweeten(s, p, Math.max(0, Math.min(2, me.hand.length - 3)), Math.min(9, coins(s, f)));
     if (!q) return;
+    // Haggle: a third of the time open a step lower than they'd surely take, and risk the refusal.
+    if (hash(s.seed, s.round, f, p.to) % 3 === 0 && (q.give.cards || q.give.coin)) q = { ...q, give: q.give.coin >= 3 ? { ...q.give, coin: q.give.coin - 3 } : { ...q.give, cards: Math.max(0, q.give.cards - 1) } };
     const cost = feeOf(q) * 0.5 + q.give.cards * 0.9 + q.give.coin * COIN;
     if (feeOf(q) > room) return;
     if (worth - cost > 0.5) best.push([worth - cost, q]);
@@ -241,6 +254,11 @@ export function dipPick(s, f, actions) {
   if (m && m !== f) for (const o of others(s, f)) if (o !== m && contact(s, o, m)) consider({ ...blank(f, o), war: m, join: !allied(s, f, m) && !pactBetween(s, f, m) }, 4.5 + (RIVAL[f] === m ? 1.5 : 0));
   // The empires buy wars against each other, from whoever stands near the other's heartland.
   if (RIVAL[f] && P(s, RIVAL[f]) && m !== RIVAL[f]) for (const o of others(s, f)) if (o !== RIVAL[f] && o !== 'vagabond' && contact(s, o, RIVAL[f])) consider({ ...blank(f, o), war: RIVAL[f], join: true }, 3);
+  // Demand tribute from a weaker neighbour our soldiers stand over.
+  for (const o of others(s, f)) {
+    if (o === 'vagabond' || allied(s, f, o) || swornAllies(s, f, o) || P(s, o).hand.length < 3) continue;
+    const n = near(s, o, f); if (n.them - n.us >= 5) consider({ ...blank(f, o), get: { cards: 1, coin: 0 } }, 1.4);
+  }
   // Buy peace from whoever presses hardest on our lands.
   for (const o of others(s, f)) {
     if (swornEnemies(s, f, o) || pactBetween(s, f, o) || allied(s, f, o)) continue;
@@ -249,4 +267,61 @@ export function dipPick(s, f, actions) {
   if (!best.length) return null;
   best.sort((a, b) => b[0] - a[0]);
   return { ...act, prop: best[0][1] };
+}
+
+// ---------- Spending Prestige (from 100, once a Day each) ----------
+// Sellswords: 3 soldiers where you rule or have a building. Stir unrest: up to 2 of a rival's soldiers
+// desert a settlement it rules next to your own pieces. Ransom: the witchers buy Ciri back from the Hunt.
+export const PRESTIGE = { merc: 6, mercN: 3, unrest: 5, unrestN: 2, ransom: 8 };
+const pRoot = { v: 'Prestige', label: 'Spend Prestige' };
+const ownsHere = (s, f, cid) => ruler(s, cid) === f || s.board[cid].b.some((b) => b && b.f === f);
+export function prestigeActions(s, f) {
+  if (!canTalk(s, f)) return [];
+  const p = P(s, f); const done = (s.ts.pr ||= {}); const acts = [];
+  if (!done.merc && p.vp >= PRESTIGE.merc && !['vagabond', 'wildhunt'].includes(f) && supplyOf(s, f) > 0)
+    for (const c of s.board) if (ownsHere(s, f, c.id)) acts.push({ type: 'prMerc', cid: c.id, path: [pRoot, { v: 'merc', label: `Hire sellswords (${PRESTIGE.merc} Prestige)` }, { v: 'm' + c.id, label: `${PRESTIGE.mercN} soldiers in ${cname(c.id)}`, cid: c.id }] });
+  if (!done.unrest && p.vp >= PRESTIGE.unrest && f !== 'wildhunt')
+    for (const c of s.board) {
+      const r = ruler(s, c.id); if (!r || r === f || r === 'wildhunt' || allied(s, f, r) || swornAllies(s, f, r) || !(c.w[r] > 0)) continue;
+      if (![c.id, ...ADJ[c.id]].some((n) => hasPieces(s, n, f))) continue;
+      acts.push({ type: 'prUnrest', cid: c.id, target: r, path: [pRoot, { v: 'unrest', label: `Stir unrest (${PRESTIGE.unrest} Prestige)` }, { v: 'u' + c.id, label: `${fname(r)} in ${cname(c.id)}`, cid: c.id }] });
+    }
+  const hunt = P(s, 'wildhunt');
+  if (f === 'vagabond' && !done.ransom && p.vp >= PRESTIGE.ransom && hunt && hunt.wh && hunt.wh.ciri)
+    acts.push({ type: 'prRansom', path: [pRoot, { v: 'ransom', label: `Ransom Ciri from the Hunt (${PRESTIGE.ransom} Prestige)` }] });
+  return acts;
+}
+export async function applyPrestige(s, f, a) {
+  if (!a.type || !a.type.startsWith('pr')) return false;
+  const done = (s.ts.pr ||= {});
+  if (a.type === 'prMerc') {
+    done.merc = true; const n = Math.min(PRESTIGE.mercN, supplyOf(s, f)); addVP(s, f, -PRESTIGE.merc, 'diplomacy: sellswords');
+    C(s, a.cid).w[f] = (C(s, a.cid).w[f] || 0) + n;
+    log(s, `${fname(f)} hire sellswords: ${n} soldiers join them in ${cname(a.cid)}.`);
+    await fx(s, { k: 'recruit', f, cid: a.cid, n });
+  } else if (a.type === 'prUnrest') {
+    done.unrest = true; addVP(s, f, -PRESTIGE.unrest, 'diplomacy: unrest');
+    const c = C(s, a.cid); const n = Math.min(PRESTIGE.unrestN, c.w[a.target] || 0); c.w[a.target] -= n;
+    noteGrief(s, a.target, f, n + 1);
+    log(s, `${fname(f)} stir unrest in ${cname(a.cid)}: ${n} of ${fname(a.target)}'s soldiers desert.`);
+    await fx(s, { k: 'hit', f: a.target, cid: a.cid, n, w: n });
+  } else if (a.type === 'prRansom') {
+    done.ransom = true; addVP(s, f, -PRESTIGE.ransom, 'diplomacy: a ransom');
+    log(s, 'The witchers pay the Hunt\'s price, and Ciri is set free.');
+    await freeCiri(s);
+  } else return false;
+  return true;
+}
+/** A bot's Prestige spending (only well past 100, so the unlock isn't wasted). */
+export function prestigePick(s, f, actions) {
+  const me = P(s, f); if (me.human || me.vp < UNLOCK + 6) return null;
+  const ran = actions.find((a) => a.type === 'prRansom'); if (ran) return ran;
+  const cr = crusadeTarget(s, f); const cap = capitalDanger(s, f);
+  const merc = actions.filter((a) => a.type === 'prMerc');
+  if (cap) { const m = merc.find((a) => a.cid === cap.cid); if (m) return m; }
+  if (cr) {
+    const u = actions.find((a) => a.type === 'prUnrest' && a.cid === cr.cid && cr.gap <= 3); if (u) return u;
+    const m = merc.find((a) => ADJ[cr.cid].includes(a.cid)); if (m && cr.gap <= 4) return m;
+  }
+  return null;
 }

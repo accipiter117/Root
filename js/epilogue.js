@@ -96,15 +96,35 @@ export function epilogueScenes(s, full = true) {
 
   // ---- The quests (opts.quests): each faction's saga, by its tier ----
   if (s.questTiers) {
-    const T = s.questTiers; const others = s.players.map((p) => p.f).filter((f) => f !== W && T[f]);
-    const tri = others.filter((f) => T[f] === 'Triumph'); const fail = others.filter((f) => T[f] === 'Failed');
-    const list = (fs) => fs.map(nm).join(', ').replace(/, ([^,]*)$/, ' and $1');
-    add(tri.length ? tri.flatMap(frameOf).slice(0, 6) : null, tri.length ? 1.6 : 1, [
-      tri.length ? pick('qtri', [`${cap(list(tri))} won something too, in their way: what they set out to do, they did.`, `Not every victory wears a crown. ${cap(list(tri))} got exactly what they fought for.`]) : null,
-      fail.length ? pick('qfail', [`${cap(list(fail))} ended the war with nothing they had wanted from it.`, `As for ${list(fail)}: whatever they marched for, they did not find it.`]) : null,
+    const T = s.questTiers;
+    const SAGA = {
+      marquise: { Triumph: 'The Emperor had his peace, though it was not the one he signed for.', Failed: 'The Emperor never did get his peace. Even Vizima slipped from his grasp before the end.' },
+      eyrie: { Triumph: 'Redania held the North, as its kings always swore it would.', Failed: 'Tretogor itself fell before the end, and with it the boast that Redania could defend the North.' },
+      alliance: { Triumph: 'The elves had their homeland: Dol Blathanna and Brokilon both, and a dozen towns that sheltered their commandos.', Endured: 'The elves kept a corner of the land, which is more than most of their songs end with.', Failed: 'The Scoia\'tael ended as they began, hunted through the forests with nowhere to call home.' },
+      church: { Triumph: 'The Eternal Fire burned in temples from the coast to the mountains, and it burned more than candles.', Failed: 'The Fire guttered. The Hierarch\'s temples were empty, or ash, by the end.' },
+      vagabond: { Triumph: 'The witchers walked the Path from one end of the North to the other, and left fewer monsters behind them than they found.', Failed: 'The witchers took the coin and the contracts, but the Path was lost to them by the end.' },
+      guilds: { Triumph: 'Novigrad stayed free, and the Guilds\' ledgers ran from one coast to the other.', Failed: 'Novigrad\'s merchants found out that a king\'s soldiers do not read contracts.' },
+      mahakam: { Triumph: 'Under the mountain the forges never cooled, and Vergen\'s gates stayed dwarven.', Failed: 'Mahakam\'s halls fell quiet, and the Great Gate was all the dwarves had left to guard.' },
+      skellige: { Triumph: 'A king was crowned in Kaer Trolde, and every isle sent him a longship full of plunder.', Failed: 'The clans sailed home with empty holds and a grudge, which is how most Skellige sagas end.' },
+      wildhunt: { Endured: 'The Hunt had Ciri more than once, and the North learned to dread the winters.', Failed: 'The Wild Hunt rode, and took, and in the end went home without what it came for.' },
+    };
+    const order = s.players.map((p) => p.f).filter((f) => f !== W && T[f] && SAGA[f] && SAGA[f][T[f]]);
+    const top = [...order.filter((f) => T[f] === 'Triumph'), ...order.filter((f) => T[f] === 'Failed'), ...order.filter((f) => T[f] === 'Endured')].slice(0, full ? 5 : 3);
+    add(top.length ? top.flatMap(frameOf).slice(0, 6) : null, top.length ? 1.6 : 1, [
+      ...top.map((f) => SAGA[f][T[f]]),
       s.qs && s.qs.kmWin ? 'And at Kaer Morhen the witchers stood together, Geralt and Ciri side by side, and the Wild Hunt broke against them. I was not there. I wrote the song anyway.' : null,
       s.qs && s.qs.failsafe ? 'Vesemir died at Kaer Morhen with his sword in his hand, between the King of the Hunt and the girl he had raised. There are worse ways for an old wolf to go.' : null,
     ], true);
+  }
+  // ---- Diplomacy: the deal people still talk about ----
+  const hist = (s.dip && s.dip.history) || [];
+  if (hist.length) {
+    const wars = hist.filter((h) => h.war); const big = wars.sort((a, b) => b.gift - a.gift)[0];
+    const lines = [];
+    if (big) lines.push(big.join ? `In round ${big.r} ${nm(big.from)} and ${nm(big.to)} swore to march together against ${nm(big.war)}. Neither kept the whole of that promise, but ${nm(big.war)} felt it.` : `In round ${big.r} ${nm(big.from)} paid ${nm(big.to)} to march on ${nm(big.war)}. History calls it a treaty. I call it a bribe with a seal on it.`);
+    const truces = hist.filter((h) => h.truce).length;
+    if (truces >= 4 && full) lines.push(`There were ${truces} truces signed in that war, and I am told the scribes were the only ones who grew rich from them.`);
+    if (lines.length) add(big ? [...frameOf(big.from), ...frameOf(big.to)] : null, 1.3, lines, true);
   }
 
   // ---- Places fought over ----

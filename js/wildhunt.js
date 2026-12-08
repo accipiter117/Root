@@ -191,7 +191,7 @@ export async function takeCiri(s, cid) {
   if (W(s).ciriScored !== season) { W(s).ciriScored = season; addVP(s, F, WILDHUNT.ciriVP, 'captured Ciri'); } // only the first capture each season scores
   return true;
 }
-async function freeCiri(s) {
+export async function freeCiri(s) {
   const v = P(s, 'vagabond'); const h = W(s); h.ciri = null; h.ciriFree = s.round;
   if (!v || !v.team) return;
   const i = v.team.findIndex((t) => t.char === 'thief'); if (i < 0 || v.team[i].dead) return;

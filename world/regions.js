@@ -98,7 +98,7 @@ export const ROAD_VIA = { 'Hengfors|Daevon': [[833, 121], [924, 115], [973, 136]
 // Roads added after the wilds were settled (Dec 2026: Tretogor and Vizima joined up with their own
 // lands, never with each other). campaign/build.js leaves them out of the wilds, so the wilds and lairs
 // in saved games stay put. Tretogor to Oxenfurt joins two cities, the one break in the no-neighbours-alike rule.
-export const ROADS_LATE = [['Tretogor', 'Oxenfurt'], ['Vizima', 'Brugge'], ['Vizima', 'Gors Velen']]; // Vizima to Gors Velen was tried on the first map and dropped (Nilfgaard's bot 14% to 5%); back on the second map, with Gors Velen moved inland
+export const ROADS_LATE = [['Tretogor', 'Oxenfurt'], ['Pontaria', 'Novigrad'], ['Vizima', 'Brugge'], ['Vizima', 'Gors Velen']]; // Vizima to Gors Velen was tried on the first map and dropped (Nilfgaard's bot 14% to 5%); back on the second map, with Gors Velen moved inland
 export const ROADS_EXTRA = [['Novigrad', 'Temple Isle'], ['Temple Isle', 'Pontaria'], ['Lan Exeter', 'Hengfors'], ['Cintra', 'Nastrog'], ['Cintra', 'Brugge'], ['Hengfors', 'Daevon'], ['Bremervoord', 'Cidaris'], ...ROADS_LATE];
 
 // Sea lanes: coastal hubs in order down the coast, and out to the Isles. Moving along a lane is fast

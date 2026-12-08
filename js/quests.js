@@ -21,7 +21,7 @@ export const QT = {
   // Set from 60 bot games (8 Dec 2026): Triumph about the top fifth of what bots reach, Endured about the middle.
   sco: { both: 13, one: 8 }, // insurgency tokens (median 10, top fifth 13)
   church: { temples: 7, burned: 8, endTemples: 4 }, // temples median 5, top fifth 7; nonhumans burned median 4, top fifth 8 (the Church never fights monsters, so that line is gone)
-  witcher: { contracts: 26, endContracts: 20 }, // contracts done: median 23, top fifth 26
+  witcher: { contracts: 27, realms: 9, endContracts: 20 }, // contracts done (median 24, top fifth 28) in 9 realms (median 8): the Path walked across the North, not round one town
   guilds: { houses: 3, realms: 2, endHouses: 2 }, // trading houses: median 1, top fifth 2, best 5
   mahakam: { halls: 5, endHalls: 3 }, // forges and halls: median 4, top fifth 5 (council crowns dropped: nearly every game wins all nine)
   skellige: { longhalls: 5, plunder: 6, endPlunder: 4 }, // longhalls median 3, top fifth 5; plunder median 4, top fifth 6
@@ -46,13 +46,15 @@ export const isSouth = (cid) => !isNorth(cid) && !ISLES.includes(nameOf(cid));
 const count = (s, test) => s.board.reduce((n, c) => n + (test(c) ? 1 : 0), 0);
 const bldIn = (c, f, ts) => c.b.some((b) => b && b.f === f && ts.includes(b.t));
 
+/** A contract here would count in a realm the witchers haven't worked yet (the Path wants five). */
+export const newRealm = (s, cid) => questsOn(s) && !(qs(s).realms || []).includes(realmOf(nameOf(cid)));
 /** The running tallies the quests read (s.qs). */
 export function qs(s) { return (s.qs ||= { hold: {}, burned: 0, monBurned: 0, contracts: 0, ciriCaught: 0, doom: null, failsafe: false, kmWin: false }); }
 
 // ---------- Tallies, called from the rules ----------
 export function noteFell(s, f, n, by) { if (questsOn(s) && by === 'church' && (f === 'alliance' || f === 'mahakam') && n > 0) qs(s).burned += n; }
 export function noteMonsterSlain(s, att, n) { if (questsOn(s) && att === 'church' && n > 0) qs(s).monBurned += n; }
-export function noteContract(s) { if (questsOn(s)) qs(s).contracts++; }
+export function noteContract(s, cid) { if (!questsOn(s)) return; const Q = qs(s); Q.contracts++; if (cid !== undefined) { const r = realmOf(nameOf(cid)); (Q.realms ||= []).includes(r) || Q.realms.push(r); } }
 export function noteUnlock(s, p) {
   if (!questsOn(s) || p.unlocked || p.vp < QT.unlock) return;
   p.unlocked = true; log(s, `${fname(p.f)} reach ${QT.unlock} Prestige: their ${p.f === 'marquise' || p.f === 'eyrie' ? 'Conquest can now win the war' : 'quest now counts'}.`);
@@ -106,8 +108,9 @@ export function quest(s, f) {
   }
   if (f === 'vagabond') {
     const ci = ciriPawn(s); const free = !!ci && !ci.taken && !ci.dead; const W = QT.witcher;
-    return { name: 'The Path', tier: (free && (Q.kmWin || Q.contracts >= W.contracts)) ? TRI : free && Q.contracts >= W.endContracts ? END : FAIL,
-      lines: [['Ciri free', free], [`${W.contracts} contracts done (${Q.contracts})`, Q.contracts >= W.contracts], ['Or drive Eredin back at Kaer Morhen', Q.kmWin]] };
+    const rl = (Q.realms || []).length;
+    return { name: 'The Path', tier: (free && (Q.kmWin || (Q.contracts >= W.contracts && rl >= W.realms))) ? TRI : free && Q.contracts >= W.endContracts ? END : FAIL,
+      lines: [['Ciri free', free], [`${W.contracts} contracts done (${Q.contracts})`, Q.contracts >= W.contracts], [`In ${W.realms} realms (${rl})`, rl >= W.realms], ['Or drive Eredin back at Kaer Morhen', Q.kmWin]] };
   }
   if (f === 'guilds') {
     const nov = id('Novigrad'); const king = nov >= 0 && ['marquise', 'eyrie'].includes(ruler(s, nov)); const G = QT.guilds;
@@ -145,7 +148,7 @@ export function questGuide(f) {
     eyrie: [`Crown of the North (Conquest): rule Tretogor, Oxenfurt, Novigrad and Ard Carraigh with no Nilfgaardian piece north of the Pontar (Pontaria, Novigrad, Oxenfurt and Temple Isle count as north). Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'Endured: hold Tretogor when the war ends. Its walls give your soldiers defending it one hit more.', 'Seats of power: every other round, 1 Prestige for each Conquest place you rule besides Tretogor.'],
     alliance: [`A Homeland. Triumph: rule Dol Blathanna and Brokilon with insurgency in ${T.sco.both} settlements. Endured: rule one of them with insurgency in ${T.sco.one}.`],
     church: [`The Purifying Flame. Triumph: temples in ${T.church.temples} regions and ${T.church.burned} Scoia'tael or dwarves burned over the war. Endured: temples in ${T.church.endTemples} regions and Temple Isle held.`],
-    vagabond: [`The Path. Triumph: Ciri free and ${T.witcher.contracts} contracts done, or Geralt and Ciri together at Kaer Morhen driving Eredin back. Endured: Ciri free and ${T.witcher.endContracts} contracts done.`, `If the Hunt has caught Ciri ${times}, she flees to Kaer Morhen after her escape. Get your witchers there: if Eredin takes her at Kaer Morhen the world ends, though Vesemir, if he is there, will die in her place once.`],
+    vagabond: [`The Path. Triumph: Ciri free and ${T.witcher.contracts} contracts done across ${T.witcher.realms} realms, or Geralt and Ciri together at Kaer Morhen driving Eredin back. Endured: Ciri free and ${T.witcher.endContracts} contracts done.`, `If the Hunt has caught Ciri ${times}, she flees to Kaer Morhen after her escape. Get your witchers there: if Eredin takes her at Kaer Morhen the world ends, though Vesemir, if he is there, will die in her place once.`],
     guilds: [`The Free City. Triumph: a trading house in Novigrad with no king ruling it, and trading houses in ${T.guilds.houses} settlements across ${T.guilds.realms} realms. Endured: Novigrad free of kings, or ${T.guilds.endHouses} trading houses.`],
     mahakam: [`Under the Mountain. Triumph: hold the Great Gate and Vergen with forges and halls in ${T.mahakam.halls} regions. Endured: hold the Gate with ${T.mahakam.endHalls} forges or halls.`],
     skellige: [`A King Crowned. Triumph: rule Kaer Trolde, Kaer Muire and Spikeroog with ${T.skellige.longhalls} longhalls and ${T.skellige.plunder} plunder. Endured: hold Kaer Trolde with ${T.skellige.endPlunder} plunder.`],
@@ -202,7 +205,7 @@ export function doom(s) {
 // ---------- The Doom chain, from wildhunt.js ----------
 export const kaerMorhen = () => id('Kaer Morhen');
 /** Tretogor's walls (quests): Redania's soldiers defending their capital deal one hit more, as Nilfgaard's do at the Palace. */
-export const tretogorWalls = (s, cid) => questsOn(s) && s.opts.tretogorWalls !== false && cid === id('Tretogor');
+export const tretogorWalls = (s, cid) => questsOn(s) && s.opts.tretogorWalls === true && cid === id('Tretogor');
 /** Ciri caught (takeCiri): counts toward her being marked. */
 export function noteCiriCaught(s) { if (questsOn(s)) qs(s).ciriCaught++; }
 /** Ciri freed (freeCiri): after the third capture she flees for Kaer Morhen and the flight begins. */

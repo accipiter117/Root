@@ -109,7 +109,7 @@ export function conquestTargets(s, f) {
 }
 // The capital: Vizima for Nilfgaard, Tretogor for Redania. When enemies gather beside it, soldiers come home.
 const CAPITAL = { marquise: 'Vizima', eyrie: 'Tretogor' };
-function capitalDanger(s, f) {
+export function capitalDanger(s, f) {
   const cid = idOf(CAPITAL[f] || ''); if (cid < 0) return null;
   let foe = 0; for (const n of [cid, ...ADJ[cid]]) for (const p of s.players) if (p.f !== f && p.f !== 'vagabond' && p.f !== 'wildhunt' && !allyPair(s, f, p.f)) foe = Math.max(foe, warriors(s, n, p.f));
   const mine = warriors(s, cid, f) + s.board[cid].b.filter((b) => b && b.f === f).length;

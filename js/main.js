@@ -367,7 +367,7 @@ function useTheme(id, map, cmap) { applyTheme(id, map, cmap); applyCursors(id ==
   for (const b of ['btnGuide', 'btnGuideSetup']) $(b).classList.toggle('hidden', !(THEME.id === 'witcher')); }
 
 // ---------- Faction guides ----------
-const DIP_GUIDE = ['Once you reach 100 Prestige you can send envoys, two a Day: the Diplomacy action opens the leader screen, with your ruler and theirs face to face.', 'Put anything on the table both ways: cards (the least useful in hand), coin, a truce for 3 rounds, an alliance, or a war pact that sends them against a third faction for 3 rounds (march with them, or just pay them: a bribe).', 'Their mood counts: sworn ties, alliances, soldiers you have killed and buildings you have burned (grievances fade each round), and gifts. Asking for something for nothing is a demand for tribute, which only fear will win.', 'The deal costs Prestige when it is struck: 2, plus 2 for a truce, 3 for an alliance, 4 for a war pact and 2 for tribute. A refused envoy costs 1. "What would it take?" adds what they want.', 'The bots use it too: anyone close to completing a Conquest will find others paid to march against them.'];
+const DIP_GUIDE = ['Once you reach 100 Prestige you can send envoys, two a Day: the Diplomacy action opens the leader screen, with your ruler and theirs face to face.', 'Put anything on the table both ways: cards (the least useful in hand), coin, a truce for 3 rounds, an alliance, or a war pact that sends them against a third faction for 3 rounds (march with them, or just pay them: a bribe).', 'Their mood counts: sworn ties, alliances, soldiers you have killed and buildings you have burned (grievances fade each round), and gifts. Asking for something for nothing is a demand for tribute, which only fear will win.', 'The deal costs Prestige when it is struck: 2, plus 2 for a truce, 3 for an alliance, 4 for a war pact and 2 for tribute. A refused envoy costs 1. "What would it take?" adds what they want.', 'The bots use it too: anyone close to completing a Conquest will find others paid to march against them. They haggle, may refuse you, and if they do will say what would change their mind.', 'Spend Prestige (once a Day each): hire sellswords (6, three soldiers where you rule or have a building), stir unrest (5, up to two of a rival\'s soldiers desert a settlement it rules beside your pieces), or, for the witchers, ransom Ciri from the Hunt (8).'];
 function guideHTML(f) {
   const g = GUIDES[f];
   const li = (a) => `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1475,7 +1475,7 @@ function renderOpps() {
   const me = S.players.find(mine);
   const shown = barFaction();
   void shown; // every faction gets a tile now, yours included
-  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''} ${turnBanner && turnBanner.f === p.f ? 'away' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
+  $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''} ${turnBanner && turnBanner.f === p.f ? 'away' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}${questTag(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
   const pop = $('oppPop');
   if (popFor) {
@@ -2192,6 +2192,27 @@ function treasuryHTML(p) {
   for (const [k, name, , text] of UPGRADES[p.f] || []) h += `<div class="pc-row"><span>${owned.includes(k) ? '✓ ' : ''}${esc(name)}</span><span class="${owned.includes(k) ? '' : 'muted'}">${esc(text)}${owned.includes(k) ? '' : next !== undefined ? ` (${next} ${COIN[p.f]})` : ''}</span></div>`;
   return h;
 }
+// The faction's standing on its quest, on its tile (quests): Triumph gold, Endured pale, Failed red; an
+// empire holding everything its Conquest asks gets "Conquest!" and a pulse.
+function questTag(p) {
+  if (!questsOn(S)) return '';
+  const q = quest(S, p.f); if (!q) return '';
+  const hold = S.qs && S.qs.hold && S.qs.hold[p.f] !== undefined;
+  return `<span class="t-q q-${hold ? 'hold' : q.tier.toLowerCase()}" title="${esc(q.name)}">${hold ? 'Conquest!' : q.tier}</span>`;
+}
+let HOLD_SEEN = '';
+// When an empire first holds its whole Conquest, everyone is warned with a banner (from render()).
+function syncConquestWarn() {
+  if (!S || !questsOn(S) || !S.qs || !S.qs.hold) return;
+  const k = Object.keys(S.qs.hold).map((f) => f + S.qs.hold[f]).join();
+  if (k === HOLD_SEEN) return; const fresh = Object.keys(S.qs.hold).filter((f) => !HOLD_SEEN.includes(f + S.qs.hold[f]));
+  HOLD_SEEN = k; if (!fresh.length || replaying) return;
+  const f = fresh[0]; const q = quest(S, f);
+  const el = document.createElement('div'); el.className = 'season-banner s-autumn';
+  el.innerHTML = `<div class="sb-t">${esc(FACTIONS[f].name)} hold ${esc(q.name)}</div><div class="sb-s">Every place their Conquest asks is theirs. Unless someone breaks their grip before the next round begins, the war is won.</div>`;
+  ($('mapWrap') || document.body).appendChild(el); play('drum');
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 4200);
+}
 // The faction's quest (quests.js): what it asks, ticked where met, and the tier it stands at now.
 function questHTML(p) {
   const q = quest(S, p.f); if (!q) return '';
@@ -2220,6 +2241,7 @@ function popHTML(p) {
 // ---- What each action does (hover an action button) ----
 const RIFT_TAIL = ' Name it right and the rift closes for 1 VP. Name it wrong and the card is lost, but the rift shows everyone what it holds. Rifts open in winter, oldest first; unopened ones vanish in spring.';
 const ACT_HELP = [
+  [/^spend prestige$/i, () => 'From 100 Prestige, once a Day each: hire sellswords (6 Prestige, 3 soldiers where you rule or have a building), stir unrest (5 Prestige, up to 2 of a rival\'s soldiers desert a settlement it rules next to your pieces), or, for the witchers, ransom Ciri from the Hunt (8 Prestige).'],
   [/^diplomacy$/i, () => 'Send an envoy (two a Day): trade cards and coin, sign a truce or an alliance, or pay another faction to march on a third. Opens at 100 Prestige; the deal costs Prestige when it is struck, and a refused envoy costs 1.'],
   [/^pay the scoia/i, () => "Emperor's gold: pay the Scoia'tael a card to strike a building or token of Redania, the Church or the Guilds in one settlement. If they destroy one there before their next turn ends, by battle or Uprising, they keep the card and score 1 VP; otherwise it comes back to you. One open at a time."],
   [/^name it: raid/i, () => 'Raid: when it opens, 3 Red Riders appear here and 1 in each neighbouring region with no monster. They strike whoever stands with them and ride towards the Witcher each winter round.' + RIFT_TAIL],
@@ -2355,6 +2377,7 @@ function render() {
   syncSeason();
   renderRecap();
   if (pending && /^diplo/.test(pending.prompt.type) && !dipShowing()) { const pd = pending; openDiplomacy(S, pd.f, pd.prompt.type === 'diplomacy' ? 'propose' : 'offer', pd.prompt.prop, (val) => { if (pending !== pd) return; pending = null; pd.resolve(val); render(); }); }
+  syncConquestWarn();
   renderMap(); renderPhase(); renderEdict(); renderPrompt(); renderMe(); renderHand(); renderOpps(); renderLog(); renderStatus(); renderRound(); renderStones(); syncVP();
 }
 

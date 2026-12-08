@@ -7,7 +7,7 @@ import {
   CLEARINGS, ADJ, FORESTS, SUITS, CARD_INFO, DECK_LIST, ITEM_SUPPLY, FACTIONS, EYRIE, RULES, MARQUISE, ALLIANCE, GUILDS, CHURCH, MAHAKAM, SKELLIGE, MINOR,
 } from './data.js';
 import { THEME } from './theme.js';
-import { diploActions, applyDiplo, dipPick, noteGrief } from './diplomacy.js';
+import { diploActions, applyDiplo, dipPick, noteGrief, prestigeActions, applyPrestige, prestigePick } from './diplomacy.js';
 import { tretogorWalls } from './quests.js';
 import { questsOn, qs, noteFell, noteMonsterSlain, noteContract, noteUnlock, noteCiriCaught, noteCiriFree, inFlight, kaerMorhen, doom, questsRoundStart } from './quests.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween, claimCommission } from './deals.js';
@@ -162,6 +162,7 @@ export async function chooseAction(s, f, actions, title, ctx = {}) {
     const outer = TRACE.cur; TRACE.cur = ctl.report && !outer ? [] : null;
     let via = 'treasury'; let a = treasuryPick(s, f, actions, threatNear);
     if (!a) { via = 'diplomacy'; a = dipPick(s, f, actions); }
+    if (!a) { via = 'prestige'; a = prestigePick(s, f, actions); }
     if (!a) { via = 'deal'; a = dealPick(s, f, actions, cardValue); }
     if (!a) { via = 'ai'; a = ctl.ai[f].pickAction(botView(s, f), actions, ctx); }
     const sc = TRACE.cur; TRACE.cur = outer;
@@ -940,6 +941,7 @@ export function commonDaylightActions(s, f) {
   acts.push(...dealActions(s, f));
   acts.push(...treasuryActions(s, f)); // the campaign's treasury (js/treasury.js)
   acts.push(...diploActions(s, f)); // envoys, once 100 Prestige is reached (js/diplomacy.js)
+  acts.push(...prestigeActions(s, f)); // sellswords, unrest, ransom (js/diplomacy.js)
   return acts;
 }
 export async function applyCommon(s, f, a) {
@@ -947,6 +949,7 @@ export async function applyCommon(s, f, a) {
   if (await applyDeal(s, f, a)) return true;
   if (await applyTreasury(s, f, a)) return true;
   if (await applyDiplo(s, f, a)) return true;
+  if (await applyPrestige(s, f, a)) return true;
   if (a.type === 'unCraft') {
     dropCrafted(s, f, a.key);
     log(s, `${fname(f)} discard ${CARD_INFO[a.key] ? CARD_INFO[a.key].name : a.key}.`);

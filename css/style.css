@@ -1225,3 +1225,9 @@ body.cont #hud .pchip.now.p2 { background: linear-gradient(#7e6fae, #3d3a6e); co
 .dp-foot button { font: 15px 'Fell SC', Georgia, serif; padding: 6px 14px; border-radius: 6px; border: 1px solid #7a6238; background: #3a2d1d; color: #efe4c6; cursor: var(--cur-ptr, pointer); }
 .dp-foot button:disabled { opacity: .4; cursor: default; } .dp-foot .dp-yes { background: #4f6a2c; border-color: #8fb05a; } .dp-foot .dp-no { background: #6a2c2c; border-color: #b05a5a; }
 body.m .dp-list { width: 150px; } body.m .dp-table { flex-wrap: wrap; } body.m .dp-col { width: 46%; } body.m .dp-say { font-size: 14px; }
+
+/* Quest standing on the faction tiles (quests). */
+.t-q { display: block; font: 11px 'Fell SC', Georgia, serif; letter-spacing: .03em; color: #cbbd93; }
+.t-q.q-triumph { color: #e8c35a; } .t-q.q-failed { color: #c97a6a; } .t-q.q-endured { color: #b9c7a4; }
+.t-q.q-hold { color: #ffde7a; animation: qhold 1.2s ease-in-out infinite; }
+@keyframes qhold { 50% { color: #fff; text-shadow: 0 0 6px #ffd24a; } }
