@@ -44,3 +44,8 @@ Nine modules, one per army, made in the Sprite Forge 3D (accipiter117/Atlas, `fo
 ## Size
 
 About 3.2 MB in all (Skellige is the biggest at 490 KB, the monsters 450 KB, the Hunt 400 KB). The monsters, the hound, the boats store five facings and flip the other three (`rows` and `mirror` in their sheets); the module handles that. Load a module only when its army is in the game, with `import()`, rather than all ten up front.
+
+## Rulers and the bard (Dec 2026)
+- `voxel-rulers.js`: twelve rulers (`ruler-nilfgaard`, `-redania`, `-temeria`, `-kaedwen`, `-aedirn`, `-kovir`, `-skellige`, `-elves`, `-dryads`, `-mahakam`, `-guilds`, `-church`), animations idle, walk, command, speak, hurt and kneel, eight facings, a `-snow` twin of each (idle only).
+- `voxel-bards.js`: `bard-young` and `bard-old` (Jaskier), the same animations plus `dance`.
+- Forge projects for all fourteen in `forge-court/`. Used through js/court.js.

@@ -3,6 +3,7 @@
 // menu's Prologue setting is on (Full: all eight factions; Short: the four great powers).
 // prologueScenes() builds the script from the board as dealt (where the Scoia'tael rose, Nilfgaard's
 // garrisons); playPrologue() runs it with the camera function main.js passes in. Text only, no rules.
+import { loadCourt, courtFrame, courtLen } from './court.js';
 import { THEME } from './theme.js';
 import { FORESTS } from './data.js';
 
@@ -70,7 +71,8 @@ export function prologueScenes(s, full) {
       'He had already swallowed Kaedwen whole. Now he gathered his armies at Tretogor and Oxenfurt, to drive the Empire back into the sea.'] },
     { at: ids('Novigrad'), z: 3.4, lines: [
       'Between the two armies stood Novigrad, the greatest city in the world, or so its merchants will tell you, right before they tell you the price.',
-      'The Free City bowed to no king. Its guilds had grown fat on every war before this one, and meant to grow fatter still.'] },
+      'The Free City bowed to no king. Its guilds had grown fat on every war before this one, and meant to grow fatter still.',
+      'I lived there myself in those days, young and devastatingly handsome, singing for my supper by the harbour. Look closely and you may catch me at it still.'] },
     { at: ids('Temple Isle', 'Novigrad'), z: 3.2, lines: [
       'Yet Novigrad\'s streets smelled of smoke. The Church of the Eternal Fire was burning mages in the squares, and its witch hunters walked with Radovid\'s blessing.',
       'A dangerous time to be a sorceress. Or a poet with interesting friends.'] },
@@ -126,7 +128,22 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
   if (tc) { tc.querySelector('.pl-year').textContent = T.year; tc.querySelector('.pl-by').textContent = T.by; const ld = tc.querySelector('.pl-load'); ld.textContent = T.load || ''; ld.style.display = T.load ? '' : 'none'; }
   let skip = false; let next = null; // next(): hurry the current scene along
   let hush = () => {}; // stops the narrator's current line
-  const talk = (t) => { hush(); hush = speak ? speak(t) : () => {}; };
+  // Old Jaskier himself, bottom left: strumming on the title card and between lines, singing while he
+  // talks, and a bow at the end (js/court.js, bard-old).
+  const bard = $('plBard'); let talkTill = 0; let bow = 0; let bardOn = true;
+  loadCourt();
+  const bardTick = () => {
+    if (!bardOn) return;
+    const now = Date.now(); let src = null;
+    if (bow) { const i = Math.min((courtLen('bard-old', 'command') || 1) - 1, Math.floor((now - bow) / 110)); src = courtFrame('bard-old', 'command', i); }
+    else if (now < talkTill) src = courtFrame('bard-old', 'speak', Math.floor(now / 140) % (courtLen('bard-old', 'speak') || 1));
+    else src = courtFrame('bard-old', 'idle', Math.floor(now / 150) % (courtLen('bard-old', 'idle') || 1));
+    if (bard && src && bard.getAttribute('src') !== src) bard.setAttribute('src', src);
+    if (bard && src) bard.classList.add('on');
+    requestAnimationFrame(bardTick);
+  };
+  requestAnimationFrame(bardTick);
+  const talk = (t) => { hush(); hush = speak ? speak(t) : () => {}; talkTill = Date.now() + Math.max(1200, (hush.dur || 0) * 1000 || t.split(' ').length * 260); const h0 = hush; hush = Object.assign(() => { talkTill = 0; h0(); }, { dur: h0.dur }); };
   const onKey = (e) => {
     if (e.key === 'Escape') { skip = true; if (next) next(); }
     else if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { if (next) next(); } else return;
@@ -169,6 +186,7 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
     next = null;
   }
   hush();
+  if (!skip) { bow = Date.now(); await wait(1500); }
   if (onEnd) onEnd();
   cap.classList.add('out');
   black.classList.remove('gone');
@@ -181,4 +199,5 @@ export async function playPrologue(scenes, { frame, ready, swap, speak, title, o
   document.body.classList.remove('prologue');
   await wait(600);
   root.classList.add('hidden'); cap.classList.remove('out'); cap.innerHTML = '';
+  bardOn = false; if (bard) bard.classList.remove('on');
 }

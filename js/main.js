@@ -1,4 +1,5 @@
 import { applyCursors } from './cursor.js';
+import { COURT, courtOf, loadCourt, courtReady, courtHas, courtLen, courtDims, courtFrame } from './court.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
 import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
@@ -125,6 +126,13 @@ function animateFigures(now) {
     }
     for (const im of document.querySelectorAll('#dyn image.nag3')) { // Naglfar riding at anchor
       const i = Math.floor(now / 150) % (nagLen('idle') || 1); if (+im.dataset.f3 !== i) { im.dataset.f3 = i; im.setAttribute('href', nagFrame('idle', +im.dataset.dir, i)); }
+    }
+    for (const im of document.querySelectorAll('#dyn image.court3')) { // the rulers and young Jaskier (js/court.js)
+      const id = im.dataset.id; const o = +im.dataset.o; const t = Math.floor(now / 150) + o;
+      let anim = 'idle'; let i = t % 16;
+      if (id === 'bard-young') { const c = t % 64; if (c >= 40) { anim = 'dance'; i = c - 40; } } // a jig now and then
+      else if (id.endsWith('-snow')) i = t % (courtLen(id, 'idle') || 1);
+      const key = anim + i; if (im.dataset.f3 !== key) { im.dataset.f3 = key; im.setAttribute('href', courtFrame(id, anim, i)); }
     }
     for (const im of document.querySelectorAll('#dyn image.spr')) {
       const c = im.dataset.c; const href = frameFor(im.dataset.f, c[0] === 'L' ? c : +c, +im.dataset.o, now, im.dataset.f === 'monster' ? im.dataset.u : +(im.dataset.u || 0)); // lairs are keyed L<id>
@@ -259,6 +267,7 @@ function pieceTip(spec, cid) {
     const how = L.at.k === 'f' ? 'The Witcher can go into the wilds after them (a boot and a sword from a settlement next door).' : `The Witcher can hunt it from ${esc(cname(L.at.a))} or ${esc(cname(L.at.b))} (a sword).`;
     return `<div class="tip-h">${esc(lairName(L))} · ${esc(lairWhere(L))}</div><div>A lair: they never leave it or attack anyone. ${how} ${per} VP for each one slain${L.hp < monsterHP(L) ? ' (the front one is wounded)' : ''}.</div>`;
   }
+  if (k === 'court') { const r = courtOf(t); return r ? `<div class="tip-h">${esc(r.title)} · ${esc(r.seat)}</div><div>${esc(r.note)}</div>` : ''; }
   if (k === 'space') return `<div class="tip-h">Open building space</div><div>A building can go here.</div>`;
   if (t === 'ruin') return txH(`<div class="tip-h">Ruin</div><div>${W2 ? 'The Witcher can search it for an item. From round 3, monsters may crawl out of ruins nobody has searched.' : 'An item lies hidden in it for the Vagabond to find.'}</div>`);
   if (t === 'fort') return `<div class="tip-h">${esc(FORT[f] || 'Fort')}${f && FACTIONS[f] ? ` · ${esc(FACTIONS[f].short)}` : ''}</div><div>Bought from the treasury: its defenders deal one hit more. It falls like any token once they are gone.</div>`;
@@ -873,6 +882,20 @@ function anchorsFor(c, st, core, spots, sw, here, mon) {
   }
   return A;
 }
+// The courts (campaign): each realm's ruler at their seat, a little west of the middle and behind the
+// armies, and young Jaskier east of Novigrad's middle, facing in. Hover for who they are.
+function courtHTML() {
+  if (!CONT() || !courtReady() || (proHide && proHide.court)) return '';
+  const k = figK() * 1.3; const winter = S.season === 'winter';
+  return COURT.map((r, n) => {
+    const cid = THEME.names ? THEME.names.indexOf(r.seat) : -1; const c = CLEARINGS[cid]; if (!c) return '';
+    const core = coreOf(cid); const bard = r.id.startsWith('bard');
+    const id = winter && courtHas(r.id + '-snow') ? r.id + '-snow' : r.id; const d = courtDims(id); if (!d) return '';
+    const x = bard ? c.x + core * 0.55 : c.x - core * 0.5; const y = c.y - core * 0.12;
+    const fx = (d.ox + d.bodyW / 2) * d.px; const fy = (d.oy + d.bodyH) * d.px; const face = bard ? -1 : 1;
+    return `<g class="court" data-pc="court:${r.id}" transform="translate(${x},${y}) scale(${k * face},${k})"><image class="px court3" data-id="${id}" data-o="${n * 5}" href="${courtFrame(id, 'idle', 0)}" x="${-fx}" y="${-fy}" width="${d.w}" height="${d.h}"/></g>`;
+  }).join('');
+}
 function lairXY(L) {
   if (L.at.k === 'f') { const f = FORESTS[L.at.id]; return [f.x + 230, f.y + 60]; }
   const a = CLEARINGS[L.at.a]; const b = CLEARINGS[L.at.b]; const dx = b.x - a.x; const dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1;
@@ -1243,6 +1266,7 @@ function renderMapSeen() {
   }
   // Figures stand over every building, token and marker, the nearer (further south) in front.
   h += figs.sort((a, b) => a[0] - b[0]).map((f) => f[1]).join('');
+  h += courtHTML();
   h += lairsHTML();
   h += naglfarHTML();
   for (const f of FORESTS) { const us = witchersAt('f', f.id); if (us.length) h += vbPawn(f.x, f.y, trio(S) ? us : undefined); }
@@ -1911,7 +1935,7 @@ $('map').addEventListener('mousemove', (e) => {
   if (hub !== null) { settleTip(hub); return; }
   // A building or token under the pointer gets its own tooltip: what it is and what it does (even with a ring out).
   const pc = e.target.closest && e.target.closest('[data-pc]');
-  if (pc && (cid !== null || pc.dataset.pc.startsWith('lair:'))) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
+  if (pc && (cid !== null || pc.dataset.pc.startsWith('lair:') || pc.dataset.pc.startsWith('court:'))) { const k = 'p' + cid + pc.dataset.pc; const html = pieceTip(pc.dataset.pc, cid); if (html) { if (tipKey !== k) { tipKey = k; showTip(html, e.clientX, e.clientY); } else placeTip(e.clientX, e.clientY); return; } }
   if (ringAt !== null) { hideTip(); return; } // the ring of choices is out: no settlement tooltip over it
   // The campaign map: the towns, castles and landmarks drawn on the world map name themselves on hover.
   if (CONT() && !(e.target.closest && e.target.closest('[data-clearing]'))) {
@@ -2201,6 +2225,7 @@ function ensureArmies() {
   const key = fs.join(','); if (key === armiesKey) return; armiesKey = key;
   loadArmies(fs).then((ok) => { if (ok && S) render(); });
   loadPieces().then((ok) => { if (ok && S) render(); }); // the 3D buildings, tokens and flags (both Witcher maps)
+  if (THEME.map === 'continent') loadCourt().then((ok) => { if (ok && S) render(); }); // the rulers and Jaskier (about 1.2 MB)
   if (fs.includes('wildhunt')) loadNaglfar().then((ok) => { if (ok && S) { PREV3 = null; render(); } }); // Naglfar and the Portal (about 870 KB)
 }
 let RENDERS = 0; // counted for tests (window.__woodland.renders)

@@ -1125,8 +1125,12 @@ body.prologue #hud, body.prologue #stones, body.prologue #camReset, body.prologu
 .pl-by { margin-top: 12px; font-size: clamp(15px, 1.8vw, 22px); color: #b7a57c; letter-spacing: .05em; }
 .pl-load { margin-top: 38px; font-size: 15px; color: #8f7f5c; animation: mapwait 1.6s ease-in-out infinite alternate; }
 #plBlack.gone .pl-load { display: none; }
-#plCap { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 9vw 64px; background: linear-gradient(to top, rgba(8, 6, 4, .88) 0%, rgba(8, 6, 4, .66) 55%, rgba(8, 6, 4, 0) 100%); transition: opacity .45s ease; pointer-events: none; }
+#plCap { position: absolute; left: 0; right: 0; bottom: 0; padding: 70px 9vw 64px 18vw; background: linear-gradient(to top, rgba(8, 6, 4, .88) 0%, rgba(8, 6, 4, .66) 55%, rgba(8, 6, 4, 0) 100%); transition: opacity .45s ease; pointer-events: none; }
 #plCap.out { opacity: 0; }
+/* Old Jaskier telling the tale, bottom left, over the caption and the title card (js/prologue.js). */
+#plBard { position: absolute; left: 2vw; bottom: 2vh; height: 36vh; z-index: 1; image-rendering: pixelated; pointer-events: none; opacity: 0; transition: opacity 1s ease; filter: drop-shadow(0 0 12px rgba(255, 190, 110, .18)); }
+#plBard.on { opacity: 1; }
+body.m #plBard { height: 34vh; left: 0; }
 #plCap p { margin: 0 auto 12px; max-width: 980px; font-size: clamp(17px, 1.75vw, 25px); line-height: 1.4; letter-spacing: .02em; text-shadow: 0 2px 4px #000; opacity: 0; transform: translateY(6px); transition: opacity 1.1s ease, transform 1.1s ease; }
 #plCap p.in { opacity: 1; transform: none; }
 #plSkip { position: absolute; top: 16px; right: 18px; z-index: 2; font: 15px 'Fell SC', Georgia, serif; color: #e9dcc0; background: rgba(20, 18, 14, .7); border: 1px solid #6b5a3a; border-radius: 6px; padding: 5px 14px; cursor: var(--cur-ptr, pointer); }
