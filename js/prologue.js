@@ -60,7 +60,7 @@ export function prologueScenes(s, full) {
     { at: null, z: 1, short: true, lines: [
       'Gather round, friends, and fill my cup. You want the tale of the war? Then you shall have it, as only Jaskier can tell it.',
       'The year was 1272, and the whole North was burning.'] },
-    { at: ids('Vizima'), z: 3.4, short: true, lines: [
+    { at: ids('Vizima'), z: 3.4, short: true, act: 'foltest', lines: [
       'King Foltest of Temeria lay dead, cut down by a witcher in Nilfgaard\'s pay. A cowardly business.',
       'Emperor Emhyr var Emreis did not let his grief slow him down. His legions marched north in black and gold, and Vizima, Foltest\'s own capital, fell before the ink on the death notice was dry.'] },
     { at: nilf.length ? nilf : ids('Vizima', 'Vengerberg', 'Cintra'), z: 1.5, short: true, lines: [

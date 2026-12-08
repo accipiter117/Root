@@ -974,6 +974,7 @@ function courtHTML() {
     const cid = THEME.names ? THEME.names.indexOf(r.seat) : -1; const c = CLEARINGS[cid]; if (!c) return '';
     const core = coreOf(cid); const bard = r.id.startsWith('bard');
     const id = winter && courtHas(r.id + '-snow') ? r.id + '-snow' : r.id; const d = courtDims(id); if (!d) return '';
+    if (proHide && proHide.emperor && r.id === 'ruler-nilfgaard') return ''; // the intro: the Emperor walks in after Foltest falls
     const x = bard ? c.x + core * 0.55 : c.x - core * 0.5; const y = c.y - core * 0.12;
     const fx = (d.ox + d.bodyW / 2) * d.px; const fy = (d.oy + d.bodyH) * d.px; const face = bard ? -1 : 1;
     return `<g class="court" data-pc="court:${r.id}" transform="translate(${x},${y}) scale(${k * face},${k})"><image class="px court3" data-id="${id}" data-o="${n * 5}" href="${courtFrame(id, 'idle', 0)}" x="${-fx}" y="${-fy}" width="${d.w}" height="${d.h}"/></g>`;
@@ -3539,6 +3540,8 @@ $('mPro').addEventListener('click', (e) => {
 });
 const PRO_FOCUS = 0.36; // where the intro and outro put what they're showing: 36% of the way down the screen
 async function proFrame(at, zMax, ms) {
+  if (at && at.length && proFollow) await proFollow; // the camera is following Ciri's boat: the next scene waits for it to land
+  if (!at || !at.length) proRun++; // the whole map (the opening and closing shots, or a skip): anything still playing stops
   const vig = $('plVig'); if (vig) { vig.classList.toggle('none', !at || !at.length); vig.classList.toggle('wide', !!at && at.length > 1); }
   if (!at || !at.length) cam = { z: 1, cx: MAP_W / 2, cy: MAP_H / 2 };
   else {
@@ -3555,6 +3558,99 @@ async function proFrame(at, zMax, ms) {
   }
   camAuto = true; camApply(ms); if (ms) await sleep(ms);
 }
+// Is the intro still playing? (Escape or Skip ends it: any animation still running then stops quietly.)
+const proLive = () => { const id = proRun; return () => proRun === id && document.body.classList.contains('prologue'); };
+let proRun = 0; let proFollow = null; let proFx = [];
+// The way by sea from Spikeroog to Novigrad: out past the Skellige isles, up the coast clear of Cidaris and
+// into the Pontar's mouth (map points, checked against the world map's sea).
+const CIRI_SEA = [[560, 5520], [760, 5280], [1000, 5240], [1240, 5120], [1480, 4880], [1720, 4640], [1960, 4400], [2200, 4160], [2440, 3920], [2640, 3720]];
+async function ciriSails(c, n, live) {
+  const pts = [[c.x + 60, c.y - 30], ...CIRI_SEA, [n.x - 40, n.y + 60]];
+  const { sc, ch } = mapBox(); const z = Math.min(MAX_ZOOM(), 2.6);
+  let d = 0; for (let i = 1; i < pts.length; i++) d += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  const ms = Math.max(5200, Math.min(8000, d * 1.6));
+  // follow the boat: the camera eases in behind it, then keeps it in the upper middle like every intro shot
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const at = (t) => { const dd = t * cum[cum.length - 1]; let i = 1; while (i < cum.length - 1 && cum[i] < dd) i++; const u = (dd - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
+  const z0 = cam.z; const t0 = performance.now(); const dur = ms * 1.3 / (animScale() >= 1.5 ? 1.15 : 1); // as long as sailSquad takes
+  let on = true;
+  const follow = (now) => {
+    if (!on || !live()) return;
+    const t = Math.min(1, (now - t0) / dur); const [x, y] = at(t); const zz = z0 + (z - z0) * Math.min(1, t * 4);
+    cam = { z: zz, cx: x, cy: y + ((0.5 - PRO_FOCUS) * ch) / (zz * sc) }; camAuto = true; camApply(0);
+    if (t < 1) requestAnimationFrame(follow);
+  };
+  requestAnimationFrame(follow);
+  await sailSquad('vagabond', 1, pts, ms); on = false;
+}
+// King Foltest's death, in the intro (Vizima's scene): the King of Temeria stands in his capital, a hulking
+// witcher in Nilfgaard's pay walks in and cuts him down, the blood flies, the witcher walks off, and only
+// then does the Emperor march in from off screen to take his seat. The fallen king and the blood stay
+// until the intro ends (proFx).
+let GORM = null;
+async function foltestFalls(view) {
+  const live = proLive();
+  const vz = THEME.names ? THEME.names.indexOf('Vizima') : -1; const c = CLEARINGS[vz]; if (!c) return;
+  if (!GORM) { try { GORM = await import('../witcher/sprites/voxel-witcher-gorm.js'); await GORM.ready; } catch (e) { GORM = null; } }
+  await loadCourt();
+  if (!live() || !GORM || !courtHas('ruler-temeria')) { if (proHide) { proHide.emperor = false; render(); } return; }
+  const core = coreOf(vz); const k = figK() * 1.3; const winter = view.season === 'winter';
+  // the snowy twins only stand idle: everything else is played on the plain figures
+  const kingIdle0 = winter && courtHas('ruler-temeria-snow') ? 'ruler-temeria-snow' : 'ruler-temeria'; const kingId = 'ruler-temeria'; const empId = 'ruler-nilfgaard';
+  const seat = [c.x - core * 0.5, c.y - core * 0.12]; const kx = c.x + core * 8 * 0.95; const ky = c.y + core * 8 * 0.3; // the king out in front of the town, clear of the palace and the soldiers
+  const { sc, vw } = mapBox(); const half = vw / (cam.z * sc) / 2; // the edges of the shot, in map units
+  // one figure: a frame href from a module, stood on its feet at (x, y), mirrored, tipped over by rot degrees
+  const fig = (href, d, x, y, flip, rot = 0, kk = k) => {
+    const fx = (d.ox + d.bodyW / 2) * d.px; const fy = (d.oy + d.bodyH) * d.px;
+    return `<g transform="translate(${x},${y}) rotate(${rot}) scale(${flip ? -kk : kk},${kk})"><image class="px" href="${href}" x="${-fx}" y="${-fy}" width="${d.w}" height="${d.h}"/></g>`;
+  };
+  const kd = courtDims(kingId); const gd = GORM.dims('witcher-brute'); const ed0 = courtDims(empId);
+  const gk = figK() * 1.15; // Gorm drawn like a soldier a little bigger: he is already a head taller than anyone
+  const king = fxEl(fig(courtFrame(kingIdle0, 'idle', 0), kd, kx, ky, false)); proFx.push(king);
+  const kingIdle = { on: true }; { const loop = (now) => { if (!kingIdle.on || !live()) return; const n = courtLen(kingId, 'idle') || 1; king.innerHTML = fig(courtFrame(kingIdle0, 'idle', Math.floor(now / 160) % n), kd, kx, ky, false); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  await sleep(500); if (!live()) return;
+  // the witcher walks in from the east edge of the shot, facing west
+  const g = fxEl(''); proFx.push(g);
+  const gx0 = cam.cx + half + 120; const gx1 = kx + 190; const gy = ky + 8;
+  const wdir = GORM.directionFor(-1, 0, true); const wl = GORM.animLen('witcher-brute', 'walk') || 8;
+  await tween(Math.max(1400, Math.min(2600, (gx0 - gx1) * 1.6)), (t, now) => { g.innerHTML = fig(GORM.dirHref('witcher-brute', 'walk', wdir, Math.floor(now / 110) % wl), gd, gx0 + (gx1 - gx0) * t, gy, false, 0, gk); });
+  if (!live()) return;
+  // the stroke: the blow lands on the fifth frame
+  const al = GORM.animLen('witcher-brute', 'attack') || 8; let hit = false; const blood = fxEl(''); proFx.splice(0, 0, blood); $('fxl').insertBefore(blood, $('fxl').firstChild);
+  const px = Math.max(4, Math.round(7 * figK()));
+  play('hit');
+  await tween(al * 95, (t) => {
+    const i = Math.min(al - 1, Math.floor(t * al)); g.innerHTML = fig(GORM.dirHref('witcher-brute', 'attack', wdir, i), gd, gx1, gy, false, 0, gk);
+    if (!hit && i >= 4) { hit = true; kingIdle.on = false; floatWord(kx, ky - 260, 'Slain', '#e05a4e'); g.parentNode.appendChild(g);
+      blood.innerHTML = rectsImg([...splash(kx + 30, ky - 80, 7101, px, 220, 90, 0.8), ...splash(kx - 60, ky - 20, 7102, px, 300, 70, 0.6)], 'foltest-spray'); }
+  });
+  if (!live()) return;
+  // the king staggers, sinks to his knees and goes over backwards, away from the blow
+  const hl = courtLen(kingId, 'hurt') || 1; const nl = courtLen(kingId, 'kneel') || 1;
+  await tween(hl * 110, (t) => { king.innerHTML = fig(courtFrame(kingId, 'hurt', Math.min(hl - 1, Math.floor(t * hl))), kd, kx, ky, false); });
+  await tween(nl * 110, (t) => { king.innerHTML = fig(courtFrame(kingId, 'kneel', Math.min(nl - 1, Math.floor(t * nl))), kd, kx, ky, false); });
+  const lastKneel = courtFrame(kingId, 'kneel', nl - 1);
+  await tween(450, (t) => { const e = t * t; king.innerHTML = fig(lastKneel, kd, kx - 30 * e, ky + 10 * e, false, -88 * e); });
+  if (!live()) return;
+  // and the ketchup goes everywhere, as it does: a dark pool under him, drops flung wide, spatter over him
+  blood.innerHTML = rectsImg([...pool(kx - 60, ky + 14, 230, 70, px, 7103), ...splash(kx - 60, ky, 7104, px, 380, 140, 0.55), ...splash(kx + 40, ky - 60, 7101, px, 220, 90, 0.8), ...splash(kx + 180, ky + 20, 7105, px, 160, 50, 0.5)], 'foltest-pool');
+  const spat = fxEl(rectsImg(spatter(kx - 90, ky - 20, 200, 60, 7106, px, 55), 'foltest-spat')); proFx.push(spat);
+  await sleep(700); if (!live()) return;
+  // the witcher walks back the way he came, off the edge of the shot
+  const edir = GORM.directionFor(1, 0, true);
+  await tween(1600, (t, now) => { g.innerHTML = fig(GORM.dirHref('witcher-brute', 'walk', edir, Math.floor(now / 110) % wl), gd, gx1 + (gx0 + 200 - gx1) * t, gy, false, 0, gk); });
+  g.innerHTML = '';
+  if (!live()) return;
+  // now the Emperor marches in from the west edge of the shot and takes Foltest's seat
+  const em = fxEl(''); proFx.push(em);
+  const ex0 = cam.cx - half - 160; const edirE = GORM.directionFor(1, 0, true); const ewl = courtLen(empId, 'walk') || 8;
+  const walkF = (i) => courtFrame(empId, 'walk', i, edirE) || courtFrame(empId, 'walk', i);
+  await tween(Math.max(2200, Math.min(3600, (seat[0] - ex0) * 1.4)), (t, now) => { em.innerHTML = fig(walkF(Math.floor(now / 120) % ewl), ed0, ex0 + (seat[0] - ex0) * t, seat[1], false); });
+  if (!live()) return;
+  floatWord(seat[0], seat[1] - 300, 'The Emperor', '#e8c35a');
+  em.remove(); proFx = proFx.filter((x) => x !== em);
+  if (proHide) { proHide.emperor = false; render(); }
+}
 // The Wild Hunt's arrival in the prologue: the Portal opens on Spikeroog and Ciri sails for Novigrad,
 // then Eredin and his riders follow her out. Until their scene they are kept off the preview board.
 let proHide = null;
@@ -3568,8 +3664,14 @@ async function proAct(act, view) {
     floatWord(c.x, c.y - 160, 'A Portal opens', '#bfe4ff');
     await walkSquad('vagabond', 1, p0, [c.x + 150, c.y + 170], 900, null, false, 2);
     await g.close(800);
-    if (nov !== undefined) { const n = CLEARINGS[nov]; const dx = n.x - c.x; const dy = n.y - c.y; const d = Math.hypot(dx, dy) || 1; sailSquad('vagabond', 1, [[c.x + 150, c.y + 100], [c.x + (dx / d) * 1400, c.y + (dy / d) * 1400]], 2400); }
+    // She looks about her on the island for a couple of seconds, then takes a boat for Novigrad, and the
+    // camera follows the boat all the way (the next scene waits for it to land: proFollow).
+    const k = proLive(); if (!k()) return;
+    await walkSquad('vagabond', 1, [c.x + 150, c.y + 170], [c.x + 60, c.y - 30], 2600, [[c.x + 150, c.y + 170], [c.x + 20, c.y + 230], [c.x - 90, c.y + 150], [c.x - 10, c.y + 60], [c.x + 60, c.y - 30]], false, 2); // down to the shore
+    if (!k() || nov === undefined) return;
+    proFollow = ciriSails(c, CLEARINGS[nov], k).finally(() => { proFollow = null; });
   } else if (act === 'ciri') { if (proHide) { proHide.ciri = false; PREV3 = null; render(); } }
+  else if (act === 'foltest') await foltestFalls(view);
   else if (act === 'hunt') {
     await sleep(700); play('drum');
     const h = view.players.find((p) => p.f === 'wildhunt');
@@ -3603,7 +3705,7 @@ async function maybePrologue() {
     if (WORLD && WORLD.artSeason) { WORLD.setSeason('winter'); t0 = Date.now(); while (WORLD && WORLD.artSeason() !== 'winter' && Date.now() - t0 < 16000) await sleep(150); }
   };
   const hasHunt = view.players.some((p) => p.f === 'wildhunt');
-  if (hasHunt) { proHide = { hunt: true, ciri: true }; render(); }
+  proHide = { emperor: true, ...(hasHunt ? { hunt: true, ciri: true } : {}) }; proRun++; render();
   const onScene = (i, n, sc) => {
     if (!WORLD || !WORLD.seasonHold) return;
     if (!thawing) { thawing = true; WORLD.seasonHold('spring'); }
@@ -3614,7 +3716,7 @@ async function maybePrologue() {
   const onEnd = () => { if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); };
   const onArrive = (i, sc) => { if (sc && sc.act) proAct(sc.act, view); };
   dayForce = 'dawn';
-  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
+  try { await playPrologue(scenes, { frame: proFrame, ready, onScene, onArrive, onEnd, speak: (t) => (proGet('woodland-narrator', 'on') === 'off' ? Object.assign(() => {}, { dur: 0 }) : narrate(audioCtx(), t)), swap: () => { PREV3 = null; S = real; render(); } }); } finally { seasonTurning = false; proHide = null; proRun++; proFx.forEach((g) => g.remove()); proFx = []; if (WORLD && WORLD.seasonMixEnd) WORLD.seasonMixEnd(); if (S !== real) { PREV3 = null; S = real; } render(); }
   dayForce = null;
   drawMenuPro();
 }
@@ -3913,7 +4015,7 @@ async function layoutCheck(opts) {
     badgeR: 66 * 1.05 * 0.6, // the badge as it is at 2x zoom (it shrinks as you zoom in: --bz)
   }, opts);
 }
-window.__woodland = { layoutCheck, anchors: () => JSON.parse(JSON.stringify(ANCHORS)), tod: (p) => { dayForce = p || null; }, get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
+window.__woodland = { layoutCheck, ciriIntro: async () => { document.body.classList.add('prologue'); proHide = { ciri: true, hunt: true }; proRun++; render(); const sp = THEME.start.huntHome; await proFrame([sp], 3.6, 0); await proAct('portal', S); await proFrame([THEME.start.novigrad], 3.2, 2600); }, foltest: async () => { document.body.classList.add('prologue'); proHide = { emperor: true }; proRun++; render(); const v = THEME.names.indexOf('Vizima'); await proFrame([v], 3.4, 0); await foltestFalls(S); }, sea: (x, y) => (WORLD && WORLD.isSea ? WORLD.isSea(x / C_K + C_ORIGIN.x, y / C_K + C_ORIGIN.y) : null), anchors: () => JSON.parse(JSON.stringify(ANCHORS)), tod: (p) => { dayForce = p || null; }, get renders() { return RENDERS; }, ctl, get S() { return S; }, get pending() { return pending; }, get cam() { return cam; }, get online() { return ONLINE; }, answer: (id) => answer(id), render: () => render(), hash: () => S && stateHash(S), look: (cid, z = 3.5) => { cam = { z, cx: CLEARINGS[cid].x, cy: CLEARINGS[cid].y + 120 }; camApply(0); }, get camera() { return { ...cam }; }, lookXY: (x, y, z = 3) => { cam = { z, cx: x, cy: y }; camApply(0); }, epilogue: (json) => { if (json) { S = JSON.parse(json); PREV3 = null; render(); } return playEpilogueNow(); }, nag: (anim, ms = 2000, dir) => { const h = S.players.find((p) => p.f === 'wildhunt'); if (dir !== undefined) NAG_DIR = dir; const [x, y] = naglfarXY(h.wh.nag); return nagPlay(anim, x, y, ms, anim === 'walk' ? x + 600 : x, y); }, jump: (from, to, n = 2) => jumpFx({ k: 'jump', f: 'wildhunt', from, to, n, e: false }, 1), nagXY: () => { const h = S.players.find((p) => p.f === 'wildhunt'); return naglfarXY(h.wh.nag); } };
 
 // Card gallery for design work: open the game with ?cards in the address.
 if (new URLSearchParams(location.search).has('cards')) {
