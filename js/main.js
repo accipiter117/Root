@@ -698,7 +698,7 @@ function squad(x, y, f, n, opts = {}) {
     else { const o = (i * 5 + Math.round(x / 41)) % IDLE_LEN; h += `<image class="spr px" data-f="${f}" data-c="${opts.cid ?? -1}" data-o="${o}" data-u="${U}"${unitLight(f, U, D, dx, dy, x, y, sc, flip)} href="${frameFor(f, opts.cid ?? -1, o, performance.now(), U)}" ${pos}/>`; }
   });
   h += '</g>';
-  if (n > MAX_FIGS || opts.badge) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${(FACTIONS[f] || FACTIONS.wildhunt).color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
+  if ((n > MAX_FIGS || opts.badge) && !inCutscene()) h += `<g class="pc"><circle cx="${x + 150 * sc}" cy="${y - 150 * sc}" r="56" fill="${(FACTIONS[f] || FACTIONS.wildhunt).color}" stroke="#fff" stroke-width="10"/><text x="${x + 150 * sc}" y="${y - 148 * sc}" class="cnt" font-size="72">${typeof opts.badge === 'number' ? opts.badge : n}</text></g>`;
   return h;
 }
 // A monster pack standing in a settlement: the front one's feet at (x, y), the rest behind it to the
@@ -1009,7 +1009,7 @@ function naglfarHTML() {
   const p = S.players.find((x) => x.f === 'wildhunt'); if (!p || !p.wh || !p.wh.nag || (proHide && proHide.hunt) || NAG_HIDE) return '';
   const [x, y] = naglfarXY(p.wh.nag);
   const crew = p.wh.nag.crew; const n = crew ? crew.r + crew.h + Object.values(crew.sl).reduce((t, k) => t + k, 0) + (crew.e ? 1 : 0) : 0;
-  const badge = (bx, by) => (n ? `<g class="pc"><circle cx="${bx}" cy="${by}" r="56" fill="${FACTIONS.wildhunt.color}" stroke="#fff" stroke-width="10"/><text x="${bx}" y="${by + 2}" class="cnt" font-size="72">${n}</text></g>` : '');
+  const badge = (bx, by) => (n && !inCutscene() ? `<g class="pc"><circle cx="${bx}" cy="${by}" r="56" fill="${FACTIONS.wildhunt.color}" stroke="#fff" stroke-width="10"/><text x="${bx}" y="${by + 2}" class="cnt" font-size="72">${n}</text></g>` : '');
   if (nagReady()) {
     const d = nagDims(); const k = NAG_K();
     const fx = (d.ox + d.bodyW / 2) * d.px * k; const fy = (d.oy + d.bodyH) * d.px * k;
@@ -2409,6 +2409,8 @@ function tween(ms, fn) {
   });
 }
 const NS = 'http://www.w3.org/2000/svg';
+// No count badges on soldiers, ships or Naglfar during the intro and outro (Matthew: they break the spell).
+const inCutscene = () => document.body.classList.contains('prologue');
 function fxEl(html) { const g = document.createElementNS(NS, 'g'); g.innerHTML = html; $('fxl').appendChild(g); return g; }
 
 async function flyPiece(html, [x1, y1], [x2, y2], ms) {
@@ -2468,7 +2470,7 @@ async function sailSquad(f, n, pts, ms) {
     const B = boatHref(f, Math.floor(now / 110));
     const hull = B ? (() => { const k = figK() * 1.25; const d = B.d; const fx0 = -(d.ox + d.bodyW / 2) * d.px; const fy0 = -(d.oy + d.bodyH * 0.6) * d.px; return `<g transform="translate(${x},${y + bob}) scale(${left ? -k : k},${k})"><image class="px" href="${B.href}" x="${fx0}" y="${fy0}" width="${d.w}" height="${d.h}"/></g>`; })()
       : `<image class="px" href="${shipHref(f, left, up)}" x="${x - w / 2}" y="${y - h * 0.85 + bob}" width="${w}" height="${h}"/>`;
-    g.innerHTML = `${hull}${n > 1 ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
+    g.innerHTML = `${hull}${n > 1 && !inCutscene() ? `<circle cx="${x + w * 0.42}" cy="${y - h * 0.8 + bob}" r="46" fill="${FACTIONS[f] ? FACTIONS[f].color : '#555'}" stroke="#fff" stroke-width="8"/><text x="${x + w * 0.42}" y="${y - h * 0.8 + bob + 2}" class="cnt" font-size="54">${n}</text>` : ''}`;
   });
   g.remove();
 }
