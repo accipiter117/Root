@@ -1,5 +1,6 @@
 // Shared heuristics for the bots.
 import { proposed, fortAt } from './proposals.js';
+import { tretogorWalls } from './quests.js';
 import { monsterBattleValue, monsterAt, monsterPower } from './monsters.js';
 import { CARD_INFO, ADJ, EYRIE, RULES, CLEARINGS, GUILDS } from './data.js';
 import { THEME } from './theme.js';
@@ -62,6 +63,7 @@ function battleValueRaw(s, att, def, cid) {
   if (att === 'eyrie' && P(s, 'eyrie').ey.leader === 'commander') aHits += 1;
   if (P(s, def).hand.length >= 3 && def !== 'vagabond') dHits += 0.4; // ambush risk
   if (def === 'marquise' && d > 0 && fortAt(s, cid) && proposed(s, 'nilForts')) dHits += 1; // a fort's crossbowmen
+  if (def === 'eyrie' && d > 0 && tretogorWalls(s, cid)) dHits += 1; // Tretogor's walls (quests)
   { const tb = battleBonus(s, att, def, cid, true); aHits += tb.a; dHits += tb.d; } // forts and upgrades (treasury.js)
   if (def === 'guilds' && d > 0 && GUILDS.walls && THEME.start && cid === THEME.start.guildsHome) dHits += GUILDS.walls; // Novigrad's walls
   const c = C(s, cid);

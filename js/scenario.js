@@ -36,7 +36,7 @@ export const QUEST_START = { marquise: { soldiers: { Vizima: 2, Pontaria: 2 } } 
 export function scenarioFor(s, f) {
   if (!s.opts || s.opts.map !== 'continent') return {};
   const sc = s.opts.scenario; const base = typeof sc === 'object' && sc ? sc : SCENARIOS[sc || 'standard'] || {};
-  const q = s.opts.quests && s.opts.questStart !== false ? QUEST_START[f] || {} : {}; // test option questStart: false
+  const q = s.opts.quests && s.opts.questStart === true ? QUEST_START[f] || {} : {}; // test option questStart: true (off since the Conquest planner: it cost Redania Tretogor)
   const a = { ...(base[f] || {}), ...q, ...((s.opts.startAdd || {})[f] || {}) };
   if (q.soldiers && base[f] && base[f].soldiers) a.soldiers = { ...base[f].soldiers, ...q.soldiers, ...(((s.opts.startAdd || {})[f] || {}).soldiers || {}) };
   if (q.tokens && base[f] && base[f].tokens) a.tokens = [...base[f].tokens, ...q.tokens];

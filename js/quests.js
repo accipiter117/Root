@@ -10,14 +10,14 @@
 //   The Doom (Wild Hunt): Ciri caught QT.hunt.marked times marks her; after her third escape the Battle of Kaer
 //   Morhen decides it (wildhunt.js takeCiri, routEredin). The Hunt winning there is the Doom: outright.
 // Numbers marked "placeholder" wait on the simulation rounds.
-import { P, C, ruler, log, setWinner, GameOver, fname, fx, pawns, usePawn } from './engine.js';
+import { P, C, ruler, log, setWinner, GameOver, fname, fx, pawns, usePawn, addVP } from './engine.js';
 import { THEME } from './theme.js';
 import { allyOf } from './relations.js';
 
 export const questsOn = (s) => !!(s && s.opts && s.opts.quests && s.opts.map === 'continent');
 const marked = (s) => (s.opts && s.opts.questMarked) || QT.hunt.marked; // test option questMarked
 export const QT = {
-  rounds: 20, unlock: 100,
+  rounds: 20, unlock: 100, seat: 0.5, // seat: Prestige per round per Conquest place an empire holds beyond its capital (every other round per place)
   // Set from 60 bot games (8 Dec 2026): Triumph about the top fifth of what bots reach, Endured about the middle.
   sco: { both: 13, one: 8 }, // insurgency tokens (median 10, top fifth 13)
   church: { temples: 7, burned: 8, endTemples: 4 }, // temples median 5, top fifth 7; nonhumans burned median 4, top fifth 8 (the Church never fights monsters, so that line is gone)
@@ -141,8 +141,8 @@ const RANK = { [TRI]: 2, [END]: 1, [FAIL]: 0 };
 export function questGuide(f) {
   const T = QT; const times = ['no', 'once', 'twice', 'three times', 'four times', 'five times'][T.hunt.marked] || `${T.hunt.marked} times`;
   const own = {
-    marquise: [`The Emperor's Peace (Conquest): rule Vizima, Novigrad and Tretogor with no Redanian soldier south of the Pontar. Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'You start with two more soldiers in Vizima and two more in Pontaria.', 'Endured: hold Vizima when the war ends.'],
-    eyrie: [`Crown of the North (Conquest): rule Tretogor, Oxenfurt, Novigrad and Ard Carraigh with no Nilfgaardian piece north of the Pontar (Pontaria, Novigrad, Oxenfurt and Temple Isle count as north). Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'Endured: hold Tretogor when the war ends.'],
+    marquise: [`The Emperor's Peace (Conquest): rule Vizima, Novigrad and Tretogor with no Redanian soldier south of the Pontar. Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'Endured: hold Vizima when the war ends.', 'Seats of power: every other round, 1 Prestige for each Conquest place you rule besides Vizima.'],
+    eyrie: [`Crown of the North (Conquest): rule Tretogor, Oxenfurt, Novigrad and Ard Carraigh with no Nilfgaardian piece north of the Pontar (Pontaria, Novigrad, Oxenfurt and Temple Isle count as north). Once you have ${T.unlock} Prestige, hold it from the start of one round to the start of the next and the war is won outright.`, 'Endured: hold Tretogor when the war ends. Its walls give your soldiers defending it one hit more.', 'Seats of power: every other round, 1 Prestige for each Conquest place you rule besides Tretogor.'],
     alliance: [`A Homeland. Triumph: rule Dol Blathanna and Brokilon with insurgency in ${T.sco.both} settlements. Endured: rule one of them with insurgency in ${T.sco.one}.`],
     church: [`The Purifying Flame. Triumph: temples in ${T.church.temples} regions and ${T.church.burned} Scoia'tael or dwarves burned over the war. Endured: temples in ${T.church.endTemples} regions and Temple Isle held.`],
     vagabond: [`The Path. Triumph: Ciri free and ${T.witcher.contracts} contracts done, or Geralt and Ciri together at Kaer Morhen driving Eredin back. Endured: Ciri free and ${T.witcher.endContracts} contracts done.`, `If the Hunt has caught Ciri ${times}, she flees to Kaer Morhen after her escape. Get your witchers there: if Eredin takes her at Kaer Morhen the world ends, though Vesemir, if he is there, will die in her place once.`],
@@ -177,6 +177,15 @@ export function questsRoundStart(s) {
     if (Q.hold[f] === undefined) { Q.hold[f] = s.round; log(s, `${f === 'eyrie' ? 'Redania' : 'Nilfgaard'} hold everything ${c.name} asks. Hold it one more round and the war is won.`); continue; }
     if (s.round > Q.hold[f]) finish(s, f, c.name, true);
   }
+  // Seats of power (opts.seatVP, Prestige per round for each Conquest place an empire rules beyond its
+  // capital; fractions carry over): holding the North's great cities is how an empire earns its renown.
+  const seat = s.opts.seatVP ?? QT.seat;
+  if (seat) for (const f of Object.keys(CONQUEST)) {
+    const p = P(s, f); if (!p) continue;
+    const n = CONQUEST[f].places.filter((x) => x !== CONQUEST[f].capital && rules(s, f, x)).length;
+    Q.seat = Q.seat || {}; Q.seat[f] = (Q.seat[f] || 0) + n * seat;
+    const whole = Math.floor(Q.seat[f]); if (whole > 0) { Q.seat[f] -= whole; addVP(s, f, whole, 'seats of power'); }
+  }
   if (s.round > QT.rounds) {
     const key = (p) => RANK[(quest(s, p.f) || {}).tier || FAIL] + (CONQUEST[p.f] && conquest(s, p.f).done && p.unlocked ? 1 : 0); // an empire holding its Conquest at the end outranks any Triumph
     const best = s.players.slice().sort((a, b) => key(b) - key(a) || b.vp - a.vp)[0];
@@ -192,6 +201,8 @@ export function doom(s) {
 
 // ---------- The Doom chain, from wildhunt.js ----------
 export const kaerMorhen = () => id('Kaer Morhen');
+/** Tretogor's walls (quests): Redania's soldiers defending their capital deal one hit more, as Nilfgaard's do at the Palace. */
+export const tretogorWalls = (s, cid) => questsOn(s) && s.opts.tretogorWalls !== false && cid === id('Tretogor');
 /** Ciri caught (takeCiri): counts toward her being marked. */
 export function noteCiriCaught(s) { if (questsOn(s)) qs(s).ciriCaught++; }
 /** Ciri freed (freeCiri): after the third capture she flees for Kaer Morhen and the flight begins. */

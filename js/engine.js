@@ -8,6 +8,7 @@ import {
 } from './data.js';
 import { THEME } from './theme.js';
 import { diploActions, applyDiplo, dipPick, noteGrief } from './diplomacy.js';
+import { tretogorWalls } from './quests.js';
 import { questsOn, qs, noteFell, noteMonsterSlain, noteContract, noteUnlock, noteCiriCaught, noteCiriFree, inFlight, kaerMorhen, doom, questsRoundStart } from './quests.js';
 import { dealActions, applyDeal, dealPick, dealAnswer, oathCheck, claimBounty, pactBetween, claimCommission } from './deals.js';
 import { cardValue, threatNear } from './aiutil.js';
@@ -401,6 +402,7 @@ export function vpSource(why = '') {
   if (/Francesca|deep veins/.test(why)) return 'Upgrades';
   if (/Wild Hunt|rift|Ciri|routed/.test(why)) return 'Wild Hunt';
   if (/^diplomacy/.test(why)) return 'Diplomacy';
+  if (/seats of power/.test(why)) return 'Seats of power';
   if (/monster/.test(why)) return 'Monsters';
   if (/bounty/.test(why)) return 'Bounties';
   if (/oath|breaking an alliance/.test(why)) return 'Oathbreaking';
@@ -777,6 +779,7 @@ export async function battle(s, att, def, cid) {
   if (def === 'guilds' && GUILDS.walls && warriors(s, cid, 'guilds') && THEME.start && cid === THEME.start.guildsHome) { dExtra += GUILDS.walls; log(s, 'Novigrad\'s walls hold: the sellswords deal a hit more.'); }
   // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
   if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
+  if (def === 'eyrie' && warriors(s, cid, 'eyrie') && tretogorWalls(s, cid)) { dExtra++; log(s, 'Tretogor\'s walls add a hit.'); } // quests: the defender of the North at home
   await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
   // Optional cards
