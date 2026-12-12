@@ -944,7 +944,10 @@ body.m #opps .opp .t-g { right: 22px; top: 4px; width: 13px; height: 13px; font-
 #hud #rbar { padding-bottom: 116px; }
 #hudTL, #hud #bbar, #hud #rbar, #hud #hand, #stones { transition: opacity .5s ease; }
 body.hudIdle #hud #bbar, body.hudIdle #hud #hand, body.hudIdle #stones { opacity: 0; pointer-events: none; }
-body.hudIdle #hud #rbar { opacity: 0; pointer-events: none; }
+/* While others play the right column dims but its faction tiles still answer hover and click, so you can
+   open any faction's screen mid-turn (Matthew). */
+body.hudIdle #hud #rbar { opacity: .5; pointer-events: none; }
+body.hudIdle #hud #rbar:hover, body.hudIdle.popOpen #hud #rbar { opacity: 1; }
 body.hudIdle #hudTL { opacity: .55; }
 body.hudIdle #hudTL:hover { opacity: 1; }
 
@@ -1144,7 +1147,8 @@ body.m #plHint { display: none; }
    behind it, and only catch them on what's actually there (the round, the tiles, the hand...). */
 #hud #rbar, #hud #opps { pointer-events: none; }
 #hud #rbar > *:not(#opps), #hud #opps > * { pointer-events: auto; }
-body.hudIdle #hud #rbar > *, body.hudIdle #hud #opps > * { pointer-events: none; }
+body.hudIdle #hud #rbar > *:not(#opps) { pointer-events: none; }
+body.hudIdle #hud #opps > .opp { pointer-events: auto; }
 /* The menu button stays reachable through the prologue (and later the epilogue), above its overlay. */
 body.prologue #hud { z-index: 61; }
 body.prologue #hud #hudTL { visibility: visible !important; }

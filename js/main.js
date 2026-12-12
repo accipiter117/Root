@@ -1478,7 +1478,7 @@ function renderOpps() {
   void shown; // every faction gets a tile now, yours included
   $('opps').innerHTML = S.players.map((p) => `<button class="opp tile ${mine(p) ? 'me' : ''} ${active === p && S.phase === 'play' ? 'active' : ''} ${popFor === p.f ? 'open' : ''} ${turnBanner && turnBanner.f === p.f ? 'away' : ''}" data-f="${p.f}" data-tip="f" style="--fc:${FACTIONS[p.f].color}"><span class="t-sig">${sigil(p.f, FACTIONS[p.f].color, 38, THEME.id === 'witcher')}</span><span class="t-n">${FACTIONS[p.f].short}${ONLINE && seatName(p.f) && !mine(p) ? ` <i>(${esc(seatName(p.f))})</i>` : ''}${mine(p) ? ' <i>(you)</i>' : ''}</span>${vpHTML(p)}${questTag(p)}<span class="t-s">${escT(tileSub(p, me))}</span>${THEME.id === 'witcher' ? `` : ''}</button>`).join('')
     + `<div class="deck" data-tip="deck">${ic('cards', '#cfc3a6', 13)} ${S.deck.length} in the deck${S.domAvail.length ? ' · ' + S.domAvail.map((d) => suitIc(d.suit, 13)).join('') : ''}</div>`;
-  const pop = $('oppPop');
+  const pop = $('oppPop'); document.body.classList.toggle('popOpen', !!popFor);
   if (popFor) {
     const p = S.players.find((x) => x.f === popFor);
     pop.innerHTML = txH(popHTML(p)); hideTip(true);
