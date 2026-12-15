@@ -5,7 +5,7 @@ import { attitude, moodOf, warsOf, dipOn } from './diplomacy.js';
 import { COURT, courtOf, loadCourt, courtReady, courtHas, courtLen, courtDims, courtFrame } from './court.js';
 import { RIFTS } from './hunt.js';
 import { initMusic, victoryMusic, gameMusic, musicOn, setMusic, nowPlaying, onMusicChange, togglePause, isPaused, nextSong, musicVolume, setMusicVolume } from './music.js';
-import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT } from './treasury.js';
+import { treasuryOn, coins, coinWord, incomeOf, fortsOf, FORT, UPGRADES, COIN, LEVY, TT, battleBonus } from './treasury.js';
 const treasT = () => TT(S && S.opts ? S : THEME.map); // the treasury's numbers for this game's map
 import { DECK_LIST, MAP_W, MAP_H, CLEARINGS, PATHS, RIVERS, FORESTS, FACTIONS, CARD_INFO, EYRIE, MARQUISE, VAGABOND, ALLIANCE, RULES, GUILDS, CHURCH, MAHAKAM, SKELLIGE, WILDHUNT } from './data.js';
 import { sympVPAt } from './alliance.js';
@@ -1864,6 +1864,7 @@ function battlePreview({ att, def, cid }) {
   const extra = [];
   if (d === 0) { extra.push('defenceless: +1 hit'); ea += 1; ma += 1; }
   if (att === 'eyrie' && S.players.find((p) => p.f === 'eyrie').ey.leader === 'commander') { extra.push('Commander: +1 hit'); ea += 1; ma += 1; }
+  { const tb = battleBonus(S, att, def, cid, true); if (tb.a) { ea += tb.a; ma += tb.a; } if (tb.d) { ed += tb.d; md += tb.d; } if (tb.why.length) extra.push(`${tb.why.join(', ')}: ${tb.a ? `you +${tb.a}` : ''}${tb.a && tb.d ? ', ' : ''}${tb.d ? `them +${tb.d}` : ''}`); } // forts and treasury upgrades (uncapped extra hits)
   const defP = S.players.find((p) => p.f === def);
   const risk = crafted(S, att, 'scouting_party') ? 'Scouting Party: ambushes can\'t touch you.' : defP.hand.length ? `They hold ${defP.hand.length} card${defP.hand.length > 1 ? 's' : ''}: an ambush would deal 2 hits first.` : 'No cards in hand, so no ambush.';
   const c = S.board[cid];
@@ -1887,6 +1888,7 @@ function battleOdds({ att, def, cid }) {
   for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const hi = Math.max(x, y); const lo = Math.min(x, y); ea += Math.min(def === 'alliance' ? lo : hi, a) / 16; ed += Math.min(def === 'alliance' ? hi : lo, d) / 16; }
   if (d === 0) ea += 1;
   if (att === 'eyrie' && S.players.find((p) => p.f === 'eyrie').ey.leader === 'commander') ea += 1;
+  { const tb = battleBonus(S, att, def, cid, true); ea += tb.a; ed += tb.d; }
   return `you ~${ea.toFixed(1)}, them ~${ed.toFixed(1)}`;
 }
 const plainText = (h) => { const d = document.createElement('div'); d.innerHTML = h.replace(/<\/div>/g, '\n'); return d.textContent.replace(/\n\s*/g, '\n').trim(); };
@@ -2568,7 +2570,7 @@ async function battleFx(e, ms) {
     const k1 = attDie; const k2 = 1 - attDie;
     const ax = restX[k1] + (c.x - 185 - restX[k1]) * t; const dx = restX[k2] + (c.x + 185 - restX[k2]) * t;
     g.innerHTML = shade + swords + `<g transform="translate(${ax},${c.y})">${dieSVG(vals[k1], attC)}</g><g transform="translate(${dx},${c.y})">${dieSVG(vals[k2], defC)}</g>`
-      + (t > 0.6 && !e.sea ? label(c.x - 185, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 185, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, 0)) : '');
+      + (t > 0.6 && !e.sea ? label(c.x - 185, e.att, e.aHits, attC, note(e.aDie ?? 0, e.aRolled ?? e.aHits, e.aExtra ?? 0)) + label(c.x + 185, e.def, e.dHits, defC, note(e.dDie ?? 0, e.dRolled ?? e.dHits, e.dExtra ?? 0)) : '');
   });
   await sleep(ms * 0.25);
   return g; // left up while the soldiers fight it out; the caller fades it

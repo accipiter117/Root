@@ -781,8 +781,8 @@ export async function battle(s, att, def, cid) {
   // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
   if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
   if (def === 'eyrie' && warriors(s, cid, 'eyrie') && tretogorWalls(s, cid)) { dExtra++; log(s, 'Tretogor\'s walls add a hit.'); } // quests: the defender of the North at home
-  await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra });
-  log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}`);
+  await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled + dExtra, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra, dExtra });
+  log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}${dExtra ? ` (+${dExtra} extra for defender)` : ''}`);
   // Optional cards
   if (crafted(s, def, 'sappers')) {
     const a = await ask(s, def, { type: 'sappers', text: 'Discard Sappers to deal an extra hit?', options: [{ id: 'yes', label: 'Use Sappers' }, { id: 'no', label: 'No' }] });
