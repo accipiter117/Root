@@ -91,8 +91,10 @@ export function treasuryTurnStart(s, f) {
 export function battleBonus(s, att, def, cid, dry = false) {
   if (!treasuryOn(s)) return { a: 0, d: 0, why: [] };
   const c = C(s, cid); let a = 0; let d = 0; const why = [];
-  if (hasUp(s, att, 'atkAll')) { a++; why.push(upName(att, 'atkAll')); }
-  else if (hasUp(s, att, 'atk1') && !(s.ts && s.ts.atk1)) { a++; why.push(upName(att, 'atk1')); if (!dry && s.ts) s.ts.atk1 = true; }
+  // Bonuses only count for a side with soldiers in the fight (Matthew, 15 Dec 2026); the witchers fight with swords.
+  const here = att === 'vagabond' || warriors(s, cid, att) > 0;
+  if (here && hasUp(s, att, 'atkAll')) { a++; why.push(upName(att, 'atkAll')); }
+  else if (here && hasUp(s, att, 'atk1') && !(s.ts && s.ts.atk1)) { a++; why.push(upName(att, 'atk1')); if (!dry && s.ts) s.ts.atk1 = true; }
   if (def !== 'vagabond' && warriors(s, cid, def) > 0) {
     if (fortAtFor(s, cid, def)) { d++; why.push(`the ${FORT[def] || 'fort'}`); }
     if (hasUp(s, def, 'defB') && c.b.some((b) => b && b.f === def)) { d++; why.push(upName(def, 'defB')); }

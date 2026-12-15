@@ -781,10 +781,11 @@ export async function battle(s, att, def, cid) {
   // Proposal (js/proposals.js): Nilfgaard's forts give its defenders one hit more.
   if (def === 'marquise' && warriors(s, cid, 'marquise') && fortAt(s, cid) && proposed(s, 'nilForts')) { dExtra++; log(s, 'The fort\'s crossbowmen add a hit.'); }
   if (def === 'eyrie' && warriors(s, cid, 'eyrie') && tretogorWalls(s, cid)) { dExtra++; log(s, 'Tretogor\'s walls add a hit.'); } // quests: the defender of the North at home
+  if (strength(att) === 0) aExtra = 0; if (strength(def) === 0) dExtra = 0; // no soldiers there, no extra hits
   await fx(s, { k: 'battle', cid, att, def, hi, lo, attHigh: def !== 'alliance', aHits: aRolled + aExtra, dHits: dRolled + dExtra, aDie: aRoll, dDie: dRoll, aRolled, dRolled, aExtra, dExtra });
   log(s, `Rolled ${hi} and ${lo}: ${fname(att)} ${aRolled} hit${aRolled === 1 ? '' : 's'}, ${fname(def)} ${dRolled}.${aExtra ? ` (+${aExtra} extra for attacker)` : ''}${dExtra ? ` (+${dExtra} extra for defender)` : ''}`);
   // Optional cards
-  if (crafted(s, def, 'sappers')) {
+  if (crafted(s, def, 'sappers') && strength(def) > 0) {
     const a = await ask(s, def, { type: 'sappers', text: 'Discard Sappers to deal an extra hit?', options: [{ id: 'yes', label: 'Use Sappers' }, { id: 'no', label: 'No' }] });
     if (a === 'yes') { dropCrafted(s, def, 'sappers'); dExtra++; log(s, `${fname(def)} use Sappers.`); }
   }
@@ -800,6 +801,10 @@ export async function battle(s, att, def, cid) {
     const a = await ask(s, def, { type: 'armorers', incoming: aRolled, text: `Discard Armorers to ignore ${aRolled} rolled hit(s)?`, options: [{ id: 'yes', label: 'Use Armorers' }, { id: 'no', label: 'No' }] });
     if (a === 'yes') { dropCrafted(s, def, 'armorers'); aRolled = 0; log(s, `${fname(def)} use Armorers.`); }
   }
+  // Extra hits (upgrades, forts, walls, cards, the Jarl...) only count for a side with soldiers in the fight;
+  // the defenceless +1 is the attacker's and stays.
+  if (strength(att) === 0) aExtra = 0;
+  if (strength(def) === 0) dExtra = 0;
   ctx.defending = true;
   fallen += (await applyHits(s, def, cid, aRolled + aExtra, att, ctx)).w;
   fallen += (await applyHits(s, att, cid, dRolled + dExtra, def, ctxDef)).w;

@@ -1864,7 +1864,7 @@ function battlePreview({ att, def, cid }) {
   const extra = [];
   if (d === 0) { extra.push('defenceless: +1 hit'); ea += 1; ma += 1; }
   if (att === 'eyrie' && S.players.find((p) => p.f === 'eyrie').ey.leader === 'commander') { extra.push('Commander: +1 hit'); ea += 1; ma += 1; }
-  { const tb = battleBonus(S, att, def, cid, true); if (tb.a) { ea += tb.a; ma += tb.a; } if (tb.d) { ed += tb.d; md += tb.d; } if (tb.why.length) extra.push(`${tb.why.join(', ')}: ${tb.a ? `you +${tb.a}` : ''}${tb.a && tb.d ? ', ' : ''}${tb.d ? `them +${tb.d}` : ''}`); } // forts and treasury upgrades (uncapped extra hits)
+  { const tb = battleBonus(S, att, def, cid, true); if (!a) tb.a = 0; if (!d) tb.d = 0; if (tb.a) { ea += tb.a; ma += tb.a; } if (tb.d) { ed += tb.d; md += tb.d; } if (tb.why.length) extra.push(`${tb.why.join(', ')}: ${tb.a ? `you +${tb.a}` : ''}${tb.a && tb.d ? ', ' : ''}${tb.d ? `them +${tb.d}` : ''}`); } // forts and treasury upgrades (uncapped extra hits)
   const defP = S.players.find((p) => p.f === def);
   const risk = crafted(S, att, 'scouting_party') ? 'Scouting Party: ambushes can\'t touch you.' : defP.hand.length ? `They hold ${defP.hand.length} card${defP.hand.length > 1 ? 's' : ''}: an ambush would deal 2 hits first.` : 'No cards in hand, so no ambush.';
   const c = S.board[cid];
