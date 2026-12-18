@@ -1761,7 +1761,7 @@ function renderPrompt() {
     }
     if (o.card !== undefined && o.card !== null && hk.has(o.card)) continue; // it's a glowing card in your hand
     if (o.clearing !== undefined && o.clearing !== null && perC[o.clearing] === 1) { tapped++; continue; }
-    if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}Back</button>`; continue; }
+    if (o.tone === 'back') { back = `<button data-opt="${esc(o.id)}" class="pill back">${actIcon('')}${/^(←\s*)?Back$/.test(o.label || 'Back') ? 'Back' : escT(o.label)}</button>`; continue; }
     pills += `<button data-opt="${esc(o.id)}" class="pill ${o.tone || ''}" data-tip="act" data-l="${esc(o.label)}">${escT(cap1(String(o.label).replace(/\s*\(\d+ moves?\)/, '')))}</button>`;
   }
   let h = '';
@@ -1842,8 +1842,8 @@ function renderStatus() {
   if (p && !mine(p) && S.phase === 'play') for (let i = S.log.length - 1; i >= 0 && lines.length < 6; i--) { const l = S.log[i]; if (l.startsWith('—')) break; lines.unshift(l); }
   $('ticker').innerHTML = lines.length ? `<div class="fh">${esc(FACTIONS[p.f].short)}'s turn</div>` + lines.map((l, i) => `<div class="${i === lines.length - 1 ? 'new' : ''}" style="opacity:${(0.45 + 0.55 * (i + 1) / lines.length).toFixed(2)}">${escT(l)}</div>`).join('') : '';
   $('ticker').classList.toggle('hidden', !lines.length);
-  $('btnRestart').disabled = !(p && mine(p) && turnSnap && S.phase === 'play');
-  $('btnUndo').disabled = !(p && mine(p) && turnSnap && S.phase === 'play' && pending && undoPoint() >= 0);
+  $('btnRestart').disabled = !(p && mine(p) && turnSnap && S.phase === 'play' && (!ONLINE || pending));
+  $('btnUndo').disabled = !(p && mine(p) && turnSnap && S.phase === 'play' && pending && (ONLINE ? onlineUndoPoint() : undoPoint()) >= 0);
 }
 
 // ---- Battle preview: likely hits each way, extras, and ambush risk ----
@@ -3270,6 +3270,7 @@ $('volVoice').addEventListener('change', () => { const me = S && S.players.find(
 drawSound();
 $('btnRestart').addEventListener('click', () => {
   if (!pending || !turnSnap) return;
+  if (ONLINE) { const rej = pending.reject; pending = null; rej(new UndoOnline(0, true)); return; }
   reseed = true;
   const rej = pending.reject; pending = null; rej(new Restart());
 });
@@ -3364,21 +3365,35 @@ async function askLocal(s, f, prompt) {
 // to arrive (live, or by polling). Each move carries a checksum of the board; a mismatch means this browser
 // drifted, so it reloads and replays the whole log.
 async function askOnline(s, f, prompt) {
-  const O = ONLINE; const seq = O.seq; const hash = stateHash(s);
+  const O = ONLINE;
+  // After an Undo or Restart: the kept answers of this turn play back without touching the log.
+  while (replaying && replaying.length) {
+    const a = replaying.shift(); O.turn.push(a);
+    if (!replaying.length) replaying = null;
+    if ('rng' in a) { s.rng = a.rng; continue; }
+    return a.id;
+  }
+  replaying = null;
+  if (O.pendingRng != null) { s.rng = O.pendingRng; O.turn.push({ rng: O.pendingRng }); O.pendingRng = null; } // the redo rolls fresh dice, the same in every browser
+  const seq = O.seq; const hash = stateHash(s);
   let m = O.inbox.get(seq);
   if (!m && !MINE.has(f)) { O.waiting = f; O.waitType = prompt.type; render(); m = await waitForMove(seq); O.waiting = null; render(); }
   if (m) {
     O.inbox.delete(seq); O.seq++;
+    if (m.answer && m.answer.undo !== undefined) { if (m.hash && m.hash !== hash) return outOfSync(`undo ${seq}`); return applyUndo(m.answer, m.faction); }
     const id = m.answer && m.answer.id;
     if ((m.hash && m.hash !== hash) || !prompt.options.some((o) => String(o.id) === String(id))) return outOfSync(`move ${seq}`);
     const opt = prompt.options.find((o) => String(o.id) === String(id));
+    O.turn.push({ id: opt.id, top: !!prompt.top });
     return opt.id;
   }
   // Our decision. If it comes in someone else's turn (an ambush, a Reprisal card...), say so.
   if (document.hidden) document.title = `Your turn · ${THEME.title || 'Woodland'}`;
   const cur = s.players[s.cur];
   if (!quiet() && cur && !mine(cur) && O.lastAsk !== `${s.turn}:${prompt.type}`) { O.lastAsk = `${s.turn}:${prompt.type}`; play('yourTurn'); toast(txH(`${esc(FACTIONS[cur.f].short)}'s turn: you have a decision to make.`)); }
-  const id = await askLocal(s, f, prompt);
+  let id;
+  try { id = await askLocal(s, f, prompt); } catch (e) { if (e instanceof UndoOnline) return sendUndo(s, f, prompt, seq, hash, e); throw e; }
+  O.turn.push({ id, top: !!prompt.top });
   O.seq++;
   const posted = await O.be.postMove(O.game.id, { seq, faction: f, answer: { id }, hash }).catch((e) => { toast(`Couldn't send your move: ${esc(e.message)}. Retrying…`, false); return null; });
   if (posted === false) return outOfSync('a move clash');
@@ -3391,6 +3406,25 @@ async function retryPost(seq, f, id, hash) {
     try { const ok = await ONLINE.be.postMove(ONLINE.game.id, { seq, faction: f, answer: { id }, hash }); if (ok === false) return outOfSync('a move clash'); toast('Move sent.'); return; } catch (_) { /* keep trying */ }
   }
   outOfSync('lost connection');
+}
+// Online Undo and Restart turn: a move of their own in the log ({ undo: answers kept, restart, rng }), so every
+// browser rewinds to its snapshot of the turn's start, plays the kept answers back and reseeds at the same point.
+class UndoOnline { constructor(keep, restart) { this.keep = keep; this.restart = restart; } }
+function onlineUndoPoint() { const t = ONLINE ? ONLINE.turn || [] : []; for (let i = t.length - 1; i >= 0; i--) if (t[i].top) return i; return -1; }
+async function sendUndo(s, f, prompt, seq, hash, e) {
+  const answer = { undo: e.keep, restart: !!e.restart, rng: (Math.random() * 2 ** 31) | 0 };
+  const posted = await ONLINE.be.postMove(ONLINE.game.id, { seq, faction: f, answer, hash }).catch(() => null);
+  if (posted === false) return outOfSync('a move clash');
+  if (posted === null) { toast("Couldn't reach the server, so nothing was undone.", false); return askOnline(s, f, prompt); }
+  ONLINE.seq++;
+  return applyUndo(answer, f);
+}
+function applyUndo(a, f) {
+  const O = ONLINE;
+  undoTo = a.restart ? null : (O.turn || []).slice(0, a.undo);
+  O.pendingRng = a.rng;
+  if (!quiet() && !MINE.has(f)) toast(txH(`${esc(FACTIONS[f].short)} ${a.restart ? 'restarted their turn' : 'undid their last action'}.`));
+  throw new Restart();
 }
 function waitForMove(seq) {
   return new Promise((res) => {
@@ -3418,6 +3452,7 @@ function undoPoint() {
 let undoTo = null;
 $('btnUndo').addEventListener('click', () => {
   if (!pending || !turnSnap) return;
+  if (ONLINE) { const k = onlineUndoPoint(); if (k < 0) return; const rej = pending.reject; pending = null; rej(new UndoOnline(k, false)); return; }
   const cut = undoPoint();
   if (cut < 0) return;
   undoTo = turnAnswers.slice(0, cut);
@@ -3769,11 +3804,12 @@ async function host(fresh) {
           if (mine(s.players[s.cur]) && s.mark) { recap = { lines: s.log.slice(s.mark.log), vp: s.mark.vp }; recapOpen = false; }
           commitAnswers(); // the turn just finished goes into the game's record (the replay)
           if (s.players.some(mine) && !ONLINE && !REPLAY) try { localStorage.setItem(SAVE, snapshot(s)); } catch (_) { /* storage full or blocked */ } // watching never overwrites your saved game
-          turnSnap = mine(s.players[s.cur]) && !ONLINE && !REPLAY ? snapshot(s) : null; // no Undo online (others may already have seen it) or in a replay
+          // Online every browser keeps the snapshot of a human's turn, since an Undo there rewinds everyone.
+          turnSnap = (ONLINE ? s.players[s.cur].human : mine(s.players[s.cur])) && !REPLAY ? snapshot(s) : null; // no Undo in a replay
           if (turnSnap) markReport(); // Undo and Restart take the turn's report lines back out
           if (s.round !== lastRpSave) { lastRpSave = s.round; saveReport(); }
-          if (!replaying) turnAnswers = [];
-          if (ONLINE && !quiet() && mine(s.players[s.cur]) && s.players.filter((p) => p.human).length > 1) toast(`Your turn${THEME.id === 'witcher' ? `, ${esc(FACTIONS[s.players[s.cur].f].short)}` : ''}.`);
+          if (!replaying) { turnAnswers = []; if (ONLINE) ONLINE.turn = []; }
+          if (ONLINE && !quiet() && !replaying && mine(s.players[s.cur]) && s.players.filter((p) => p.human).length > 1) toast(`Your turn${THEME.id === 'witcher' ? `, ${esc(FACTIONS[s.players[s.cur].f].short)}` : ''}.`);
           render();
         },
       });
@@ -3783,7 +3819,7 @@ async function host(fresh) {
         cardQueue.length = 0; restore(S, turnSnap); lastVP = {}; cutReport();
         replaying = undoTo && undoTo.length ? undoTo : null;
         S.log.push(undoTo ? 'Last action undone.' : 'Turn restarted.');
-        undoTo = null; turnAnswers = [];
+        undoTo = null; turnAnswers = []; if (ONLINE) ONLINE.turn = [];
         continue;
       }
       console.error(e);
@@ -3925,7 +3961,7 @@ async function startOnline(be, game, seats) {
   useTheme(game.ruleset, game.opts && game.opts.map, (game.opts && game.opts.cmap) || 1);
   MINE = new Set(seats.filter((s) => s.user_id === be.uid).map((s) => s.faction));
   const moves = await be.moves(game.id);
-  ONLINE = { be, game, seats, seq: 0, inbox: new Map(moves.map((m) => [m.seq, m])), known: moves.length, wake: null, waiting: null };
+  ONLINE = { be, game, seats, seq: 0, inbox: new Map(moves.map((m) => [m.seq, m])), known: moves.length, wake: null, waiting: null, turn: [], pendingRng: null };
   ONLINE.unsub = be.subscribe(game.id, (t, row) => {
     if (t === 'move' && row) takeMove(row);
     if (t === 'game' && row && row.status) ONLINE.game = { ...ONLINE.game, status: row.status };

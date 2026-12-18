@@ -106,20 +106,31 @@ export async function turn(s) {
   if (!p.hand.length) { draw(s, 'eyrie', 1); log(s, 'Eyrie issue emergency orders (draw a card).'); }
   // Add to decree
   let added = 0; let birds = 0; let suited = 0;
-  while (added < EYRIE.decreeMax && p.hand.length) {
+  const placed = []; // { card, col } added this Birdsong, so a human can take the last one back
+  for (;;) {
     // At most EYRIE.maxBirds bird cards; a second one only once a suited card is in too.
     const birdOk = birds < EYRIE.maxBirds && (birds === 0 || suited > 0);
-    const cards = p.hand.filter((c) => birdOk || c.suit !== 'bird');
-    if (!cards.length) break;
+    const cards = added < EYRIE.decreeMax ? p.hand.filter((c) => birdOk || c.suit !== 'bird') : [];
+    // Full (or nothing left to add): a human still gets to confirm or take the last card back.
+    if (!cards.length && !(p.human && placed.length)) break;
     const opts = cards.map((c) => ({ id: c.id, label: cardLabel(c), card: c.id }));
     if (added >= 1) opts.push({ id: 'done', label: 'Done adding' });
-    const cid = await ask(s, 'eyrie', { type: 'decreeCard', bySuit: true, n: added, text: `Eyrie: add a card to the Decree (${added + 1} of up to ${EYRIE.decreeMax}).`, options: opts });
+    if (p.human && placed.length) opts.push({ id: '__back', label: 'Take back the last card', tone: 'back' });
+    const cid = await ask(s, 'eyrie', { type: 'decreeCard', bySuit: true, n: added, text: cards.length ? `Eyrie: add a card to the Decree (${added + 1} of up to ${EYRIE.decreeMax}).` : 'Eyrie: the Decree is set. Done, or take the last card back?', options: opts });
     if (cid === 'done') break;
+    if (cid === '__back') { // a human takes the last card back into hand
+      const last = placed.pop(); const d = e.decree[last.col]; d.splice(d.lastIndexOf(last.card), 1); p.hand.push(last.card);
+      if (last.card.suit === 'bird') birds--; else suited--; added--;
+      log(s, 'Eyrie take a card back from the Decree.'); continue;
+    }
     const card = p.hand.find((c) => c.id === cid);
-    const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add the ${card.vizier ? 'vizier' : card.suit} card to which column?`, options: COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) })) });
+    const colOpts = COLS.map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) }));
+    if (p.human) colOpts.push({ id: '__back', label: 'Back', tone: 'back' });
+    const col = await ask(s, 'eyrie', { type: 'decreeCol', card, text: `Add the ${card.vizier ? 'vizier' : card.suit} card to which column?`, options: colOpts });
+    if (col === '__back') continue; // pick a different card
     takeFromHand(s, 'eyrie', cid);
     note(s, { k: 'play', f: 'eyrie', card: { id: card.id, key: card.key, suit: card.suit, cost: card.cost }, verb: 'decree', col });
-    e.decree[col].push(card);
+    e.decree[col].push(card); placed.push({ card, col });
     if (card.suit === 'bird') birds++; else suited++;
     added++;
     log(s, `Eyrie add a ${card.suit} card to ${col}.`);
