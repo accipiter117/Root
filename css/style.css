@@ -1235,3 +1235,27 @@ body.m .dp-list { width: 150px; } body.m .dp-table { flex-wrap: wrap; } body.m .
 .t-q.q-triumph { color: #e8c35a; } .t-q.q-failed { color: #c97a6a; } .t-q.q-endured { color: #b9c7a4; }
 .t-q.q-hold { color: #ffde7a; animation: qhold 1.2s ease-in-out infinite; }
 @keyframes qhold { 50% { color: #fff; text-shadow: 0 0 6px #ffd24a; } }
+
+/* UI size (tablets, or the menu's UI size): the whole HUD is laid out in a smaller box and scaled up to fill
+   the screen, so every column, slip, tile and the hand grow together (body.uiz, --uiK set in applyLayout()). */
+body.uiz #hud { inset: auto; left: 0; top: 0; width: calc(var(--vw) / var(--uiK)); height: calc(var(--vh) / var(--uiK)); transform: scale(var(--uiK)); transform-origin: 0 0; }
+body.uiz #menuPop { left: calc(14px * var(--uiK)); top: calc(62px * var(--uiK)); transform: scale(var(--uiK)); transform-origin: 0 0; max-height: calc((var(--vh) - 70px * var(--uiK)) / var(--uiK)); overflow-y: auto; }
+body.uiz #oppPop { top: calc(50px * var(--uiK)); transform: translateX(-50%) scale(var(--uiK)); transform-origin: 50% 0; max-height: calc((var(--vh) - 60px * var(--uiK)) / var(--uiK)); overflow-y: auto; }
+body.uiz #toast { transform: translateX(-50%) scale(var(--uiK)); transform-origin: 50% 0; }
+body.uiz #tip { transform: scale(var(--uiK)); transform-origin: 0 0; }
+body.uiz .overlay > .dialog { transform: scale(var(--uiK)); max-height: calc(92vh / var(--uiK)); width: min(560px, calc(94vw / var(--uiK))); }
+body.uiz #dipPop > * { transform: scale(min(var(--uiK), 1.2)); }
+body.uiz #fsPop { left: calc(150px * var(--uiK)); top: calc(18px * var(--uiK)); transform: scale(var(--uiK)); transform-origin: 0 0; }
+body.uiz #replayBar { transform: translateX(-50%) scale(var(--uiK)); transform-origin: 50% 0; }
+
+/* Follow speed per faction: menu list and faction screen chips */
+#menuPop #mFollow { display: flex; flex-direction: column; gap: 4px; }
+#menuPop .mf { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+#menuPop .mf-n { flex: none; display: flex; line-height: 0; }
+#menuPop .mf .fchips { flex: 1; justify-content: flex-end; }
+.fchips { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.fchips .spb { padding: 2px 6px; font-size: 11px; }
+#oppPop .pp-follow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#oppPop .fchips .spb { color: inherit; background: rgba(255,248,230,.06); border: 1px solid rgba(201,178,122,.35); border-radius: 6px; cursor: var(--cur-ptr, pointer); }
+#oppPop .fchips .spb.on { background: #c9a24a; color: #1a140d; border-color: #c9a24a; }
+#menuPop .spb.on { background: #c9b27a; color: #1a140d; border-color: #c9b27a; } /* #menuPop button would otherwise hide which one is picked */

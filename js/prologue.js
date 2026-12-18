@@ -53,6 +53,13 @@ function elvesRising(s, at) {
 }
 
 export function prologueScenes(s, full) {
+  const has = (f) => s.players.some((p) => p.f === f);
+  const smaller = () => { // the short intro's nod to the factions it skips
+    const w = [['guilds', 'the merchants'], ['church', 'the priests'], ['mahakam', 'the dwarves'], ['skellige', 'the islanders']].filter(([f]) => has(f)).map(([, n]) => n);
+    if (!w.length) return '';
+    const list = w.length === 1 ? w[0] : `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}`;
+    return `${list[0].toUpperCase()}${list.slice(1)} ${w.length === 1 ? 'had their' : 'all had their'} own games to play. `;
+  };
   const elves = s.scoiaHome ?? s.opts.scoiaHome;
   const inBrokilon = elves === id('Brokilon');
   const nilf = s.board.filter((c) => (c.w.marquise || 0) > 0 || c.b.some((b) => b && b.f === 'marquise')).map((c) => c.id);
@@ -73,10 +80,10 @@ export function prologueScenes(s, full) {
       'Between the two armies stood Novigrad, the greatest city in the world, or so its merchants will tell you, right before they tell you the price.',
       'The Free City bowed to no king. Its guilds had grown fat on every war before this one, and meant to grow fatter still.',
       'I lived there myself in those days, young and devastatingly handsome, singing for my supper by the harbour. Look closely and you may catch me at it still.'] },
-    { at: ids('Temple Isle', 'Novigrad'), z: 3.2, lines: [
+    { at: ids('Temple Isle', 'Novigrad'), z: 3.2, need: 'church', lines: [
       'Yet Novigrad\'s streets smelled of smoke. The Church of the Eternal Fire was burning mages in the squares, and its witch hunters walked with Radovid\'s blessing.',
       'A dangerous time to be a sorceress. Or a poet with interesting friends.'] },
-    ...(s.opts && s.opts.elfRise ? elvesRising(s, elves) : [inBrokilon
+    ...(!has('alliance') ? [] : s.opts && s.opts.elfRise ? elvesRising(s, elves) : [inBrokilon
       ? { at: ids('Brokilon'), z: 3.2, short: true, lines: [
         'Under the dark eaves of Brokilon, where the dryads suffer no man to walk and live, the Scoia\'tael sharpened their arrows.',
         'Queen Eithné gave the commandos shelter, and asked only that they bring the war to the men who burned her borders.',
@@ -84,13 +91,13 @@ export function prologueScenes(s, full) {
       : { at: ids('Dol Blathanna'), z: 3.2, short: true, lines: [
         'In Dol Blathanna, the Valley of Flowers, the elves remembered every wrong ever done to them, and that is a great many wrongs.',
         'The Scoia\'tael came down from the hills with bows and long memories. Nilfgaard had promised them a homeland. Elves know what an emperor\'s promise is worth.'] }]),
-    { at: ids('Mahakam', 'Vergen'), z: 2.4, lines: [
+    { at: ids('Mahakam', 'Vergen'), z: 2.4, need: 'mahakam', lines: [
       'In the mountains of Mahakam the dwarves kept their gates shut and their forges roaring. They had bled for the North at Brenna, and they had not forgotten the cost.',
       'This time they would sell good steel to whoever could pay for it, and keep their mountain for themselves.'] },
-    { at: ids('Kaer Trolde'), z: 3.2, lines: [
+    { at: ids('Kaer Trolde'), z: 3.2, need: 'skellige', lines: [
       'Far out over the Great Sea, the Isles of Skellige buried a king and quarrelled over the next.',
       'Meanwhile their longships smelled weakness on the wind, and the coasts of the North have always been rich pickings.'] },
-    witchers(s),
+    ...(has('vagabond') ? [witchers(s)] : []),
     ...(s.players.some((p) => p.f === 'wildhunt') ? [ // the Wild Hunt is in this war: Ciri arrives, and they follow
       { at: ids('Spikeroog'), z: 3.6, short: true, act: 'portal', lines: [
         'And then, on a winter\'s night out on Spikeroog, the sky itself tore open.',
@@ -105,9 +112,11 @@ export function prologueScenes(s, full) {
       'The Wild Hunt was coming. When the frost came, every army in the North would have to decide what it feared more.'] }]),
     { at: null, z: 1, short: true, lines: [full
       ? 'So the pieces were set upon the board. Pour me another, and I will tell you how it played out.'
-      : 'The merchants, the priests, the dwarves and the islanders all had their own games to play. But pour me another, and I will tell you how it played out.'] },
+      : smaller() ? `${smaller()}But pour me another, and I will tell you how it played out.` : 'So the pieces were set upon the board. Pour me another, and I will tell you how it played out.'] },
   ];
-  return full ? all : all.filter((x) => x.short);
+  // A campaign may leave factions out (the setup screen): their scenes go too.
+  const kept = all.filter((x) => !x.need || has(x.need));
+  return full ? kept : kept.filter((x) => x.short);
 }
 
 // ---------- The player ----------

@@ -40,6 +40,7 @@
   <div id="menuPop" class="glass hidden">
     <div class="brand"><svg class="ic" width="20" height="20" viewBox="0 0 32 32"><use href="#i-tree"/></svg> Woodland</div>
     <div class="mrow msp"><span>AI speed</span><div id="mSpeed"></div></div>
+    <div class="mrow msp hidden" id="mFollowRow" data-tip="b" data-n="Follow" data-t="How closely to watch each faction's turns. Auto follows the AI speed (smaller campaign factions go Fast). Anything a faction does to you always plays out in full."><span>Follow</span><div id="mFollow"></div></div>
     <select id="speed" class="hidden" aria-hidden="true">
       <option value="0">Instant</option>
       <option value="120" selected>Fast</option>
@@ -51,6 +52,7 @@
       <button id="btnAmb" class="ghost" data-tip="b" data-n="Ambience" data-t="Background birdsong (crows and bells in the Witcher ruleset), on or off."></button>
       <button id="btnMusic" class="ghost" data-tip="b" data-n="Music" data-t="The soundtrack, on or off. It plays in a shuffle."></button>
     </div>
+    <div class="mrow msp" id="mUiRow" data-tip="b" data-n="Screen size" data-t="How big the buttons, cards and panels are. Auto makes them larger on a tablet; pick a size if it looks wrong on this device (it is remembered here)."><span>UI size</span><div id="mUi"></div></div>
     <div class="mrow msp" id="mNarRow" data-tip="b" data-n="Narrator" data-t="Jaskier's voice during the prologue. Off leaves only the captions."><span>Narrator voice</span><div id="mNar"></div></div>
     <div class="mrow msp" id="mProRow" data-tip="b" data-n="Prologue" data-t="Jaskier tells how the war began, over a tour of the map, at the start of a new campaign. Full covers all eight factions, Short the four great powers."><span>Prologue</span><div id="mPro"></div></div>
     <div class="mrow msp" id="mOffRow" data-tip="b" data-n="Offline play" data-t="After one visit online the game is saved in this browser and plays with no connection (playing online with friends still needs one). Install it as an app from the address bar to open it like any other program."><span>Offline play</span><div id="mOff"></div></div>

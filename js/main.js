@@ -57,9 +57,35 @@ let ONLINE = null;
 let MINE = null;
 const mine = (p) => !!p && p.human && (!MINE || MINE.has(p.f));
 // Catching up on an online game's earlier moves plays them instantly, like an Undo replay.
+let uiOn = 0; // the HUD's scale on tablets (applyLayout)
 const quiet = () => !!replaying || !!(ONLINE && ONLINE.seq < ONLINE.known);
 let turnSnap = null;
 let delay = +($('speed').value);
+// Follow (Matthew, 18 Dec 2026): each faction's turns can be shown at their own speed (Watch, Fast or Instant),
+// set on its faction screen or in the menu and remembered in this browser (woodland-follow). Unset follows the
+// AI speed, except that in a campaign the smaller factions default to Fast (never slower than the AI speed).
+// Anything a bot does to a human player's pieces plays at Watch whatever the setting (fxNear).
+const FOLLOW_MS = { watch: 450, fast: 120, instant: 0 };
+const MAJOR = ['marquise', 'eyrie', 'alliance', 'vagabond'];
+let follow = {}; try { follow = JSON.parse(localStorage.getItem('woodland-follow') || '{}') || {}; } catch (_) { follow = {}; }
+function followOf(f) { return follow[f] in FOLLOW_MS ? follow[f] : ''; }
+function setFollow(f, v) { if (v in FOLLOW_MS) follow[f] = v; else delete follow[f]; try { localStorage.setItem('woodland-follow', JSON.stringify(follow)); } catch (_) { /* private mode */ } }
+function delayFor(p) {
+  if (!p) return delay;
+  const v = followOf(p.f); if (v) return FOLLOW_MS[v];
+  if (S && S.opts && S.opts.map === 'continent' && !MAJOR.includes(p.f)) return Math.min(delay, FOLLOW_MS.fast);
+  return delay;
+}
+let fxNear = false; // the event being shown touches a human player's pieces
+function touchesHuman(s, e) {
+  const hum = s.players.filter((p) => mine(p) || p.human).map((p) => p.f); if (!hum.length) return false;
+  if ([e.f, e.att, e.def, e.by, e.target].some((f) => f && hum.includes(f))) return true;
+  if (!['move', 'battle', 'ambush', 'hit', 'jump', 'naglfar', 'dread', 'monsterStrike', 'vbmove', 'place'].includes(e.k)) return false;
+  return [e.to, e.cid].some((cid) => {
+    const c = typeof cid === 'number' && s.board[cid]; if (!c) return false;
+    return hum.some((f) => (c.w[f] || 0) > 0 || c.b.some((b) => b && b.f === f) || c.tok.some((t) => t.f === f));
+  });
+}
 let lastVP = {};
 
 const ROOT_SUITC = { fox: '#d65a45', rabbit: '#d9a92c', mouse: '#e07f2e', bird: '#4f8fcf' };
@@ -345,7 +371,7 @@ function mountContinent() {
 // replays, as those turns play in full). The intro plays at dawn and the outro at dusk.
 const PART = { Birdsong: 'dawn', Daylight: 'day', Evening: 'dusk' };
 let dayForce = null; // 'dawn' or 'dusk' through the intro and outro
-function dayShown(p) { return !!p && (mine(p) || !!REPLAY || (ONLINE && p.human) || (delay > 0 && !skipping)); } // Watch and Fast: every faction; Instant: yours only
+function dayShown(p) { return !!p && (mine(p) || !!REPLAY || (ONLINE && p.human) || (delayFor(p) > 0 && !skipping)); } // Watch and Fast: every faction; Instant: yours only
 function dayWanted() {
   const season = curSeason() || 'spring';
   let w;
@@ -1798,17 +1824,19 @@ function placeRing() {
     rad = (b.width / 2) * (far / hitR) + 10;
   }
   const pills = [...$('ring').children]; const n = pills.length; if (!n) return;
+  const K = uiOn || 1; // the HUD is scaled by K on tablets: work in screen pixels, then place in the HUD's own units
   const L = $('bbar').getBoundingClientRect().right + 8; const R = $('rbar').getBoundingClientRect().left - 8;
-  const maxW = Math.max(...pills.map((p) => p.offsetWidth));
+  const W = (p) => p.offsetWidth * K; const H = (p) => p.offsetHeight * K;
+  const maxW = Math.max(...pills.map(W));
   const right = cx + rad + maxW < R || cx - rad - maxW < L;
-  const gap = Math.max(...pills.map((p) => p.offsetHeight)) + 7; const span = (n - 1) * gap;
+  const gap = Math.max(...pills.map(H)) + 7 * K; const span = (n - 1) * gap;
   pills.forEach((p, i) => {
     const dy = -span / 2 + i * gap; // spread top to bottom
     const bend = Math.sqrt(Math.max(0, rad * rad - Math.min(rad, Math.abs(dy) * 0.6) ** 2)); // a gentle arc round the glade
-    let x = right ? cx + bend : cx - bend - p.offsetWidth;
-    x = Math.max(L, Math.min(R - p.offsetWidth, x));
-    const y = Math.max(8, Math.min(window.innerHeight - p.offsetHeight - 8, cy + dy - p.offsetHeight / 2));
-    p.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) rotate(${i % 2 ? 1 : -1.2}deg)`; // slips, slightly askew
+    let x = right ? cx + bend : cx - bend - W(p);
+    x = Math.max(L, Math.min(R - W(p), x));
+    const y = Math.max(8, Math.min(window.innerHeight - H(p) - 8, cy + dy - H(p) / 2));
+    p.style.transform = `translate(${Math.round(x / K)}px, ${Math.round(y / K)}px) rotate(${i % 2 ? 1 : -1.2}deg)`; // slips, slightly askew
   });
 }
 
@@ -1945,7 +1973,7 @@ function clearingTipSeen(cid) {
 // Hover shows a tooltip on a laptop; on a phone, press and hold. Click a faction (tile or crest) to pin its full board.
 let tipPinned = false; let tipKey = null;
 function placeTip(x, y, anchor) {
-  const tip = $('tip'); const w = tip.offsetWidth; const h = tip.offsetHeight;
+  const tip = $('tip'); const w = tip.offsetWidth * (uiOn || 1); const h = tip.offsetHeight * (uiOn || 1); // scaled with the HUD on tablets
   let L; let T;
   if (anchor) { // under or above an element, kept on screen
     const r = anchor.getBoundingClientRect();
@@ -2229,6 +2257,7 @@ function popHTML(p) {
   const me = S.players.find(mine);
   let h = `<div class="hd"><span class="sw" style="background:${FACTIONS[p.f].color}"></span><b>${FACTIONS[p.f].name}</b>${p === me ? ' <span class="muted">(you)</span>' : ''} <span class="pp-vp">${vpHTML(p)} VP</span><button class="pp-x" aria-label="Close">×</button></div>`;
   h += `<div class="row">${p.hand.length} card${p.hand.length === 1 ? '' : 's'} in hand${p === me ? ` · draw ${drawCount(p)} each Evening` : ''}</div>`;
+  if (!mine(p) && !(ONLINE && p.human)) h += `<div class="row pp-follow">Follow their turns ${followChips(p.f)}</div>`;
   if (questsOn(S)) h += questHTML(p);
   if (dipOn(S) && me && p !== me) { const a = attitude(S, p.f, me.f); const w = warsOf(S, p.f).map((x) => FACTIONS[x.target].name); h += `<div class="row">Towards you: <b>${moodOf(a)}</b>${w.length ? ` · at war with ${esc(w.join(', '))}` : ''}</div>`; }
   h += `<div class="pp-sec">${questsOn(S) ? 'Prestige' : 'Points'} so far</div>${vpBar(p)}`;
@@ -2392,8 +2421,10 @@ function animScale() {
   const p = S.players[S.cur];
   if (p && mine(p)) return 1;
   if (ONLINE && p && p.human) return 1; // another player's turn: always shown in full, camera and all
-  if (delay === 0 || skipping) return 0;
-  return delay < 200 ? 0.65 : 1.6; // Watch is paced for a single-player campaign: everything plays out in full
+  if (fxNear) return 1.6; // a bot is doing something to a human player: always shown in full, at Watch pace
+  const d = delayFor(p);
+  if (d === 0 || skipping) return 0;
+  return d < 200 ? 0.65 : 1.6; // Watch is paced for a single-player campaign: everything plays out in full
 }
 // How long a march takes: by the length of the road, at a walking pace that suits the speed setting
 // (Watch is slow and unhurried; Fast keeps things moving), never shorter than the base time.
@@ -2635,6 +2666,7 @@ async function monsterDeath(e) {
   g.remove();
 }
 ctl.fx = async (s, e) => {
+  fxNear = false;
   await drainCards();
   if (duel && !(['hit', 'monster', 'monsterDie', 'ambush', 'battle', 'lairFight'].includes(e.k) && (e.cid === duel.cid || e.k === 'lairFight'))) duelOff(); // the fight is over
   // Attackers who went over to fight walk back once the fight (its hits and any deaths) is done.
@@ -2643,7 +2675,7 @@ ctl.fx = async (s, e) => {
     // Let the light turn before the turn goes on, so dawn and dusk are seen even when nothing happens in them.
     const p = s.players.find((x) => x.f === e.f);
     if (!CONT() || !dayShown(p) || !animScale() || replaying) return;
-    const fast = !mine(p) && delay < 200; // Fast: a shorter hold, so bot turns keep moving
+    const fast = !mine(p) && delayFor(p) < 200; // Fast: a shorter hold, so bot turns keep moving
     await sleep(e.ph === 'Daylight' ? (fast ? 250 : 500) : mine(p) ? 900 : fast ? 650 : 1300);
     return;
   }
@@ -2665,6 +2697,7 @@ ctl.fx = async (s, e) => {
     return;
   }
   noteAt(e);
+  fxNear = !replaying && !REPLAY && touchesHuman(s, e);
   const sc = animScale();
   if (!sc) { if (turnBanner) bannerHome(); return; }
   // Fog of war: what happens out of your sight isn't shown.
@@ -3243,7 +3276,19 @@ $('mSpeed').addEventListener('click', (e) => {
 $('speed').addEventListener('change', (e) => { delay = +e.target.value; try { localStorage.setItem('woodland-speed', delay); } catch (_) { /* ignore */ } });
 $('btnLog').addEventListener('click', () => { $('logPanel').classList.toggle('hidden'); render(); });
 $('opps').addEventListener('click', (e) => { const g = e.target.closest('[data-guide]'); if (g) { e.stopPropagation(); openGuide(g.dataset.guide); return; } const b = e.target.closest('.opp'); if (!b) return; popFor = popFor === b.dataset.f ? null : b.dataset.f; render(); });
-$('oppPop').addEventListener('click', (e) => { if (e.target.closest('.pp-x')) { popFor = null; render(); } });
+$('oppPop').addEventListener('click', (e) => { if (e.target.closest('.pp-x')) { popFor = null; render(); } const b = e.target.closest('[data-follow]'); if (b) { setFollow(b.dataset.ff, b.dataset.follow); render(); } });
+// Follow chips: Auto (the AI speed, or Fast for a smaller campaign faction), Watch, Fast, Instant.
+function followChips(f) {
+  const v = followOf(f); const auto = S && S.opts && S.opts.map === 'continent' && !MAJOR.includes(f) ? 'Fast, or the AI speed if quicker' : 'the AI speed';
+  return `<span class="fchips">${[['', 'Auto', `Follows ${auto}.`], ['watch', 'Watch', 'Every move in full.'], ['fast', 'Fast', 'Quick moves, camera following.'], ['instant', 'Instant', 'No animation. Anything they do to you still plays out in full.']].map(([k, l, t]) => `<button class="spb ${v === k ? 'on' : ''}" data-ff="${f}" data-follow="${k}" data-tip="b" data-n="${l}" data-t="${t}">${l}</button>`).join('')}</span>`;
+}
+function drawMenuFollow() {
+  const row = $('mFollowRow'); if (!row) return;
+  const list = S && S.phase === 'play' ? S.players.filter((p) => !mine(p) && !(ONLINE && p.human)) : [];
+  row.classList.toggle('hidden', !list.length);
+  $('mFollow').innerHTML = list.map((p) => `<div class="mf"><span class="mf-n" title="${esc(FACTIONS[p.f].name)}">${sigil(p.f, FACTIONS[p.f].color, 20, THEME.id === 'witcher')}</span>${followChips(p.f)}</div>`).join('');
+}
+$('mFollow').addEventListener('click', (e) => { const b = e.target.closest('[data-follow]'); if (!b) return; setFollow(b.dataset.ff, b.dataset.follow); drawMenuFollow(); });
 document.addEventListener('pointerdown', (e) => { if (popFor && !e.target.closest('#oppPop, .opp, .crest')) { popFor = null; render(); } });
 function drawSound() { $('btnSound').innerHTML = ic(isMuted() ? 'mute' : 'sound', '#f3ead7', 16); $('btnAmb').innerHTML = ic('birdsong', ambienceOn() ? '#f3ead7' : '#6f7d70', 16); $('btnAmb').classList.toggle('off', !ambienceOn()); }
 $('btnAmb').addEventListener('click', () => { setAmbience(!ambienceOn()); drawSound(); });
@@ -3466,7 +3511,8 @@ ctl.onStep = async (s) => {
   if (REPLAY) { if (!FASTREPLAY) { render(); await sleep(Math.max(delay, 450)); } return; }
   if (p && mine(p)) { render(); return; }
   if (skipping) { if (Math.random() < 0.1) render(); return; } // Skip to my turn: no pauses, few redraws
-  if (delay > 0) { render(); await sleep(delay); }
+  const d = delayFor(p);
+  if (d > 0) { render(); await sleep(d); }
 };
 
 // ---------------- Setup screen ----------------
@@ -3501,16 +3547,26 @@ function scoiaHomeId() {
 try { pick.treas = localStorage.getItem('woodland-treasury') === '1'; } catch (_) { pick.treas = false; }
 try { pick.quests = localStorage.getItem('woodland-quests') === '1'; } catch (_) { pick.quests = false; }
 if (!LENGTHS.some(([v]) => v === pick.len)) pick.len = 40;
+// A campaign can leave factions out (Matthew, 18 Dec 2026): Nilfgaard and Redania always fight, the rest are
+// optional (pick.campOff, saved as woodland-campoff). The engine, intro and outro cope with any line-up.
+const CAMP_CORE = ['marquise', 'eyrie'];
+try { pick.campOff = new Set(JSON.parse(localStorage.getItem('woodland-campoff') || '[]').filter((f) => ORDER.includes(f) && !CAMP_CORE.includes(f))); } catch (_) { pick.campOff = new Set(); }
+function saveCampOff() { try { localStorage.setItem('woodland-campoff', JSON.stringify([...pick.campOff])); } catch (_) { /* private mode */ } }
 function drawSetup() {
   $('pickRules').innerHTML = Object.entries(RULESETS).map(([k, n]) => `<button data-r="${k}" class="${pick.rules === k ? 'on' : ''}">${n}</button>`).join('');
   $('vbRow').querySelector('h3').textContent = pick.rules !== 'root' ? 'Which witcher' : 'Vagabond character';
   $('setupSub').textContent = pick.rules === 'campaign' ? "The whole Continent: 44 regions from Kovir to Cintra, played to 100 VP." : pick.rules === 'witcher' ? "Root's rules in the war-torn North: Nilfgaard, Redania, the Scoia'tael and the Witcher." : 'The base game of Root, without the waiting.';
-  if (pick.rules === 'campaign') { if (pick.me !== 'spectate' && !ORDER.includes(pick.me)) pick.me = 'marquise'; pick.opp = new Set(ORDER.filter((f) => f !== pick.me)); }
+  if (pick.rules === 'campaign') {
+    if (pick.me !== 'spectate' && !ORDER.includes(pick.me)) pick.me = 'marquise';
+    if (pick.campOff.delete(pick.me)) saveCampOff(); // the faction you play is always in
+    pick.opp = new Set(ORDER.filter((f) => f !== pick.me && !pick.campOff.has(f)));
+  }
   else { if (pick.me !== 'spectate' && !BASE.includes(pick.me)) pick.me = 'marquise'; for (const f of [...pick.opp]) if (!BASE.includes(f)) pick.opp.delete(f); if (!pick.opp.size) BASE.filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); }
   $('pickFaction').innerHTML = ROSTER().map((f) => `<button data-f="${f}" class="${pick.me === f ? 'on' : ''}">${FACTIONS[f].name}</button>`).join('')
     + `<button data-f="spectate" class="spec ${pick.me === 'spectate' ? 'on' : ''}" title="Watch the bots play each other">Spectate</button>`;
-  $('oppHead').textContent = pick.me === 'spectate' ? 'Factions (all AI)' : 'Opponents (AI)';
-  $('pickOpp').innerHTML = ROSTER().filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}" ${pick.rules === 'campaign' ? 'disabled title="Every faction plays in a campaign"' : ''}>${FACTIONS[f].name}</button>`).join('');
+  const camp = pick.rules === 'campaign';
+  $('oppHead').innerHTML = (pick.me === 'spectate' ? 'Factions (all AI)' : 'Opponents (AI)') + (camp ? ' <small class="muted">tap to leave a faction out of this war</small>' : '');
+  $('pickOpp').innerHTML = ROSTER().filter((f) => f !== pick.me).map((f) => `<button data-f="${f}" class="${pick.opp.has(f) ? 'on' : ''}" ${camp && CAMP_CORE.includes(f) ? 'disabled title="Nilfgaard and Redania always fight in a campaign"' : ''}>${FACTIONS[f].name}</button>`).join('');
   $('pickChar').innerHTML = Object.entries(VAGABOND.characters).map(([k, c]) => `<button data-c="${k}" class="${pick.char === k ? 'on' : ''}" title="${esc(c.special)}">${c.name}</button>`).join('');
   $('pickLen').innerHTML = LENGTHS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.len === v ? 'on' : ''}">${n} <small>${d}</small></button>`).join('');
   $('lenRow').classList.toggle('hidden', pick.rules !== 'witcher'); // the campaign is always 100 VP
@@ -3518,9 +3574,10 @@ function drawSetup() {
   $('pickTreas').innerHTML = [[false, 'Off', 'as Root'], [true, 'On', 'coin, forts, upgrades']].map(([v, n, d]) => `<button data-v="${v ? 1 : 0}" class="${pick.treas === v ? 'on' : ''}" title="${v ? 'Each faction earns coin every Dawn to reinforce, build forts and buy three faction upgrades. Untested on this map: it may tip the balance.' : 'No treasury.'}">${n} <small>${d}</small></button>`).join('');
   $('treasRow').classList.toggle('hidden', pick.rules !== 'witcher');
   $('pickHome').innerHTML = SCOIA_HOMES.map(([v, n, d]) => `<button data-v="${esc(v)}" class="${pick.home === v ? 'on' : ''}">${esc(n)} <small>${esc(d)}</small></button>`).join('');
-  $('homeRow').classList.toggle('hidden', pick.rules !== 'campaign');
+  const inWar = (f) => pick.me === f || pick.opp.has(f);
+  $('homeRow').classList.toggle('hidden', pick.rules !== 'campaign' || !inWar('alliance'));
   $('pickWStart').innerHTML = WITCHER_STARTS.map(([v, n, d]) => `<button data-v="${v}" class="${pick.wstart === v ? 'on' : ''}">${n} <small>${esc(d)}</small></button>`).join('');
-  $('wstartRow').classList.toggle('hidden', pick.rules !== 'campaign');
+  $('wstartRow').classList.toggle('hidden', pick.rules !== 'campaign' || !inWar('vagabond'));
   $('pickQuests').innerHTML = [[false, 'Prestige', 'first to 100 VP'], [true, 'Quests', 'lore goals, 20 rounds (new)']].map(([v, n, d]) => `<button data-v="${v ? 1 : 0}" class="${pick.quests === v ? 'on' : ''}">${n} <small>${esc(d)}</small></button>`).join('');
   $('questRow').classList.toggle('hidden', pick.rules !== 'campaign');
   const vbIn = pick.me === 'vagabond' || pick.opp.has('vagabond');
@@ -3532,7 +3589,8 @@ $('pickFaction').addEventListener('click', (e) => { const b = e.target.closest('
   if (pick.me === 'spectate') { pick.opp = new Set(ROSTER()); drawSetup(); return; }
   if (wasSpec) pick.opp = new Set(ROSTER().filter((f) => f !== pick.me).slice(0, 3));
   pick.opp.delete(pick.me); if (!pick.opp.size) ROSTER().filter((f) => f !== pick.me).slice(0, 3).forEach((f) => pick.opp.add(f)); drawSetup(); });
-$('pickOpp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || pick.rules === 'campaign') return; const f = b.dataset.f; if (pick.opp.has(f)) pick.opp.delete(f); else pick.opp.add(f); drawSetup(); });
+$('pickOpp').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
+  if (pick.rules === 'campaign') { const f = b.dataset.f; if (CAMP_CORE.includes(f)) return; if (pick.campOff.has(f)) pick.campOff.delete(f); else pick.campOff.add(f); saveCampOff(); drawSetup(); return; } const f = b.dataset.f; if (pick.opp.has(f)) pick.opp.delete(f); else pick.opp.add(f); drawSetup(); });
 $('pickRules').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   pick.rules = b.dataset.r;
@@ -4005,15 +4063,41 @@ function isPhone() {
   if (QS.has('desktop')) return false;
   return matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
 }
+// Tablets (a touch screen whose short side is 600px or more, such as an iPad) get the laptop layout scaled up
+// for fingers at arm's length (body.tab, --uiK). The menu's UI size overrides it per device (woodland-uisize).
+function isTablet() {
+  if (QS.has('tablet')) return true;
+  if (QS.has('desktop') || QS.has('mobile')) return false;
+  return matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) >= 600;
+}
+const UI_SIZES = { auto: 'Auto', s: 'Small', m: 'Medium', l: 'Large' };
+const uiSize = () => { try { return localStorage.getItem('woodland-uisize') || 'auto'; } catch (_) { return 'auto'; } };
+function uiK() {
+  const z = uiSize(); const phone = isPhone();
+  if (z === 'auto') return !phone && isTablet() ? 1.35 : 1;
+  return phone ? { s: 1, m: 1.15, l: 1.3 }[z] : { s: 1, m: 1.2, l: 1.4 }[z];
+}
+function drawMenuUi() {
+  const z = uiSize();
+  $('mUi').innerHTML = Object.entries(UI_SIZES).map(([k, l]) => `<button class="spb ${z === k ? 'on' : ''}" data-ui="${k}">${l}</button>`).join('');
+}
+$('mUi').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !b.dataset.ui) return;
+  try { localStorage.setItem('woodland-uisize', b.dataset.ui); } catch (_) { /* private mode */ }
+  drawMenuUi(); applyLayout();
+});
 let phoneOn = false;
 function applyLayout() {
   const want = isPhone();
+  const k = uiK(); document.body.classList.toggle('tab', !want && isTablet());
+  const R = document.documentElement.style; R.setProperty('--vw', `${innerWidth}px`); R.setProperty('--vh', `${innerHeight}px`);
+  if (k !== uiOn) { uiOn = k; R.setProperty('--uiK', k); document.body.classList.toggle('uiz', k !== 1); if (S) render(); }
   document.body.classList.toggle('m-port', want && innerHeight > innerWidth);
   if (want !== phoneOn) { phoneOn = want; document.body.classList.toggle('m', want); if (S) render(); }
   fitWoods();
 }
 // The menu (top left): speed, sound, camera, ambience, guide, log, full screen, new game.
-function menuOpen(on) { if (on) { drawMenuSpeed(); drawMenuPro(); drawMenuNar(); drawMenuOff(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
+function menuOpen(on) { if (on) { drawMenuUi(); drawMenuSpeed(); drawMenuFollow(); drawMenuPro(); drawMenuNar(); drawMenuOff(); } $('menuPop').classList.toggle('hidden', !on); $('btnMenu').classList.toggle('on', on); }
 const SVG = (d) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 $('btnMenu').innerHTML = SVG('<path d="M4 7h16M4 12h16M4 17h16"/>');
 $('btnUndo').innerHTML = SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>');
